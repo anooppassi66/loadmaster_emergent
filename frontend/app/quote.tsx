@@ -148,6 +148,12 @@ export default function QuoteScreen() {
   const [dueDate, setDueDate] = useState(todayIso());
   // Once the user picks a due date by hand we stop auto-suggesting it.
   const dueTouchedRef = useRef(false);
+  // Quote Expiry Date — follows Quote Date + 15 days until hand-picked.
+  const [expiryDate, setExpiryDate] = useState(addDaysIso(todayIso(), 15));
+  const expiryTouchedRef = useRef(false);
+  useEffect(() => {
+    if (!expiryTouchedRef.current) setExpiryDate(addDaysIso(invDate, 15));
+  }, [invDate]);
   const [notes, setNotes] = useState("Looking forward for your business.");
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   // Accordion: only one line item is expanded at a time (null = all closed).
@@ -225,7 +231,7 @@ export default function QuoteScreen() {
   const quoteDraftEnabled = !params.editId && !params.copyId && !params.customerId;
   const quoteDraft = useFormDraft(
     `quote:${params.type || "quote"}`,
-    { customerId, billToName, billToGstin, placeOfSupply, notes, lines, poNumber, invDate, dueDate, dueTouched: dueTouchedRef.current },
+    { customerId, billToName, billToGstin, placeOfSupply, notes, lines, poNumber, invDate, dueDate, dueTouched: dueTouchedRef.current, expiryDate, expiryTouched: expiryTouchedRef.current },
     (d) => {
       if (d.customerId !== undefined) setCustomerId(d.customerId as any);
       if (d.billToName !== undefined) setBillToName(String(d.billToName));
@@ -237,6 +243,10 @@ export default function QuoteScreen() {
         // following the invoice date / customer.
         dueTouchedRef.current = !!d.dueTouched;
         setDueDate(String(d.dueDate));
+      }
+      if (d.expiryDate) {
+        expiryTouchedRef.current = !!d.expiryTouched;
+        setExpiryDate(String(d.expiryDate));
       }
       if (d.placeOfSupply !== undefined)
         setPlaceOfSupply(String(d.placeOfSupply));
@@ -457,6 +467,10 @@ export default function QuoteScreen() {
       if (q.dueDate) {
         setDueDate(q.dueDate);
         dueTouchedRef.current = true;
+      }
+      if (q.expiryDate) {
+        setExpiryDate(q.expiryDate);
+        expiryTouchedRef.current = true;
       }
       setNotes(q.notes || "");
       setOpenIdx((q.items || []).length > 1 ? null : 0);
@@ -689,8 +703,10 @@ export default function QuoteScreen() {
     const total = +(subTotal + cgstAmount + sgstAmount + igstAmount).toFixed(2);
     // PDF Bill To prints the GST Legal Name; the app keeps the Display Name.
     const legalName = (customers.find((c) => c.id === customerId)?.ledgerName || "").trim();
-    // Invoices always carry the Invoice Date picked on the form.
-    if (docType === "invoice" && invDate) date = invDate;
+    // Invoices always carry the Invoice Date picked on the form; quotes
+    // their Quote Date.
+    if (invDate) date = invDate;
+    const quoteExpiry = expiryDate < date ? date : expiryDate;
     // GST filing lock: a filed month's invoices can't be created / edited.
     if (docType === "invoice" && !previewOnly) {
       const orig = editingId ? (await getQuote(editingId))?.date : undefined;
@@ -709,7 +725,7 @@ export default function QuoteScreen() {
       billOfSupply: bosDoc,
       ...(docType === "invoice"
         ? { poNumber: poNumber.trim(), dueDate: dueDate < date ? date : dueDate }
-        : {}),
+        : { expiryDate: quoteExpiry }),
       // Explicit choice (Save Draft / Mark as Sent) wins; re-saving keeps the
       // record's status; generating & sharing a new doc = sent.
       status: statusOverride ?? (isReissuingSameDoc && existingStatus ? existingStatus : "sent"),
@@ -778,7 +794,7 @@ export default function QuoteScreen() {
       quoteDate: date,
       ...(docType === "invoice"
         ? { poNumber: poNumber.trim() || undefined, dueDate: dueDate < date ? date : dueDate }
-        : {}),
+        : { expiryDate: quoteExpiry }),
       business: biz,
       billTo: {
         name: legalName || billToName.trim(),
@@ -1093,7 +1109,39 @@ export default function QuoteScreen() {
                   : "Suggested: due on receipt"}
               </Text>
             </>
-          ) : null}
+          ) : (
+            <View style={styles.dateRow}>
+              <View style={{ flex: 1 }}>
+                <DateField
+                  testID="quote-date"
+                  icon={narrowDates ? undefined : "calendar-outline"}
+                  compact={narrowDates}
+                  label="Quote Date"
+                  value={isoToDmy(invDate)}
+                  onChange={(v) => {
+                    const iso = dmyToIso(v);
+                    if (iso) setInvDate(iso);
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <DateField
+                  testID="quote-expiry-date"
+                  icon={narrowDates ? undefined : "time-outline"}
+                  compact={narrowDates}
+                  label="Expiry Date"
+                  value={isoToDmy(expiryDate)}
+                  error={expiryDate < invDate ? "Before quote date" : undefined}
+                  onChange={(v) => {
+                    const iso = dmyToIso(v);
+                    if (!iso) return;
+                    expiryTouchedRef.current = true;
+                    setExpiryDate(iso);
+                  }}
+                />
+              </View>
+            </View>
+          )}
           <SelectRow
             testID="quote-place"
             label="Place of Supply"

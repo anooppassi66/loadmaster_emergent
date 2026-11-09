@@ -735,6 +735,8 @@ export type QuoteRecord = {
   /** Payment due date "YYYY-MM-DD" (invoices). Missing on older invoices →
    *  due = invoice date + customer credit days, as before. */
   dueDate?: string;
+  /** Quote Expiry Date "YYYY-MM-DD" (quotes only). */
+  expiryDate?: string;
   date: string; // YYYY-MM-DD
   customerId?: string | null;
   billToName: string;

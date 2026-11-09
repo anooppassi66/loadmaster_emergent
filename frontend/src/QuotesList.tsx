@@ -390,6 +390,9 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     quoteDate: rec.date,
     poNumber: rec.poNumber || undefined,
     dueDate: rec.dueDate || undefined,
+    expiryDate: rec.documentType !== "invoice" ? rec.expiryDate || undefined : undefined,
+    // Quote for a non-GST customer → no tax lines (same as the form PDF).
+    noTax: rec.documentType !== "invoice" && !(rec.billToGstin || "").trim(),
     amountPaid: rec.documentType === "invoice" ? payStatus.get(rec.id)?.paid : undefined,
     // Credits applied to this invoice never exceed what's been settled on it.
     credits: rec.documentType === "invoice"

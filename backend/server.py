@@ -864,6 +864,7 @@ class Quote(BaseModel):
     pendingTripIds: Optional[List[str]] = None
     poNumber: Optional[str] = ""
     dueDate: Optional[str] = None  # YYYY-MM-DD
+    expiryDate: Optional[str] = None  # quotes: YYYY-MM-DD validity end
     # POD / Bill photos attached by hand (data URLs) — app-only, never printed.
     attachments: Optional[List[str]] = None
     ewb: Optional[Dict[str, Any]] = None  # E-Way Bill (number, validity, vehicle, status)

@@ -1731,6 +1731,8 @@ export type QuoteInput = {
   /** Invoice: customer PO number + payment due date ("YYYY-MM-DD"). */
   poNumber?: string;
   dueDate?: string;
+  /** Quote Expiry Date "YYYY-MM-DD" (quotes only). */
+  expiryDate?: string;
   /** Already settled against this invoice (from the ledger) → Balance Due = total − paid. */
   amountPaid?: number;
   /** Credit notes applied to this invoice (summed into one "Credit Balance" line). */
@@ -2038,6 +2040,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
           return `<tr><td class="k">Terms :</td><td class="v">${days > 0 ? `Net ${days}` : "Due on Receipt"}</td></tr>
         <tr><td class="k">Due Date :</td><td class="v">${esc(formatDate(due + "T00:00:00"))}</td></tr>`;
         })() : ""}
+        ${!isInvoice && !cn && input.expiryDate ? `<tr><td class="k">Expiry Date :</td><td class="v">${esc(formatDate(input.expiryDate + "T00:00:00"))}</td></tr>` : ""}
       </table>
     </div>
 

@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend test of the Quote Date and Expiry Date fields on Get Quote (/quote), as Task admin 6363636363. Environment date: 2026-11-09. All 5 requested checks pass. 1) At 390px and 320px, Quote Date and Expiry Date sit side by side in two columns with no horizontal overflow (scrollWidth equals innerWidth). Below 360px the fields switch to compact mode without icons. 2) Quote Date defaults to 2026-11-09 and Expiry Date to 2026-11-24. Changing Quote Date moves Expiry Date with it (11-20 gives 12-05; 12-01 gives 12-16). After the user sets Expiry Date by hand (12-31), it stays fixed when Quote Date changes. If Expiry Date is earlier than Quote Date, the error 'Before quote date' appears (quote-expiry-date-error). 3) The View PDF preview meta table shows 'Quote Date : 05/11/2026' and 'Expiry Date : 10/12/2026'. 4) Save Quote PDF saved QT-014. The database stores date=2026-11-05 and expiryDate=2026-12-10. The Quotations list shows 05/11/2026. Edit loads both dates (05/11/2026, 10/12/2026), and Expiry Date stays fixed when Quote Date is changed during editing. Save & Update stored date=2026-11-06 and the list then showed 06/11/2026. 5) /quote?type=invoice still shows PO Number, Invoice Date and Due Date, with no Quote Date or Expiry field and no 'Expiry' text. One bug found outside the requested scope: Preview, Print and WhatsApp from the Quotations list leave out the Expiry Date row.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Quotations list → ⋮ → Preview / Print / Share on WhatsApp", "issue": "The PDF built from a saved quote has no 'Expiry Date' row; only 'Quote Date' appears, which was verified in the UI. The cause is that buildInput in src/QuotesList.tsx (~line 386) passes quoteDate, poNumber and dueDate but not expiryDate: rec.expiryDate. The PDF the customer receives from the list does not match the form's View PDF.", "affected_testIDs": ["qh-menu-preview-<id>", "qh-print-<id>", "qh-wa-<id>"]}
+    ],
+    "design_issues": [
+      {"screen": "Get Quote (/quote)", "issues": ["When the Quote Details section is collapsed, its header summary reads 'QT-xxx · Customer' with no date. The invoice header shows '· 09/11/2026'. This is a small consistency gap and optional to fix.", "At 320px the footer 'Save Quote PDF' label wraps onto two lines. This is cosmetic and was not introduced by this change."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "In src/QuotesList.tsx buildInput(), add `expiryDate: rec.documentType !== 'invoice' ? rec.expiryDate || undefined : undefined` so that list Preview, Print and WhatsApp PDFs show the Expiry Date row.",
+    "Optional: show the quote date in the collapsed Quote Details header summary, as the invoice header does."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is about 1937 lines and pdf.ts about 2536 lines, well over the 700-line guideline. This was already the case before this change.",
+    "Quotes saved before this change have no expiryDate. When one is edited, the useEffect sets expiry to q.date+15, because expiryTouchedRef stays false, and this is saved on update. That is acceptable, but it silently adds an expiry to the old quote."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of the 5 requested checks; 1 extra bug found (list PDF has no expiry row)"},
+  "seed_data_creation": "Created quote QT-014 (id mw8uhckj-4648mwe, customer Priyanka, item TEST_Material, total ₹315) and deleted it afterwards through the UI. The database record now has deleted=true (soft delete).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login with 6363636363 / 2288 and wait about 10s for the sync. On /quote, the date inputs are web <input type=date> elements with data-testid quote-date and quote-expiry-date; fill them with YYYY-MM-DD. The error element is quote-expiry-date-error. Customer picker: quote-cust-picker, then [data-testid^=picker-option-label-]. Line item inputs: input[data-testid=quote-line-0-mat|qty|rate]. In edit mode (/quote?editId=...) the Quote Details section starts collapsed: click the text 'Quote Details' to open it, because the quote-details testID element is not 'visible'. To read the PDF preview text, use the iframe contentDocument.body.innerText. List actions: qh-more-<id>, then qh-menu-preview-<id>, qh-edit-<id>, qh-delete-<id>; in the confirm dialog, click the 'Delete' text."
+}
