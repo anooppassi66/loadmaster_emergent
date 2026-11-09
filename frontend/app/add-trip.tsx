@@ -46,6 +46,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
+import { PendingDraftBanner } from "../src/PendingDraftBanner";
 import { DateField } from "../src/DateField";
 
 import { PurchaseQuantityCard } from "../src/PurchaseQuantityCard";
@@ -668,6 +669,21 @@ export default function AddTripScreen() {
     paymentTypeBalance > 0;
 
   const custName = customers.find((c) => c.id === customerId)?.name;
+  // Pending Draft / Drop entries of the picked customer (newest first) —
+  // shown as a non-blocking banner on a NEW trip form.
+  const pendingForCustomer = useMemo(
+    () =>
+      customerId
+        ? allTripsList
+            .filter(
+              (t) =>
+                t.customerId === customerId &&
+                (t.status === "draft" || t.status === "new" || t.status === "loading"),
+            )
+            .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))
+        : [],
+    [allTripsList, customerId],
+  );
   // Bill Type is inherited from the customer's Customer Type (set on the
   // New Customer page) — there is no per-trip toggle anymore. Trips saved
   // before this change keep their stored billType.
@@ -1305,6 +1321,9 @@ export default function AddTripScreen() {
             error={errors.customer}
             locked={isLoadingStep}
           />
+          {!editing && customerId ? (
+            <PendingDraftBanner customerName={custName || "This customer"} trips={pendingForCustomer} />
+          ) : null}
           {/* DC Date + DC No side-by-side (50/50) — same inputs, just
               sharing one row so the form stays shorter on phones. */}
           <View ref={anchorRef("date")} collapsable={false} />

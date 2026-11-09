@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the Pending Draft banner on /add-trip (NEW trip only), as admin Task 6363636363. No customer in Task's tenant had live pending trips: the three DB drafts (Mathru DC 50/51, Twins Candeur) are all soft-deleted (deleted:true). So I seeded 5 TEST_ trips in the DB: Mathru 2 drafts, Priyanka 1 draft + 1 'new', and Twins Candeur (a very long name) 1 'loading'. All requested behaviour works. (1) Mathru shows the banner 'Mathru has 2 pending drafts | Latest: DC 9902 · 07/11/2026 | View Drafts'. The newest is chosen by createdAt. (2) Priyanka (mixed statuses) shows '2 pending entries | Latest: 08/11/2026' with no DC, which is correct. Twins shows '1 pending entry'. (3) Gopi and Priyanka/Mathru after cleanup show no banner. There is no banner before a customer is picked. (4) View Drafts opens pending-draft-sheet with the right items, newest first (pending-draft-item-TEST_pdb_m2, then m1). Status labels: 'Draft · awaiting approval', 'Assigned · not started', 'Driver on trip'; 'No DC yet' when DC is blank. (5) Continue, the X button and a backdrop tap all close the sheet. Customer (Mathru), date (2026-11-09) and DC (59) stay unchanged and the banner stays. (6) Tapping an item goes to /add-trip?editId=<id>: a draft opens 'Approve Trip' (DC 9902, 07/11/2026), and new/loading trips open the 'Loading' screen. Browser Back returns to the new form with the customer kept. (7) No banner when editing: draft approve via the URL, published trip edit 'Edit Trip' tmvwgqio6zy8mfb, and from the item tap (no visible banner). (8) Layout: at 390px the banner is 358x54 and the button 97x36. At 320px it is 288x65, the button 97x36, and nothing overflows horizontally. Two minor cosmetic issues at 320px or with long names (see design_issues). No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "add-trip PendingDraftBanner @320px", "issues": [
+        "The 'Latest:' line has numberOfLines={1}. With the 97px button beside it, the date is cut off: 'Latest: DC 9902 · 07/1…'. The date is the key info. Allow 2 lines, use a shorter date (e.g. 07 Nov), or drop the 'DC' prefix at narrow widths. Reference: /app/frontend/src/PendingDraftBanner.tsx:33",
+        "The title has no line limit. For long customer names (e.g. 'Twins Candeur developer forum developer…') it wraps to 4 lines at 390px and 5 lines at 320px (banner height 97px / 129px). The sheet title 'Pending for <name>' also wraps to 4 lines. Add numberOfLines={2} to the title and sheet title, or truncate the name. Reference: PendingDraftBanner.tsx:30,52",
+        "The name is not trimmed, so a trailing space gives 'developer  has' (double space). Use customerName.trim()."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter284_pending_draft_helper.py"],
+  "action_items": [
+    "Optional polish: in PendingDraftBanner, make the 'Latest' line fit at 320px (2 lines or a shorter date) and cap the title and sheet title at 2 lines for long customer names; trim customerName."
+  ],
+  "critical_code_review_comments": [
+    "pendingForCustomer is worked out from allTripsList, which load() refreshes on useFocusEffect. So returning from an approved draft re-counts the list. Good.",
+    "The banner is gated by !editing && customerId, which matches the spec (new trip only).",
+    "The button label is always 'View Drafts', even when the entries are new/loading. This is acceptable per the spec, but 'View Entries' would match the title wording for mixed sets."
+  ],
+  "updated_files": ["/app/backend/tests/iter284_pending_draft_helper.py (new test helper only; no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% functional (6/6 requested checks); 2 minor cosmetic layout notes"},
+  "seed_data_creation": "Created TEST_pdb_m1, TEST_pdb_m2 (Mathru drafts), TEST_pdb_p1 (Priyanka draft), TEST_pdb_p2 (Priyanka new), TEST_pdb_t1 (Twins Candeur loading) in db.trips under adminId mvrlsc83-iyunfoj. Afterwards they were SOFT-deleted (deleted:true, updatedAt bumped) so that synced client caches drop them too. Fresh login confirmed no banner. 'python3 tests/iter284_pending_draft_helper.py purge' hard-deletes them if wanted. No trips were saved from the form and no existing data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login with phone 6363636363 and PIN 2288, wait about 9s for the sync, then goto /add-trip. Customer picker: tap add-trip-customer, then picker-option-<customerId>. Ids: Mathru mvwgpt0c-agideuu, Priyanka mvrmeseh-d01c9a3, Gopi mvrxc8ul-06t2toh, Twins Candeur (long name, GST) mvw3w5u6-lr6v9h2. Trips come from localStorage gsm:trips, filled by /api/sync. The existing DB drafts are soft-deleted, so seed with tests/iter284_pending_draft_helper.py create, then run softdelete to clean up.",
+  "rca_of_issue": "On the first run Mathru showed no banner. Root cause: every DB draft in the tenant has deleted:true, so they are not in the client cache. This is a data state, not a bug."
+}
