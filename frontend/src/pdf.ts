@@ -658,16 +658,17 @@ export function buildGstStatementHTML(input: {
   .brand-fallback .lm2 { color: #F59E0B; }
   .biz { text-align: right; font-size: 12.5px; line-height: 1.55; word-break: break-word; }
   .biz .name { font-weight: 800; }
-  .to { margin-top: 26px; font-size: 12.5px; line-height: 1.5; }
+  .to { margin-top: 26px; font-size: 12.5px; line-height: 1.5; flex: 1 1 260px; min-width: 0; word-break: break-word; }
   .to .lbl { color: #555; }
   .to .cname { font-weight: 800; font-size: 13px; }
   .mid { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 8px; gap: 16px; flex-wrap: wrap; }
-  .stmt-title { text-align: right; }
+  /* Statement title + period + Account Summary: one right-aligned block. */
+  .stmt-title { text-align: right; margin-left: auto; margin-top: 26px; flex: 0 0 auto; width: 340px; max-width: 100%; }
   .stmt-title h1 { font-size: 22px; font-weight: 800; margin: 0; border-bottom: 3px solid #333; display: inline-block; padding-bottom: 4px; }
   .stmt-title .range { font-size: 12.5px; margin-top: 6px; }
   .summary { margin-left: auto; margin-top: 14px; width: 340px; max-width: 100%; border-collapse: collapse; }
   .summary th { background: #EDEDED; text-align: left; padding: 8px 10px; font-size: 12px; }
-  .summary td { padding: 8px 10px; font-size: 12.5px; }
+  .summary td { padding: 8px 10px; font-size: 12.5px; text-align: left; }
   .summary .v { text-align: right; }
   .summary .due td { font-weight: 800; border-top: 2px solid #333; }
   table.stmt { width: 100%; border-collapse: collapse; margin-top: 22px; }
@@ -684,9 +685,9 @@ export function buildGstStatementHTML(input: {
   @media (max-width: 640px) {
     .container { padding: 16px 12px; }
     .head { flex-wrap: wrap; }
-    .biz { text-align: left; width: 100%; margin-top: 10px; }
-    .stmt-title { text-align: left; }
-    .summary { margin-left: 0; }
+    .biz { text-align: right; width: 100%; margin-top: 10px; }
+    .stmt-title { margin-top: 18px; }
+    .summary { width: 100%; }
     .stmt th, .stmt td { padding: 6px 5px; font-size: 10.5px; }
   }
   @page { size: A4 portrait; margin: 12mm 10mm; }

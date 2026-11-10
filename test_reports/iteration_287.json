@@ -1,0 +1,35 @@
+{
+  "summary": "Statement of Accounts layout for GST customer Twins (mvw3w5u6-lr6v9h2), frontend only. I logged in as admin Task (6363636363/2288), opened /customer/<TwinsId>, then View Statements and Download. I captured the real HTML from buildGstStatementHTML by hooking URL.createObjectURL and window.open, then rendered it at 860px, at 390px, on a real mobile context (is_mobile, which applies meta viewport width=760), and in print media at 718px (A4 minus 10mm side margins). I also tried an injected logo and a 75-character customer name with no spaces. Results: on desktop and A4 print the heading, the period and the Account Summary sit together as one right-aligned 340px block. Their right edge lines up exactly with the business header and the transaction table (816px desktop, 718px print). Summary labels are left-aligned and amounts right-aligned. The long name wraps inside the 'To' column (416px desktop, 362px print) and does not push the summary. The logo stays on the left, the business details on the right, and the table is unchanged. On a 390px CSS width the block stays right-aligned (left edge 38, right edge 378). PASS overall, with the minor notes below.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/signin", "issue": "Response includes the user's pinHash and trustedDevices. Sensitive fields should not be returned to the client. This is a pre-existing issue, noticed while logging in."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "GST Statement HTML at narrow widths (<=640px, the @media max-width:640px rule)", "issues": [
+        "The rule sets .biz to text-align:left and width 100%, so on narrow widths the business header moves under the logo on the LEFT. The user expected the business header to stay right. On real phones this rule never applies, because the meta viewport is width=760 and the page renders at desktop layout. It does apply when the browser window is narrow and when the print width is below 640px (tested at 560px).",
+        "E1 said the block keeps 'full available width' on mobile, but .stmt-title still has width:340px. At 390px it starts at x=38, leaving a 26px gap on the left, so it is not full width. It still looks fine and stays right-aligned. Make .stmt-title width:100% inside the media query only if full width is really wanted.",
+        "Pre-existing, not caused by this change: at 390px CSS width the transaction table uses table-layout:fixed with overflow-wrap:anywhere. Numbers and dates break mid-value ('18,585.0 / 0', '01/04/20 / 26') and headers break too ('Transact/ions', 'Paymen/ts'). Use white-space:nowrap on .amt and date cells, or overflow-wrap:break-word, inside the narrow media query."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/stmt.html (captured live statement HTML)", "/tmp/stmt_a4.pdf"],
+  "action_items": [
+    "Optional: inside @media (max-width:640px), keep .biz text-align:right, or accept left alignment on narrow widths. Desktop, A4 print and real phones are already correct.",
+    "Optional: stop numbers wrapping mid-value in .stmt td.amt and the date column at narrow widths (white-space:nowrap; overflow-wrap:normal).",
+    "Pre-existing: remove pinHash and trustedDevices from the /api/signin response."
+  ],
+  "critical_code_review_comments": [
+    "pdf.ts:647 sets meta viewport width=760, so the @media (max-width:640px) block at lines 685-692 never runs on real mobile browsers or WebViews. It only runs in narrow desktop windows or print. Mobile users see the desktop layout scaled down, which is right-aligned and correct.",
+    ".stmt-title and .summary both set width:340px and margin-left:auto. The inner one is redundant but harmless."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested alignment checks (desktop, mobile, A4 print) passed; 3 minor design notes"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login with 6363636363/2288 and wait about 10s. Twins id is mvw3w5u6-lr6v9h2. Open the statement with ledger-view-pdf-btn, then stmt-act-download. To capture the HTML on web, add an init script that hooks URL.createObjectURL(blob), reads blob.text(), and stubs window.open. The business has no logo, so inject an <img class='brand-logo'> to test the logo layout.",
+  "rca_of_issue": ""
+}
