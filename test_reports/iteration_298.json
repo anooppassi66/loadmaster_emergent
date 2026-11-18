@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only, read-only retest of the localStorage-quota fix in src/sync.ts writeCache, at 390px on fresh browser contexts with localStorage cleared. ALL PASS. (1) Task (6363636363) live Home: To Collect ₹15,84,260.71, Billed ₹8,39,183.71, Received ₹15,478.00, Trips 51. (2) Super Admin (fresh context, device e2e-test-device-1): no 'writeCache ... failed' or quota message in the console after a full sync (waited 15s). gsm:trips cached 98KB / 73 trips, 0 inline photos (fallback stripped them); total localStorage 446KB. After switching to Task's tenant (mvrlsc83-iyunfoj) through home-tenant-switcher, Home shows exactly ₹15,84,260.71 / ₹8,39,183.71 / ₹15,478.00 / 51, so the iteration_297 bug (30 trips / ₹11,94,303) is fixed. (3) All Tenants shows Trips 80, which is ≥ 51, and To Collect ₹20,81,838.51. (4) Trips tab, SA viewing Task vs Task's own login: Nov 2026 tiles non_gst 17 / gst 33 / all 50 on both; Oct 2026 tiles 2 / 0 / 2 on both. (5) Photo regression: as Task, trip DC17 (tmvwgqio6zy8mfb) POD opens a 1024px data:image/jpeg. Task's cache is stored in full (4.88MB, 12 trips with photos). As SA, the same POD also opens the same 1024px image, even though SA's cache has no photos, so on-demand photo loading works.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/probe.py", "/tmp/probe2.py", "/tmp/probe3.py"],
+  "action_items": [
+    "LOW (headroom risk): Task's full gsm:trips cache is 4.88MB, and total localStorage is 5.02MB, right at the ~5MB quota. A few more POD/bill photos will push Task into the stripped fallback too. That works, because photos load on demand, but consider always storing slim trips on web.",
+    "LOW: writeCache's isBig only checks string values. A photo array made of objects (e.g. [{uri:'data:...'}]) would not be stripped. quotes.attachments (6.8MB in SA's raw /api/sync payload) is not in the HEAVY set and does not match /photo/i. It did not fail in this run (gsm:quotes is 25KB), but adding 'attachments' and handling nested objects would make the fallback robust."
+  ],
+  "critical_code_review_comments": [
+    "sync.ts writeCache: the fallback strips only top-level string or string-array values longer than 512 chars on keys matching HEAVY or /photo/i. Objects nested inside arrays are not checked.",
+    "Observation: the switcher label for tenant mvrlsc83-iyunfoj reads 'Ravindar' (admin name). test_credentials.md calls this account 'Task'. This is cosmetic or data naming only."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Task tenant id mvrlsc83-iyunfoj; tenant options use testID tenant-option-<id>, plus __all__ and __sa_dashboard__. The tenant selection is stored only in localStorage (gsm:active_tenant), so a discarded Playwright context leaves no server state to restore. Trip with POD: tmvwgqio6zy8mfb (DC17, Oct 2026); tap trip-pod-<id> to open the viewer. Backend public URL key is EXPO_PUBLIC_BACKEND_URL.",
+  "rca_of_issue": "iteration_297: SA's gsm:trips (~10.9MB raw, mostly podPhotos/podPhoto/billPhoto/purchasePhotos/royaltyPhoto) exceeded the quota. The old fallback stripped only billPhoto, so the write still failed and the cache stayed stale. The new fallback strips all photo keys, bringing trips down to ~269KB, which writes successfully. Verified."
+}

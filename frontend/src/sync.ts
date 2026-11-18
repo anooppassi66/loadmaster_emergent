@@ -315,13 +315,27 @@ async function writeCache(entity: string, rows: any[]) {
     /* fall through to stripped retry */
   }
   try {
-    const HEAVY = new Set(["billPhoto", "logo", "brandLogo", "avatar", "photo"]);
+    // Any inline photo field (bill, POD, purchase, royalty…). Big base64
+    // strings and arrays of them are dropped; short values / URLs stay.
+    const HEAVY = new Set([
+      "billPhoto", "logo", "brandLogo", "avatar", "photo",
+      "podPhoto", "podPhotos", "purchasePhotos", "royaltyPhoto", "photos", "attachments",
+    ]);
+    // A long string, or an object (e.g. {uri:"data:…"}) holding one.
+    const isBig = (v: unknown): boolean =>
+      (typeof v === "string" && v.length > 512) ||
+      (!!v && typeof v === "object" && !Array.isArray(v) && Object.values(v as object).some(isBig));
     const slim = rows.map((r) => {
       if (!r || typeof r !== "object") return r;
       const copy: any = {};
       for (const [k, v] of Object.entries(r)) {
-        if (HEAVY.has(k) && typeof v === "string" && v.length > 512) {
-          continue; // drop only the huge ones — small SVGs stay
+        if (HEAVY.has(k) || /photo/i.test(k)) {
+          if (isBig(v)) continue; // drop only the huge ones — small SVGs stay
+          if (Array.isArray(v) && v.some(isBig)) {
+            const keep = v.filter((x) => !isBig(x));
+            if (keep.length) copy[k] = keep;
+            continue;
+          }
         }
         copy[k] = v;
       }
