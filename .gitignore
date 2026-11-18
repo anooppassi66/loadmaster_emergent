@@ -88,3 +88,4 @@ credentials.json
 *.key
 .credentials
 gsm-suppliers-trips-source.zip
+gsm-suppliers-trips-full-backup.zip
