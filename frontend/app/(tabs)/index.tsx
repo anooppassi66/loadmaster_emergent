@@ -47,7 +47,6 @@ import {
 import type { CustomerBalance } from "../../src/store";
 import type { CreditNote, Payment, Trip, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
-import { Card } from "../../src/ui";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
 import { BizSetupChecklist } from "../../src/BizSetupChecklist";
@@ -942,9 +941,9 @@ export default function HomeScreen() {
         {me?.role !== "supervisor" ? (
         <>
         {/* Recent payments (last 3) — Admin/Super Admin only */}
-        <View style={styles.section}>
+        <View style={[styles.section, styles.sectionGap]}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Recent Payments</Text>
+            <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Recent Payments</Text>
             <Pressable
               testID="home-view-all-payments"
               onPress={() => router.push("/received-payments")}
@@ -956,19 +955,17 @@ export default function HomeScreen() {
           {!firstLoadDone && allPayments.length === 0 ? (
             <ListSkeleton rows={2} />
           ) : allPayments.length === 0 ? (
-            <Card>
-              <Text style={styles.emptyTitle}>No payments yet</Text>
-              <Text style={styles.emptyText}>
-                Record your first payment to see cash-in at a glance.
-              </Text>
+            <View style={styles.emptyRow}>
+              <Text style={styles.emptyRowText}>No payments yet</Text>
               <Pressable
                 testID="home-empty-add-payment"
                 onPress={() => router.push("/add-payment")}
-                style={styles.emptyCta}
+                hitSlop={8}
+                style={styles.emptyRowLink}
               >
-                <Text style={styles.emptyCtaText}>+ Add Payment</Text>
+                <Text style={styles.link}>+ Add Payment</Text>
               </Pressable>
-            </Card>
+            </View>
           ) : (
             <View style={styles.listCard}>
             {[...allPayments]
@@ -1021,9 +1018,9 @@ export default function HomeScreen() {
 
         {/* Top dues — the few customers who owe the most (Zoho-style
             simple rows; the full list lives in the Customers tab). */}
-        <View style={styles.section}>
+        <View style={[styles.section, styles.sectionGap]}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Top Dues</Text>
+            <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Top Dues</Text>
             <Pressable
               testID="home-view-all-customers"
               onPress={() => router.push("/(tabs)/customers")}
@@ -1035,19 +1032,17 @@ export default function HomeScreen() {
           {!firstLoadDone && customers.length === 0 ? (
             <ListSkeleton rows={2} />
           ) : customers.length === 0 ? (
-            <Card>
-              <Text style={styles.emptyTitle}>No customers yet</Text>
-              <Text style={styles.emptyText}>
-                Add your first customer to start tracking trips and payments.
-              </Text>
+            <View style={styles.emptyRow}>
+              <Text style={styles.emptyRowText}>No customers yet</Text>
               <Pressable
                 testID="home-empty-add-customer"
                 onPress={() => router.push("/add-customer")}
-                style={styles.emptyCta}
+                hitSlop={8}
+                style={styles.emptyRowLink}
               >
-                <Text style={styles.emptyCtaText}>+ New Customer</Text>
+                <Text style={styles.link}>+ New Customer</Text>
               </Pressable>
-            </Card>
+            </View>
           ) : (
             <View style={styles.listCard}>
               {customers.filter((c) => c.net > 0.004).slice(0, 5).map((c, idx) => (
@@ -1922,8 +1917,25 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: spacing.md,
+    // Heading sits tight on its own content (8px); sections are 28px apart.
+    marginBottom: spacing.sm,
+    minHeight: 32,
   },
+  sectionTitleInRow: { marginBottom: 0 },
+  sectionGap: { paddingTop: 28 },
+  emptyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  emptyRowText: { flex: 1, fontSize: 14, color: colors.onSurfaceSecondary },
+  emptyRowLink: { minHeight: 44, justifyContent: "center" },
   sectionTitle: {
     color: colors.onSurface,
     fontSize: 15,
