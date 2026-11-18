@@ -614,7 +614,16 @@ export default function CustomerReportScreen() {
 
         {/* Report header banner — brand name, subtitle with customer,
             and date pill. Logo lives only on the PDF export. */}
-        <View style={styles.reportHeader}>
+        {!selectedCustomer ? (
+          <View style={styles.pickEmpty} testID="report-pick-empty">
+            <Ionicons name="people-outline" size={40} color={colors.muted} />
+            <Text style={styles.pickEmptyTitle}>Select a customer</Text>
+            <Text style={styles.pickEmptyHint}>
+              Pick a customer above to see their trip report.
+            </Text>
+          </View>
+        ) : null}
+        <View style={[styles.reportHeader, !selectedCustomer && styles.hidden]}>
           <Text style={styles.reportBrand} numberOfLines={2}>
             {brandName}
           </Text>
@@ -625,7 +634,7 @@ export default function CustomerReportScreen() {
         </View>
 
         {/* Table header row with Columns + Signature toggle buttons */}
-        <View style={styles.tableTopBar}>
+        <View style={[styles.tableTopBar, !selectedCustomer && styles.hidden]}>
           <Text style={styles.tableTopBarTitle}>Trip Details</Text>
           <View style={styles.tableTopBarActions}>
             <Pressable
@@ -656,7 +665,7 @@ export default function CustomerReportScreen() {
         {/* Table — horizontal scroll on phones so each column is wide
             enough to render its data without cell-wrap. Same styled
             header (blue) + yellow totals row you approved. */}
-        <View style={styles.tableWrap}>
+        <View style={[styles.tableWrap, !selectedCustomer && styles.hidden]}>
           <ScrollView horizontal showsHorizontalScrollIndicator={true}>
             <View>
               <View style={styles.tHeader}>
@@ -1165,6 +1174,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
   },
+  hidden: { display: "none" },
+  pickEmpty: {
+    alignItems: "center",
+    padding: spacing.xl,
+    marginTop: spacing.md,
+    marginHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: 4,
+  },
+  pickEmptyTitle: { fontSize: 15, fontWeight: "700", color: colors.onSurface, marginTop: spacing.sm },
+  pickEmptyHint: { fontSize: 12, color: colors.muted, textAlign: "center" },
   reportHeader: {
     marginHorizontal: spacing.md,
     marginTop: spacing.md,

@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only UI polish check at 390px and 320px. Admin Task was used for drivers, quotes, invoices, credit-note, purchase-bills, customer-report and monthly-expense; Ravi for monthly-expense with data; driver Sand for driver-dashboard. Every requested item works. (1) Drivers: the Present/Absent/Leave tiles are white with a colored number and dot. Rows show phone / salary + duty tag with an Ionicon (24h, Day), no emoji / status chip + trips. Tapping a row opens /driver/<id>. (2) Quotes: cards have a 1px border and no stripe, there is no QUOTE badge, and the compact row reads 'TOTAL ₹x' inline. Tapping qh-compact expands the card (the collapse button appears). The Detailed toggle works (0 compact rows) and Create Quote opens /quote. (3) /invoices is unchanged: it uses the InvoiceListRow layout, with 6 BOS badges and 21 DUE values. On /quotes-history, invoice and BOS cards keep the 4px stripe and their INVOICE/BOS badge, while quote cards have a 1px border and the QUOTE badge. (4) The Credit Note picker shows 21 invoices, all with '· Due ₹x', and 3 with '· BOS'. Selecting one opens the CN form at ?invoiceId=. The '· Paid' hint was NOT verified because no paid invoice exists in the Task or Ravi tenants. (5) Purchase Bills: the empty-state navy button (44px tall) goes to /add-purchase-bill, and the FAB is navy rgb(26,54,93). (6) Customer Report: the 'Select a customer' card shows before a pick and the banner and table are hidden. After picking Priyanka, the banner and table show. Print and PDF both open blob popups. (7) Monthly Expense: the empty card shows and Share PDF is disabled and grey (aria-disabled, rgb(241,245,249)) for Task, which has no expenses in any month. For Ravi, Oct 2026 has rows (Sand ₹402, Ramesh ₹200), Share PDF is enabled and navy, and it opens a PDF popup. (8) Driver dashboard: the header shows the 'P' initial tile (driver-logo-fallback), not the app icon, and the name has a person icon with no emoji. The round 40px initial button opens a sheet whose Logout goes to /login and clears the token. The duty pill uses an Ionicon. The Attendance/Bhatta/Salary buttons have no chevron and open their sheets. (9) At 320px, no tested screen has horizontal overflow (scrollWidth=320). One minor design issue: the report-pick-empty card has no horizontal margin and sits flush with the screen edges.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/customer-report", "issues": ["The report-pick-empty card (styles.pickEmpty, customer-report.tsx:1178) has no marginHorizontal, so it spans x=0 to 390, flush to the screen edges. The filter card above it and the reportHeader use marginHorizontal: spacing.md. Add marginHorizontal: spacing.md."]},
+      {"screen": "/drivers @320px", "issues": ["The trips + revenue text ('26 trips ₹5,06,188.75') wraps to 2 lines next to the status chip. This is acceptable, but consider numberOfLines or a smaller font."]},
+      {"screen": "/driver-dashboard, /monthly-expense-report", "issues": ["driver-profile-menu and the monthly-expense prev/next buttons are 40x40, under the 44pt minimum. driver-profile-menu has hitSlop=8, so it is fine there; the month nav buttons should get hitSlop as well."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "customer-report.tsx: add marginHorizontal: spacing.md to styles.pickEmpty so the empty card lines up with the cards above it.",
+    "Optional: add hitSlop to monthly-expense-prev/next (40px)."
+  ],
+  "critical_code_review_comments": [
+    "driver-dashboard.tsx:729-732: the comment still says the logo 'Falls back to the bundled app icon', but the code now renders the initial tile. Update the stale comment.",
+    "QuotesList.tsx:1081-1084: the badge now renders when '!fixedType || rec.billOfSupply'. On /quotes (fixedType='quote'), a quote with billOfSupply=true would show a 'QUOTE' badge. This cannot happen today because the BOS toggle exists only for invoices, but the condition would be clearer as '!fixedType || (isInvoice && rec.billOfSupply)'.",
+    "The credit-note '· Paid' branch was reviewed in code (ps.tone === 'paid') but could not be exercised: the Task tenant has no fully-paid issued invoice and the Ravi tenant has no invoices."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (1 sub-check, the '· Paid' hint, not verifiable with current data)"},
+  "seed_data_creation": "None. No business data was created or deleted. The empty-add test only navigated to /add-purchase-bill and saved nothing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login. Admin Task 6363636363/2288 has no bhatta/expenses, so monthly-expense is empty in every month. Ravi 9666505054/2288 has Oct 2026 bhatta (Sand ₹402, Ramesh ₹200) and no invoices. /invoices uses InvoiceListRow, a flat Zoho-style list, not cards; the card stripe and badges are visible on /quotes-history. Credit-note picker options are picker-option-<id>. Customer report: report-pick-customer → picker-customer → 'Priyanka'. Driver Sand 9000000017/9017: driver-open-attendance/bhatta/salary, then dash-sheet-backdrop closes the sheet; driver-profile-menu → driver-logout. browser_automation rewrites f-string screenshot paths, so use literal paths."
+}

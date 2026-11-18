@@ -123,18 +123,21 @@ export default function DriversScreen() {
       >
         {/* Today attendance summary */}
         <View style={styles.statsRow}>
-          <View style={[styles.statCard, { backgroundColor: "#DCFCE7" }]}>
-            <Text style={[styles.statValue, { color: "#166534" }]}>{present}</Text>
-            <Text style={[styles.statLabel, { color: "#166534" }]}>Present</Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: "#FEE2E2" }]}>
-            <Text style={[styles.statValue, { color: "#991B1B" }]}>{absent}</Text>
-            <Text style={[styles.statLabel, { color: "#991B1B" }]}>Absent</Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: "#FEF3C7" }]}>
-            <Text style={[styles.statValue, { color: "#92400E" }]}>{leave}</Text>
-            <Text style={[styles.statLabel, { color: "#92400E" }]}>Leave</Text>
-          </View>
+          {(
+            [
+              ["Present", present, colors.success],
+              ["Absent", absent, colors.error],
+              ["Leave", leave, colors.warningStrong],
+            ] as const
+          ).map(([label, value, tint]) => (
+            <View key={label} style={styles.statCard} testID={`drivers-stat-${label.toLowerCase()}`}>
+              <Text style={[styles.statValue, { color: tint }]}>{value}</Text>
+              <View style={styles.statLabelRow}>
+                <View style={[styles.statDot, { backgroundColor: tint }]} />
+                <Text style={styles.statLabel}>{label}</Text>
+              </View>
+            </View>
+          ))}
         </View>
 
         {/* Quick actions */}
@@ -239,19 +242,38 @@ export default function DriversScreen() {
                     </View>
                     <Text style={styles.meta} numberOfLines={1}>
                       {driver.phone || "No phone"}
-                      {driver.driverType === "rent"
-                        ? `  ₹${driver.dailyRent || 0}/day`
-                        : driver.monthlySalary
-                          ? `  ${formatCurrency(driver.monthlySalary)}/mo`
-                          : ""}
-                      {driver.dutyType === "24h"
-                        ? "  🕛 24h"
-                        : driver.dutyType === "night"
-                          ? "  🌙 Night"
-                          : driver.dutyType === "day"
-                            ? "  ☀️ Day"
-                            : ""}
                     </Text>
+                    <View style={styles.metaRow}>
+                      {driver.driverType === "rent" || driver.monthlySalary ? (
+                        <Text style={styles.metaStrong} numberOfLines={1}>
+                          {driver.driverType === "rent"
+                            ? `₹${driver.dailyRent || 0}/day`
+                            : `${formatCurrency(driver.monthlySalary || 0)}/mo`}
+                        </Text>
+                      ) : null}
+                      {driver.dutyType ? (
+                        <View style={styles.dutyTag}>
+                          <Ionicons
+                            name={
+                              driver.dutyType === "24h"
+                                ? "time-outline"
+                                : driver.dutyType === "night"
+                                  ? "moon-outline"
+                                  : "sunny-outline"
+                            }
+                            size={12}
+                            color={colors.onSurfaceTertiary}
+                          />
+                          <Text style={styles.dutyTagText}>
+                            {driver.dutyType === "24h"
+                              ? "24h"
+                              : driver.dutyType === "night"
+                                ? "Night"
+                                : "Day"}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
                     <View style={styles.pillsRow}>
                       <View
                         style={[styles.attChip, { backgroundColor: chipBg }]}
@@ -264,7 +286,7 @@ export default function DriversScreen() {
                         </Text>
                       </View>
                       {!isSupervisor ? (
-                        <Text style={styles.tripCount}>
+                        <Text style={styles.tripCount} numberOfLines={1}>
                           {dcCount} trip{dcCount === 1 ? "" : "s"} {" "}
                           {formatCurrency(revenue)}
                         </Text>
@@ -337,20 +359,57 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     alignItems: "center",
-    padding: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   statValue: {
     fontFamily: monoFont,
     fontSize: 22,
-    fontWeight: "900",
+    fontWeight: "800",
   },
+  statLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 2,
+  },
+  statDot: { width: 6, height: 6, borderRadius: 3 },
   statLabel: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    marginTop: 2,
+    color: colors.onSurfaceSecondary,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 4,
+  },
+  metaStrong: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+    flexShrink: 1,
+  },
+  dutyTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceTertiary,
+  },
+  dutyTagText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.onSurfaceTertiary,
   },
   actionsRow: {
     flexDirection: "row",

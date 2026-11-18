@@ -156,9 +156,19 @@ export default function PurchaseBillsScreen() {
             </Text>
             <Text style={styles.emptyHint}>
               {tab === "pending"
-                ? "Tap + to add a purchase bill you need to verify against GSTR-2B."
+                ? "Add a purchase bill you need to verify against GSTR-2B."
                 : "Bills you mark as filed will appear here."}
             </Text>
+            {tab === "pending" ? (
+              <Pressable
+                testID="purchase-bills-empty-add"
+                onPress={() => router.push("/add-purchase-bill")}
+                style={({ pressed }) => [styles.emptyCta, pressed && { opacity: 0.9 }]}
+              >
+                <Ionicons name="add" size={18} color={colors.onBrand} />
+                <Text style={styles.emptyCtaText}>Add Purchase Bill</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : (
           visible.map((b) => (
@@ -492,13 +502,24 @@ const styles = StyleSheet.create({
     marginTop: 2,
     lineHeight: 17,
   },
+  emptyCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: spacing.md,
+    height: 44,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 10,
+    backgroundColor: colors.brand,
+  },
+  emptyCtaText: { color: colors.onBrand, fontSize: 14, fontWeight: "600" },
   fab: {
     position: "absolute",
     right: spacing.lg,
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: colors.brand,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000",

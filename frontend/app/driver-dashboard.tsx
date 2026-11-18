@@ -184,6 +184,7 @@ export default function DriverDashboardScreen() {
   const [bhattaBusy, setBhattaBusy] = useState(false);
   useLoadingPopup(bhattaBusy, "Saving...");
   const [sheet, setSheet] = useState<FinTab | null>(null);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   // MY WALLET hero card (supervisor-style) — live driver advance
   // wallet snapshot: total advance received vs remaining balance.
   const [walletBal, setWalletBal] = useState({ total: 0, remaining: 0 });
@@ -706,7 +707,11 @@ export default function DriverDashboardScreen() {
         ? "Night Duty"
         : "Day Duty";
   const dutyIcon =
-    driver?.dutyType === "24h" ? "🕛" : driver?.dutyType === "night" ? "🌙" : "☀️";
+    driver?.dutyType === "24h"
+      ? "time-outline"
+      : driver?.dutyType === "night"
+        ? "moon-outline"
+        : "sunny-outline";
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
@@ -723,7 +728,7 @@ export default function DriverDashboardScreen() {
         <View style={styles.headerRow}>
           {/* Company logo from the admin's Business Settings (plain
               image — no edit affordance on the driver page). Falls
-              back to the bundled app icon when no logo is set or the
+              back to the company initial tile when no logo is set or the
               image fails to load. */}
           {businessLogo && !logoFailed ? (
             <Image
@@ -733,11 +738,13 @@ export default function DriverDashboardScreen() {
               onError={() => setLogoFailed(true)}
             />
           ) : (
-            <Image
-              source={require("../assets/images/icon.png")}
-              style={styles.brandLogo}
-              resizeMode="contain"
-            />
+            // No business logo set — show the company initial in a
+            // white tile instead of the generic app icon.
+            <View style={[styles.brandLogo, styles.brandLogoFallback]} testID="driver-logo-fallback">
+              <Text style={styles.brandLogoInitial}>
+                {(businessName || "L").trim().charAt(0).toUpperCase()}
+              </Text>
+            </View>
           )}
           <View style={{ flex: 1 }}>
             {businessName ? (
@@ -745,24 +752,43 @@ export default function DriverDashboardScreen() {
                 {businessName}
               </Text>
             ) : null}
-            <Text style={styles.headerName} numberOfLines={1}>
-              🚚 {displayName}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
+              <Ionicons name="person-outline" size={12} color="rgba(255,255,255,0.8)" />
+              <Text style={[styles.headerName, { marginTop: 0 }]} numberOfLines={1}>
+                {displayName}
+              </Text>
+            </View>
           </View>
           <Pressable
-            testID="driver-logout"
-            onPress={onLogout}
+            testID="driver-profile-menu"
+            onPress={() => setProfileMenuOpen(true)}
             style={({ pressed }) => [
-              styles.logoutBtn,
+              styles.profileMenuBtn,
               pressed && { opacity: 0.85 },
             ]}
             hitSlop={8}
+            accessibilityLabel="Account"
           >
-            <Ionicons name="log-out-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.logoutBtnText}>Logout</Text>
+            <Text style={styles.profileMenuInitial}>{initial}</Text>
           </Pressable>
         </View>
       </LinearGradient>
+      <ActionSheet
+        testID="driver-profile-sheet"
+        visible={profileMenuOpen}
+        onClose={() => setProfileMenuOpen(false)}
+        title={displayName}
+        actions={[
+          {
+            key: "logout",
+            label: "Logout",
+            ionicon: "log-out-outline",
+            tone: "danger" as const,
+            testID: "driver-logout",
+            onPress: onLogout,
+          },
+        ]}
+      />
 
       <KeyboardAwareScrollView bottomOffset={24}
         contentContainerStyle={{
@@ -810,10 +836,9 @@ export default function DriverDashboardScreen() {
                     {dtLabel}
                   </Text>
                 </View>
-                <View style={styles.dutyPill}>
-                  <Text style={styles.dutyPillText}>
-                    {dutyIcon} {dutyLabel}
-                  </Text>
+                <View style={[styles.dutyPill, { flexDirection: "row", alignItems: "center", gap: 4 }]}>
+                  <Ionicons name={dutyIcon} size={12} color={colors.onSurfaceSecondary} />
+                  <Text style={styles.dutyPillText}>{dutyLabel}</Text>
                 </View>
               </View>
             </View>
@@ -957,7 +982,6 @@ export default function DriverDashboardScreen() {
                 <Ionicons name={icon} size={20} color={tint} />
               </View>
               <Text style={styles.actionLabel}>{label}</Text>
-              <Ionicons name="chevron-up" size={13} color={colors.muted} />
             </Pressable>
           ))}
         </View>
@@ -1845,6 +1869,30 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.3,
     marginTop: 2,
+  },
+  brandLogoFallback: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brandLogoInitial: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: colors.brand,
+  },
+  profileMenuBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.18)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+  },
+  profileMenuInitial: {
+    color: colors.onBrand,
+    fontSize: 16,
+    fontWeight: "800",
   },
   logoutBtn: {
     flexDirection: "row",

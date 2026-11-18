@@ -16,6 +16,7 @@
  * Data lives in local AsyncStorage via listBhattas + listExpenses, so
  * the report works fully offline — no new backend endpoints.
  */
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -182,6 +183,7 @@ export default function MonthlyExpenseReportPage() {
         <Pressable
           testID="monthly-expense-prev"
           onPress={() => setYm((y) => shiftMonth(y, -1))}
+          hitSlop={4}
           style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.7 }]}
         >
           <Text style={styles.navBtnText}>‹</Text>
@@ -192,6 +194,7 @@ export default function MonthlyExpenseReportPage() {
         <Pressable
           testID="monthly-expense-next"
           onPress={() => setYm((y) => shiftMonth(y, 1))}
+          hitSlop={4}
           style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.7 }]}
         >
           <Text style={styles.navBtnText}>›</Text>
@@ -221,7 +224,13 @@ export default function MonthlyExpenseReportPage() {
         {loading ? (
           <Text style={styles.empty}>Loading…</Text>
         ) : rows.list.length === 0 ? (
-          <Text style={styles.empty}>No bhatta or expenses for this month.</Text>
+          <View style={styles.emptyCard} testID="monthly-expense-empty">
+            <Ionicons name="receipt-outline" size={40} color={colors.muted} />
+            <Text style={styles.emptyTitle}>No expenses this month</Text>
+            <Text style={styles.emptyHint}>
+              Driver bhatta and expenses for this month will appear here.
+            </Text>
+          </View>
         ) : (
           rows.list.map((r) => (
             <Pressable
@@ -248,12 +257,21 @@ export default function MonthlyExpenseReportPage() {
         <Pressable
           testID="monthly-expense-share"
           onPress={onShare}
+          disabled={rows.list.length === 0}
           style={({ pressed }) => [
             styles.shareBtn,
-            (pressed || rows.list.length === 0) && { opacity: 0.7 },
+            rows.list.length === 0 && styles.shareBtnDisabled,
+            pressed && { opacity: 0.85 },
           ]}
         >
-          <Text style={styles.shareText}>Share PDF</Text>
+          <Ionicons
+            name="share-outline"
+            size={18}
+            color={rows.list.length === 0 ? colors.muted : colors.onBrand}
+          />
+          <Text style={[styles.shareText, rows.list.length === 0 && { color: colors.muted }]}>
+            Share PDF
+          </Text>
         </Pressable>
       </View>
     </View>
@@ -330,10 +348,30 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   shareBtn: {
-    paddingVertical: 12,
-    borderRadius: radius.md,
+    height: 48,
+    flexDirection: "row",
+    gap: 8,
+    borderRadius: 10,
     alignItems: "center",
-    backgroundColor: colors.brandPrimary,
+    justifyContent: "center",
+    backgroundColor: colors.brand,
   },
-  shareText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
+  shareBtnDisabled: {
+    backgroundColor: colors.surfaceTertiary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  shareText: { color: colors.onBrand, fontSize: 14, fontWeight: "600" },
+  emptyCard: {
+    alignItems: "center",
+    padding: spacing.xl,
+    marginTop: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: 4,
+  },
+  emptyTitle: { fontSize: 15, fontWeight: "700", color: colors.onSurface, marginTop: spacing.sm },
+  emptyHint: { fontSize: 12, color: colors.muted, textAlign: "center", lineHeight: 17 },
 });

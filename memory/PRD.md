@@ -4706,3 +4706,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoice: void releases trips; GST invoice requires HSN; BOS/non-GST HSN optional, no default sand HSN fallback.
 - Floating Zoho-style speed-dial on Invoices "New Bill" (src/FabSpeedDial.tsx). Quote Date + Expiry Date on quotes.
 - Deferred: Round-off, FY invoice numbering, material HSN mandatory, Add Trip sectioning, device storage (96%) cleanup.
+- 2026-11: Screen polish (iteration 290): Drivers tab white stat tiles + Ionicon duty tag; Driver dashboard initial-tile logo fallback, account button → sheet with Logout, no emoji/chevrons; Quotes cards no stripe/QUOTE badge, inline TOTAL; Credit Note picker shows Paid/Due + BOS; Purchase Bills navy FAB + empty CTA; Customer Report 'Select a customer' empty state; Monthly Expense empty card + disabled Share PDF.

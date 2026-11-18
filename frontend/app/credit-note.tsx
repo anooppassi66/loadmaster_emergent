@@ -10,7 +10,8 @@ import { useAuth } from "../src/auth";
 import { DateField } from "../src/DateField";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { CREDIT_REASONS, formatCurrency, formatDate, formatInvNo, getQuote, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listQuotes, saveCreditNote } from "../src/store";
+import { CREDIT_REASONS, creditNotesAsPayments, formatCurrency, formatDate, formatInvNo, getQuote, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveCreditNote } from "../src/store";
+import { computeDebitStatus, type DebitStatus } from "../src/ledgerStatus";
 import { PickerModal } from "../src/Picker";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
@@ -51,13 +52,38 @@ export default function CreateCreditNote() {
   const [saving, setSaving] = useState(false);
   // Opened from "New Bill → Create Credit Note" → pick the reference invoice first.
   const [pickList, setPickList] = useState<QuoteRecord[]>([]);
+  // Paid / due state per invoice (same rules as the Invoices page).
+  const [pickStatus, setPickStatus] = useState<Map<string, DebitStatus>>(new Map());
   // PickerModal calls onClose() right after onSelect() → skip that close.
   const pickedRef = useRef(false);
   useEffect(() => {
     if (invoiceId) return;
-    listQuotes({ includeVoid: false, includeDraft: false }).then((l) =>
-      setPickList(l.filter((q) => q.documentType === "invoice" && !q.voided && !isDraftInvoice(q))),
-    );
+    (async () => {
+      const l = await listQuotes({ includeVoid: false, includeDraft: false });
+      const issued = l.filter((q) => q.documentType === "invoice" && !q.voided && !isDraftInvoice(q));
+      setPickList(issued);
+      try {
+        const [custs, trips, rawPays, cns] = await Promise.all([listCustomers(), listTrips(), listPayments(), listCreditNotes()]);
+        const pays = [...rawPays, ...creditNotesAsPayments(cns, issued)];
+        const d = new Date();
+        const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const all = new Map<string, DebitStatus>();
+        for (const c of custs) {
+          const inv = issued.filter((q) => q.customerId === c.id);
+          if (!inv.length) continue;
+          computeDebitStatus(
+            c,
+            trips.filter((t) => t.customerId === c.id),
+            pays.filter((p) => p.customerId === c.id),
+            inv,
+            day,
+          ).forEach((v, k) => all.set(k, v));
+        }
+        setPickStatus(all);
+      } catch {
+        /* status is a hint only */
+      }
+    })();
   }, [invoiceId]);
 
   useEffect(() => {
@@ -198,7 +224,11 @@ export default function CreateCreditNote() {
           options={pickList.map((q) => ({
             id: q.id,
             label: `${formatInvNo(q.number)} · ${q.billToName || ""}`,
-            hint: `${formatDate(q.date + "T00:00:00")} · ${formatCurrency(Number(q.total) || 0)}${q.billOfSupply ? " · Bill of Supply" : ""}`,
+            hint: (() => {
+              const ps = pickStatus.get(q.id);
+              const st = !ps ? "" : ps.tone === "paid" ? " · Paid" : ` · Due ${formatCurrency(ps.due)}`;
+              return `${formatDate(q.date + "T00:00:00")} · ${formatCurrency(Number(q.total) || 0)}${q.billOfSupply ? " · BOS" : ""}${st}`;
+            })(),
           }))}
           onSelect={(id) => {
             pickedRef.current = true;

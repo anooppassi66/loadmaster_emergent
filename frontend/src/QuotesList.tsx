@@ -1034,7 +1034,11 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             return (
               <NewTripHighlight key={rec.id} active={rec.id === flashId} removing={rec.id === fadingId}>
               <View
-                style={[styles.card, !open && styles.cardCompact, { borderLeftColor: stripeColor }]}
+                style={[
+                  styles.card,
+                  !open && styles.cardCompact,
+                  isInvoice ? { borderLeftColor: stripeColor } : styles.cardNoStripe,
+                ]}
                 testID={`qh-row-${rec.id}`}
               >
                 {/* Header: avatar · name (link) over number + status · ⋮ */}
@@ -1074,7 +1078,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                           {formatDate(rec.date + "T00:00:00")}
                         </Text>
                       ) : null}
-                      {fixedType !== "invoice" || rec.billOfSupply ? (
+                      {!fixedType || (isInvoice && rec.billOfSupply) ? (
                         <View style={[styles.badge, { backgroundColor: "#DBEAFE" }]}>
                           <Text style={[styles.badgeText, { color: "#1E40AF" }]}>
                             {isInvoice ? (rec.billOfSupply ? "BOS" : "INVOICE") : "QUOTE"}
@@ -1311,8 +1315,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 </View>
                 </>
                 ) : (
-                  <Pressable testID={`qh-compact-${rec.id}`} onPress={() => setExpandedId(rec.id)} style={styles.compactRow} accessibilityLabel="Show details">
-                    <View style={styles.compactColMain}>
+                  <Pressable testID={`qh-compact-${rec.id}`} onPress={() => setExpandedId(rec.id)} style={[styles.compactRow, !isInvoice && styles.compactRowQuote]} accessibilityLabel="Show details">
+                    <View style={[styles.compactColMain, !isInvoice && styles.compactInline]}>
                       <Text style={styles.compactLbl}>TOTAL</Text>
                       <Text
                         numberOfLines={1}
@@ -1750,6 +1754,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   cardCompact: { marginTop: spacing.sm, paddingVertical: 10 },
+  cardNoStripe: { borderLeftWidth: 1 },
+  compactRowQuote: { marginTop: 6, paddingTop: 6, minHeight: 36 },
+  compactInline: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   viewToggleRow: { flexDirection: "row", alignSelf: "flex-end", gap: 4, marginTop: spacing.sm, padding: 3, borderRadius: radius.pill, backgroundColor: colors.surfaceTertiary },
   viewToggleBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: 32, borderRadius: radius.pill },
   viewToggleOn: { backgroundColor: colors.brandPrimary },
