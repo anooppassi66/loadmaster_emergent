@@ -28,7 +28,6 @@ import {
   getDashboardTotals,
   getMyAdminScope,
   listCreditNotes,
-  getHomeSales,
   listQuotes,
   creditNotesForPnL,
   getSupervisorBalance,
@@ -61,7 +60,7 @@ import { isPlanEndingSoon } from "../../src/SubscriptionManager";
 import { fullResync, useSyncedLoader } from "../../src/sync";
 import { Bone, ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
-import { ToCollectSheet } from "../../src/ToCollectSheet";
+import { isGstCustomer } from "../../src/CustomerDetailsCard";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -79,8 +78,6 @@ export default function HomeScreen() {
   // Customer card three-dot menu (same actions as the Customers tab).
   const [menuRow, setMenuRow] = useState<CustomerBalance | undefined>();
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
-  const [sales, setSales] = useState({ gstBilled: 0, bosSales: 0, gstPending: 0 });
-  const [toCollectOpen, setToCollectOpen] = useState(false);
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
   const [moreOpen, setMoreOpen] = useState(false);
   const winWidth = useWindowDimensions().width;
@@ -189,12 +186,6 @@ export default function HomeScreen() {
       // Only customer-linked CNs feed Total Credit → count the same ones.
       const mine = creditNotesForPnL(await listCreditNotes(), await listQuotes()).filter((c) => c.customerId && c.date.startsWith(ym));
       setMonthCn({ count: mine.length, total: mine.reduce((s, c) => s + (Number(c.total) || 0) - (Number(c.refunded) || 0), 0), list: mine });
-    }
-    // Home summary: GST Billed = issued Tax Invoices (any current customer);
-    // BOS Sales = issued Bills of Supply + unbilled Non-GST trips.
-    {
-      const s = await getHomeSales();
-      setSales({ gstBilled: s.gstBilled, bosSales: s.bosSales, gstPending: s.gstPending });
     }
     setAllCustomers(c);
     setAllPayments(pays);
@@ -578,11 +569,16 @@ export default function HomeScreen() {
             </View>
           ) : (
             (() => {
-              // Zoho-style 4-box summary, LoadMaster values (client mapping, Nov 2026):
-              // To Collect · Received (left card) · Billed · Trips (right tiles).
-              // To Collect = sum of customer ledger balances (opening balances
-              // included) — same number as the Customers tab.
-              const toCollect = allCustomers.reduce((a, c) => a + (c.net > 0 ? c.net : 0), 0);
+              // Ledger-based summary (client spec, Jun 2026): every customer's
+              // final ledger balance lands in exactly ONE bucket by customer
+              // type, so GST Outstanding + BOS Outstanding = To Collect.
+              const owed = (gst: boolean) =>
+                allCustomers
+                  .filter((c) => isGstCustomer(c.customer) === gst)
+                  .reduce((a, c) => a + (c.net > 0 ? c.net : 0), 0);
+              const gstOut = owed(true);
+              const bosOut = owed(false);
+              const toCollect = gstOut + bosOut;
               const custIds = new Set(allCustomers.map((cb) => cb.customer.id));
               const received = allPayments
                 .filter((p) => custIds.has(p.customerId))
@@ -594,13 +590,10 @@ export default function HomeScreen() {
                   <View style={styles.sumMain}>
                     <Pressable
                       testID="home-receivables"
-                      onPress={() => setToCollectOpen(true)}
+                      onPress={() => router.push(`/(tabs)/customers?tab=all&t=${Date.now()}`)}
                       style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
                     >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                        <Text style={styles.sumLbl}>To Collect</Text>
-                        <Ionicons name="information-circle-outline" size={15} color={colors.onSurfaceSecondary} />
-                      </View>
+                      <Text style={styles.sumLbl}>To Collect</Text>
                       <Text style={[styles.sumAmt, sm && { fontSize: 17 }]} numberOfLines={1} adjustsFontSizeToFit testID="home-net-balance">
                         {formatCurrency(toCollect)}
                       </Text>
@@ -621,49 +614,31 @@ export default function HomeScreen() {
                   <View style={styles.sumSide}>
                     <Pressable
                       testID="home-total-debit"
-                      onPress={() => router.push("/invoices?kind=tax")}
+                      onPress={() => router.push(`/(tabs)/customers?tab=gst&t=${Date.now()}`)}
                       style={({ pressed }) => [styles.sumTile, styles.sumTileRed, pressed && { opacity: 0.8 }]}
                     >
                       <View style={styles.sumTileTop}>
-                        <Text style={styles.sumTileLbl} numberOfLines={1}>GST Billed</Text>
+                        <Text style={styles.sumTileLbl} numberOfLines={2}>GST Outstanding</Text>
                         <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
                       </View>
-                      <Text style={[styles.sumTileAmt, sm && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit>
-                        {formatCurrency(sales.gstBilled)}
+                      <Text style={[styles.sumTileAmt, sm && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit testID="home-gst-outstanding">
+                        {formatCurrency(gstOut)}
                       </Text>
                     </Pressable>
                     <Pressable
                       testID="home-bos-sales"
-                      onPress={() => router.push("/bos-sales")}
+                      onPress={() => router.push(`/(tabs)/customers?tab=non_gst&t=${Date.now()}`)}
                       style={({ pressed }) => [styles.sumTile, styles.sumTileAmber, pressed && { opacity: 0.8 }]}
                     >
                       <View style={styles.sumTileTop}>
-                        <Text style={styles.sumTileLbl} numberOfLines={1}>BOS Sales</Text>
+                        <Text style={styles.sumTileLbl} numberOfLines={2}>BOS Outstanding</Text>
                         <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
                       </View>
-                      <Text style={[styles.sumTileAmt, sm && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit>
-                        {formatCurrency(sales.bosSales)}
+                      <Text style={[styles.sumTileAmt, sm && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit testID="home-bos-outstanding">
+                        {formatCurrency(bosOut)}
                       </Text>
                     </Pressable>
                   </View>
-                  <ToCollectSheet
-                    visible={toCollectOpen}
-                    onClose={() => setToCollectOpen(false)}
-                    onViewCustomers={() => router.push("/(tabs)/customers")}
-                    parts={{
-                      gstBilled: sales.gstBilled,
-                      bosSales: sales.bosSales,
-                      gstPending: sales.gstPending,
-                      opening: allCustomers.reduce((a, cb) => a + Number(cb.customer.openingBalance || 0), 0),
-                      advance: allCustomers.reduce((a, cb) => a + Number(cb.customer.advancePayment || 0), 0),
-                      received,
-                      // Customer credits beyond cash payments = credit notes.
-                      creditNotes: allCustomers.reduce((a, cb) => a + cb.totalCredit, 0) - received,
-                      // Customers who paid more than they owe are not "to collect".
-                      overpaid: allCustomers.reduce((a, cb) => a + (cb.net < 0 ? -cb.net : 0), 0),
-                      toCollect,
-                    }}
-                  />
                 </View>
               );
             })()
@@ -1629,7 +1604,7 @@ const styles = StyleSheet.create({
   sumTileAmber: { backgroundColor: colors.warningBg },
   sumTileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sumTileNum: { fontSize: 22, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
-  sumTileLbl: { fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary },
+  sumTileLbl: { flex: 1, fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary },
   sumTileAmt: { fontSize: 15, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
   sumTileSub: { fontSize: 11, fontWeight: "600", color: colors.error, marginTop: 1, flexShrink: 0 },
   statLine: { marginTop: spacing.sm, alignItems: "center" },

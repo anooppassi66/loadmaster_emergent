@@ -1,5 +1,5 @@
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -51,6 +51,11 @@ export default function CustomersScreen() {
   const [filterGst, setFilterGst] = useState<"all" | "gst_pending">("all");
   // Top tabs — All / GST / Non-GST (same customer-type rule as Home).
   const [tab, setTab] = useState<"all" | "gst" | "non_gst">("all");
+  // Home summary boxes open a specific tab via ?tab=all|gst|non_gst.
+  const { tab: tabParam, t: tabNonce } = useLocalSearchParams<{ tab?: string; t?: string }>();
+  useEffect(() => {
+    if (tabParam === "all" || tabParam === "gst" || tabParam === "non_gst") setTab(tabParam);
+  }, [tabParam, tabNonce]);
 
   // True only after the FIRST data fetch completes — keeps skeletons
   // up and empty states hidden while the backend/local load runs.

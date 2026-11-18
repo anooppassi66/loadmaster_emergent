@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only test of the ledger-based Home summary (Ravi 9666505054). The values are right: To Collect ₹3,54,067.80, Received ₹5,000.00, GST Outstanding ₹0.00, BOS Outstanding ₹3,54,067.80, and the two outstanding boxes add up to To Collect. Each box opens the Customers tab with the right tab selected (GST, Non-GST, All), and the dues line equals the box amount. No popup appears and no breakdown or /bos-sales code is left. Tapping Home->box->back->other box 5 times in a row worked. Local-only injection (server sync response changed in the browser, every POST/PUT/DELETE blocked) gave Raky an opening balance of 10000 plus a fake invoice of 2500. GST Outstanding went up to ₹12,500.00, To Collect to ₹3,66,567.80 (still equals the sum), and the GST tab dues showed ₹12,500.00. One bug: if the user switches tabs by hand on Customers and then taps the same Home box again, the tab does not switch back, because the URL param has not changed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Customers tab ?tab param sync", "issue": "The tab is set by a useEffect that depends on [tabParam] (customers.tsx:56-58), so it only runs when the param changes. Steps to reproduce: tap GST Outstanding (GST tab, ₹0.00) -> tap the All tab by hand -> go to Home (tab bar or browser back) -> tap GST Outstanding again. The URL is /customers?tab=gst but the screen shows the All tab with 'Total dues ₹3,54,067.80', which does not match the box (₹0.00). Same thing happens after picking Non-GST by hand: the Non-GST tab stays when you tap GST again.", "testID": "home-total-debit / customers-tab-due", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home summary (375px)", "issues": ["Tile labels are cut off to 'GST Outstand…' and 'BOS Outstand…' (numberOfLines=1, index.tsx:621,634). Shrink the font or let the label wrap to 2 lines so the full words show."]},
+      {"screen": "Customers card", "issue_note": "existing behaviour", "issues": ["A customer with ₹0.00 balance (Raky) shows a red 'WILL GIVE ₹0.00' pill; a zero balance should show as neutral or 'Settled'."]}
+    ],
+    "react_native_issues": [
+      {"component": "customers-tab-* accessibility", "issue": "The tabs have accessibilityRole='tab' but no accessibilityState={{selected}}, so aria-selected is null. Reference: /app/frontend/app/(tabs)/customers.tsx:239-240"}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Make sure the Customers tab always matches the box that was tapped. Option A: on Home, push a nonce, e.g. router.push(`/(tabs)/customers?tab=gst&t=${Date.now()}`), and add t to the effect deps. Option B: apply tabParam inside useFocusEffect, or clear the param with router.setParams({tab: undefined}) after applying it.",
+    "Stop the Home tile labels 'GST Outstanding' / 'BOS Outstanding' from being cut off on 375px screens.",
+    "Optional: add accessibilityState={{selected: on}} to the customers tabs; show a zero balance as neutral instead of a red 'WILL GIVE'."
+  ],
+  "critical_code_review_comments": [
+    "Home owed() and Customers tabStats use the same rule (isGstCustomer + sum of positive net), so each customer counts in exactly one bucket. Verified.",
+    "POST /api/payments/backfill-serials fires on every login (seen in the network log). It was blocked during the injection run and the app still worked. This is existing behaviour, not part of this change."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (all requested flows pass; one edge-case bug when the same box is tapped again)"},
+  "seed_data_creation": "None. The injection was local only (Playwright route rewrote the /api/sync response; all non-GET calls except signin were blocked). Nothing was written to the server.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: Ravi 9666505054/2288 with localStorage gsm:device_id=e2e-test-device-1 and gsm:has_account=1. Data: Raky (GST, net 0), Twins and Avanthika (Non-GST). Home testIDs: home-receivables/home-net-balance, home-total-credit, home-total-debit/home-gst-outstanding, home-bos-sales/home-bos-outstanding. Customers: customers-tab-{all,gst,non_gst}, customers-tab-due. Retest the same-box-again bug: box -> switch tab by hand -> Home -> same box.",
+  "rca_of_issue": "customers.tsx:56 useEffect([tabParam]) only runs when tabParam changes. Customers is a tab screen that stays mounted, so a second push with the same ?tab value does not change the param, and the tab the user picked by hand stays on screen."
+}
