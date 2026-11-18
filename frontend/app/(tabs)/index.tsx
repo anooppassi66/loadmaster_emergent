@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -47,7 +48,6 @@ import type { CreditNote, Payment, Trip, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
-import { CustomerCard } from "../../src/CustomerCard";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
 import { BizSetupChecklist } from "../../src/BizSetupChecklist";
 import { NeedsAttention } from "../../src/NeedsAttention";
@@ -79,6 +79,14 @@ export default function HomeScreen() {
   const [menuRow, setMenuRow] = useState<CustomerBalance | undefined>();
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
+  const [overdueAmt, setOverdueAmt] = useState(0);
+  // White Home header → dark status-bar icons while Home is focused.
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle("dark");
+      return () => setStatusBarStyle("light");
+    }, []),
+  );
   const [refreshing, setRefreshing] = useState(false);
   // Never a factory default like "LoadMaster" (client request, Oct
   // 2026): starts empty, a skeleton shows until the tenant's real
@@ -377,6 +385,7 @@ export default function HomeScreen() {
     [allCustomers],
   );
 
+  // Overdue receivables (credit-note aware) reported by NeedsAttention.
   return (
     <View style={styles.root}>
       {/* Fixed header — brand row stays pinned while the page scrolls.
@@ -389,10 +398,10 @@ export default function HomeScreen() {
         // Solid brand top that flows straight into the hero's vertical
         // gradient below — one continuous navy surface, no two-tone
         // seam between header and hero on any screen size.
-        colors={[colors.brand, colors.brand]}
+        colors={[colors.surface, colors.surface]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
-        style={[styles.fixedHeader, { paddingTop: insets.top + spacing.lg }]}
+        style={[styles.fixedHeader, { paddingTop: insets.top + spacing.md }]}
       >
         <View style={styles.heroBrandRow}>
           <Pressable
@@ -412,8 +421,8 @@ export default function HomeScreen() {
               <View style={[styles.heroLogo, styles.logoPlaceholder]}>
                 <Ionicons
                   name="image-outline"
-                  size={22}
-                  color="rgba(255,255,255,0.9)"
+                  size={20}
+                  color={colors.muted}
                 />
               </View>
             )}
@@ -431,7 +440,7 @@ export default function HomeScreen() {
                 style={{
                   width: 150,
                   height: 18,
-                  backgroundColor: "rgba(255,255,255,0.30)",
+                  backgroundColor: colors.surfaceTertiary,
                 }}
               />
             ) : businessName ? (
@@ -468,7 +477,7 @@ export default function HomeScreen() {
             hitSlop={8}
             style={styles.bellBtn}
           >
-            <Ionicons name="notifications" size={20} color="#FFFFFF" />
+            <Ionicons name="notifications-outline" size={22} color={colors.onSurface} />
             {(() => {
               const followUps = allCustomers.filter(
                 (cb) => cb.customer.followUp,
@@ -514,29 +523,21 @@ export default function HomeScreen() {
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: spacing.xl }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
       >
         {/* Scrollable hero body — stats only (admin / super admin). The
             brand row lives in the fixed header above so it never scrolls
             away. Supervisors skip this block entirely so no empty dark
             strip appears under the pinned header. */}
         {me?.role !== "supervisor" ? (
-        <LinearGradient
-          colors={[colors.brand, colors.surfaceInverse]}
-          start={{ x: 0, y: 0 }}
-          // Vertical (not diagonal): the hero's top edge must be exactly
-          // `brand` across the full width so it meets the fixed header
-          // with no visible colour seam (client report, Oct 2026).
-          end={{ x: 0, y: 1 }}
-          style={styles.hero}
-        >
+        <View style={styles.hero}>
           {isSuperAdmin ? (
             <Pressable
               testID="home-tenant-switcher"
               onPress={() => setShowTenantPicker(true)}
               style={styles.tenantPill}
             >
-              <Ionicons name="swap-horizontal" size={14} color="#FFFFFF" />
+              <Ionicons name="swap-horizontal" size={14} color={colors.brand} />
               <Text style={styles.tenantPillLabel}>Managing:</Text>
               <Text style={styles.tenantPillValue} numberOfLines={1}>
                 {saDashboard
@@ -546,71 +547,96 @@ export default function HomeScreen() {
                       "Unknown admin"
                     : "All Tenants"}
               </Text>
-              <Ionicons name="chevron-down" size={14} color="#FFFFFF" />
+              <Ionicons name="chevron-down" size={14} color={colors.brand} />
             </Pressable>
           ) : null}
 
           {saDashboard ? null : !firstLoadDone ? (
-            /* Skeleton while the first sync+load is in flight — the hero
-               must never flash ₹0 / 0 trips before the backend has
-               actually answered (client request, Oct 2026). */
-            <>
-              <View style={styles.netCard}>
-                <Bone style={{ width: 90, height: 10, alignSelf: "center", backgroundColor: "rgba(255,255,255,0.30)" }} />
-                <Bone style={{ width: 160, height: 28, alignSelf: "center", marginTop: 10, backgroundColor: "rgba(255,255,255,0.30)" }} />
-                <Bone style={{ width: 130, height: 10, alignSelf: "center", marginTop: 10, backgroundColor: "rgba(255,255,255,0.22)" }} />
-              </View>
-              <View style={styles.heroRow}>
-                {[0, 1, 2].map((i) => (
-                  <View key={i} style={styles.metricCard}>
-                    <Bone style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: "rgba(255,255,255,0.22)" }} />
-                    <Bone style={{ width: "70%", height: 9, marginTop: 8, backgroundColor: "rgba(255,255,255,0.22)" }} />
-                    <Bone style={{ width: "55%", height: 14, marginTop: 6, backgroundColor: "rgba(255,255,255,0.30)" }} />
-                  </View>
-                ))}
-              </View>
-            </>
+            /* Skeleton while the first sync+load is in flight — never
+               flash ₹0 before the backend has answered. */
+            <View style={styles.recvCard}>
+              <Bone style={{ width: 110, height: 10 }} />
+              <Bone style={{ width: 180, height: 26, marginTop: 10 }} />
+              <Bone style={{ width: "100%", height: 6, marginTop: 14 }} />
+              <Bone style={{ width: "100%", height: 32, marginTop: 16 }} />
+            </View>
           ) : (
-          <>
-          <View style={styles.netCard}>
-            <Text style={styles.netLabel}>{totals.net >= 0 ? "To Collect" : "To Pay"}</Text>
-            <Text
-              style={[styles.netAmount, { color: "#FFFFFF" }]}
-              testID="home-net-balance"
-            >
-              {formatCurrency(Math.abs(totals.net))}
-            </Text>
-            <Text style={styles.netHint}>
-              {totals.net >= 0 ? "Outstanding from customers" : "You will pay customers"}
-            </Text>
-          </View>
-
-          <View style={styles.heroRow}>
-            <MetricCell
-              icon="arrow-down-circle"
-                label="Billed"
-                value={formatCurrency(totals.totalDebit)}
-                tone="danger"
-                testID="home-total-debit"
-              />
-              <MetricCell
-                icon="arrow-up-circle"
-                label="Received"
-                value={formatCurrency(totals.totalCredit)}
-                tone="success"
-                testID="home-total-credit"
-              />
-              <MetricCell
-                icon="cube"
-                label="Trips"
-                value={String(totals.tripCount)}
-                tone="light"
-                testID="home-trip-count"
-              />
-          </View>
-          </>
+            (() => {
+              const outstanding = Math.max(0, totals.net);
+              // Overdue only comes from the Needs Attention card — when that card
+              // isn't shown (Super Admin "All Tenants"), don't reuse a stale value.
+              const naShown = me?.role === "admin" || (isSuperAdmin && !!activeTenant);
+              const overdue = naShown ? Math.min(outstanding, overdueAmt) : 0;
+              const current = Math.max(0, outstanding - overdue);
+              const overduePct = outstanding > 0 ? (overdue / outstanding) * 100 : 0;
+              return (
+                <Pressable
+                  testID="home-receivables"
+                  onPress={() => router.push("/(tabs)/customers")}
+                  style={({ pressed }) => [styles.recvCard, pressed && { opacity: 0.92 }]}
+                >
+                  <View style={styles.recvTop}>
+                    <Text style={styles.recvLabel}>
+                      {totals.net >= 0 ? "Total Receivables" : "Total Payable"}
+                    </Text>
+                    <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+                  </View>
+                  <Text style={styles.recvAmount} testID="home-net-balance">
+                    {formatCurrency(Math.abs(totals.net))}
+                  </Text>
+                  {outstanding > 0 ? (
+                    <>
+                      <View style={styles.recvBar}>
+                        <View style={[styles.recvBarCurrent, { flex: Math.max(0.0001, 100 - overduePct) }]} />
+                        {overduePct > 0 ? (
+                          <View style={[styles.recvBarOverdue, { flex: overduePct }]} />
+                        ) : null}
+                      </View>
+                      <View style={styles.recvLegendRow}>
+                        <View style={styles.recvLegend}>
+                          <View style={styles.recvLegendHead}>
+                            <View style={[styles.recvDot, { backgroundColor: colors.success }]} />
+                            <Text style={styles.recvLegendLbl}>Current</Text>
+                          </View>
+                          <Text style={styles.recvLegendVal} numberOfLines={1} testID="home-recv-current">
+                            {formatCurrency(current)}
+                          </Text>
+                        </View>
+                        <View style={[styles.recvLegend, { alignItems: "flex-end" }]}>
+                          <View style={styles.recvLegendHead}>
+                            <View style={[styles.recvDot, { backgroundColor: colors.error }]} />
+                            <Text style={styles.recvLegendLbl}>Overdue</Text>
+                          </View>
+                          <Text style={[styles.recvLegendVal, overdue > 0 && { color: colors.error }]} numberOfLines={1} testID="home-recv-overdue">
+                            {formatCurrency(overdue)}
+                          </Text>
+                        </View>
+                      </View>
+                    </>
+                  ) : null}
+                  <View style={styles.statRow}>
+                    <View style={styles.statCell} testID="home-total-debit">
+                      <Text style={styles.statLbl}>Billed</Text>
+                      <Text style={styles.statVal} numberOfLines={1}>{formatCurrency(totals.totalDebit)}</Text>
+                    </View>
+                    <View style={styles.statSep} />
+                    <View style={styles.statCell} testID="home-total-credit">
+                      <Text style={styles.statLbl}>Received</Text>
+                      <Text style={[styles.statVal, { color: colors.success }]} numberOfLines={1}>
+                        {formatCurrency(totals.totalCredit)}
+                      </Text>
+                    </View>
+                    <View style={styles.statSep} />
+                    <View style={styles.statCell} testID="home-trip-count">
+                      <Text style={styles.statLbl}>Trips</Text>
+                      <Text style={styles.statVal}>{String(totals.tripCount)}</Text>
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })()
           )}
-        </LinearGradient>
+        </View>
         ) : null}
 
         {/* Super Admin Command Center — platform-level controls (pending
@@ -643,7 +669,7 @@ export default function HomeScreen() {
 
         {me?.role === "admin" ? <BizSetupChecklist userId={me.id} /> : null}
         {me?.role === "admin" || (isSuperAdmin && activeTenant) ? (
-          <NeedsAttention trips={allTripsList} />
+          <NeedsAttention trips={allTripsList} onOverdueAmount={setOverdueAmt} />
         ) : null}
 
         {/* Search bar removed per user request (Sep 2026) — Home stays
@@ -896,7 +922,7 @@ export default function HomeScreen() {
               <ActionTile
                 testID="home-action-expenses"
                 iconSet="mdi"
-                iconName="receipt"
+                iconName="receipt-text-outline"
                 label="Expenses"
                 onPress={() => router.push("/add-expense")}
                 iconColor={colors.brand}
@@ -940,9 +966,10 @@ export default function HomeScreen() {
             <Text style={styles.sectionTitle}>Recent Payments</Text>
             <Pressable
               testID="home-view-all-payments"
-              onPress={() => router.push("/add-payment")}
+              onPress={() => router.push("/payments" as any)}
+              hitSlop={8}
             >
-              <Text style={styles.link}>+ Add →</Text>
+              <Text style={styles.link}>View all</Text>
             </Pressable>
           </View>
           {!firstLoadDone && allPayments.length === 0 ? (
@@ -962,7 +989,8 @@ export default function HomeScreen() {
               </Pressable>
             </Card>
           ) : (
-            [...allPayments]
+            <View style={styles.listCard}>
+            {[...allPayments]
               .sort((a, b) => {
                 // Freshly recorded payment shows first, tie-break on date.
                 const ca = a.createdAt || "";
@@ -970,19 +998,20 @@ export default function HomeScreen() {
                 if (ca !== cb) return ca < cb ? 1 : -1;
                 return a.date < b.date ? 1 : -1;
               })
-              .slice(0, 3)
-              .map((p) => (
+              .slice(0, 5)
+              .map((p, idx) => (
                 <Pressable
                   key={p.id}
                   testID={`home-recent-payment-${p.id}`}
                   onPress={() => router.push(`/customer/${p.customerId}`)}
                   style={({ pressed }) => [
-                    styles.tripRow,
-                    pressed && { opacity: 0.85 },
+                    styles.listRow,
+                    idx > 0 && styles.listDivider,
+                    pressed && { opacity: 0.7 },
                   ]}
                 >
                   <View style={styles.payIcon}>
-                    <Ionicons name="cash" size={16} color={colors.success} />
+                    <Ionicons name="arrow-down-outline" size={16} color={colors.success} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={styles.tripTopRow}>
@@ -1003,25 +1032,23 @@ export default function HomeScreen() {
                         : ""}
                     </Text>
                   </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={16}
-                    color={colors.muted}
-                  />
                 </Pressable>
-              ))
+              ))}
+            </View>
           )}
         </View>
 
-        {/* Recent customers */}
+        {/* Top dues — the few customers who owe the most (Zoho-style
+            simple rows; the full list lives in the Customers tab). */}
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Customers</Text>
+            <Text style={styles.sectionTitle}>Top Dues</Text>
             <Pressable
               testID="home-view-all-customers"
               onPress={() => router.push("/(tabs)/customers")}
+              hitSlop={8}
             >
-              <Text style={styles.link}>View all →</Text>
+              <Text style={styles.link}>View all</Text>
             </Pressable>
           </View>
           {!firstLoadDone && customers.length === 0 ? (
@@ -1041,22 +1068,35 @@ export default function HomeScreen() {
               </Pressable>
             </Card>
           ) : (
-            customers.map((c) => (
-              <CustomerCard
-                key={c.customer.id}
-                testID={`home-customer-row-${c.customer.id}`}
-                name={c.customer.name}
-                phone={c.customer.phone}
-                gstin={c.customer.gstin}
-                tripCount={c.tripCount}
-                invoiceCount={c.invoiceCount}
-                pendingGstCount={c.pendingGstCount}
-                net={c.net}
-                lastActivity={c.lastActivity}
-                onPress={() => router.push(`/customer/${c.customer.id}`)}
-                onMore={() => setMenuRow(c)}
-              />
-            ))
+            <View style={styles.listCard}>
+              {customers.filter((c) => c.net > 0.004).slice(0, 5).map((c, idx) => (
+                <Pressable
+                  key={c.customer.id}
+                  testID={`home-customer-row-${c.customer.id}`}
+                  onPress={() => router.push(`/customer/${c.customer.id}`)}
+                  onLongPress={() => setMenuRow(c)}
+                  style={({ pressed }) => [styles.listRow, idx > 0 && styles.listDivider, pressed && { opacity: 0.7 }]}
+                >
+                  <View style={styles.dueAvatar}>
+                    <Text style={styles.dueAvatarText}>{(c.customer.name || "?").charAt(0).toUpperCase()}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.tripCust} numberOfLines={1}>{c.customer.name}</Text>
+                    <Text style={styles.tripMeta} numberOfLines={1}>
+                      {c.tripCount + (c.invoiceCount || 0)} trip{c.tripCount + (c.invoiceCount || 0) === 1 ? "" : "s"}
+                      {c.pendingGstCount ? ` · ${c.pendingGstCount} GST pending` : ""}
+                    </Text>
+                  </View>
+                  <Text style={[styles.tripAmt, { color: colors.error }]}>{formatCurrency(c.net)}</Text>
+                </Pressable>
+              ))}
+              {customers.every((c) => c.net <= 0.004) ? (
+                <View style={styles.listRow}>
+                  <Ionicons name="checkmark-circle-outline" size={18} color={colors.success} />
+                  <Text style={[styles.tripMeta, { marginTop: 0, fontSize: 13 }]}>No pending dues</Text>
+                </View>
+              ) : null}
+            </View>
           )}
         </View>
 
@@ -1082,6 +1122,7 @@ export default function HomeScreen() {
               return;
             }
             setSaDashboard(false);
+            setOverdueAmt(0);
             const next = id === "__all__" ? null : id;
             await setActiveTenantId(next);
             setActiveTenantState(next);
@@ -1479,17 +1520,17 @@ function ActionTile({
       onPress={handlePress}
       style={({ pressed }) => [
         styles.actionTile,
-        pressed && !disabled ? { opacity: 0.85 } : null,
+        pressed && !disabled ? { opacity: 0.7 } : null,
         disabled ? styles.actionTileDisabled : null,
       ]}
     >
       <View
         style={[
           styles.actionIcon,
-          { backgroundColor: disabled ? "#CBD5E1" : iconColor },
+          disabled ? { backgroundColor: colors.surfaceTertiary } : null,
         ]}
       >
-        <IconCmp name={iconName as any} size={24} color="#FFFFFF" />
+        <IconCmp name={iconName as any} size={22} color={disabled ? colors.muted : iconColor} />
       </View>
       {badge && badge > 0 ? (
         <View style={styles.tileBadge} testID={testID ? `${testID}-badge` : undefined}>
@@ -1515,32 +1556,97 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   hero: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xl,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    paddingTop: spacing.lg,
   },
+  recvCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+  },
+  recvTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  recvLabel: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  recvAmount: {
+    fontFamily: monoFont,
+    fontSize: 28,
+    fontWeight: "700",
+    color: colors.onSurface,
+    marginTop: 4,
+    letterSpacing: -0.5,
+  },
+  recvBar: {
+    flexDirection: "row",
+    height: 6,
+    borderRadius: 3,
+    overflow: "hidden",
+    marginTop: spacing.md,
+    backgroundColor: colors.surfaceTertiary,
+    gap: 2,
+  },
+  recvBarCurrent: { backgroundColor: colors.success },
+  recvBarOverdue: { backgroundColor: colors.error },
+  recvLegendRow: { flexDirection: "row", justifyContent: "space-between", marginTop: spacing.sm, gap: spacing.sm },
+  recvLegend: { flex: 1, gap: 2 },
+  recvLegendHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  recvDot: { width: 8, height: 8, borderRadius: 4 },
+  recvLegendLbl: { fontSize: 12, color: colors.muted },
+  recvLegendVal: { fontSize: 13, fontWeight: "600", color: colors.onSurface, fontFamily: monoFont },
+  statRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  statCell: { flex: 1, alignItems: "center" },
+  statSep: { width: 1, height: 28, backgroundColor: colors.divider },
+  statLbl: { fontSize: 11, color: colors.muted, fontWeight: "500" },
+  statVal: { fontSize: 13, fontWeight: "700", color: colors.onSurface, marginTop: 2, fontFamily: monoFont },
+  listCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.lg,
+  },
+  listRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
+  listDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  dueAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dueAvatarText: { fontSize: 14, fontWeight: "700", color: colors.brand },
   heroBrandRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
   },
   heroLogo: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
-    backgroundColor: "#FFFFFF",
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   logoWrap: {
     position: "relative",
   },
   logoPlaceholder: {
-    backgroundColor: "rgba(255,255,255,0.14)",
+    backgroundColor: colors.surfaceSecondary,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
+    borderColor: colors.border,
     borderStyle: "dashed",
     alignItems: "center",
     justifyContent: "center",
@@ -1559,18 +1665,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   heroBrand: {
-    color: "#FFFFFF",
-    fontSize: 17,
+    color: colors.onSurface,
+    fontSize: 16,
     fontWeight: "600",
     letterSpacing: 0.3,
   },
   heroBrandPlaceholder: {
-    color: "rgba(255,255,255,0.55)",
+    color: colors.muted,
     fontStyle: "italic",
     fontWeight: "600",
   },
   heroSub: {
-    color: "#CBD5E1",
+    color: colors.muted,
     fontSize: 12,
     marginTop: 2,
   },
@@ -1580,7 +1686,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.14)",
+    backgroundColor: colors.surfaceSecondary,
     position: "relative",
   },
   tenantPill: {
@@ -1590,21 +1696,21 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: "rgba(255,255,255,0.18)",
+    backgroundColor: colors.brandTertiary,
     borderRadius: 999,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs,
+    marginTop: 0,
+    marginBottom: spacing.sm,
     maxWidth: "100%",
   },
   tenantPillLabel: {
-    color: "rgba(255,255,255,0.85)",
+    color: colors.onSurfaceSecondary,
     fontSize: 11,
     fontWeight: "600",
     letterSpacing: 0.3,
     textTransform: "uppercase",
   },
   tenantPillValue: {
-    color: "#FFFFFF",
+    color: colors.brand,
     fontSize: 13,
     fontWeight: "700",
     flexShrink: 1,
@@ -1712,7 +1818,7 @@ const styles = StyleSheet.create({
   },
   section: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
+    paddingTop: spacing.lg,
   },
   sectionHeaderRow: {
     flexDirection: "row",
@@ -1722,14 +1828,14 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.onSurface,
-    fontSize: 16,
-    fontWeight: "800",
-    marginBottom: spacing.md,
+    fontSize: 15,
+    fontWeight: "600",
+    marginBottom: spacing.sm,
   },
   link: {
     color: colors.brandPrimary,
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   sectionSubtle: {
     color: colors.muted,
@@ -1836,26 +1942,21 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   actionsGrid: {
+    // Zoho-style: one white card, 4 compact icon+label items per row.
     flexDirection: "row",
     flexWrap: "wrap",
-    // Fixed 3-column layout via `space-around` + 28% tile width.
-    // With 6 tiles this yields a clean 3 × 2 matrix on every phone.
-    justifyContent: "space-around",
-    rowGap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.sm,
   },
   actionTile: {
-    // White bordered card — matches the latest reference. Each card
-    // is a self-contained panel with a subtle border, a solid coloured
-    // icon square anchored top-centre, and a centred label below.
-    width: "30%",
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.sm,
+    width: "25%",
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 2,
     alignItems: "center",
-    gap: 10,
+    gap: 6,
   },
   tileBadge: {
     position: "absolute",
@@ -1881,15 +1982,15 @@ const styles = StyleSheet.create({
     // Solid colour square with a white icon glyph inside — replaces
     // the earlier pastel background variant. Compact 46 × 46 so three
     // cards fit comfortably in a row on every Android device.
-    width: 46,
-    height: 46,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: colors.brandTertiary,
   },
   actionTileDisabled: {
     opacity: 0.55,
-    backgroundColor: colors.surfaceSecondary,
   },
   actionLabelDisabled: {
     color: colors.muted,

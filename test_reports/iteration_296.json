@@ -1,0 +1,52 @@
+{
+  "summary": "Frontend-only test of the Zoho-style white Home at 390px and 320px, using Admin Task (6363636363), a temporary TEST_ supervisor under Ravi, and Super Admin Sandeep. Almost everything passed. Header: the header is white (#FFF) and shows the logo, the business name 'PRASARA AGGREGATES' and an outline bell (40x40) whose red badge still shows (1). Tapping the bell opens /notifications and tapping the logo opens /profile. Total Receivables card: the card is white. The amount ₹8,23,705.71 equals totals.net, the same value as the old 'To Collect'. Current ₹3,76,957 + Overdue ₹4,46,748.71 = ₹8,23,705.71 exactly. The overdue amount matches the /invoices Overdue filter exactly: 21 invoices whose Due amounts add up to ₹4,46,748.71, credit notes included. The bar shows the green/red split. Billed ₹8,39,183.71 − Received ₹15,478 = the net amount, and Trips shows 51. Tapping the card opens /customers. The Setup checklist opens /business-settings. Needs Attention: na-overdue opens /invoices and na-to-invoice opens /customers. All 9 Quick Action tiles work: Create Trip, Assign Trip, Add Trip, Record Payment, Invoices, Expenses and More open their screens; Drivers opens driver-sheet; Give Advance opens advance-chooser-sheet. The Assign Trip badge was absent because there are 0 new trips. At 320px the tile labels wrap onto 2 lines without clipping. Recent Payments is one card with divider rows (only 3 payments exist), and tapping a row opens /customer/<id>. Top Dues shows 5 rows with avatar initial, name, trips and a red amount; tap opens the customer, long-press opens the customer menu sheet, and 'View all' opens /customers. The Customers, Trips and P&L tabs keep the navy header (rgb(26,54,93)). The supervisor Home renders My Wallet plus 11 supervisor tiles with no crash. Super Admin: the tenant pill is visible (light-blue on white) and switching works between Super Admin Dashboard, a tenant and All Tenants. Bugs found: (1) at 320px the Current/Overdue legend row overflows the card; (2) Super Admin 'All Tenants' shows a stale Overdue amount carried over from the previously viewed tenant. Pull-to-refresh cannot be tested on web; the code is wired correctly.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "Response includes pinHash (bcrypt hash) and trustedDevices for the signed-in user. Probably existed before this change, but the hash should not be sent to the client."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Total Receivables legend row (320px)", "issue": "At 320px width the Current value '₹3,76,957.00' runs into the Overdue red dot, and the Overdue value ends at right=309px, past the card's inner edge at about 288px, overlapping the border. recvLegendRow is a single row with space-between and nothing can wrap. Fix: stack the label above the value in each legend item, or allow wrapping (flexWrap) or numberOfLines={1} with adjustsFontSizeToFit on recvLegendVal. Reference: app/(tabs)/index.tsx:592-607, styles at 1586-1590.", "testID": "home-recv-current / home-recv-overdue", "priority": "HIGH"},
+      {"component": "Total Receivables split for Super Admin 'All Tenants'", "issue": "overdueAmt is set only by <NeedsAttention onOverdueAmount>. NeedsAttention is not rendered for Super Admin with no active tenant, so the state keeps the previous tenant's value. Reproduced: view tenant mvrlsc83 (overdue ₹4,46,748) and switch to All Tenants; the card shows Overdue ₹3,73,520.71 (min(outstanding, stale)), Current ₹0.00 and a 100% red bar. Fix: reset overdueAmt to 0 (or hide the split) when NeedsAttention is not mounted or on tenant change. Reference: app/(tabs)/index.tsx:82, 566, 664-666.", "testID": "home-recv-overdue", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Total Receivables vs Top Dues", "issue": "getDashboardTotals() (store.ts:2119) leaves out customer openingBalance and advance. getAllCustomerBalances() includes them (store.ts net = opening + debit − advance − credit). With Task's data, Ramya alone shows ₹8,51,317.10 under Top Dues, which is more than the 'Total Receivables' of ₹8,23,705.71 and even more than 'Billed' of ₹8,39,183.71. The Top Dues rows add up to ₹15,84,260.71 = totals.net + opening balances (7,55,555 + 5,000). This existed before (old 'To Collect' used the same number), but the new card is labelled 'Total Receivables' right above Top Dues, so the mismatch is obvious. Decide whether receivables should include opening balances.", "affected_testIDs": ["home-net-balance", "home-customer-row-mvrmisuh-s4hskzg"]},
+      {"flow": "Super Admin viewing Task's tenant (mvrlsc83-iyunfoj)", "issue": "The Super Admin view shows Total ₹4,33,748.71, Billed ₹4,49,226.71 and Trips 30. Signed in as Task, the same tenant shows ₹8,23,705.71, ₹8,39,183.71 and 51. Overdue (₹4,46,748.71, 21 invoices) is larger than the outstanding amount, so the cap makes Current ₹0. The Super Admin's trip list for this tenant seems to miss about 21 trips. Probably existed before; needs RCA (listPublishedTrips scope for Super Admin).", "affected_testIDs": ["home-net-balance", "home-recv-current", "home-trip-count"]},
+      {"flow": "Top Dues source list", "issue": "customers is sliced to the top 6 by |net| (index.tsx:278-280) and then filtered to net>0 and limited to 5 (index.tsx:1065). Customers with large credit (negative) balances use up slots, so fewer than 5 debtors can show. The 'No pending dues' check (line 1086) also looks only at those 6, so it could say 'No pending dues' while other customers still owe money. Use allCustomers filtered to net>0, sorted descending, then slice(0,5). Not triggered with Task's 5 customers.", "affected_testIDs": ["home-customer-row-*"]}
+    ],
+    "design_issues": [
+      {"screen": "Home (admin)", "issues": [
+        "Quick Actions 'Expenses' uses the filled mdi 'receipt' icon, which shows as a solid dark block. Every other tile uses an outline icon. Use 'receipt-text-outline'. Ref: index.tsx about line 917.",
+        "Section 'View all' links are 47x16 with hitSlop 8 (about 63x32 tappable), below the 44pt minimum height. The links also sit about 4px lower than the section title baseline.",
+        "At 320px the header business name is truncated ('PRASARA AGGREGA…'). This is acceptable, but the bell badge sits close to the edge."
+      ]},
+      {"screen": "Home (supervisor)", "issues": ["Supervisor Quick Actions still use filled, multi-coloured icons (wallet, Expenses red square, etc.), which does not match the new outline admin style."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix the overflow in the Total Receivables legend row at 320px (index.tsx:592-607).",
+    "Reset overdueAmt when NeedsAttention is not mounted (Super Admin All Tenants) or on tenant switch, so the stale overdue amount and the 100% red bar go away.",
+    "Decide whether Total Receivables should include customer opening balance and advance so it matches Top Dues and Customers (getDashboardTotals vs getAllCustomerBalances).",
+    "Build Top Dues from allCustomers (net>0, sorted descending, slice 5) instead of the top-6-by-|net| list.",
+    "Change the Expenses tile icon to an outline variant.",
+    "Wrap onRefresh in try/finally so refreshing cannot stay true if load() throws (index.tsx:376-380).",
+    "Optional: stop sending pinHash in the /api/signin response."
+  ],
+  "critical_code_review_comments": [
+    "app/(tabs)/index.tsx is 2,399 lines, far over the 700-line guideline. Split it into components: Header, ReceivablesCard, QuickActions, RecentPayments, TopDues, sheets.",
+    "onRefresh has no try/finally (index.tsx:376), so the spinner can get stuck on error.",
+    "overdueAmt depends on a child component's side effect (NeedsAttention), which makes it fragile. Computing overdue in the Home load() would keep it in step with totals and with the tenant scope.",
+    "On web, setStatusBarStyle('dark') on focus and 'light' on blur cannot be verified. Check on a device that the root <StatusBar> does not override it and that pushed white screens (/notifications, /profile) are not left with light icons."
+  ],
+  "updated_files": ["/app/test_reports/iteration_296.json"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "about 88%. 21 of 24 checks passed; failed: legend overflow at 320px, stale Super Admin overdue split, receivables vs Top Dues mismatch"},
+  "seed_data_creation": "Created TEST_ supervisor 'TEST_Sup Home' (phone 9555000771, id ad921705-cdd9-46bf-a456-243325b33ef7) under Ravi through POST /api/users, then deleted it (DELETE 200, confirmed gone). The Super Admin tenant switcher was put back to 'Super Admin Dashboard'. No other data was changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login /login: login-phone, login-pin, login-submit. For the Super Admin set localStorage gsm:device_id=e2e-test-device-1 first. /api/signin returns sessionToken. Home testIDs: home-receivables, home-net-balance, home-recv-current, home-recv-overdue, home-total-debit/credit, home-trip-count, home-followups-bell, home-logo-edit, home-action-*, home-view-all-payments, home-view-all-customers, home-recent-payment-<id>, home-customer-row-<id>, na-overdue, na-to-invoice, biz-setup-sign. Tenant sheet: home-tenant-switcher, then tenant-option-<adminId> / __all__ / __sa_dashboard__. To check overdue on /invoices: qh-inv-more, then the 'Overdue' option, then add up the 'Due:' values in the qh-row-* rows. The browser tool rewrites screenshot paths that contain '&', so use simple file names.",
+  "rca_of_issue": "Stale overdue: overdueAmt (useState, index.tsx:82) is written only by NeedsAttention, which mounts only for admin or for a Super Admin with an active tenant (line 664). After switching to All Tenants it unmounts, so the last value stays, and min(outstanding, stale) paints the whole receivable red. Receivables mismatch: getDashboardTotals leaves out openingBalance and advance, while per-customer net includes them (Ramya has an opening balance of 7,55,555)."
+}

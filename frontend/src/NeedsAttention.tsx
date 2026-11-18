@@ -14,7 +14,7 @@ type Item = { key: string; icon: string; label: string; tint: string; route: str
 /** Home "Needs Attention": today's pending work in one card — drafts to
  *  approve, trips on the road, GST trips not yet invoiced, overdue bills.
  *  Each row is one tap to the right screen; "All caught up" when empty. */
-export function NeedsAttention({ trips }: { trips: Trip[] }) {
+export function NeedsAttention({ trips, onOverdueAmount }: { trips: Trip[]; onOverdueAmount?: (amount: number) => void }) {
   const [extra, setExtra] = useState<{ toInvoice: number; overdueCount: number } | null>(null);
 
   useFocusEffect(
@@ -50,6 +50,7 @@ export function NeedsAttention({ trips }: { trips: Trip[] }) {
           const p2 = (n: number) => String(n).padStart(2, "0");
           const today = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
           let overdueCount = 0;
+          let overdueAmount = 0;
           for (const c of custs) {
             const inv = issued.filter((q) => q.customerId === c.id);
             if (!inv.length) continue;
@@ -60,9 +61,13 @@ export function NeedsAttention({ trips }: { trips: Trip[] }) {
               inv,
               today,
             ).forEach((v, k) => {
-              if (v.tone === "overdue" && v.due > 0.004 && inv.some((q) => q.id === k)) overdueCount++;
+              if (v.tone === "overdue" && v.due > 0.004 && inv.some((q) => q.id === k)) {
+                overdueCount++;
+                overdueAmount += v.due;
+              }
             });
           }
+          if (alive) onOverdueAmount?.(overdueAmount);
           if (alive)
             setExtra({
               toInvoice,
@@ -75,7 +80,7 @@ export function NeedsAttention({ trips }: { trips: Trip[] }) {
       return () => {
         alive = false;
       };
-    }, [trips]),
+    }, [trips, onOverdueAmount]),
   );
 
   const drafts = trips.filter((t) => t.status === "draft").length;
@@ -126,11 +131,11 @@ const s = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  title: { fontSize: 15, fontWeight: "800", color: colors.onSurface, marginBottom: 2 },
+  title: { fontSize: 15, fontWeight: "600", color: colors.onSurface, marginBottom: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48 },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
   iconWrap: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
