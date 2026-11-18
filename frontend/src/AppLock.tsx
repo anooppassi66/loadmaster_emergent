@@ -32,6 +32,8 @@ import { isAppLockEnabled, subscribeAppLockChange } from "./appLockSetting";
  * cycles exactly like before.
  */
 let SUPPRESS_RELOCK_UNTIL = 0;
+/** Background time after which reopening the app asks for the PIN. */
+export const RELOCK_AFTER_MS = 30_000;
 // Cold-start escape hatch: while a trusted native picker (camera,
 // gallery) is open, Android may KILL our process to free memory. The
 // timestamp below is persisted to AsyncStorage so that if the app
@@ -233,39 +235,40 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   // session has previously been unlocked — otherwise this would spam
   // the PIN prompt when the app first launches.
   const wasUnlockedRef = useRef(sessionUnlocked);
+  // When the app left the foreground — a ref so it survives effect
+  // re-runs (e.g. the user object refreshing while backgrounded).
+  const leftAtRef = useRef<number | null>(null);
   useEffect(() => {
     wasUnlockedRef.current = sessionUnlocked;
   }, [sessionUnlocked]);
 
   useEffect(() => {
     if (!user || lockEnabled !== true) return;
-    // Re-lock on EVERY background → foreground cycle (client request,
-    // Oct 2026). The 30-second grace period previously used here was
-    // skipping the PIN whenever users reopened the app quickly, which
-    // defeats the purpose of App Lock. Legitimate short native-UI
-    // transitions (camera, gallery, map picker, document picker,
-    // share sheet) are already protected by `withAppLockSuppressed` /
-    // `withNativePickerSuspension`, so those flows still bypass the
-    // re-lock. Everything else must authenticate again.
-    let leftAt: number | null = null;
+    // Timed re-lock (client rule, Nov 2026): returning to the app within
+    // RELOCK_AFTER_MS of leaving it does NOT ask for the PIN; staying
+    // away for 30s or longer does. A full close (process killed) always
+    // asks, because `sessionUnlocked` starts false on every cold start.
+    // Short native UIs (share sheet, print, pickers) are additionally
+    // covered by `withAppLockSuppressed` / `withNativePickerSuspension`.
     const relock = () => {
+      const awayMs = leftAtRef.current === null ? 0 : Date.now() - leftAtRef.current;
       // An open long-lived overlay (map picker) suspends re-locking.
       if (SUSPEND_RELOCK_COUNT > 0) return;
       // Trusted-native-transition guard still wins (belt-and-braces).
       if (isReLockSuppressed()) return;
+      // Back within the grace period → stay unlocked.
+      if (awayMs < RELOCK_AFTER_MS) return;
       // Only re-lock if the user had explicitly unlocked this session.
-      // Prevents double-lock on the initial launch where sessionUnlocked
-      // is still false.
       if (wasUnlockedRef.current) resetSessionUnlocked();
     };
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         relock();
-        leftAt = null;
+        leftAtRef.current = null;
       } else if (state === "background" || state === "inactive") {
         // Record the first backgrounding timestamp; subsequent
         // transitions (inactive → background on iOS) don't reset it.
-        if (leftAt === null) leftAt = Date.now();
+        if (leftAtRef.current === null) leftAtRef.current = Date.now();
       }
     });
     let removeVisibility: (() => void) | undefined;
@@ -273,9 +276,9 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       const onVis = () => {
         if (document.visibilityState === "visible") {
           relock();
-          leftAt = null;
+          leftAtRef.current = null;
         } else if (document.visibilityState === "hidden") {
-          if (leftAt === null) leftAt = Date.now();
+          if (leftAtRef.current === null) leftAtRef.current = Date.now();
         }
       };
       document.addEventListener("visibilitychange", onVis);
@@ -283,10 +286,14 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       // visibilitychange reliably (e.g., some in-app webviews).
       const onFocus = () => {
         relock();
-        leftAt = null;
+        leftAtRef.current = null;
       };
       const onBlur = () => {
-        if (leftAt === null) leftAt = Date.now();
+        // Focus moving into an embedded frame (PDF preview) is not leaving the app.
+        setTimeout(() => {
+          if (document.activeElement?.tagName === "IFRAME") return;
+          if (leftAtRef.current === null) leftAtRef.current = Date.now();
+        }, 0);
       };
       window.addEventListener("focus", onFocus);
       window.addEventListener("blur", onBlur);

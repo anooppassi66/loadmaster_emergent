@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend test of App Lock timed re-lock at 390px as Admin Task (6363636363/2288). Ran 4 Playwright sessions. All requested checks passed. (1) Turning App Lock ON in Profile shows the PIN keypad straight away, and 2288 unlocks it. (2) Away for 5s (visibilitychange hidden + blur, wait 5s real time, then visible + focus): no PIN. (3) Away for 31s with Date.now pushed forward 31000ms: PIN shown, 2288 unlocks. Boundary check at 29s: no PIN. Away for 31.5s of real time: PIN shown; a wrong PIN 1234 keeps it locked and 2288 unlocks. (4) Reloading the page (cold start) always asks for the PIN. (5) None of these showed a PIN: opening a customer, View Statements, opening and cancelling the date-range sheet, Download, Share (opened WhatsApp in a new tab, then returned with a focus event), the statement back arrow, the follow-up modal, the header back button, browser Back, and Cancel on the 'Turn off App Lock?' dialog. (6) App Lock was turned OFF again through the 'Turn Off' confirm dialog. The localStorage gsm:app_lock_enabled_users key went back to [], and after a reload, and after 60s away, no PIN was shown. Native Home-button behaviour was not tested (web simulation only).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional hardening (src/AppLock.tsx:242-304): leftAt is a local variable inside a useEffect whose deps include the whole `user` object. If the user object changes identity while the app is backgrounded (setUser or refresh during background), the effect re-runs, leftAt goes back to null, and the next foreground is treated as 0ms away, so no PIN. Move leftAt into a useRef and depend on user?.id only.",
+    "Web only, informational: the web share path (src/pdf.ts:860-866, window.open to wa.me) and the web printPdf path are not wrapped in withAppLockSuppressed. If the user stays in the WhatsApp or print tab for 30s or more, they are asked for the PIN on return (confirmed with a 35s simulation). This matches the 30s rule; wrap them if Share must never trigger the PIN on web.",
+    "Native, informational: Linking.openURL resolves as soon as WhatsApp is launched, so the trusted window ends 2s later (src/pdf.ts:892-897). If the user stays in WhatsApp for 30s or more through this fallback path, they get the PIN on return. Sharing.shareAsync awaits the return, so it is covered."
+  ],
+  "critical_code_review_comments": [
+    "On web, window 'blur' also fires when focus moves into an iframe, such as a PDF preview or a WebView map on web. This sets leftAt, and a later 'focus' after 30s or more inside the iframe would re-lock even though the user never left the app. Low risk; consider relying on visibilitychange only on web.",
+    "AppLock.tsx is 700 lines, right at the split limit."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all 17 checks passed)"},
+  "seed_data_creation": "None. App Lock is a device-local preference stored in localStorage of the test browser context. It was restored to OFF ([]). No server data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "App Lock toggle is at testID profile-applock-toggle on /profile. Turning it ON immediately shows the PIN keypad (applock-key-0..9). Turning it OFF opens a custom alert; click get_by_text('Turn Off'). Simulate backgrounding by overriding document.visibilityState with Object.defineProperty and dispatching visibilitychange/blur/focus; monkeypatch Date.now to skip time. Statement screen: customer/<id> → ledger-view-pdf-btn → stmt-act-download / stmt-act-share / stmt-list-close. A test customer is mvrmeseh-d01c9a3 (Priyanka). page.goto counts as a cold start and asks for the PIN when the lock is ON.",
+  "rca_of_issue": ""
+}

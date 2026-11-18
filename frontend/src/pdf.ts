@@ -1,4 +1,5 @@
 import { startLoading } from "./globalLoading";
+import { beginTrustedNativeAction, withAppLockSuppressed } from "./AppLock";
 import { pdfBrandParts, pdfLogoImgStyle, pdfLogoLayout } from "./pdfBrand";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -861,6 +862,7 @@ export async function shareToWhatsApp(input: {
     const waUrl = waPhone
       ? `https://wa.me/${waPhone}?text=${encodedText}`
       : `https://wa.me/?text=${encodedText}`;
+    beginTrustedNativeAction();
     const win = window.open(waUrl, "_blank");
     if (!win) window.location.href = waUrl;
     return;
@@ -873,11 +875,11 @@ export async function shareToWhatsApp(input: {
     const uri = await writeNamedPdf(html, filename);
     const canShare = await Sharing.isAvailableAsync();
     if (canShare) {
-      await Sharing.shareAsync(uri, {
+      await withAppLockSuppressed(() => Sharing.shareAsync(uri, {
         mimeType: "application/pdf",
         dialogTitle: filename,
         UTI: "com.adobe.pdf",
-      });
+      }));
       return;
     }
   } catch (e) {
@@ -888,13 +890,15 @@ export async function shareToWhatsApp(input: {
     ? `whatsapp://send?phone=${waPhone}&text=${encodedText}`
     : `whatsapp://send?text=${encodedText}`;
   try {
-    await Linking.openURL(waUrl);
+    beginTrustedNativeAction();
+    await (Linking.openURL(waUrl));
   } catch {
-    await Linking.openURL(
+    beginTrustedNativeAction();
+    await (Linking.openURL(
       waPhone
         ? `https://wa.me/${waPhone}?text=${encodedText}`
         : `https://wa.me/?text=${encodedText}`,
-    );
+    ));
   }
 }
 
@@ -978,7 +982,7 @@ export async function printPdf(html: string, filename: string): Promise<void> {
     return;
   }
   void filename;
-  await Print.printAsync({ html });
+  await withAppLockSuppressed(() => Print.printAsync({ html }));
 }
 
 /**
@@ -1011,7 +1015,7 @@ export async function downloadPdf(html: string, filename: string): Promise<"save
     console.warn("SAF save failed, falling back to share sheet", e);
     await AsyncStorage.removeItem(SAVE_DIR_KEY).catch(() => {});
     if (!(await Sharing.isAvailableAsync())) throw e;
-    await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: filename, UTI: "com.adobe.pdf" });
+    await withAppLockSuppressed(() => Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: filename, UTI: "com.adobe.pdf" }));
     return "shared";
   }
 }
@@ -1055,7 +1059,7 @@ async function saveViaSAF(uri: string, filename: string): Promise<"saved" | "sha
   }
   // Folder picker cancelled → still let them keep the file via share sheet.
   if (!(await Sharing.isAvailableAsync())) throw new Error("Saving is not available on this phone");
-  await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: filename, UTI: "com.adobe.pdf" });
+  await withAppLockSuppressed(() => Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: filename, UTI: "com.adobe.pdf" }));
   return "shared";
 }
 
@@ -1085,11 +1089,11 @@ export async function sharePdf(html: string, filename: string): Promise<void> {
   const uri = await writeNamedPdf(html, filename);
   const canShare = await Sharing.isAvailableAsync();
   if (canShare) {
-    await Sharing.shareAsync(uri, {
+    await withAppLockSuppressed(() => Sharing.shareAsync(uri, {
       mimeType: "application/pdf",
       dialogTitle: filename,
       UTI: "com.adobe.pdf",
-    });
+    }));
   }
 }
 
