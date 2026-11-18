@@ -929,6 +929,14 @@ export default function TripsScreen() {
           header (client request, Oct 2026). Title / buttons switch to
           white-on-navy so they stay clearly visible. */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+        <Pressable
+          testID="header-back-btn"
+          onPress={() => router.navigate("/(tabs)")}
+          style={({ pressed }) => [styles.tabBack, pressed && { opacity: 0.7 }]}
+          accessibilityLabel="Back"
+        >
+          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+        </Pressable>
         <View style={{ flex: 1, minWidth: 0 }}>
           {me && isSupervisor ? (
             <>
@@ -2026,12 +2034,20 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   header: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
     gap: spacing.sm,
     backgroundColor: colors.brand,
+  },
+  tabBack: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.08)",
   },
   title: {
     fontSize: 20,

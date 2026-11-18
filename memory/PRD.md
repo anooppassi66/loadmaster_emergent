@@ -4724,3 +4724,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-11: Super Admin web sync fix: writeCache quota fallback now strips ALL inline base64 photo fields (podPhoto(s), purchasePhotos, royaltyPhoto, any *photo* key, arrays too) so gsm:trips fits localStorage; server keeps photos (updates push patches only).
 - writeCache fallback also strips quotes.attachments and nested {uri:data:…} objects.
 - 2026-11: ScreenHeader back = Ionicons arrow-back 22 white (was ‹ glyph) across ~47 screens; Customer ledger header ⋯ text → Ionicons ellipsis-horizontal 20 centered in 40px button; register-admin back arrow-back.
+- 2026-11: Customers & Trips tab headers: back arrow (header-back-btn, 40px, arrow-back 22 white) → Home.
+- 2026-11: New /received-payments screen (customer payments: name, amount, method icon, date, receipt #, 'Against INV-…', note; search; total; tap → customer ledger). Home Received box + Recent Payments 'View all' now go here (were wrongly /payments = Super Admin subscription list).

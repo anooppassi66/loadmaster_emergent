@@ -195,6 +195,14 @@ export default function CustomersScreen() {
           header (client request, Oct 2026). Title / buttons switch to
           white-on-navy so they stay clearly visible. */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+        <Pressable
+          testID="header-back-btn"
+          onPress={() => router.navigate("/(tabs)")}
+          style={({ pressed }) => [styles.tabBack, pressed && { opacity: 0.7 }]}
+          accessibilityLabel="Back"
+        >
+          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+        </Pressable>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.title}>Customers</Text>
           <Text style={styles.subtitle} numberOfLines={2}>
@@ -634,6 +642,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
     backgroundColor: colors.brand,
+  },
+  tabBack: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    marginRight: spacing.sm,
   },
   title: { fontSize: 20, fontWeight: "900", color: "#fff", letterSpacing: -0.3 },
   subtitle: { fontSize: 11.5, fontWeight: "500", color: "#CBD5E1", marginTop: 1 },

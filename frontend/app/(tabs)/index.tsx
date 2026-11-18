@@ -592,7 +592,7 @@ export default function HomeScreen() {
                     <View style={styles.sumDivider} />
                     <Pressable
                       testID="home-total-credit"
-                      onPress={() => router.push("/payments" as any)}
+                      onPress={() => router.push("/received-payments")}
                       style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
                     >
                       <Text style={styles.sumLbl}>Received</Text>
@@ -909,7 +909,7 @@ export default function HomeScreen() {
             <Text style={styles.sectionTitle}>Recent Payments</Text>
             <Pressable
               testID="home-view-all-payments"
-              onPress={() => router.push("/payments" as any)}
+              onPress={() => router.push("/received-payments")}
               hitSlop={8}
             >
               <Text style={styles.link}>View all</Text>
