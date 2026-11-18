@@ -2166,12 +2166,12 @@ export type BosSaleRow = {
 };
 
 /** Home summary sales (client mapping, Jun 2026):
- *  GST Billed = issued (non-draft, non-void) Tax Invoices of GST customers.
+ *  GST Billed = issued (non-draft, non-void) Tax Invoices of current customers.
  *  BOS Sales  = issued Bills of Supply + Non-GST customers' published trips
  *               not yet billed/reserved on a document (so a trip converted
  *               into any invoice/BOS is never counted twice). Cancelled /
  *               draft trips and void / draft documents are excluded. */
-export async function getHomeSales(): Promise<{ gstBilled: number; bosSales: number; bosRows: BosSaleRow[] }> {
+export async function getHomeSales(): Promise<{ gstBilled: number; bosSales: number; gstPending: number; bosRows: BosSaleRow[] }> {
   const [customers, trips, quotes, reserved] = await Promise.all([
     listCustomers(),
     listPublishedTrips(),
@@ -2183,8 +2183,17 @@ export async function getHomeSales(): Promise<{ gstBilled: number; bosSales: num
   const byId = new Map(customers.map((c) => [c.id, c]));
   const issued = quotes.filter((q) => q.documentType === "invoice");
   const gstBilled = issued
-    .filter((q) => !q.billOfSupply && !!q.customerId && byId.has(q.customerId) && isGst(byId.get(q.customerId)!))
+    // Every issued Tax Invoice is GST billing — even one raised for a
+    // customer marked Non-GST (the document type decides).
+    .filter((q) => !q.billOfSupply && !!q.customerId && byId.has(q.customerId))
     .reduce((a, q) => a + (Number(q.total) || 0), 0);
+  // GST customers' trips not yet on an invoice — owed, but not billed yet.
+  const gstPending = trips
+    .filter((t) => {
+      const c = byId.get(t.customerId);
+      return !!c && isGst(c) && !t.invoicedInInvoiceId && !reserved.has(t.id);
+    })
+    .reduce((a, t) => a + (Number(t.amount) || 0), 0);
   const bosRows: BosSaleRow[] = [
     ...issued
       .filter((q) => !!q.billOfSupply && !!q.customerId && byId.has(q.customerId))
@@ -2213,7 +2222,7 @@ export async function getHomeSales(): Promise<{ gstBilled: number; bosSales: num
       })),
   ].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   const bosSales = bosRows.reduce((a, r) => a + r.amount, 0);
-  return { gstBilled, bosSales, bosRows };
+  return { gstBilled, bosSales, gstPending, bosRows };
 }
 
 

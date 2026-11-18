@@ -62,6 +62,7 @@ import { isPlanEndingSoon } from "../../src/SubscriptionManager";
 import { fullResync, useSyncedLoader } from "../../src/sync";
 import { Bone, ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
+import { ToCollectSheet } from "../../src/ToCollectSheet";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -79,7 +80,8 @@ export default function HomeScreen() {
   // Customer card three-dot menu (same actions as the Customers tab).
   const [menuRow, setMenuRow] = useState<CustomerBalance | undefined>();
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
-  const [sales, setSales] = useState({ gstBilled: 0, bosSales: 0 });
+  const [sales, setSales] = useState({ gstBilled: 0, bosSales: 0, gstPending: 0 });
+  const [toCollectOpen, setToCollectOpen] = useState(false);
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
   const [moreOpen, setMoreOpen] = useState(false);
   const winWidth = useWindowDimensions().width;
@@ -189,11 +191,11 @@ export default function HomeScreen() {
       const mine = creditNotesForPnL(await listCreditNotes(), await listQuotes()).filter((c) => c.customerId && c.date.startsWith(ym));
       setMonthCn({ count: mine.length, total: mine.reduce((s, c) => s + (Number(c.total) || 0) - (Number(c.refunded) || 0), 0), list: mine });
     }
-    // Home summary: GST Billed = issued Tax Invoices (GST customers);
+    // Home summary: GST Billed = issued Tax Invoices (any current customer);
     // BOS Sales = issued Bills of Supply + unbilled Non-GST trips.
     {
       const s = await getHomeSales();
-      setSales({ gstBilled: s.gstBilled, bosSales: s.bosSales });
+      setSales({ gstBilled: s.gstBilled, bosSales: s.bosSales, gstPending: s.gstPending });
     }
     setAllCustomers(c);
     setAllPayments(pays);
@@ -582,6 +584,10 @@ export default function HomeScreen() {
               // To Collect = sum of customer ledger balances (opening balances
               // included) — same number as the Customers tab.
               const toCollect = allCustomers.reduce((a, c) => a + (c.net > 0 ? c.net : 0), 0);
+              const custIds = new Set(allCustomers.map((cb) => cb.customer.id));
+              const received = allPayments
+                .filter((p) => custIds.has(p.customerId))
+                .reduce((a, p) => a + (Number(p.amount) || 0), 0);
               // Small phones (<360px): shrink amounts so they never get cut.
               const sm = winWidth < 360;
               return (
@@ -589,10 +595,13 @@ export default function HomeScreen() {
                   <View style={styles.sumMain}>
                     <Pressable
                       testID="home-receivables"
-                      onPress={() => router.push("/(tabs)/customers")}
+                      onPress={() => setToCollectOpen(true)}
                       style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
                     >
-                      <Text style={styles.sumLbl}>To Collect</Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                        <Text style={styles.sumLbl}>To Collect</Text>
+                        <Ionicons name="information-circle-outline" size={15} color={colors.onSurfaceSecondary} />
+                      </View>
                       <Text style={[styles.sumAmt, sm && { fontSize: 17 }]} numberOfLines={1} adjustsFontSizeToFit testID="home-net-balance">
                         {formatCurrency(toCollect)}
                       </Text>
@@ -605,13 +614,8 @@ export default function HomeScreen() {
                     >
                       <Text style={styles.sumLbl}>Received</Text>
                       <Text style={[styles.sumAmt, styles.sumAmtSm, sm && { fontSize: 15 }, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
-                        {formatCurrency(
-                          // Same rows as the Received Payments list it opens
-                          // (payments of current customers; credit notes excluded).
-                          allPayments
-                            .filter((p) => allCustomers.some((cb) => cb.customer.id === p.customerId))
-                            .reduce((a, p) => a + (Number(p.amount) || 0), 0),
-                        )}
+                        {/* Same rows as the Received Payments list it opens. */}
+                        {formatCurrency(received)}
                       </Text>
                     </Pressable>
                   </View>
@@ -643,6 +647,24 @@ export default function HomeScreen() {
                       </Text>
                     </Pressable>
                   </View>
+                  <ToCollectSheet
+                    visible={toCollectOpen}
+                    onClose={() => setToCollectOpen(false)}
+                    onViewCustomers={() => router.push("/(tabs)/customers")}
+                    parts={{
+                      gstBilled: sales.gstBilled,
+                      bosSales: sales.bosSales,
+                      gstPending: sales.gstPending,
+                      opening: allCustomers.reduce((a, cb) => a + Number(cb.customer.openingBalance || 0), 0),
+                      advance: allCustomers.reduce((a, cb) => a + Number(cb.customer.advancePayment || 0), 0),
+                      received,
+                      // Customer credits beyond cash payments = credit notes.
+                      creditNotes: allCustomers.reduce((a, cb) => a + cb.totalCredit, 0) - received,
+                      // Customers who paid more than they owe are not "to collect".
+                      overpaid: allCustomers.reduce((a, cb) => a + (cb.net < 0 ? -cb.net : 0), 0),
+                      toCollect,
+                    }}
+                  />
                 </View>
               );
             })()
