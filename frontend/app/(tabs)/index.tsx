@@ -28,6 +28,7 @@ import {
   getDashboardTotals,
   getMyAdminScope,
   listCreditNotes,
+  isDraftInvoice,
   listQuotes,
   creditNotesForPnL,
   getSupervisorBalance,
@@ -44,6 +45,7 @@ import {
   setActiveTenantId,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
+import { isGstCustomer } from "../../src/CustomerDetailsCard";
 import type { CreditNote, Payment, Trip, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
@@ -78,6 +80,7 @@ export default function HomeScreen() {
   // Customer card three-dot menu (same actions as the Customers tab).
   const [menuRow, setMenuRow] = useState<CustomerBalance | undefined>();
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
+  const [sales, setSales] = useState({ gstBilled: 0, bosSales: 0 });
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
   const [moreOpen, setMoreOpen] = useState(false);
   const winWidth = useWindowDimensions().width;
@@ -186,6 +189,17 @@ export default function HomeScreen() {
       // Only customer-linked CNs feed Total Credit → count the same ones.
       const mine = creditNotesForPnL(await listCreditNotes(), await listQuotes()).filter((c) => c.customerId && c.date.startsWith(ym));
       setMonthCn({ count: mine.length, total: mine.reduce((s, c) => s + (Number(c.total) || 0) - (Number(c.refunded) || 0), 0), list: mine });
+    }
+    // Home summary: GST Billed = issued Tax Invoices (GST customers);
+    // BOS Sales = everything billed to Non-GST customers (trips + BOS).
+    {
+      const gstIds = new Set(c.filter((b) => isGstCustomer(b.customer)).map((b) => b.customer.id));
+      const qs = await listQuotes();
+      const gstBilled = qs
+        .filter((q) => q.documentType === "invoice" && !q.voided && !isDraftInvoice(q) && !q.billOfSupply && gstIds.has(q.customerId || ""))
+        .reduce((a, q) => a + (Number(q.total) || 0), 0);
+      const bosSales = c.filter((b) => !gstIds.has(b.customer.id)).reduce((a, b) => a + (Number(b.totalDebit) || 0), 0);
+      setSales({ gstBilled, bosSales });
     }
     setAllCustomers(c);
     setAllPayments(pays);
@@ -608,23 +622,25 @@ export default function HomeScreen() {
                       style={({ pressed }) => [styles.sumTile, styles.sumTileRed, pressed && { opacity: 0.8 }]}
                     >
                       <View style={styles.sumTileTop}>
-                        <Text style={styles.sumTileLbl} numberOfLines={1}>Billed</Text>
+                        <Text style={styles.sumTileLbl} numberOfLines={1}>GST Billed</Text>
                         <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
                       </View>
                       <Text style={[styles.sumTileAmt, sm && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit>
-                        {formatCurrency(totals.totalDebit)}
+                        {formatCurrency(sales.gstBilled)}
                       </Text>
                     </Pressable>
                     <Pressable
-                      testID="home-trip-count"
-                      onPress={() => router.push("/(tabs)/trips")}
+                      testID="home-bos-sales"
+                      onPress={() => router.push("/invoices")}
                       style={({ pressed }) => [styles.sumTile, styles.sumTileAmber, pressed && { opacity: 0.8 }]}
                     >
                       <View style={styles.sumTileTop}>
-                        <Text style={styles.sumTileLbl} numberOfLines={1}>Trips</Text>
+                        <Text style={styles.sumTileLbl} numberOfLines={1}>BOS Sales</Text>
                         <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
                       </View>
-                      <Text style={styles.sumTileNum}>{totals.tripCount}</Text>
+                      <Text style={[styles.sumTileAmt, sm && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit>
+                        {formatCurrency(sales.bosSales)}
+                      </Text>
                     </Pressable>
                   </View>
                 </View>
