@@ -1,3 +1,4 @@
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { useRouter } from "expo-router";
 import React from "react";
 import {
@@ -46,7 +47,7 @@ export function ScreenHeader({
           onPress={onBack}
           style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}
         >
-          <Text style={styles.backText}>‹</Text>
+          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
         </Pressable>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={styles.titleRow}>
@@ -92,7 +93,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.08)",
     marginRight: spacing.sm,
   },
-  backText: { color: "#fff", fontSize: 26, marginTop: -4 },
   title: { color: "#fff", fontSize: 18, fontWeight: "800" },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
   subtitle: { color: "#CBD5E1", fontSize: 12, marginTop: 2 },

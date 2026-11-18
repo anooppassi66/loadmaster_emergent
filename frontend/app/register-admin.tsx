@@ -254,7 +254,7 @@ export default function RegisterAdminScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back"
         >
-          <Ionicons name="chevron-back" size={Math.round(18 * layout.s)} color={colors.onSurface} />
+          <Ionicons name="arrow-back" size={Math.round(20 * layout.s)} color={colors.onSurface} />
         </Pressable>
 
         {/* Card holding the register form. Overlaps the hero image

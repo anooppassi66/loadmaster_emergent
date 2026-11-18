@@ -4723,3 +4723,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-11: Home 4-box summary per client mapping: left card To Collect (sum +customer nets incl. opening) / Received (totalCredit → /payments); right tiles Billed (totalDebit → /invoices, light red) / Trips (count → Trips tab, light amber). Overdue back in Needs Attention. Home root white (continuous header→summary→quick create).
 - 2026-11: Super Admin web sync fix: writeCache quota fallback now strips ALL inline base64 photo fields (podPhoto(s), purchasePhotos, royaltyPhoto, any *photo* key, arrays too) so gsm:trips fits localStorage; server keeps photos (updates push patches only).
 - writeCache fallback also strips quotes.attachments and nested {uri:data:…} objects.
+- 2026-11: ScreenHeader back = Ionicons arrow-back 22 white (was ‹ glyph) across ~47 screens; Customer ledger header ⋯ text → Ionicons ellipsis-horizontal 20 centered in 40px button; register-admin back arrow-back.

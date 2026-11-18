@@ -1407,7 +1407,7 @@ export default function CustomerLedgerScreen() {
               style={styles.menuBtn}
               hitSlop={8}
             >
-              <Text style={styles.menuBtnText}>⋯</Text>
+              <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
             </Pressable>
           </View>
         }
@@ -3955,12 +3955,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.08)",
-  },
-  menuBtnText: {
-    color: "#fff",
-    fontSize: 22,
-    fontWeight: "800",
-    marginTop: -8,
   },
   waBtn: {
     backgroundColor: "#25D366",
