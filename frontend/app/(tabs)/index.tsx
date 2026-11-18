@@ -79,7 +79,9 @@ export default function HomeScreen() {
   const [menuRow, setMenuRow] = useState<CustomerBalance | undefined>();
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
-  const [overdueAmt, setOverdueAmt] = useState(0);
+  const [overdue, setOverdue] = useState({ count: 0, amount: 0 });
+  const onOverdue = useCallback((count: number, amount: number) => setOverdue({ count, amount }), []);
+  const [moreOpen, setMoreOpen] = useState(false);
   // White Home header → dark status-bar icons while Home is focused.
   useFocusEffect(
     useCallback(() => {
@@ -113,6 +115,7 @@ export default function HomeScreen() {
   const saFirstLoad = useRef(true);
   const [gstReminderActive, setGstReminderActive] = useState(false);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
+  const [pendingBillsTotal, setPendingBillsTotal] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
   // Super Admin Command Center data: the pending admins list (not just
   // the badge count) and every trip across tenants (this-month trip
@@ -230,6 +233,8 @@ export default function HomeScreen() {
       const pend = await listPendingPurchaseBills();
       const today = new Date().getDate();
       setPendingPurchaseCount(today >= 14 ? pend.length : 0);
+      // Summary tile always shows the real pending count (bell keeps the 14th rule).
+      setPendingBillsTotal(pend.length);
     } else {
       setPendingPurchaseCount(0);
     }
@@ -554,85 +559,96 @@ export default function HomeScreen() {
           {saDashboard ? null : !firstLoadDone ? (
             /* Skeleton while the first sync+load is in flight — never
                flash ₹0 before the backend has answered. */
-            <View style={styles.recvCard}>
-              <Bone style={{ width: 110, height: 10 }} />
-              <Bone style={{ width: 180, height: 26, marginTop: 10 }} />
-              <Bone style={{ width: "100%", height: 6, marginTop: 14 }} />
-              <Bone style={{ width: "100%", height: 32, marginTop: 16 }} />
+            <View style={styles.sumGrid}>
+              <View style={[styles.sumMain, { padding: spacing.lg }]}>
+                <Bone style={{ width: 100, height: 10 }} />
+                <Bone style={{ width: 130, height: 22, marginTop: 10 }} />
+                <Bone style={{ width: 90, height: 10, marginTop: 24 }} />
+                <Bone style={{ width: 80, height: 18, marginTop: 10 }} />
+              </View>
+              <View style={styles.sumSide}>
+                <View style={[styles.sumTile, { backgroundColor: colors.surfaceTertiary }]} />
+                <View style={[styles.sumTile, { backgroundColor: colors.surfaceTertiary }]} />
+              </View>
             </View>
           ) : (
             (() => {
-              const outstanding = Math.max(0, totals.net);
-              // Overdue only comes from the Needs Attention card — when that card
-              // isn't shown (Super Admin "All Tenants"), don't reuse a stale value.
+              // Zoho-style summary grid. Receivables / Payables are the sum of
+              // customer ledger balances (same numbers as the Customers tab,
+              // opening balances included): + owed to us, − we owe (advances).
+              const receivables = allCustomers.reduce((a, c) => a + (c.net > 0 ? c.net : 0), 0);
+              const payables = allCustomers.reduce((a, c) => a + (c.net < 0 ? -c.net : 0), 0);
+              // Overdue comes from the Needs Attention card — not shown for
+              // Super Admin "All Tenants", so never reuse a stale value there.
               const naShown = me?.role === "admin" || (isSuperAdmin && !!activeTenant);
-              const overdue = naShown ? Math.min(outstanding, overdueAmt) : 0;
-              const current = Math.max(0, outstanding - overdue);
-              const overduePct = outstanding > 0 ? (overdue / outstanding) * 100 : 0;
+              const odCount = naShown ? overdue.count : 0;
+              const odAmt = naShown ? overdue.amount : 0;
               return (
-                <Pressable
-                  testID="home-receivables"
-                  onPress={() => router.push("/(tabs)/customers")}
-                  style={({ pressed }) => [styles.recvCard, pressed && { opacity: 0.92 }]}
-                >
-                  <View style={styles.recvTop}>
-                    <Text style={styles.recvLabel}>
-                      {totals.net >= 0 ? "Total Receivables" : "Total Payable"}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-                  </View>
-                  <Text style={styles.recvAmount} testID="home-net-balance">
-                    {formatCurrency(Math.abs(totals.net))}
-                  </Text>
-                  {outstanding > 0 ? (
-                    <>
-                      <View style={styles.recvBar}>
-                        <View style={[styles.recvBarCurrent, { flex: Math.max(0.0001, 100 - overduePct) }]} />
-                        {overduePct > 0 ? (
-                          <View style={[styles.recvBarOverdue, { flex: overduePct }]} />
+                <>
+                  <View style={styles.sumGrid}>
+                    <View style={styles.sumMain}>
+                      <Pressable
+                        testID="home-receivables"
+                        onPress={() => router.push("/(tabs)/customers")}
+                        style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
+                      >
+                        <Text style={styles.sumLbl}>Total Receivables</Text>
+                        <Text style={styles.sumAmt} numberOfLines={1} adjustsFontSizeToFit testID="home-net-balance">
+                          {formatCurrency(receivables)}
+                        </Text>
+                      </Pressable>
+                      <View style={styles.sumDivider} />
+                      <Pressable
+                        testID="home-payables"
+                        onPress={() => router.push("/(tabs)/customers")}
+                        style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
+                      >
+                        <Text style={styles.sumLbl}>Total Payables</Text>
+                        <Text style={[styles.sumAmt, styles.sumAmtSm]} numberOfLines={1} adjustsFontSizeToFit testID="home-payables-amount">
+                          {formatCurrency(payables)}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <View style={styles.sumSide}>
+                      <Pressable
+                        testID="home-overdue-tile"
+                        onPress={() => router.push("/invoices")}
+                        style={({ pressed }) => [styles.sumTile, styles.sumTileRed, pressed && { opacity: 0.8 }]}
+                      >
+                        <View style={styles.sumTileTop}>
+                          <Text style={styles.sumTileNum} testID="home-overdue-count">{odCount}</Text>
+                          <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
+                        </View>
+                        <Text style={styles.sumTileLbl} numberOfLines={2}>Overdue Invoices</Text>
+                        {odAmt > 0 ? (
+                          <Text style={styles.sumTileSub} numberOfLines={1} testID="home-recv-overdue">
+                            {formatCurrency(odAmt)}
+                          </Text>
                         ) : null}
-                      </View>
-                      <View style={styles.recvLegendRow}>
-                        <View style={styles.recvLegend}>
-                          <View style={styles.recvLegendHead}>
-                            <View style={[styles.recvDot, { backgroundColor: colors.success }]} />
-                            <Text style={styles.recvLegendLbl}>Current</Text>
-                          </View>
-                          <Text style={styles.recvLegendVal} numberOfLines={1} testID="home-recv-current">
-                            {formatCurrency(current)}
-                          </Text>
+                      </Pressable>
+                      <Pressable
+                        testID="home-pending-bills-tile"
+                        onPress={() => router.push("/purchase-bills")}
+                        style={({ pressed }) => [styles.sumTile, styles.sumTileAmber, pressed && { opacity: 0.8 }]}
+                      >
+                        <View style={styles.sumTileTop}>
+                          <Text style={styles.sumTileNum} testID="home-pending-bills-count">{pendingBillsTotal}</Text>
+                          <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
                         </View>
-                        <View style={[styles.recvLegend, { alignItems: "flex-end" }]}>
-                          <View style={styles.recvLegendHead}>
-                            <View style={[styles.recvDot, { backgroundColor: colors.error }]} />
-                            <Text style={styles.recvLegendLbl}>Overdue</Text>
-                          </View>
-                          <Text style={[styles.recvLegendVal, overdue > 0 && { color: colors.error }]} numberOfLines={1} testID="home-recv-overdue">
-                            {formatCurrency(overdue)}
-                          </Text>
-                        </View>
-                      </View>
-                    </>
-                  ) : null}
-                  <View style={styles.statRow}>
-                    <View style={styles.statCell} testID="home-total-debit">
-                      <Text style={styles.statLbl}>Billed</Text>
-                      <Text style={styles.statVal} numberOfLines={1}>{formatCurrency(totals.totalDebit)}</Text>
-                    </View>
-                    <View style={styles.statSep} />
-                    <View style={styles.statCell} testID="home-total-credit">
-                      <Text style={styles.statLbl}>Received</Text>
-                      <Text style={[styles.statVal, { color: colors.success }]} numberOfLines={1}>
-                        {formatCurrency(totals.totalCredit)}
-                      </Text>
-                    </View>
-                    <View style={styles.statSep} />
-                    <View style={styles.statCell} testID="home-trip-count">
-                      <Text style={styles.statLbl}>Trips</Text>
-                      <Text style={styles.statVal}>{String(totals.tripCount)}</Text>
+                        <Text style={styles.sumTileLbl} numberOfLines={1}>Pending Bills</Text>
+                      </Pressable>
                     </View>
                   </View>
-                </Pressable>
+                  <View style={styles.statLine}>
+                    <Text style={styles.statLineText} numberOfLines={1}>
+                      <Text testID="home-total-debit">Billed {formatCurrency(totals.totalDebit)}</Text>
+                      {"  ·  "}
+                      <Text testID="home-total-credit" style={{ color: colors.success }}>Received {formatCurrency(totals.totalCredit)}</Text>
+                      {"  ·  "}
+                      <Text testID="home-trip-count">{totals.tripCount} trips</Text>
+                    </Text>
+                  </View>
+                </>
               );
             })()
           )}
@@ -669,7 +685,7 @@ export default function HomeScreen() {
 
         {me?.role === "admin" ? <BizSetupChecklist userId={me.id} /> : null}
         {me?.role === "admin" || (isSuperAdmin && activeTenant) ? (
-          <NeedsAttention trips={allTripsList} onOverdueAmount={setOverdueAmt} />
+          <NeedsAttention trips={allTripsList} onOverdue={onOverdue} hideOverdue />
         ) : null}
 
         {/* Search bar removed per user request (Sep 2026) — Home stays
@@ -839,59 +855,15 @@ export default function HomeScreen() {
             tiles are silently skipped so the grid stays symmetrical
             for any role. */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <Text style={styles.sectionTitle}>Quick Create</Text>
           <View style={styles.actionsGrid}>
             {hasAccess(me, "canAccessTrips") ? (
               <ActionTile
                 testID="home-action-create-new-trip"
                 iconSet="mdi"
                 iconName="clipboard-plus-outline"
-                label="Create Trip"
+                label="New Trip"
                 onPress={() => router.push("/create-new-trip")}
-                iconColor={colors.brand}
-              />
-            ) : null}
-            {hasAccess(me, "canAccessTrips") ? (
-              <ActionTile
-                testID="home-action-trip-overview"
-                iconSet="mdi"
-                iconName="clipboard-list-outline"
-                label="Assign Trip"
-                onPress={() => router.push("/trip-overview")}
-                iconColor={colors.brand}
-                badge={newTripCount}
-              />
-            ) : null}
-            {hasAccess(me, "canAccessTrips") ? (
-              <ActionTile
-                testID="home-action-add-trip"
-                iconSet="ion"
-                iconName="add"
-                label="Add Trip"
-                onPress={() => router.push("/add-trip")}
-                iconColor={colors.brand}
-              />
-            ) : null}
-            {hasAccess(me, "canAccessDrivers") ? (
-              <ActionTile
-                testID="home-action-driver"
-                iconSet="mdi"
-                iconName="steering"
-                label="Drivers"
-                onPress={() => setDriverSheetOpen(true)}
-                iconColor={colors.brand}
-              />
-            ) : null}
-            {/* Quotes tile removed from Quick Actions per user request
-                (Oct 2026) — /quotes is still reachable via Manage.
-                Material Suppliers get a Quotation tile back. */}
-            {isSupplier && hasAccess(me, "canAccessQuotesInvoices") ? (
-              <ActionTile
-                testID="home-action-quotation"
-                iconSet="ion"
-                iconName="document-text-outline"
-                label="Quotation"
-                onPress={() => router.push("/quotes")}
                 iconColor={colors.brand}
               />
             ) : null}
@@ -907,47 +879,39 @@ export default function HomeScreen() {
             ) : null}
             {hasAccess(me, "canAccessQuotesInvoices") ? (
               <ActionTile
-                testID="home-action-invoices"
+                testID="home-action-new-invoice"
                 iconSet="ion"
-                iconName="receipt-outline"
-                label="Invoices"
-                onPress={() => router.push("/invoices")}
+                iconName="document-text-outline"
+                label="New Invoice"
+                onPress={() => router.push("/quote?type=invoice")}
                 iconColor={colors.brand}
               />
             ) : null}
-            {/* GST Statement + GST Purchase Bills tiles removed from Quick
-                Actions per user request (Oct 2026) — both still reachable
-                via Manage → Reports. Only Manage stays from that group. */}
             {hasAccess(me, "canAccessExpenses") ? (
               <ActionTile
                 testID="home-action-expenses"
                 iconSet="mdi"
                 iconName="receipt-text-outline"
-                label="Expenses"
+                label="New Expense"
                 onPress={() => router.push("/add-expense")}
                 iconColor={colors.brand}
               />
             ) : null}
-            {hasRoleAtLeast(me?.role, "admin") ? (
-              <ActionTile
-                testID="home-action-advance-give"
-                iconSet="mdi"
-                iconName="hand-coin-outline"
-                label="Give Advance"
-                onPress={() => setAdvanceChooserOpen(true)}
-                iconColor={colors.brand}
-              />
-            ) : null}
-            {/* Users moved to Manage (Home review, Nov 2026). */}
-            <ActionTile
-              testID="home-action-manage"
-              iconSet="ion"
-              iconName="grid-outline"
-              label="More"
-              onPress={() => router.push("/manage")}
-              iconColor={colors.brand}
-            />
           </View>
+          <Pressable
+            testID="home-action-more"
+            onPress={() => setMoreOpen(true)}
+            style={({ pressed }) => [styles.moreRow, pressed && { opacity: 0.7 }]}
+          >
+            <Ionicons name="grid-outline" size={18} color={colors.brand} />
+            <Text style={styles.moreRowText}>More actions</Text>
+            {newTripCount > 0 ? (
+              <View style={styles.moreBadge} testID="home-action-more-badge">
+                <Text style={styles.tileBadgeText}>{newTripCount}</Text>
+              </View>
+            ) : null}
+            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+          </Pressable>
         </View>
         </>
         )}
@@ -1122,7 +1086,7 @@ export default function HomeScreen() {
               return;
             }
             setSaDashboard(false);
-            setOverdueAmt(0);
+            setOverdue({ count: 0, amount: 0 });
             const next = id === "__all__" ? null : id;
             await setActiveTenantId(next);
             setActiveTenantState(next);
@@ -1160,6 +1124,79 @@ export default function HomeScreen() {
       {/* Advance Give — step 1: pick Supervisor vs Driver.
           Each option opens a filtered view of the Advances page so the
           admin sees only the relevant cards. */}
+      <ActionSheet
+        testID="home-more-sheet"
+        visible={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title="More Actions"
+        actions={[
+          ...(hasAccess(me, "canAccessTrips")
+            ? [
+                {
+                  key: "assign",
+                  label: newTripCount > 0 ? `Assign Trip (${newTripCount} new)` : "Assign Trip",
+                  ionicon: "clipboard-outline",
+                  tone: "brand" as const,
+                  testID: "home-action-trip-overview",
+                  onPress: () => router.push("/trip-overview"),
+                },
+                {
+                  key: "add-trip",
+                  label: "Add Trip (manual entry)",
+                  ionicon: "add-circle-outline",
+                  tone: "brand" as const,
+                  testID: "home-action-add-trip",
+                  onPress: () => router.push("/add-trip"),
+                },
+              ]
+            : []),
+          ...(hasAccess(me, "canAccessDrivers")
+            ? [
+                {
+                  key: "drivers",
+                  label: "Drivers",
+                  ionicon: "car-outline",
+                  tone: "brand" as const,
+                  testID: "home-action-driver",
+                  onPress: () => setTimeout(() => setDriverSheetOpen(true), 250),
+                },
+              ]
+            : []),
+          ...(hasRoleAtLeast(me?.role, "admin")
+            ? [
+                {
+                  key: "advance",
+                  label: "Give Advance",
+                  ionicon: "wallet-outline",
+                  tone: "brand" as const,
+                  testID: "home-action-advance-give",
+                  onPress: () => setTimeout(() => setAdvanceChooserOpen(true), 250),
+                },
+              ]
+            : []),
+          ...(isSupplier && hasAccess(me, "canAccessQuotesInvoices")
+            ? [
+                {
+                  key: "quotation",
+                  label: "Quotation",
+                  ionicon: "reader-outline",
+                  tone: "brand" as const,
+                  testID: "home-action-quotation",
+                  onPress: () => router.push("/quotes"),
+                },
+              ]
+            : []),
+          {
+            key: "manage",
+            label: "All Settings & Reports",
+            ionicon: "settings-outline",
+            tone: "brand" as const,
+            testID: "home-action-manage",
+            onPress: () => router.push("/manage"),
+          },
+        ]}
+      />
+
       <ActionSheet
         testID="advance-chooser-sheet"
         visible={advanceChooserOpen}
@@ -1562,6 +1599,51 @@ const styles = StyleSheet.create({
   hero: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
+  },
+  sumGrid: { flexDirection: "row", gap: spacing.sm },
+  sumMain: {
+    flex: 1.35,
+    backgroundColor: colors.brandTertiary,
+    borderRadius: 14,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  sumBlock: { paddingVertical: spacing.sm, justifyContent: "center", flex: 1 },
+  sumDivider: { height: 1, backgroundColor: colors.brandSecondary, opacity: 0.5 },
+  sumLbl: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  sumAmt: { fontFamily: monoFont, fontSize: 20, fontWeight: "700", color: colors.onSurface, marginTop: 4 },
+  sumAmtSm: { fontSize: 17 },
+  sumSide: { flex: 1, gap: spacing.sm },
+  sumTile: { flex: 1, minHeight: 84, borderRadius: 14, padding: spacing.md, justifyContent: "space-between" },
+  sumTileRed: { backgroundColor: colors.errorBg },
+  sumTileAmber: { backgroundColor: colors.warningBg },
+  sumTileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  sumTileNum: { fontSize: 22, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
+  sumTileLbl: { fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary },
+  sumTileSub: { fontSize: 11, fontWeight: "600", color: colors.error, marginTop: 1, flexShrink: 0 },
+  statLine: { marginTop: spacing.sm, alignItems: "center" },
+  statLineText: { fontSize: 12, color: colors.muted, fontWeight: "500" },
+  moreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 48,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  moreRowText: { flex: 1, fontSize: 14, fontWeight: "500", color: colors.onSurface },
+  moreBadge: {
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    backgroundColor: colors.error,
+    alignItems: "center",
+    justifyContent: "center",
   },
   recvCard: {
     backgroundColor: colors.surface,

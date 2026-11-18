@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only test of the Zoho-style summary grid and the reduced Quick Create on Home. Accounts used: Admin Task (6363636363) at 390px and 320px, and Super Admin Sandeep. No data was created or changed. PASSED: Total Receivables (home-net-balance) shows ₹15,84,260.71, which equals the sum of the 5 Customers-tab balances, opening balances included. Total Payables shows ₹0.00, which is correct because no customer has a negative balance. Both cards open /customers. The Overdue tile shows 21 and ₹4,46,748.71; the /invoices Overdue filter has exactly 21 rows whose Due amounts add up to ₹4,46,748.71. The tile opens /invoices. Needs Attention no longer has the na-overdue row. The Pending Bills tile shows 0, matching /purchase-bills (0 pending), and opens /purchase-bills. The slim line reads 'Billed ₹8,39,183.71 · Received ₹15,478.00 · 51 trips'. The 4 Quick Create tiles open /create-new-trip, /add-payment, /quote?type=invoice and /add-expense. New Invoice with a GST customer (Priyanka) gives a Tax Invoice (INV-102, GSTIN shown); with a non-GST customer (Gopi) it switches to a Bill of Supply automatically (BOS-010 plus badge). The More sheet lists Assign Trip, Add Trip (manual entry), Drivers, Give Advance and All Settings & Reports; each one opens the right screen or sheet. Once a trip with status 'new' existed (it was created by someone else during the run), the sheet showed 'Assign Trip (1 new)' and the More row showed a badge of 1. Super Admin: 'All Tenants' shows overdue 0 with no amount line, so the stale-value bug is fixed, including after switching back and forth. Recent Payments (3 rows) and Top Dues (5 rows) still work: rows open /customer/<id>, and 'View all' opens /payments and /customers. FAILED: (1) at 320px the Overdue tile's amount is cut off; (2) Super Admin viewing the Task tenant on web shows the wrong numbers (₹11,94,303.71, 30 trips, overdue ₹4,33,748.71 instead of ₹15,84,260.71, 51 trips, ₹4,46,748.71). The root cause is that the browser's localStorage quota is exceeded when saving trips. NOT RUN: the supervisor Home was only code-reviewed, not run, because the note said not to modify data and a TEST_ supervisor would have had to be created.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Overdue Invoices tile at 320px", "issue": "At 320px the tile is about 106px wide, so the label 'Overdue Invoices' wraps onto 2 lines. The tile height comes from the left card (about 85px). The amount home-recv-overdue gets squeezed by flex to 4.5px high and only the top half of '₹4,46,748.71' shows. At 390px it is fine. Fix: numberOfLines={1} with adjustsFontSizeToFit on sumTileLbl, or flexShrink:0 on sumTileSub, or a shorter label ('Overdue'), or a larger minHeight. Reference: app/(tabs)/index.tsx:615-624, styles at 1614-1620.", "testID": "home-recv-overdue", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Super Admin → select tenant (web)", "issue": "Selecting Task's tenant shows Receivables ₹11,94,303.71, 30 trips and Overdue ₹4,33,748.71. Task's own login shows ₹15,84,260.71, 51 trips and ₹4,46,748.71. For the Super Admin, Gopi shows 1 trip and ₹5,675; for Task he shows 17 trips and ₹3,02,017. 'All Tenants' shows 33 trips, fewer than one tenant alone. Root cause: the console logs '[sync] writeCache trips failed ... Setting the value of gsm:trips exceeded the quota'. /api/sync sends the Super Admin every trip from every tenant, about 10.9MB of JSON, of which about 4.5MB is deleted tombstones. That is more than the roughly 5MB localStorage limit, so the trip cache is stale or partial. The server data is correct: /api/sync returns the same 44 live Task trips for both the Super Admin and Task. This was probably already broken before this change, but it means the 'selecting a tenant shows that tenant's numbers' check fails on web.", "affected_testIDs": ["home-net-balance", "home-overdue-count", "home-recv-overdue", "home-trip-count"]}
+    ],
+    "design_issues": [
+      {"screen": "Home 320px", "issues": ["The Recent Payments subtitle ('07/11/2026 PhonePe') is slightly cut at the right edge next to the amount column (cosmetic)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix the Overdue tile layout at 320px so the amount is never squeezed: keep the label to one line, or set flexShrink:0 on the amount, or shorten the label (index.tsx:615-624, 1614-1620).",
+    "Super Admin web cache: stop writing all trips to localStorage when that exceeds the quota. Options: leave out deleted tombstones and large base64 photo fields from the synced or cached trips; scope /api/sync to the active tenant for the Super Admin; or move the web cache to IndexedDB. Until then, the numbers for a selected tenant are wrong on web.",
+    "Pending Bills tile: pendingPurchaseCount is forced to 0 before the 14th of the month (index.tsx:231-234, a leftover reminder gate). The tile would then show 0 while /purchase-bills has pending bills. Use the real count for the tile and keep the day-14 gate only for the bell reminder."
+  ],
+  "critical_code_review_comments": [
+    "app/(tabs)/index.tsx is 2,487 lines; it should be split into modules (summary grid, quick actions, sheets, Super Admin section).",
+    "Pending Bills count is gated on day of month >= 14 (index.tsx:233). Today is the 18th, so the gate was not hit during testing, but before the 14th the tile would show 0.",
+    "naShown is a correct guard against the stale overdue value. setOverdue is also reset when switching tenant (index.tsx:1086)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90%"},
+  "seed_data_creation": "None. Note: a trip mwm6564l-ifil3w8 (status 'new', customer Ramya) was created on Task at 13:40:19 UTC by another actor (not this agent).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Task = id mvrlsc83-iyunfoj (name Ravindar, PRASARA AGGREGATES). Super Admin login needs localStorage gsm:device_id=e2e-test-device-1 set before signin. The Super Admin web cache runs over the localStorage quota (gsm:trips), so the Super Admin's tenant numbers differ from the admin's own. The overdue filter on /invoices is under qh-inv-more → qh-more-overdue. Customer picker: quote-cust-picker → quote-cust-modal.",
+  "rca_of_issue": "Super Admin numbers wrong: /api/sync for the Super Admin returns every trip in the database (202 documents, about 10.9MB JSON including deleted tombstones and photos). The web AsyncStorage→localStorage write of gsm:trips throws QuotaExceededError, the cache is left stale or partial, and filterByAdminScope then works on incomplete data. 320px clipping: sumTile has justifyContent:space-between inside a fixed height, so the wrapped 2-line label leaves no room and the amount Text shrinks."
+}

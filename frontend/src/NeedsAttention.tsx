@@ -6,7 +6,7 @@ import { AppText as Text } from "./AppText";
 import { isGstCustomer } from "./CustomerDetailsCard";
 import { computeDebitStatus } from "./ledgerStatus";
 import { creditNotesAsPayments, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes } from "./store";
-import { colors, radius, spacing } from "./theme";
+import { colors, spacing } from "./theme";
 import type { Trip } from "./types";
 
 type Item = { key: string; icon: string; label: string; tint: string; route: string; testID: string };
@@ -14,7 +14,17 @@ type Item = { key: string; icon: string; label: string; tint: string; route: str
 /** Home "Needs Attention": today's pending work in one card — drafts to
  *  approve, trips on the road, GST trips not yet invoiced, overdue bills.
  *  Each row is one tap to the right screen; "All caught up" when empty. */
-export function NeedsAttention({ trips, onOverdueAmount }: { trips: Trip[]; onOverdueAmount?: (amount: number) => void }) {
+export function NeedsAttention({
+  trips,
+  onOverdue,
+  hideOverdue,
+}: {
+  trips: Trip[];
+  /** Reports overdue invoice count + amount (Home summary grid). */
+  onOverdue?: (count: number, amount: number) => void;
+  /** Home shows overdue in its own tile — skip the duplicate row. */
+  hideOverdue?: boolean;
+}) {
   const [extra, setExtra] = useState<{ toInvoice: number; overdueCount: number } | null>(null);
 
   useFocusEffect(
@@ -67,7 +77,7 @@ export function NeedsAttention({ trips, onOverdueAmount }: { trips: Trip[]; onOv
               }
             });
           }
-          if (alive) onOverdueAmount?.(overdueAmount);
+          if (alive) onOverdue?.(overdueCount, overdueAmount);
           if (alive)
             setExtra({
               toInvoice,
@@ -80,7 +90,7 @@ export function NeedsAttention({ trips, onOverdueAmount }: { trips: Trip[]; onOv
       return () => {
         alive = false;
       };
-    }, [trips, onOverdueAmount]),
+    }, [trips, onOverdue]),
   );
 
   const drafts = trips.filter((t) => t.status === "draft").length;
@@ -92,7 +102,7 @@ export function NeedsAttention({ trips, onOverdueAmount }: { trips: Trip[]; onOv
     items.push({ key: "road", icon: "navigate-outline", label: `${onRoad} trip${onRoad > 1 ? "s" : ""} in progress`, tint: colors.info, route: "/trip-overview", testID: "na-road" });
   if (extra?.toInvoice)
     items.push({ key: "inv", icon: "receipt-outline", label: `${extra.toInvoice} GST trip${extra.toInvoice > 1 ? "s" : ""} to invoice`, tint: colors.brand, route: "/customers", testID: "na-to-invoice" });
-  if (extra?.overdueCount)
+  if (extra?.overdueCount && !hideOverdue)
     items.push({ key: "due", icon: "alert-circle-outline", label: `${extra.overdueCount} overdue invoice${extra.overdueCount > 1 ? "s" : ""}`, tint: colors.error, route: "/invoices", testID: "na-overdue" });
 
   return (
