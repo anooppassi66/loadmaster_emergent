@@ -472,6 +472,8 @@ export default function CustomersScreen() {
             phone={item.customer.phone}
             // GST tag follows the customer type (same rule as the tabs).
             gstin={isGstCustomer(item.customer) ? item.customer.gstin || "GST" : undefined}
+            // GST / Non-GST tabs already say the type — tag only on All.
+            hideGstTag={tab !== "all"}
             tripCount={item.tripCount}
             invoiceCount={item.invoiceCount}
             pendingGstCount={item.pendingGstCount}

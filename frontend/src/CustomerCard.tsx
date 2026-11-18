@@ -77,6 +77,7 @@ export function CustomerCard({
   onPress,
   onMore,
   testID,
+  hideGstTag,
 }: {
   name: string;
   phone?: string;
@@ -93,6 +94,8 @@ export function CustomerCard({
   onPress: () => void;
   onMore?: () => void;
   testID?: string;
+  /** Hide the GST tag (list is already a GST-only tab). */
+  hideGstTag?: boolean;
 }) {
   const seed = name || "?";
   const avatar = pickAvatarColor(seed);
@@ -141,7 +144,7 @@ export function CustomerCard({
             ) : (
               <Text style={styles.phoneMuted} numberOfLines={1} maxFontSizeMultiplier={1.15}>No phone on file</Text>
             )}
-            {gstin ? (
+            {gstin && !hideGstTag ? (
               <View
                 style={[styles.gstTag, narrow && { paddingHorizontal: 5 }]}
                 testID={testID ? `${testID}-gst-tag` : undefined}
