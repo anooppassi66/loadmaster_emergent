@@ -79,9 +79,8 @@ export default function HomeScreen() {
   const [menuRow, setMenuRow] = useState<CustomerBalance | undefined>();
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
-  const [overdue, setOverdue] = useState({ count: 0, amount: 0 });
-  const onOverdue = useCallback((count: number, amount: number) => setOverdue({ count, amount }), []);
   const [moreOpen, setMoreOpen] = useState(false);
+  const winWidth = useWindowDimensions().width;
   // White Home header → dark status-bar icons while Home is focused.
   useFocusEffect(
     useCallback(() => {
@@ -115,7 +114,6 @@ export default function HomeScreen() {
   const saFirstLoad = useRef(true);
   const [gstReminderActive, setGstReminderActive] = useState(false);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
-  const [pendingBillsTotal, setPendingBillsTotal] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
   // Super Admin Command Center data: the pending admins list (not just
   // the badge count) and every trip across tenants (this-month trip
@@ -233,8 +231,6 @@ export default function HomeScreen() {
       const pend = await listPendingPurchaseBills();
       const today = new Date().getDate();
       setPendingPurchaseCount(today >= 14 ? pend.length : 0);
-      // Summary tile always shows the real pending count (bell keeps the 14th rule).
-      setPendingBillsTotal(pend.length);
     } else {
       setPendingPurchaseCount(0);
     }
@@ -573,82 +569,65 @@ export default function HomeScreen() {
             </View>
           ) : (
             (() => {
-              // Zoho-style summary grid. Receivables / Payables are the sum of
-              // customer ledger balances (same numbers as the Customers tab,
-              // opening balances included): + owed to us, − we owe (advances).
-              const receivables = allCustomers.reduce((a, c) => a + (c.net > 0 ? c.net : 0), 0);
-              const payables = allCustomers.reduce((a, c) => a + (c.net < 0 ? -c.net : 0), 0);
-              // Overdue comes from the Needs Attention card — not shown for
-              // Super Admin "All Tenants", so never reuse a stale value there.
-              const naShown = me?.role === "admin" || (isSuperAdmin && !!activeTenant);
-              const odCount = naShown ? overdue.count : 0;
-              const odAmt = naShown ? overdue.amount : 0;
+              // Zoho-style 4-box summary, LoadMaster values (client mapping, Nov 2026):
+              // To Collect · Received (left card) · Billed · Trips (right tiles).
+              // To Collect = sum of customer ledger balances (opening balances
+              // included) — same number as the Customers tab.
+              const toCollect = allCustomers.reduce((a, c) => a + (c.net > 0 ? c.net : 0), 0);
+              // Small phones (<360px): shrink amounts so they never get cut.
+              const sm = winWidth < 360;
               return (
-                <>
-                  <View style={styles.sumGrid}>
-                    <View style={styles.sumMain}>
-                      <Pressable
-                        testID="home-receivables"
-                        onPress={() => router.push("/(tabs)/customers")}
-                        style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
-                      >
-                        <Text style={styles.sumLbl}>Total Receivables</Text>
-                        <Text style={styles.sumAmt} numberOfLines={1} adjustsFontSizeToFit testID="home-net-balance">
-                          {formatCurrency(receivables)}
-                        </Text>
-                      </Pressable>
-                      <View style={styles.sumDivider} />
-                      <Pressable
-                        testID="home-payables"
-                        onPress={() => router.push("/(tabs)/customers")}
-                        style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
-                      >
-                        <Text style={styles.sumLbl}>Total Payables</Text>
-                        <Text style={[styles.sumAmt, styles.sumAmtSm]} numberOfLines={1} adjustsFontSizeToFit testID="home-payables-amount">
-                          {formatCurrency(payables)}
-                        </Text>
-                      </Pressable>
-                    </View>
-                    <View style={styles.sumSide}>
-                      <Pressable
-                        testID="home-overdue-tile"
-                        onPress={() => router.push("/invoices")}
-                        style={({ pressed }) => [styles.sumTile, styles.sumTileRed, pressed && { opacity: 0.8 }]}
-                      >
-                        <View style={styles.sumTileTop}>
-                          <Text style={styles.sumTileNum} testID="home-overdue-count">{odCount}</Text>
-                          <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
-                        </View>
-                        <Text style={styles.sumTileLbl} numberOfLines={2}>Overdue Invoices</Text>
-                        {odAmt > 0 ? (
-                          <Text style={styles.sumTileSub} numberOfLines={1} testID="home-recv-overdue">
-                            {formatCurrency(odAmt)}
-                          </Text>
-                        ) : null}
-                      </Pressable>
-                      <Pressable
-                        testID="home-pending-bills-tile"
-                        onPress={() => router.push("/purchase-bills")}
-                        style={({ pressed }) => [styles.sumTile, styles.sumTileAmber, pressed && { opacity: 0.8 }]}
-                      >
-                        <View style={styles.sumTileTop}>
-                          <Text style={styles.sumTileNum} testID="home-pending-bills-count">{pendingBillsTotal}</Text>
-                          <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
-                        </View>
-                        <Text style={styles.sumTileLbl} numberOfLines={1}>Pending Bills</Text>
-                      </Pressable>
-                    </View>
+                <View style={styles.sumGrid}>
+                  <View style={styles.sumMain}>
+                    <Pressable
+                      testID="home-receivables"
+                      onPress={() => router.push("/(tabs)/customers")}
+                      style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
+                    >
+                      <Text style={styles.sumLbl}>To Collect</Text>
+                      <Text style={[styles.sumAmt, sm && { fontSize: 17 }]} numberOfLines={1} adjustsFontSizeToFit testID="home-net-balance">
+                        {formatCurrency(toCollect)}
+                      </Text>
+                    </Pressable>
+                    <View style={styles.sumDivider} />
+                    <Pressable
+                      testID="home-total-credit"
+                      onPress={() => router.push("/payments" as any)}
+                      style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
+                    >
+                      <Text style={styles.sumLbl}>Received</Text>
+                      <Text style={[styles.sumAmt, styles.sumAmtSm, sm && { fontSize: 15 }, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
+                        {formatCurrency(totals.totalCredit)}
+                      </Text>
+                    </Pressable>
                   </View>
-                  <View style={styles.statLine}>
-                    <Text style={styles.statLineText} numberOfLines={1}>
-                      <Text testID="home-total-debit">Billed {formatCurrency(totals.totalDebit)}</Text>
-                      {"  ·  "}
-                      <Text testID="home-total-credit" style={{ color: colors.success }}>Received {formatCurrency(totals.totalCredit)}</Text>
-                      {"  ·  "}
-                      <Text testID="home-trip-count">{totals.tripCount} trips</Text>
-                    </Text>
+                  <View style={styles.sumSide}>
+                    <Pressable
+                      testID="home-total-debit"
+                      onPress={() => router.push("/invoices")}
+                      style={({ pressed }) => [styles.sumTile, styles.sumTileRed, pressed && { opacity: 0.8 }]}
+                    >
+                      <View style={styles.sumTileTop}>
+                        <Text style={styles.sumTileLbl} numberOfLines={1}>Billed</Text>
+                        <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
+                      </View>
+                      <Text style={[styles.sumTileAmt, sm && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit>
+                        {formatCurrency(totals.totalDebit)}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      testID="home-trip-count"
+                      onPress={() => router.push("/(tabs)/trips")}
+                      style={({ pressed }) => [styles.sumTile, styles.sumTileAmber, pressed && { opacity: 0.8 }]}
+                    >
+                      <View style={styles.sumTileTop}>
+                        <Text style={styles.sumTileLbl} numberOfLines={1}>Trips</Text>
+                        <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
+                      </View>
+                      <Text style={styles.sumTileNum}>{totals.tripCount}</Text>
+                    </Pressable>
                   </View>
-                </>
+                </View>
               );
             })()
           )}
@@ -685,7 +664,7 @@ export default function HomeScreen() {
 
         {me?.role === "admin" ? <BizSetupChecklist userId={me.id} /> : null}
         {me?.role === "admin" || (isSuperAdmin && activeTenant) ? (
-          <NeedsAttention trips={allTripsList} onOverdue={onOverdue} hideOverdue />
+          <NeedsAttention trips={allTripsList} />
         ) : null}
 
         {/* Search bar removed per user request (Sep 2026) — Home stays
@@ -1086,7 +1065,6 @@ export default function HomeScreen() {
               return;
             }
             setSaDashboard(false);
-            setOverdue({ count: 0, amount: 0 });
             const next = id === "__all__" ? null : id;
             await setActiveTenantId(next);
             setActiveTenantState(next);
@@ -1588,13 +1566,12 @@ function ActionTile({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  // One continuous white surface: header → summary → quick create (Zoho-style).
+  root: { flex: 1, backgroundColor: colors.surface },
   fixedHeader: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    paddingBottom: spacing.sm,
   },
   hero: {
     paddingHorizontal: spacing.lg,
@@ -1614,12 +1591,13 @@ const styles = StyleSheet.create({
   sumAmt: { fontFamily: monoFont, fontSize: 20, fontWeight: "700", color: colors.onSurface, marginTop: 4 },
   sumAmtSm: { fontSize: 17 },
   sumSide: { flex: 1, gap: spacing.sm },
-  sumTile: { flex: 1, minHeight: 84, borderRadius: 14, padding: spacing.md, justifyContent: "space-between" },
+  sumTile: { flex: 1, minHeight: 84, borderRadius: 14, paddingVertical: spacing.md, paddingHorizontal: 10, justifyContent: "space-between" },
   sumTileRed: { backgroundColor: colors.errorBg },
   sumTileAmber: { backgroundColor: colors.warningBg },
   sumTileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sumTileNum: { fontSize: 22, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
   sumTileLbl: { fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary },
+  sumTileAmt: { fontSize: 15, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
   sumTileSub: { fontSize: 11, fontWeight: "600", color: colors.error, marginTop: 1, flexShrink: 0 },
   statLine: { marginTop: spacing.sm, alignItems: "center" },
   statLineText: { fontSize: 12, color: colors.muted, fontWeight: "500" },
