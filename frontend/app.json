@@ -20,7 +20,8 @@
           "phonepe",
           "tez"
         ],
-        "NSPhotoLibraryAddUsageDescription": "Save bill and POD photos to your gallery"
+        "NSPhotoLibraryAddUsageDescription": "Save bill and POD photos to your gallery",
+        "NSFaceIDUsageDescription": "Unlock LoadMaster quickly with Face ID"
       }
     },
     "android": {
@@ -35,7 +36,9 @@
         "READ_MEDIA_IMAGES",
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
-        "READ_CONTACTS"
+        "READ_CONTACTS",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT"
       ]
     },
     "web": {
@@ -101,7 +104,13 @@
         }
       ],
       "@react-native-vector-icons/ionicons",
-      "@react-native-vector-icons/material-design-icons"
+      "@react-native-vector-icons/material-design-icons",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unlock LoadMaster quickly with Face ID"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

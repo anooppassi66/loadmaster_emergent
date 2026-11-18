@@ -26,6 +26,7 @@ import {
 import type { TrustedDeviceInfo } from "../src/api";
 import { getDeviceId, getDeviceLabel } from "../src/deviceId";
 import { isAppLockEnabled, setAppLockEnabled } from "../src/appLockSetting";
+import { authenticateBiometric, biometricLabel, isBiometricEnabled, setBiometricEnabled } from "../src/biometric";
 import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { SubscriptionDetailsCard } from "../src/SubscriptionDetailsCard";
@@ -36,7 +37,7 @@ import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 import { pickAndCompressLogo } from "../src/logoPicker";
-import { withNativePickerSuspension } from "../src/AppLock";
+import { withAppLockSuppressed, withNativePickerSuspension } from "../src/AppLock";
 
 /**
  * Self-service profile editor — every signed-in user can update their own
@@ -398,6 +399,38 @@ export default function ProfileScreen() {
       cancelled = true;
     };
   }, [me?.id, me]);
+
+  // Fingerprint / Face unlock — only offered when the phone supports it.
+  const [bioLabel, setBioLabel] = useState<string | null>(null);
+  const [bioOn, setBioOn] = useState(false);
+  useEffect(() => {
+    if (!me) return;
+    let cancelled = false;
+    (async () => {
+      const [label, on] = await Promise.all([biometricLabel(), isBiometricEnabled(me.id)]);
+      if (cancelled) return;
+      setBioLabel(label);
+      setBioOn(on);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [me?.id, me]);
+  const onToggleBiometric = async () => {
+    if (!me) return;
+    const next = !bioOn;
+    if (next) {
+      // Confirm the finger/face once before switching it on.
+      const ok = await withAppLockSuppressed(() => authenticateBiometric());
+      if (!ok) {
+        toast.show(`${bioLabel} not verified`, "error");
+        return;
+      }
+    }
+    await setBiometricEnabled(me.id, next);
+    setBioOn(next);
+    toast.show(next ? `${bioLabel} unlock turned on` : `${bioLabel} unlock turned off`);
+  };
 
   const onToggleAppLock = () => {
     if (!me || appLockBusy) return;
@@ -915,6 +948,37 @@ export default function ProfileScreen() {
                 />
               </Pressable>
             </View>
+            {appLockEnabled && bioLabel ? (
+              <View style={[styles.trustedHeader, styles.bioRow]}>
+                <View style={styles.trustedIconWrap}>
+                  <Ionicons
+                    name={bioLabel === "Fingerprint" ? "finger-print-outline" : "scan-outline"}
+                    size={16}
+                    color={colors.brandPrimary}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.trustedTitle}>Unlock with {bioLabel}</Text>
+                  <Text style={styles.trustedHint}>
+                    {bioOn
+                      ? `Use your ${bioLabel.toLowerCase()} instead of typing the PIN. PIN still works.`
+                      : "Off — the app asks for your 4-digit PIN."}
+                  </Text>
+                </View>
+                <Pressable
+                  testID="profile-biometric-toggle"
+                  onPress={onToggleBiometric}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.appLockSwitch,
+                    bioOn ? styles.appLockSwitchOn : styles.appLockSwitchOff,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <View style={[styles.appLockKnob, bioOn ? styles.appLockKnobOn : styles.appLockKnobOff]} />
+                </Pressable>
+              </View>
+            ) : null}
           </View>
 
           {me.role === "super_admin" ? (
@@ -1148,6 +1212,12 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  bioRow: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
   headerLogout: {
     width: 44,
     height: 44,

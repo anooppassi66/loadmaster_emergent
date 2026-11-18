@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
   Platform,
@@ -14,6 +14,7 @@ import { colors, radius, spacing } from "./theme";
 import { useAuth } from "./auth";
 import { signOut } from "./store";
 import { verifyPinLocal } from "./pinHash";
+import { authenticateBiometric, biometricLabel, isBiometricEnabled } from "./biometric";
 import { useRouter } from "expo-router";
 import { isAppLockEnabled, subscribeAppLockChange } from "./appLockSetting";
 
@@ -343,6 +344,42 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     }
   }, [locked]);
 
+  // Fingerprint / Face unlock (opt-in from Profile). Label is null when
+  // the phone has no sensor, nothing enrolled, the user didn't opt in,
+  // or on web — then only the PIN keypad shows.
+  const [bioLabel, setBioLabel] = useState<string | null>(null);
+  const bioAskedRef = useRef(false);
+  const tryBiometric = useCallback(async () => {
+    const ok = await withAppLockSuppressed(() => authenticateBiometric());
+    if (ok) {
+      markSessionUnlocked();
+      setPin("");
+      setAttempts(0);
+      setErrMsg(undefined);
+    }
+  }, [markSessionUnlocked]);
+  useEffect(() => {
+    if (!locked || !user) {
+      bioAskedRef.current = false;
+      return;
+    }
+    let alive = true;
+    (async () => {
+      const on = await isBiometricEnabled(user.id);
+      const label = on ? await biometricLabel() : null;
+      if (!alive) return;
+      setBioLabel(label);
+      // Ask once automatically each time the lock screen appears.
+      if (label && !bioAskedRef.current) {
+        bioAskedRef.current = true;
+        tryBiometric();
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [locked, user, tryBiometric]);
+
   const tryUnlock = (candidate: string) => {
     if (!user) return;
     if (candidate.length !== 4) return;
@@ -446,6 +483,22 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
                 if (errMsg) setErrMsg(undefined);
               }}
             />
+
+            {bioLabel ? (
+              <Pressable
+                testID="applock-biometric"
+                onPress={tryBiometric}
+                style={({ pressed }) => [styles.bioBtn, pressed && { opacity: 0.85 }]}
+                accessibilityRole="button"
+              >
+                <Ionicons
+                  name={bioLabel === "Fingerprint" ? "finger-print-outline" : "scan-outline"}
+                  size={20}
+                  color={colors.brandPrimary}
+                />
+                <Text style={styles.bioBtnText}>Use {bioLabel}</Text>
+              </Pressable>
+            ) : null}
 
             <Pressable
               testID="applock-signout"
@@ -562,6 +615,21 @@ function BrandMask({ compact = false }: { compact?: boolean }) {
 void BrandMask;
 
 const styles = StyleSheet.create({
+  bioBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    height: 44,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+    alignSelf: "stretch",
+  },
+  bioBtnText: { fontSize: 14, fontWeight: "600", color: colors.brandPrimary },
   lockRoot: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "#FFFFFF",
