@@ -67,6 +67,7 @@ import { ActionSheet } from "../src/ActionSheet";
 import { BhattaDueSummary } from "../src/BhattaDueSummary";
 import { DateField } from "../src/DateField";
 import { apiGetBusinessSettings } from "../src/api";
+import { buildSalarySlipHTML, buildSalarySlipSummary, downloadPdf, shareToWhatsApp } from "../src/pdf";
 import { fullResync, usePoll, useSyncedLoader } from "../src/sync";
 import { ListSkeleton } from "../src/ListSkeleton";
 import { useAuth } from "../src/auth";
@@ -712,6 +713,20 @@ export default function DriverDashboardScreen() {
       : driver?.dutyType === "night"
         ? "moon-outline"
         : "sunny-outline";
+  const slipMonth = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  })();
+  const slipInput = (d: Driver) => ({
+    driver: d,
+    monthKey: slipMonth,
+    attendance: attendanceList,
+    paidThisMonth: finance.paid,
+    advanceThisMonth: finance.advance,
+    brandName: businessName || undefined,
+  });
+  const slipFile = (d: Driver) =>
+    `Salary-Slip-${d.name.replace(/\s+/g, "_")}-${slipMonth}.pdf`;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
@@ -1389,6 +1404,44 @@ export default function DriverDashboardScreen() {
                 </Text>
               </View>
             </View>
+            {/* Salary slip — same PDF the admin shares from the driver profile. */}
+            <View style={styles.slipActions}>
+              <Pressable
+                testID="driver-slip-download"
+                onPress={async () => {
+                  if (!driver) return;
+                  try {
+                    await downloadPdf(buildSalarySlipHTML(slipInput(driver)), slipFile(driver));
+                  } catch (e: any) {
+                    toast.show(e?.message || "Could not create the salary slip", "error");
+                  }
+                }}
+                style={({ pressed }) => [styles.slipBtnOutline, pressed && { opacity: 0.85 }]}
+              >
+                <Ionicons name="download-outline" size={18} color={colors.brand} />
+                <Text style={styles.slipBtnOutlineText}>Download PDF</Text>
+              </Pressable>
+              <Pressable
+                testID="driver-slip-whatsapp"
+                onPress={async () => {
+                  if (!driver) return;
+                  try {
+                    const input = slipInput(driver);
+                    await shareToWhatsApp({
+                      html: buildSalarySlipHTML(input),
+                      summary: buildSalarySlipSummary(input),
+                      filename: slipFile(driver),
+                    });
+                  } catch (e: any) {
+                    toast.show(e?.message || "Could not share the salary slip", "error");
+                  }
+                }}
+                style={({ pressed }) => [styles.slipBtnWa, pressed && { opacity: 0.85 }]}
+              >
+                <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
+                <Text style={styles.slipBtnWaText}>WhatsApp</Text>
+              </Pressable>
+            </View>
           </View>
         </DashSheet>
 
@@ -1870,6 +1923,35 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
     marginTop: 2,
   },
+  slipActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  slipBtnOutline: {
+    flex: 1,
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  slipBtnOutlineText: { fontSize: 14, fontWeight: "500", color: colors.brand },
+  slipBtnWa: {
+    flex: 1,
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 10,
+    backgroundColor: "#25D366",
+  },
+  slipBtnWaText: { fontSize: 14, fontWeight: "500", color: "#FFFFFF" },
   brandLogoFallback: {
     alignItems: "center",
     justifyContent: "center",

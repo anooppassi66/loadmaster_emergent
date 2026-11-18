@@ -1010,10 +1010,15 @@ export async function deleteQuote(id: string): Promise<void> {
   const next = list.filter((q) => q.id !== id);
   await writeList(K.quotes, next);
   pushDelete("quotes", id);
+  // A DRAFT invoice only reserves its trips (pendingTripIds). Deleting it
+  // frees them again — they show up as normal uninvoiced trips.
+  if (rec && isDraftInvoice(rec)) {
+    await releaseInvoicedTrips(id);
+    return;
+  }
   if (rec?.documentType === "invoice") {
-    // Trips converted into this invoice ARE the invoice now — deleting the
-    // invoice deletes them too, so they never reappear as old trips. Same
-    // rule for a DRAFT convert invoice's reserved trips (pendingTripIds).
+    // Trips converted into an ISSUED invoice ARE the invoice now — deleting
+    // the invoice deletes them too, so they never reappear as old trips.
     const reserved = new Set(rec.pendingTripIds || []);
     const trips = (await listAllTripsRaw()).filter(
       (t) => t.invoicedInInvoiceId === id || reserved.has(t.id),
@@ -1037,6 +1042,8 @@ export async function reservedTripIdSet(): Promise<Set<string>> {
  *  billed ones plus a draft's reserved ones. */
 export async function countInvoicedTrips(id: string): Promise<number> {
   const rec = (await readList<QuoteRecord>(K.quotes)).find((q) => q.id === id);
+  // A draft only reserves its trips — deleting it frees them (nothing deleted).
+  if (rec && isDraftInvoice(rec)) return 0;
   const reserved = new Set(rec?.pendingTripIds || []);
   return (await listAllTripsRaw()).filter((t) => t.invoicedInInvoiceId === id || reserved.has(t.id)).length;
 }

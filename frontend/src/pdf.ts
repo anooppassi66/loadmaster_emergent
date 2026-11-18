@@ -1100,6 +1100,8 @@ export type SalarySlipInput = {
   monthKey: string; // "YYYY-MM"
   attendance: Attendance[]; // filtered to driver
   paidThisMonth: number;
+  /** Driver advance given this month — deducted like the Salary sheet. */
+  advanceThisMonth?: number;
   brandName?: string;
 };
 
@@ -1135,7 +1137,10 @@ function computeSalary(input: SalarySlipInput) {
   const presentDays = presentFull + halfDays * 0.5;
   const absentDays = monthAtt.filter((a) => a.status === "absent").length;
   const earned = Math.round(presentDays * dailyRate);
-  const balance = Math.max(earned - input.paidThisMonth, 0);
+  // Signed balance — same as the Salary sheet (earned − paid − advance).
+  const advance = Number(input.advanceThisMonth || 0);
+  const balance = Math.round((earned - input.paidThisMonth - advance) * 100) / 100;
+  const divisorLabel = type === "salaried" ? (input.driver.dutyType === "24h" ? "÷15" : `÷${daysInMonth}`) : "";
   return {
     type,
     monthlySalary,
@@ -1145,6 +1150,8 @@ function computeSalary(input: SalarySlipInput) {
     absentDays,
     earned,
     balance,
+    advance,
+    divisorLabel,
     monthAtt,
   };
 }
@@ -1188,7 +1195,7 @@ export function buildSalarySlipHTML(input: SalarySlipInput): string {
 
   const rateLine =
     c.type === "salaried"
-      ? `Monthly Salary: <b>${formatCurrency(c.monthlySalary)}</b>  Per Present Day: <b>${formatCurrency(Math.round(c.dailyRate))}</b> (÷30)`
+      ? `Monthly Salary: <b>${formatCurrency(c.monthlySalary)}</b>  Per Present Day: <b>${formatCurrency(Math.round(c.dailyRate))}</b> (${c.divisorLabel})`
       : `Daily Rent: <b>${formatCurrency(c.dailyRent)}</b> per Present Day`;
 
   return `<!doctype html>
@@ -1259,9 +1266,13 @@ export function buildSalarySlipHTML(input: SalarySlipInput): string {
         <div class="label">Paid</div>
         <div class="val paid">${esc(formatCurrency(input.paidThisMonth))}</div>
       </div>
+      ${c.advance > 0 ? `<div class="cell">
+        <div class="label">Advance</div>
+        <div class="val paid">${esc(formatCurrency(c.advance))}</div>
+      </div>` : ""}
       <div class="cell">
         <div class="label">Balance</div>
-        <div class="val ${c.balance > 0 ? "bal-pos" : "bal-zero"}">${esc(formatCurrency(c.balance))}</div>
+        <div class="val ${c.balance > 0 ? "bal-pos" : "bal-zero"}">${c.balance < 0 ? "−" : ""}${esc(formatCurrency(Math.abs(c.balance)))}</div>
       </div>
     </div>
 
@@ -1304,7 +1315,8 @@ export function buildSalarySlipSummary(input: SalarySlipInput): string {
     `Absent: ${c.absentDays} day${c.absentDays === 1 ? "" : "s"}`,
     `Earned: ${money(c.earned)}`,
     `Paid: ${money(input.paidThisMonth)}`,
-    `*Balance: ${money(c.balance)}*`,
+    ...(c.advance > 0 ? [`Advance: ${money(c.advance)}`] : []),
+    `*Balance: ${c.balance < 0 ? "−" : ""}${money(Math.abs(c.balance))}*`,
     "",
     `— Sent from ${brand} Ledger`,
   ].join("\n");

@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend testing at 390px on the public URL. (1) Deleting a draft invoice: Task logged in, opened Priyanka -> Convert Trips -> picked trip tmwajyks7qosr8h -> Save Draft. Draft INV-101 (inv-mwm2kan0) was created with pendingTripIds=[trip], and Home 'GST trips to invoice' dropped from 2 to 1. Deleted it from Invoices -> drafts banner -> menu -> Delete. Afterwards Home was back to 2, the ledger 'Convert Trips to GST Invoice (1)' button came back, the trip card showed again (Trips 9) and the Drafts block was gone. In MongoDB the trip still exists (deleted=False, invoicedInInvoiceId=None) and the draft is soft-deleted. PASS, but the confirm dialog wrongly says the trip will be deleted (see issue). (2) Deleting an issued invoice: code review only. It still deletes the linked and reserved trips, both on the frontend and the backend. Not changed. (3) Overdue count: Home na-overdue says '21 overdue invoices' and /invoices shows 21 OVERDUE pills out of 22 rows (1 VOID), including inv-mvz46dgw. PASS. (4) Driver Sand: the Salary sheet shows Download PDF (driver-slip-download) and WhatsApp (driver-slip-whatsapp), both 44px tall at the bottom. Download opens a blob tab with the full slip (Nov 2026, 1 payable day, earned and balance Rs 767). WhatsApp opens api.whatsapp.com/send with the slip text. No toasts or console errors. PASS. (5) Regression: the driver Attendance and Bhatta sheets open fine and Home for Task renders fine at 390px.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoices page delete confirm for a DRAFT invoice", "issue": "When you delete a draft, the dialog says 'The 1 trip converted into this invoice (and their trip expenses) will also be deleted ... This cannot be undone.' In fact the trip is freed, not deleted. This is misleading and may stop users from deleting drafts. Cause: countInvoicedTrips (store.ts:1043-1047) counts a draft's pendingTripIds, and QuotesList.tsx:557-560 uses that number for every invoice. Fix: return 0 for drafts (or show 'The N reserved trips will be freed'). The Customer page dialog (customer/[id].tsx:2912) only counts invoicedInInvoiceId, so it is already correct for drafts.", "testID": "qh-delete-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Driver salary slip PDF/WhatsApp vs Salary sheet", "issue": "computeSalary (pdf.ts:1138) uses balance = max(earned - paidThisMonth, 0). It ignores 'driver advance' expenses and floors the result at 0. The driver Salary sheet (driver-dashboard.tsx:~525) uses earned - paid - advance and allows negative values. In any month with an advance, the PDF/WhatsApp balance will not match the sheet. driver-dashboard slipInput (line 720) also never passes the advance. In this test the advance was 0, so the numbers matched.", "affected_testIDs": ["driver-slip-download", "driver-slip-whatsapp", "driver-sheet-balance"]}
+    ],
+    "design_issues": [
+      {"screen": "Salary slip PDF", "issues": ["The rate line says '(÷30)' as fixed text (pdf.ts:1191). The real divisor is the number of days in the month (31/28) or 15 for 24h duty, so the label is wrong in 31-day months and for 24h drivers.", "The sheet shows '1 payable day × ₹766.67' while the PDF shows 'Per Present Day ₹767.00'. This is a small rounding difference."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/db_peek_iter291.py"],
+  "action_items": [
+    "MEDIUM: QuotesList confirmDelete / countInvoicedTrips: for draft invoices, do not say the reserved trips will be deleted. Say they will be freed and become uninvoiced again.",
+    "MEDIUM: Salary slip (pdf.ts computeSalary + driver-dashboard slipInput): pass and subtract this month's driver advance, and use the same signed balance as the Salary sheet, so the PDF and WhatsApp text match driver-sheet-balance.",
+    "LOW: The salary slip rate line should show the real divisor (days in month, or ÷15 for 24h duty) instead of the fixed '(÷30)'."
+  ],
+  "critical_code_review_comments": [
+    "store.deleteQuote: deleting a draft only removes the quote (pendingTripIds no longer reserve the trips) and runs releaseInvoicedTrips. Deleting an issued invoice still deletes the trips that have invoicedInInvoiceId or are reserved. The backend _delete for quotes only soft-deletes trips with invoicedInInvoiceId == oid. Draft trips never get that field (linkPendingTrips skips drafts), so syncing does not delete them. Correct.",
+    "NeedsAttention overdue now uses the issued invoices and creditNotesAsPayments with computeDebitStatus, the same as the Invoices page. It matches (21 = 21).",
+    "Minor: the code in QuotesList.tsx:1127 sets testID qh-more-${id}, but the row actually rendered comes from InvoiceListRow.tsx:92 with testID qh-more-btn-${id}."
+  ],
+  "updated_files": ["/app/backend/tests/db_peek_iter291.py (new, read-only DB helper)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows work (5/5). 1 medium UX copy bug and 1 data mismatch found that only shows when an advance exists"},
+  "seed_data_creation": "Created draft invoice INV-101 (inv-mwm2kan0) for Priyanka through the UI, then deleted it through the UI as part of the test (soft-deleted in the DB). Trip tmwajyks7qosr8h is back to uninvoiced, as it was before. No other data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the public URL https://customer-trips.preview.emergentagent.com (frontend/.env has EXPO_PUBLIC_BACKEND_URL, not EXPO_BACKEND_URL). Log in at /login. The Priyanka customer id is mvrmeseh-d01c9a3. Its only convertible trip is tmwajyks7qosr8h. On /invoices, drafts are hidden behind qh-drafts-banner, and the row menu button is qh-more-btn-<id>. Delete is qh-delete-<id>. Run python /app/backend/tests/db_peek_iter291.py [cust|drafts|trip <id>|quote <id>] for read-only DB checks. A stale draft TESTq1793436967 (no customer) was already in the DB before this run and was not touched."
+}

@@ -4,7 +4,8 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { AppText as Text } from "./AppText";
 import { isGstCustomer } from "./CustomerDetailsCard";
-import { listCustomers, listPayments, listQuotes } from "./store";
+import { computeDebitStatus } from "./ledgerStatus";
+import { creditNotesAsPayments, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes } from "./store";
 import { colors, radius, spacing } from "./theme";
 import type { Trip } from "./types";
 
@@ -21,10 +22,11 @@ export function NeedsAttention({ trips }: { trips: Trip[] }) {
       let alive = true;
       (async () => {
         try {
-          const [custs, quotes, pays] = await Promise.all([
+          const [custs, quotes, pays, cns] = await Promise.all([
             listCustomers(),
             listQuotes({ includeDraft: true }),
             listPayments(),
+            listCreditNotes(),
           ]);
           const gst = new Set(custs.filter((c) => isGstCustomer(c)).map((c) => c.id));
           // Same pool as the customer's "Convert Trips" list: skip cancelled
@@ -40,24 +42,31 @@ export function NeedsAttention({ trips }: { trips: Trip[] }) {
               !reserved.has(t.id) &&
               !["draft", "new", "loading", "cancelled"].includes(t.status || ""),
           ).length;
-          const paid = new Map<string, number>();
-          for (const p of pays) if (p.invoiceId) paid.set(p.invoiceId, (paid.get(p.invoiceId) || 0) + (Number(p.amount) || 0));
-          const today = new Date().toISOString().slice(0, 10);
-          const overdue = quotes
-            .filter(
-              (q) =>
-                q.documentType === "invoice" &&
-                !q.voided &&
-                q.status === "sent" &&
-                !!q.dueDate &&
-                q.dueDate < today,
-            )
-            .map((q) => Math.max(0, (Number(q.total) || 0) - (paid.get(q.id) || 0)))
-            .filter((due) => due > 0.004);
+          // Overdue = same rule as the Invoices page: credit notes count as
+          // payments, unlinked payments settle FIFO (computeDebitStatus).
+          const issued = quotes.filter((q) => q.documentType === "invoice" && !q.voided && !isDraftInvoice(q));
+          const allPays = [...pays, ...creditNotesAsPayments(cns, issued)];
+          const d = new Date();
+          const p2 = (n: number) => String(n).padStart(2, "0");
+          const today = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+          let overdueCount = 0;
+          for (const c of custs) {
+            const inv = issued.filter((q) => q.customerId === c.id);
+            if (!inv.length) continue;
+            computeDebitStatus(
+              c,
+              trips.filter((t) => t.customerId === c.id),
+              allPays.filter((p) => p.customerId === c.id),
+              inv,
+              today,
+            ).forEach((v, k) => {
+              if (v.tone === "overdue" && v.due > 0.004 && inv.some((q) => q.id === k)) overdueCount++;
+            });
+          }
           if (alive)
             setExtra({
               toInvoice,
-              overdueCount: overdue.length,
+              overdueCount,
             });
         } catch {
           /* offline — trip counts still show */

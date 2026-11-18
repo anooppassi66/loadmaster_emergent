@@ -1011,12 +1011,14 @@ export default function DriverDetailsScreen() {
                   monthKey: salaryMonth,
                   attendance,
                   paidThisMonth,
+                  advanceThisMonth,
                 });
                 const summary = buildSalarySlipSummary({
                   driver,
                   monthKey: salaryMonth,
                   attendance,
                   paidThisMonth,
+                  advanceThisMonth,
                 });
                 await shareToWhatsApp({
                   html,
@@ -1044,6 +1046,7 @@ export default function DriverDetailsScreen() {
                   monthKey: salaryMonth,
                   attendance,
                   paidThisMonth,
+                  advanceThisMonth,
                 });
                 await sharePdf(
                   html,
