@@ -256,16 +256,10 @@ export default function CustomerReportScreen() {
     setCustomers(c);
     setMaterials(m);
     setVehicles(v);
-    // Void trips (billed in a VOIDED invoice) are hidden from the report.
-    const voidedInv = allQ.filter((q) => q.documentType === "invoice" && q.voided);
-    const voidIds = new Set(voidedInv.map((q) => q.id));
-    const voidTripIds = new Set(
-      voidedInv.flatMap((q) => [
-        ...(q.pendingTripIds || []),
-        ...(q.items || []).map((i: any) => String(i.id || "")).filter((s) => s.endsWith("-item")).map((s) => s.slice(0, -5)),
-      ]),
-    );
-    setTrips(t.filter((x) => !voidTripIds.has(x.id) && !(x.invoicedInInvoiceId && voidIds.has(x.invoicedInInvoiceId))));
+    // Trips still linked to a VOIDED invoice (voided before trips were
+    // released on void) stay hidden; released trips show normally.
+    const voidIds = new Set(allQ.filter((q) => q.documentType === "invoice" && q.voided).map((q) => q.id));
+    setTrips(t.filter((x) => !(x.invoicedInInvoiceId && voidIds.has(x.invoicedInInvoiceId))));
     // Resolve the tenant admin's businessName so the report banner reads
     // "<Business Name> Aggregate Details Received – <Customer>" instead
     // of a canned "LoadMaster" fallback. Super admin viewing without

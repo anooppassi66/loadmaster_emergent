@@ -479,7 +479,7 @@ export default function QuoteScreen() {
           name: it.name || "",
           custom: false,
           description: it.description || "",
-          hsn: it.hsn || DEFAULT_HSN,
+          hsn: it.hsn || "",
           qty: String(it.qty ?? ""),
           rate: String(it.rate ?? ""),
           gstPct: String((it.cgstPct ?? 2.5) + (it.sgstPct ?? 2.5) + (it.igstPct || 0)),
@@ -541,7 +541,8 @@ export default function QuoteScreen() {
       let changed = false;
       const next = lines.map((l, i) => {
         const g = parseFloat(l.gstPct);
-        const bad = !l.hsn.trim() || (!noGst && (isNaN(g) || g < 0 || g > 40));
+        // HSN is optional on a Bill of Supply / non-GST quote.
+        const bad = (!noGst && !l.hsn.trim()) || (!noGst && (isNaN(g) || g < 0 || g > 40));
         if (bad && !prev[i]) changed = true;
         return bad || !!prev[i];
       });
@@ -577,7 +578,9 @@ export default function QuoteScreen() {
           ? "quantity must be > 0"
           : (parseFloat(l.rate) || 0) <= 0
             ? "rate must be > 0"
-            : null;
+            : !noGst && !l.hsn.trim()
+              ? "HSN is required on a GST invoice"
+              : null;
       if (err) {
         setOpenIdx(i); // open the item that needs fixing
         return `Item #${i + 1}: ${err}`;
@@ -611,7 +614,8 @@ export default function QuoteScreen() {
         ...(l.tripId ? { id: `${l.tripId}-item` } : {}),
         name: l.name.trim(),
         description: l.description.trim() || undefined,
-        hsn: l.hsn.trim() || DEFAULT_HSN,
+        // GST lines are validated to carry an HSN; BOS / non-GST may be blank.
+        hsn: l.hsn.trim(),
         qty: parseFloat(l.qty),
         rate: parseFloat(l.rate),
         cgstPct: igstDoc ? 0 : gst / 2,
@@ -1163,7 +1167,7 @@ export default function QuoteScreen() {
             const gstVal = parseFloat(l.gstPct);
             // Tax details stay open when something needs fixing, so GST
             // data can never be left blank unnoticed.
-            const taxBad = !l.hsn.trim() || (!noGst && (isNaN(gstVal) || gstVal < 0 || gstVal > 40));
+            const taxBad = (!noGst && !l.hsn.trim()) || (!noGst && (isNaN(gstVal) || gstVal < 0 || gstVal > 40));
             const showTax = !!taxOpen[idx] || (taxBad && taxOpen[idx] === undefined);
             const open = openIdx === idx;
             // Trash (32px) shows on collapsed cards when 2+ items → needs a wider screen.
@@ -1333,7 +1337,7 @@ export default function QuoteScreen() {
                     <Field
                       testID={`quote-line-${idx}-hsn`}
                       label="HSN/SAC"
-                      placeholder="25051011"
+                      placeholder="e.g. 2517"
                       value={l.hsn}
                       onChangeText={(t) => updateLine(idx, { hsn: t })}
                       keyboardType="numeric"

@@ -963,8 +963,8 @@ async function linkPendingTrips(rec: QuoteRecord): Promise<QuoteRecord> {
 /**
  * VOID a GST invoice (never delete it): the record keeps its number, date,
  * customer and GST details and is marked voided with reason/time/user.
- * Trips billed on it STAY linked to it (they never reappear as separate
- * trip cards — the transaction lives only under VOID INVOICES); payments
+ * Trips billed on it are RELEASED back to un-invoiced (they can be billed
+ * again on a new invoice); payments
  * linked to it are kept but unlinked, so they stay on account as credit.
  */
 export async function voidInvoice(id: string, reason: string, byUserId?: string | null): Promise<void> {
@@ -980,6 +980,8 @@ export async function voidInvoice(id: string, reason: string, byUserId?: string 
     list.map((q) => (q.id === id ? { ...q, ...patch, updatedAt: patch.voidedAt } : q)),
   );
   pushUpdate("quotes", id, patch);
+  // A voided invoice no longer bills its trips — free them for a new invoice.
+  await releaseInvoicedTrips(id);
   const pays = await listAllPaymentsRaw();
   const linkedPays = pays.filter((p) => p.invoiceId === id);
   if (linkedPays.length > 0) {

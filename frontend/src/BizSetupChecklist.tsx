@@ -55,16 +55,26 @@ export function BizSetupChecklist({ userId }: { userId: string }) {
   if (hidden || !items) return null;
   const doneCount = items.filter((i) => i.done).length;
   const pct = Math.round((doneCount / items.length) * 100);
+  const next = items.find((i) => !i.done);
 
+  // Compact: one line with progress + the next pending step.
   return (
     <View style={styles.card} testID="biz-setup-checklist">
-      <View style={styles.head}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Set up your business</Text>
-          <Text style={styles.sub}>
-            {doneCount} of {items.length} done · appears on your invoices
+      <Pressable
+        testID={next ? `biz-setup-${next.key}` : undefined}
+        onPress={() => next && router.push(next.route)}
+        style={({ pressed }) => [styles.head, pressed && { opacity: 0.7 }]}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.title} numberOfLines={1}>
+            Setup {doneCount}/{items.length}
+            {next ? <Text style={styles.sub}>{`  ·  Add ${next.label}`}</Text> : null}
           </Text>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${pct}%` }]} />
+          </View>
         </View>
+        {next ? <Ionicons name="chevron-forward" size={16} color={colors.muted} /> : null}
         <Pressable
           testID="biz-setup-dismiss"
           hitSlop={8}
@@ -76,30 +86,7 @@ export function BizSetupChecklist({ userId }: { userId: string }) {
         >
           <Ionicons name="close" size={18} color={colors.muted} />
         </Pressable>
-      </View>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${pct}%` }]} />
-      </View>
-      {items.map((i) => (
-        <Pressable
-          key={i.key}
-          testID={`biz-setup-${i.key}`}
-          disabled={i.done}
-          onPress={() => router.push(i.route)}
-          style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
-        >
-          <Ionicons
-            name={i.done ? "checkmark-circle" : "ellipse-outline"}
-            size={20}
-            color={i.done ? colors.success : colors.muted}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.rowLabel, i.done && styles.rowDone]}>{i.label}</Text>
-            {!i.done ? <Text style={styles.rowHint}>{i.hint}</Text> : null}
-          </View>
-          {!i.done ? <Ionicons name="chevron-forward" size={16} color={colors.muted} /> : null}
-        </Pressable>
-      ))}
+      </Pressable>
     </View>
   );
 }
@@ -108,15 +95,16 @@ const styles = StyleSheet.create({
   card: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.lg,
-    padding: spacing.lg,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  head: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
-  title: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
-  sub: { fontSize: 12, color: colors.muted, marginTop: 2, fontWeight: "600" },
+  head: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
+  title: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  sub: { fontSize: 12.5, color: colors.muted, fontWeight: "600" },
   closeBtn: {
     width: 32,
     height: 32,
@@ -126,22 +114,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
   },
   track: {
-    height: 6,
+    height: 5,
     borderRadius: 3,
     backgroundColor: colors.surfaceSecondary,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
+    marginTop: 6,
     overflow: "hidden",
   },
-  fill: { height: 6, borderRadius: 3, backgroundColor: colors.success },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    minHeight: 44,
-    paddingVertical: 6,
-  },
-  rowLabel: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
-  rowDone: { color: colors.muted, textDecorationLine: "line-through" },
-  rowHint: { fontSize: 11, color: colors.muted, marginTop: 1 },
+  fill: { height: 5, borderRadius: 3, backgroundColor: colors.success },
 });

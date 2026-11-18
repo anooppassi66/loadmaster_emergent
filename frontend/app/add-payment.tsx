@@ -10,6 +10,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import {
@@ -40,11 +41,11 @@ const METHOD_META: Record<
   PaymentMethod,
   { icon: string; tint: string }
 > = {
-  "Cash": { icon: "💵", tint: "#16A34A" },
-  "PhonePe": { icon: "📱", tint: "#5F259F" },
-  "Google Pay": { icon: "G", tint: "#4285F4" },
-  "Cheque": { icon: "🧾", tint: "#0891B2" },
-  "Account Transfer": { icon: "🏦", tint: "#1A365D" },
+  "Cash": { icon: "cash-outline", tint: "#16A34A" },
+  "PhonePe": { icon: "phone-portrait-outline", tint: "#5F259F" },
+  "Google Pay": { icon: "logo-google", tint: "#4285F4" },
+  "Cheque": { icon: "receipt-outline", tint: "#0891B2" },
+  "Account Transfer": { icon: "business-outline", tint: "#1A365D" },
 };
 
 type Errors = { customer?: string; amount?: string; date?: string; method?: string; receipt?: string };
@@ -414,6 +415,9 @@ export default function AddPaymentScreen() {
                   key={m}
                   testID={`add-payment-method-${m.replace(/\s+/g, "-").toLowerCase()}`}
                   onPress={() => setMethod(m)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: method === m }}
+                  aria-selected={method === m}
                   style={[
                     styles.methodCard,
                     active && {
@@ -428,14 +432,11 @@ export default function AddPaymentScreen() {
                       { backgroundColor: active ? meta.tint : colors.surfaceTertiary },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.methodIconText,
-                        { color: active ? "#FFFFFF" : colors.onSurfaceSecondary },
-                      ]}
-                    >
-                      {meta.icon}
-                    </Text>
+                    <Ionicons
+                      name={meta.icon as any}
+                      size={20}
+                      color={active ? "#FFFFFF" : colors.onSurfaceSecondary}
+                    />
                   </View>
                   <Text
                     style={[
@@ -568,7 +569,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  methodIconText: { fontSize: 20, fontWeight: "800" },
   methodLabel: {
     fontSize: 13,
     fontWeight: "700",

@@ -1,6 +1,6 @@
 import { ConfirmPopup } from "../../src/ActionPopup";
 import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
@@ -26,7 +26,6 @@ import {
   listTrips,
   listUsers,
   listVehicles,
-  signOut,
   getTripLinkedExpenses,
 } from "../../src/store";
 import type { Customer, Driver, LoadingPoint, Material, QuoteRecord, Trip, User, Vehicle } from "../../src/types";
@@ -94,7 +93,9 @@ const monthLabel = (ym: string) =>
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user: me, refresh: refreshAuth } = useAuth();
+  const { user: me } = useAuth();
+  // Deep link from Home "Needs Attention" → /trips?tab=draft.
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const isSupervisor = me?.role === "supervisor";
   const toast = useToast();
 
@@ -173,6 +174,12 @@ export default function TripsScreen() {
     tabDefaulted.current = true;
     setTripTab(me.role === "supervisor" ? "draft" : "non_gst");
   }, [me]);
+  useEffect(() => {
+    if (tabParam === "draft") {
+      tabDefaulted.current = true;
+      setTripTab("draft");
+    }
+  }, [tabParam]);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const photoClosedAt = useRef(0);
   // Linked expenses of the trip open in the details sheet (Net Profit).
@@ -957,23 +964,7 @@ export default function TripsScreen() {
               (Sep 2026). Both are still reachable from the supervisor
               Home Quick Actions grid — the top-bar is intentionally
               lean now. */}
-          <Pressable
-            testID="trips-logout-btn"
-            onPress={async () => {
-              // Sits under the photo preview's ✕ — ignore ghost taps.
-              if (Date.now() - photoClosedAt.current < 600) return;
-              await signOut();
-              await refreshAuth();
-              router.replace("/login");
-            }}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.iconAction,
-              pressed && { opacity: 0.75 },
-            ]}
-          >
-            <Ionicons name="log-out-outline" size={20} color={colors.brand} />
-          </Pressable>
+
         </View>
       </View>
       {/* "My Wallet" card removed from Trips (Sep 2026). The full
@@ -2704,12 +2695,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
   },
-  custName: { flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: "800", color: colors.onSurface, textTransform: "uppercase", letterSpacing: 0.2 },
+  custName: { flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: "800", color: colors.onSurface, letterSpacing: 0.1 },
   amount: {
     fontFamily: monoFont,
     fontSize: 15,
     fontWeight: "900",
-    color: colors.error,
+    color: colors.onSurface,
     flexShrink: 0,
     textAlign: "right",
   },

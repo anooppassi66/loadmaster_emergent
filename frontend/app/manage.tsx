@@ -7,6 +7,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { clearAllBillPhotos, getStorageUsage, signOut } from "../src/store";
@@ -142,7 +143,7 @@ export default function ManageScreen() {
         </View>
 
         <Row
-          icon="👤"
+          icon="person-outline"
           label="My Profile"
           hint="Update your name, phone & PIN"
           testID="manage-profile"
@@ -150,7 +151,7 @@ export default function ManageScreen() {
         />
         {hasAccess(me, "canAccessMaterials") ? (
           <Row
-            icon="▤"
+            icon="cube-outline"
             label="Materials"
             hint="Add/manage material types"
             testID="manage-materials"
@@ -159,7 +160,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessVehicles") ? (
           <Row
-            icon="⛟"
+            icon="bus-outline"
             label="Vehicles"
             hint="Add/manage vehicle numbers"
             testID="manage-vehicles"
@@ -168,7 +169,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessVehicles") && hasAccess(me, "canViewDashboardAnalytics") ? (
           <Row
-            icon="📊"
+            icon="bar-chart-outline"
             label="Vehicle ROI"
             hint="Per-truck profit, cost & idle days"
             testID="manage-vehicle-roi"
@@ -177,7 +178,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessVehicles") ? (
           <Row
-            icon="📍"
+            icon="location-outline"
             label="Loading Points"
             hint="Save quarries/plants with GPS pin"
             testID="manage-loading-points"
@@ -186,7 +187,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessDrivers") ? (
           <Row
-            icon="🚚"
+            icon="car-outline"
             label="Drivers"
             hint="Add/manage driver names"
             testID="manage-drivers"
@@ -195,7 +196,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessDrivers") && hasAccess(me, "canViewDashboardAnalytics") ? (
           <Row
-            icon="📈"
+            icon="trending-up-outline"
             label="Driver Performance"
             hint="See trips, revenue & profit per driver"
             testID="manage-driver-performance"
@@ -204,7 +205,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessDrivers") ? (
           <Row
-            icon="🗓"
+            icon="calendar-outline"
             label="Attendance"
             hint="Mark daily driver attendance"
             testID="manage-attendance"
@@ -213,7 +214,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessDrivers") ? (
           <Row
-            icon="🪙"
+            icon="cash-outline"
             label="Driver Daily Bhatta"
             hint="Driver-wise daily bhatta  pending & paid"
             testID="manage-driver-allowances"
@@ -222,7 +223,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessExpenses") ? (
           <Row
-            icon="💸"
+            icon="wallet-outline"
             label="Expenses"
             hint="Track daily overheads"
             testID="manage-expenses"
@@ -235,7 +236,7 @@ export default function ManageScreen() {
             "Quotes & Invoices" row (/quotes-history) is gone from here. */}
         {hasAccess(me, "canAccessQuotesInvoices") ? (
           <Row
-            icon="📄"
+            icon="document-text-outline"
             label="Quotation"
             hint="Quotes — history, re-open, edit, delete"
             testID="manage-quotes"
@@ -244,7 +245,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessQuotesInvoices") ? (
           <Row
-            icon="📑"
+            icon="documents-outline"
             label="Invoice"
             hint="Invoices — history, re-open, edit, delete"
             testID="manage-invoices"
@@ -253,7 +254,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessReports") ? (
           <Row
-            icon="🧮"
+            icon="calculator-outline"
             label="GST Statement"
             hint="Monthly GSTR-1 sales statement & PDF"
             testID="manage-gst-statement"
@@ -262,7 +263,7 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessReports") ? (
           <Row
-            icon="🧾"
+            icon="receipt-outline"
             label="Purchase Bills"
             hint="Track GSTR-2B & return filing status"
             testID="manage-purchase-bills"
@@ -273,7 +274,7 @@ export default function ManageScreen() {
             grid (client request, Oct 2026). Same /customer-report
             target, same visibility (no gate, exactly as before). */}
         <Row
-          icon="📊"
+          icon="bar-chart-outline"
           label="Reports"
           hint="Customer statement & report"
           testID="manage-reports"
@@ -283,14 +284,14 @@ export default function ManageScreen() {
             for a chosen month, shareable as PDF (client request, Oct
             2026). */}
         <Row
-          icon="📈"
+          icon="trending-up-outline"
           label="Monthly Expense Report"
           hint="Bhatta + driver expenses, month-wise"
           testID="manage-monthly-expense"
           onPress={() => router.push("/monthly-expense-report")}
         />
         <Row
-          icon="☁︎"
+          icon="cloud-outline"
           label="Data Backup"
           hint="Export all data to a JSON file"
           testID="manage-backup"
@@ -299,7 +300,7 @@ export default function ManageScreen() {
         {me?.role === "super_admin" ||
         (me?.role === "admin" && hasAccess(me, "canManageSupervisors")) ? (
           <Row
-            icon="👥"
+            icon="people-outline"
             label="Users"
             hint={
               me?.role === "super_admin"
@@ -314,7 +315,7 @@ export default function ManageScreen() {
             (Oct 2026) — the Home page entry points stay untouched. */}
         {me?.role !== "supervisor" && hasAccess(me, "canEditBranding") ? (
           <Row
-            icon="🏢"
+            icon="business-outline"
             label="Business Settings"
             hint="Name  Logo  GST  Bank details"
             testID="manage-business"
@@ -322,7 +323,7 @@ export default function ManageScreen() {
           />
         ) : null}
         <Row
-          icon="⎋"
+          icon="log-out-outline"
           label={me ? `Sign out (${me.name})` : "Sign out"}
           hint="Switch to another account"
           testID="manage-signout"
@@ -367,14 +368,11 @@ function Row({
           },
         ]}
       >
-        <Text
-          style={[
-            styles.iconText,
-            { color: danger ? colors.error : colors.onBrandSecondary },
-          ]}
-        >
-          {icon}
-        </Text>
+        <Ionicons
+          name={icon as any}
+          size={20}
+          color={danger ? colors.error : colors.onBrandSecondary}
+        />
       </View>
       <View style={{ flex: 1 }}>
         <Text
@@ -483,7 +481,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  iconText: { fontSize: 18, fontWeight: "800" },
   label: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
   hint: { fontSize: 12, color: colors.muted, marginTop: 2, fontWeight: "600" },
   chev: { color: colors.muted, fontSize: 24, marginLeft: 8, lineHeight: 24 },

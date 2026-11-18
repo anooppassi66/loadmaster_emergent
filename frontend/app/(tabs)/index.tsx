@@ -50,6 +50,7 @@ import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api
 import { CustomerCard } from "../../src/CustomerCard";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
 import { BizSetupChecklist } from "../../src/BizSetupChecklist";
+import { NeedsAttention } from "../../src/NeedsAttention";
 import { TenantSwitchSheet } from "../../src/TenantSwitchSheet";
 import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
@@ -572,41 +573,36 @@ export default function HomeScreen() {
           ) : (
           <>
           <View style={styles.netCard}>
-            <Text style={styles.netLabel}>Net Balance</Text>
+            <Text style={styles.netLabel}>{totals.net >= 0 ? "To Collect" : "To Pay"}</Text>
             <Text
-              style={[
-                styles.netAmount,
-                { color: totals.net >= 0 ? colors.error : colors.success },
-              ]}
+              style={[styles.netAmount, { color: "#FFFFFF" }]}
               testID="home-net-balance"
             >
-              {formatCurrency(totals.net)}
+              {formatCurrency(Math.abs(totals.net))}
             </Text>
             <Text style={styles.netHint}>
-              {totals.net >= 0 ? "Customers will pay you" : "You will pay customers"}
+              {totals.net >= 0 ? "Outstanding from customers" : "You will pay customers"}
             </Text>
           </View>
 
           <View style={styles.heroRow}>
             <MetricCell
               icon="arrow-down-circle"
-                label="Total Debit"
-                suffix="(-)"
+                label="Billed"
                 value={formatCurrency(totals.totalDebit)}
                 tone="danger"
                 testID="home-total-debit"
               />
               <MetricCell
                 icon="arrow-up-circle"
-                label="Total Credit"
-                suffix="(+)"
+                label="Received"
                 value={formatCurrency(totals.totalCredit)}
                 tone="success"
                 testID="home-total-credit"
               />
               <MetricCell
                 icon="cube"
-                label="Total Trips"
+                label="Trips"
                 value={String(totals.tripCount)}
                 tone="light"
                 testID="home-trip-count"
@@ -646,6 +642,9 @@ export default function HomeScreen() {
         ) : null}
 
         {me?.role === "admin" ? <BizSetupChecklist userId={me.id} /> : null}
+        {me?.role === "admin" || (isSuperAdmin && activeTenant) ? (
+          <NeedsAttention trips={allTripsList} />
+        ) : null}
 
         {/* Search bar removed per user request (Sep 2026) — Home stays
             focused on the balance hero + quick actions; full search
@@ -823,7 +822,7 @@ export default function HomeScreen() {
                 iconName="clipboard-plus-outline"
                 label="Create Trip"
                 onPress={() => router.push("/create-new-trip")}
-                iconColor="#2563EB"
+                iconColor={colors.brand}
               />
             ) : null}
             {hasAccess(me, "canAccessTrips") ? (
@@ -833,7 +832,7 @@ export default function HomeScreen() {
                 iconName="clipboard-list-outline"
                 label="Assign Trip"
                 onPress={() => router.push("/trip-overview")}
-                iconColor="#7C3AED"
+                iconColor={colors.brand}
                 badge={newTripCount}
               />
             ) : null}
@@ -844,7 +843,7 @@ export default function HomeScreen() {
                 iconName="add"
                 label="Add Trip"
                 onPress={() => router.push("/add-trip")}
-                iconColor="#DC2626"
+                iconColor={colors.brand}
               />
             ) : null}
             {hasAccess(me, "canAccessDrivers") ? (
@@ -854,7 +853,7 @@ export default function HomeScreen() {
                 iconName="steering"
                 label="Drivers"
                 onPress={() => setDriverSheetOpen(true)}
-                iconColor="#EA580C"
+                iconColor={colors.brand}
               />
             ) : null}
             {/* Quotes tile removed from Quick Actions per user request
@@ -867,7 +866,17 @@ export default function HomeScreen() {
                 iconName="document-text-outline"
                 label="Quotation"
                 onPress={() => router.push("/quotes")}
-                iconColor="#0891B2"
+                iconColor={colors.brand}
+              />
+            ) : null}
+            {hasAccess(me, "canAccessPayments") ? (
+              <ActionTile
+                testID="home-action-record-payment"
+                iconSet="ion"
+                iconName="cash-outline"
+                label="Record Payment"
+                onPress={() => router.push("/add-payment")}
+                iconColor={colors.brand}
               />
             ) : null}
             {hasAccess(me, "canAccessQuotesInvoices") ? (
@@ -877,7 +886,7 @@ export default function HomeScreen() {
                 iconName="receipt-outline"
                 label="Invoices"
                 onPress={() => router.push("/invoices")}
-                iconColor="#16A34A"
+                iconColor={colors.brand}
               />
             ) : null}
             {/* GST Statement + GST Purchase Bills tiles removed from Quick
@@ -890,17 +899,9 @@ export default function HomeScreen() {
                 iconName="receipt"
                 label="Expenses"
                 onPress={() => router.push("/add-expense")}
-                iconColor="#DC2626"
+                iconColor={colors.brand}
               />
             ) : null}
-            <ActionTile
-              testID="home-action-manage"
-              iconSet="ion"
-              iconName="menu"
-              label="Manage"
-              onPress={() => router.push("/manage")}
-              iconColor="#3B82F6"
-            />
             {hasRoleAtLeast(me?.role, "admin") ? (
               <ActionTile
                 testID="home-action-advance-give"
@@ -908,19 +909,18 @@ export default function HomeScreen() {
                 iconName="hand-coin-outline"
                 label="Give Advance"
                 onPress={() => setAdvanceChooserOpen(true)}
-                iconColor="#14B8A6"
+                iconColor={colors.brand}
               />
             ) : null}
-            {hasRoleAtLeast(me?.role, "admin") ? (
-              <ActionTile
-                testID="home-action-users"
-                iconSet="ion"
-                iconName="people"
-                label="Users"
-                onPress={() => router.push("/users")}
-                iconColor="#2563EB"
-              />
-            ) : null}
+            {/* Users moved to Manage (Home review, Nov 2026). */}
+            <ActionTile
+              testID="home-action-manage"
+              iconSet="ion"
+              iconName="grid-outline"
+              label="More"
+              onPress={() => router.push("/manage")}
+              iconColor={colors.brand}
+            />
           </View>
         </View>
         </>

@@ -4698,3 +4698,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Get Quote footer: Save Quote PDF (saves, stays on page) + View PDF (opens saved quote PDF). WhatsApp & Convert to Invoice removed.
 - Quotes allowed for any customer; Non-GST customer → no tax lines (PDF stays QUOTATION).
 - New invoice: picker lists all customers; GST customer → Tax Invoice, Non-GST → Bill of Supply automatically.
+
+## Nov 2026 — UI/UX polish from reviews (approved by user)
+- Home: "To Collect" white hero, Billed/Received/Trips labels, compact 1-line setup checklist, new Needs Attention card (drafts, in-progress, GST trips to invoice, overdue count), Quick Actions unified navy + Record Payment + More (Users moved to Manage).
+- Logout removed from Customers/Trips headers (still in Manage). Emoji icons → Ionicons (Manage, Add Payment, DateField).
+- Trips list amount neutral colour, names not uppercase; Customer Details Add Trip button navy.
+- Invoice: void releases trips; GST invoice requires HSN; BOS/non-GST HSN optional, no default sand HSN fallback.
+- Floating Zoho-style speed-dial on Invoices "New Bill" (src/FabSpeedDial.tsx). Quote Date + Expiry Date on quotes.
+- Deferred: Round-off, FY invoice numbering, material HSN mandatory, Add Trip sectioning, device storage (96%) cleanup.

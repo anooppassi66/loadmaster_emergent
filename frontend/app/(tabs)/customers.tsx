@@ -11,7 +11,6 @@ import { useSafeAreaInsets } from "../../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   getAllCustomerBalances,
-  signOut,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
 import { colors, radius, spacing } from "../../src/theme";
@@ -25,7 +24,7 @@ import { ListSkeleton } from "../../src/ListSkeleton";
 export default function CustomersScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user: me, refresh: refreshAuth } = useAuth();
+  const { user: me } = useAuth();
   const isSupervisor = me?.role === "supervisor";
   const [rows, setRows] = useState<CustomerBalance[]>([]);
   const [query, setQuery] = useState("");
@@ -202,23 +201,7 @@ export default function CustomersScreen() {
             Manage your customers
           </Text>
         </View>
-        <View style={styles.headerActions}>
-          <Pressable
-            testID="customers-logout-btn"
-            onPress={async () => {
-              await signOut();
-              await refreshAuth();
-              router.replace("/login");
-            }}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.iconAction,
-              pressed && { opacity: 0.75 },
-            ]}
-          >
-            <Ionicons name="log-out-outline" size={20} color={colors.brand} />
-          </Pressable>
-        </View>
+
       </View>
       {/* Counts, search and sort/filter scroll with the list (only the
           header + bottom tabs stay fixed) — more room for customer cards. */}

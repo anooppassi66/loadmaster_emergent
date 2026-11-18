@@ -103,7 +103,14 @@ export function DateField({
           <Text style={[s.value, pro ? s.proValue : null]} numberOfLines={1}>
             {value ? value.split("-").join("/") : "DD/MM/YYYY"}
           </Text>
-          {pro ? null : <Text style={s.chev}>{locked ? "🔒" : "📅"}</Text>}
+          {pro ? null : (
+            <Ionicons
+              name={locked ? "lock-closed-outline" : "calendar-outline"}
+              size={18}
+              color={colors.muted}
+              style={s.chev}
+            />
+          )}
           {!locked ? (
             /* @ts-ignore React Native Web accepts native input */
             <input
@@ -165,7 +172,14 @@ export function DateField({
         <Text style={[s.value, pro ? s.proValue : null]} numberOfLines={1}>
           {value ? value.split("-").join("/") : "DD/MM/YYYY"}
         </Text>
-        {pro ? null : <Text style={s.chev}>{locked ? "🔒" : "📅"}</Text>}
+        {pro ? null : (
+          <Ionicons
+            name={locked ? "lock-closed-outline" : "calendar-outline"}
+            size={18}
+            color={colors.muted}
+            style={s.chev}
+          />
+        )}
       </Pressable>
       {error ? (
         <Text
@@ -240,7 +254,7 @@ const s = StyleSheet.create({
   proLabel: { fontWeight: "800", color: colors.onSurface, letterSpacing: 0 },
   proInputWrap: { borderColor: colors.border, borderRadius: 14 },
   proValue: { fontFamily: undefined },
-  chev: { fontSize: 16, marginLeft: spacing.sm },
+  chev: { marginLeft: spacing.sm },
   iosDone: {
     alignSelf: "flex-end",
     paddingHorizontal: spacing.md,

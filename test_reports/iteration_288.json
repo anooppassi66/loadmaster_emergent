@@ -1,0 +1,44 @@
+{
+  "summary": "Frontend test of the professional UI review changes, run as admin Task (6363636363/2288) at 390px and 320px widths. PASS: Home hero shows 'To Collect' with the amount in white (₹8,23,705.71 = Billed − Received), plus Billed/Received/Trips metrics. Neither width overflows horizontally (scrollWidth equals the viewport). Setup checklist is one line ('Setup 6/7 · Add Signature'); tapping it opens /business-settings and the X is 32px. Needs Attention rows open the right screens: na-road → /trip-overview, na-to-invoice → /customers, na-overdue → /invoices. The /trips?tab=draft deep link opens the Drafts tab; na-drafts was not visible because there are 0 drafts. Quick Actions show 9 tiles in one navy tint, with Record Payment (→ /add-payment) and More (→ /manage); the Users tile is gone. Add Payment method tiles have Ionicons and no emoji, and selecting one moves the highlight. Manage has no emoji, and all 19 rows open their correct routes; Sign out is still there. Customers and Trips headers have no logout. Trips cards show amounts in dark text and customer names not uppercase. The customer-page bottom Add Trip button is navy. Void release PASS: a Convert Trips invoice (INV-097, Priyanka, 1 trip) was created and voided; the trip's invoicedInInvoiceId became null, the trip reappeared in the Convert list and as a ledger row, and the state persisted after reload. FAIL: a GST invoice with an empty HSN is NOT blocked; it saved and the HSN was silently set to 25051011. Bill of Supply with an empty HSN saves, but its HSN is also replaced with 25051011. All test records were deleted, and a fresh sync shows none left.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Quote/Invoice HSN validation", "issue": "A GST invoice with an empty HSN is NOT blocked. validate() in app/quote.tsx:567-588 never checks HSN; the only check is the red Tax Details indicator (taxBad). Then buildPayload (app/quote.tsx:615) uses `hsn: l.hsn.trim() || DEFAULT_HSN`, so an empty HSN is saved silently as sand HSN 25051011. Reproduced: a GST draft for Priyanka with the HSN cleared saved as INV-098 with hsn=['25051011'].", "testID": "quote-save-draft / quote-save-invoice-pdf / quote-line-0-hsn", "priority": "HIGH"},
+      {"component": "Bill of Supply HSN optional", "issue": "A BOS with an empty HSN saves (correct, no red flag), but the empty HSN is replaced with DEFAULT_HSN 25051011 (app/quote.tsx:615). The BOS PDF therefore prints a sand HSN the user removed, so HSN is not really optional.", "testID": "quote-line-0-hsn", "priority": "MEDIUM"},
+      {"component": "NeedsAttention 'GST trips to invoice' count", "issue": "The count includes CANCELLED trips and trips held by a draft convert invoice (pendingTripIds). The customer Convert list (app/customer/[id].tsx:959-969) excludes both, so the two disagree. Reproduced: Home showed '3 GST trips to invoice' while only 2 could be converted; Priyanka's cancelled trip mwesgom0-g7fyhqt was counted. Ref: src/NeedsAttention.tsx:26-32.", "testID": "na-to-invoice", "priority": "MEDIUM"},
+      {"component": "NeedsAttention overdue amount", "issue": "The overdue amount adds up q.total and ignores payments linked to each invoice. Home showed ₹4,49,226.71 overdue while the Invoices page shows Due ₹4,46,748.71. Use the balance due (total − linkedPaymentsTotal − credit notes). The filter also only matches status === 'sent'; check that partly paid invoices are handled. Ref: src/NeedsAttention.tsx:34-47.", "testID": "na-overdue", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Void invoice → trips released, but Customer Report still hides them", "issue": "app/customer-report.tsx:262-267 still builds voidTripIds from voided invoices' item ids ending in '-item' and hides those trips. After the new releaseInvoicedTrips, a released trip shows again on the customer ledger and in the Convert list but is still missing from Customer Report. Remove that filter, or keep only the invoicedInInvoiceId check.", "affected_testIDs": ["manage-reports"]},
+      {"flow": "Existing voided invoices (from before this change)", "issue": "Invoices voided before this change still keep their trips linked (invoicedInInvoiceId = voided id). There is 1 voided invoice in Task's data. Those trips are never released, and deleting such a voided invoice deletes its trips (store.deleteQuote:1013-1021). Consider a one-time migration or releasing trips on read.", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "Home @320px", "issues": ["The na-overdue label is cut off with an ellipsis ('₹4,49,226.71 overdue · ...'), so the invoice count is lost. Allow 2 lines or shorten the label.", "The Billed metric amount shrinks noticeably (adjustsFontSizeToFit) compared with Received and Trips."]},
+      {"screen": "Add Payment", "issues": ["The Date field still shows the 📅 emoji (src/DateField.tsx:106/168), which is inconsistent with the switch to icons.", "The selected method tile has no accessibilityState (aria-selected/checked is null)."]},
+      {"screen": "Home Needs Attention", "issues": ["na-to-invoice goes to the generic /customers list and does not point to which customers have trips waiting to be invoiced."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_288.json"],
+  "action_items": [
+    "HIGH: Block saving a GST invoice when any line's HSN is empty. Add the check to validate() in app/quote.tsx (when !noGst) and open the bad line.",
+    "Do not fill an empty HSN with DEFAULT_HSN for BOS/non-GST docs (app/quote.tsx:615). Save it empty so the PDF shows none.",
+    "NeedsAttention toInvoice: exclude status 'cancelled' and trips in pendingTripIds (reservedTripIdSet), so it matches the customer Convert list.",
+    "NeedsAttention overdue: add up the outstanding balance (total − linked payments − credit notes), not q.total.",
+    "customer-report.tsx:262-267: stop hiding trips of voided invoices by their '-item' ids now that voiding releases them.",
+    "Update the stale doc comment above store.voidInvoice (store.ts:964-968), which still says trips STAY linked.",
+    "Optional: let the na-overdue label wrap at 320px."
+  ],
+  "critical_code_review_comments": [
+    "store.ts:964-968: the doc comment on voidInvoice contradicts the new release behaviour.",
+    "web localStorage is at 4.8MB of 5MB (96%), and gsm:trips alone is about 4.88MB. Every save in this run worked, but users are close to the quota.",
+    "Logged in as 6363636363, the Sign out row reads 'Sign out (Ravindar)' and the tenant is 'Prasara Aggregates'. Check whether test_credentials.md maps this phone to the right person."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~85% (17/20 checks pass; HSN GST block FAIL, plus count/amount accuracy issues in Needs Attention)"},
+  "seed_data_creation": "Created and then deleted: INV-097 (inv-mwm03pj5, a Convert invoice for Priyanka, voided then deleted), INV-098 draft (mwm0ba1i-x52izdh) and BOS-008 draft (mwm0cbkl-w4bnblq). Trip tmwajyks7qosr8h is back to uninvoiced, as it was before. Side effect: the invoice/BOS number counters moved forward (the next invoice is INV-098 or later, and INV-097 was used up by the void).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login with 6363636363/2288 and wait 12s. Priyanka (GST) is mvrmeseh-d01c9a3 and has 1 uninvoiced trip, tmwajyks7qosr8h. localStorage keys are gsm:trips, gsm:quotes and gsm:customers (no prefix). Convert flow: ledger-convert-gst-btn → convert-confirm. Void: ledger-row-<invId> → row-void-invoice → void-chip-0 → void-confirm. Delete on /invoices: qh-more-btn-<id> → qh-delete-<id> → the popup button with text 'Delete'. The quote form uses quote-bos-toggle, quote-cust-picker (choose a customer by its text), quote-line-0-mat/rate/tax-toggle/hsn and quote-save-draft.",
+  "rca_of_issue": "HSN: validate() (quote.tsx:567) checks only name, qty and rate; taxBad is just a visual flag; buildPayload overwrites an empty HSN with DEFAULT_HSN. Needs Attention count mismatch: its filter is not the same as uninvoicedTrips in customer/[id].tsx (it does not exclude cancelled trips or pendingTripIds)."
+}

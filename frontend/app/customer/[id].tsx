@@ -2010,7 +2010,7 @@ export default function CustomerLedgerScreen() {
           <Pressable
             testID="ledger-add-trip"
             onPress={() => router.push(`/add-trip?customerId=${id}`)}
-            style={({ pressed }) => [styles.footerBtn, { backgroundColor: colors.error }, pressed && { opacity: 0.88 }]}
+            style={({ pressed }) => [styles.footerBtn, { backgroundColor: colors.brand }, pressed && { opacity: 0.88 }]}
             accessibilityRole="button"
           >
             <Ionicons name="add-circle-outline" size={18} color="#fff" />
