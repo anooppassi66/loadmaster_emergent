@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend retest of the iteration_292 issues at 390px, logged in as Ravi 9666505054. (1) PARTIAL PASS: the Settle popup you can reach (advsec-settle-<date> → 'Collect from Driver') now has a PAYMENT METHOD section with 8 chips (settle-method-cash … settle-method-other), each 44px tall. Picking PhonePe highlights it and the ₹1 settlement saved with paymentMethod='PhonePe' (checked in the DB). FAIL: the new settlement row on the ledger still shows the title 'Collected from Driver' with the arrow-undo icon. Neither the PhonePe label nor its icon appears anywhere on the row. (2) PASS: the transaction-history Payment mode filter shows All plus the 8 methods. Legacy 'UPI' rows show under UPI Scan only, 'Bank' rows under Bank Transfer only, PhonePe and Google Pay rows match their own filter, and Other/Cash/Paytm/Cheque show 0 rows. Row badges show the normalized names (UPI SCAN, BANK TRANSFER). (3) PASS: ledger rows on /supervisor-balance show the normalized label and icon (UPI→UPI Scan + qr icon, Bank→Bank Transfer + building icon) for both driver and supervisor. (4) PASS: in the Home Driver sheet, rows are 54px tall and icon tiles are 36x36 white with a 1px #DBEAFE border, clearly visible on the #EFF6FF rows. The chips in AdvanceMethodChips are 44px. Regression PASS: the Give Advance dropdown lists 8 options (44px each) and selecting Paytm updates the field. The Edit popup pre-selects legacy 'UPI' as edit-mode-upi-scan. New minor bug: the settle method is not reset when the popup is cancelled and reopened.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Ledger settlement row (supervisor-balance/[id].tsx advanceSections memo ~line 358-380 + deduction row render ~line 1005)", "issue": "Settlement rows ignore r.paymentMethod. The title is hard-coded to 'Collected from Driver' / 'Paid to Driver by Owner' and the icon is always arrow-undo-outline. So a settlement saved as PhonePe (DB paymentMethod='PhonePe') shows no PhonePe label or icon. Fix: pass paymentMethod into the settlement item and show normalizeAdvanceMethod(r.paymentMethod) in the title or a sub-line, with the advanceMethodIcon(r.paymentMethod) icon.", "testID": "advsec-settle-<date>, settle-method-phonepe", "priority": "HIGH"},
+      {"component": "Settle popup state", "issue": "settleMethod is only reset to 'Cash' after a successful save. openSectionSettle (line 458) and openSectionPay (line 474) do not reset it. If you pick Cheque, Cancel, then reopen, Cheque is still selected (reproduced). Add setSettleMethod('Cash') in both open handlers.", "testID": "settle-method-cheque", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supervisor Transaction History filters", "issues": ["Payment mode and Transaction type filter chips are 29px tall, below the 44px touch target.", "Filter chip testIDs contain spaces (mode-UPI Scan, mode-Bank Transfer, mode-Google Pay), unlike the slugged edit-mode-upi-scan style. Consider slugging them for consistency."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter293_helper.py", ".screenshots/i293_settle_popup.jpg", ".screenshots/i293_after_settle.jpg", ".screenshots/i293_hist_all.jpg", ".screenshots/i293_hist_upiscan.jpg", ".screenshots/i293_ledger.jpg", ".screenshots/i293_gopi_ledger.jpg", ".screenshots/i293_driver_sheet.jpg", ".screenshots/i293_give.jpg", ".screenshots/i293_edit.jpg"],
+  "action_items": [
+    "HIGH: Show the chosen payment method on settlement rows in the supervisor-balance ledger: use normalizeAdvanceMethod(r.paymentMethod) as a label or sub-line and advanceMethodIcon(r.paymentMethod) as the icon instead of the fixed arrow-undo icon and 'Collected from Driver' title.",
+    "LOW: Reset settleMethod to 'Cash' inside openSectionSettle() and openSectionPay().",
+    "Optional: make the transaction-history filter chips at least 44px tall and slug their testIDs."
+  ],
+  "critical_code_review_comments": [
+    "supervisor-balance/[id].tsx is 2407 lines and supervisor-transaction-history/[id].tsx is 1154 lines, both well over 700. Split them.",
+    "The settlement item in the advanceSections memo drops paymentMethod entirely, so the field is saved but never displayed."
+  ],
+  "updated_files": ["/app/backend/tests/iter293_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "~88% (7/8 checks pass; settlement row does not show the chosen method)"},
+  "seed_data_creation": "Using the API as Ravi I created: expense ff3bbb75-3e5a-474d-98eb-e1ee02ad08f1 (₹1 Driver Advance for Sand, paymentMethod 'UPI'); a UI-created settlement expense mwm3qal7-8zunxfy (₹1, PhonePe); and supervisor_ledger rows 279e0892-…, ee4094e2-…, 4fdff204-…, 70c0c413-… (₹1 advances for Gopi with UPI/Bank/PhonePe/Google Pay). All were deleted by id (200), and the lists show no remaining rows for Sand or Gopi.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /app/backend/tests/iter293_helper.py (export EXPO_PUBLIC_BACKEND_URL): `create <date> <method>`, `list`, `delete <ids>` for Sand's expenses, and `sup create advance <method> 1`, `sup list`, `sup delete <ids>` for Gopi's supervisor_ledger. You must pass adminId in the body (Ravi 3ae13683-0cc5-44f7-bd6e-45fb36e642ac), otherwise the row is not visible in the tenant. Sign in with POST /api/signin; the response has sessionToken. Mode filter testIDs: mode-<Method Name> (with spaces). Settle save button: settle-save.",
+  "rca_of_issue": "Settlement row: the advanceSections memo (supervisor-balance/[id].tsx ~L357-380) builds settlement items with a fixed title and does not include paymentMethod. The render uses arrow-undo-outline for kind 'settlement', so the saved method is never shown."
+}

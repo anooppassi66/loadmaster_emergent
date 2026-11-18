@@ -31,6 +31,7 @@ import {
 import type { DriverAdvanceCard } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
+import { ADVANCE_METHODS as PAYMENT_METHODS, AdvanceMethodChips, advanceMethodIcon, normalizeAdvanceMethod } from "../src/AdvanceMethodChips";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import { openUpiPayment, buildUpiUrl } from "../src/upi";
@@ -819,7 +820,7 @@ function AdvanceModal({
       if (d.amount !== undefined) setAmount(String(d.amount));
       if (d.date !== undefined) setDate(String(d.date));
       if (d.method !== undefined)
-        setMethod(d.method as (typeof PAYMENT_METHODS)[number]);
+        setMethod((normalizeAdvanceMethod(d.method) || "Cash") as (typeof PAYMENT_METHODS)[number]);
       if (d.givenBy !== undefined) setGivenBy(String(d.givenBy));
     },
     { enabled: !!state },
@@ -962,7 +963,7 @@ function AdvanceModal({
             ) : null}
             {amountErr ? (
               <View style={modalStyles.errBanner}>
-                <Text style={modalStyles.errBannerIcon}>⚠️</Text>
+                <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
                 <Text style={modalStyles.errBannerText}>{amountErr}</Text>
               </View>
             ) : null}
@@ -1027,7 +1028,7 @@ function AdvanceModal({
               style={modalStyles.inputWrap}
             >
               <Ionicons
-                name={METHOD_ICONS[method] || "card-outline"}
+                name={advanceMethodIcon(method) as any}
                 size={18}
                 color={colors.muted}
                 style={modalStyles.inputIcon}
@@ -1057,8 +1058,8 @@ function AdvanceModal({
                     ]}
                   >
                     <Ionicons
-                      name={METHOD_ICONS[m]}
-                      size={16}
+                      name={advanceMethodIcon(m) as any}
+                      size={18}
                       color={
                         method === m ? colors.brandPrimary : colors.muted
                       }
@@ -1335,26 +1336,6 @@ function AdvanceModal({
   );
 }
 
-const PAYMENT_METHODS = [
-  "Cash",
-  "PhonePe",
-  "Google Pay",
-  "Paytm",
-  "UPI Scan",
-  "Bank Transfer",
-  "Other",
-] as const;
-
-/** Leading icon per payment method in the Give Advance dropdown. */
-const METHOD_ICONS = {
-  Cash: "cash-outline",
-  PhonePe: "phone-portrait-outline",
-  "Google Pay": "logo-google",
-  Paytm: "wallet-outline",
-  "UPI Scan": "qr-code-outline",
-  "Bank Transfer": "business-outline",
-  Other: "ellipsis-horizontal-outline",
-} as const;
 
 function SettleModal({
   state,
@@ -1464,7 +1445,7 @@ function SettleModal({
             ) : null}
             {amountErr ? (
               <View style={modalStyles.errBanner}>
-                <Text style={modalStyles.errBannerIcon}>⚠️</Text>
+                <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
                 <Text style={modalStyles.errBannerText}>{amountErr}</Text>
               </View>
             ) : null}
@@ -1519,28 +1500,11 @@ function SettleModal({
               onChange={setDate}
             />
             <Text style={modalStyles.lbl}>Payment Type</Text>
-            <View style={modalStyles.methodRow}>
-              {PAYMENT_METHODS.map((m) => (
-                <Pressable
-                  key={m}
-                  testID={`settle-method-${m}`}
-                  onPress={() => setMethod(m)}
-                  style={[
-                    modalStyles.methodBtn,
-                    method === m && modalStyles.methodBtnActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      modalStyles.methodText,
-                      method === m && modalStyles.methodTextActive,
-                    ]}
-                  >
-                    {m}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <AdvanceMethodChips
+              value={method}
+              onChange={setMethod}
+              testIDFor={(m) => `settle-method-${m}`}
+            />
             <View style={modalStyles.actions}>
               <Pressable
                 onPress={onClose}

@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend retest at 390px as Ravi 9666505054. (1) PASS (was HIGH in iter 293): I opened Settle on the ₹1 TEST advance for Sand dated 2026-11-18 (advsec-settle-2026-11-18 → Collect from Driver), picked PhonePe and saved. The new row title reads 'Collected from Driver · PhonePe' and its icon glyph is phone-portrait-outline (0xf4b5), not arrow-undo (0xf143). The DB row has paymentMethod=PhonePe and advanceDate=2026-11-18. The section then showed 'Settled' with Remaining ₹0.00. (2) PASS: in the Settle popup I picked Cheque, pressed Cancel and reopened; Cash was selected again (checked by which chip shows the checkmark). (3) PASS: all 14 transaction-history filter chips (type-* and mode-*) are 36px tall. The testIDs are now slugged: mode-upi-scan, mode-bank-transfer, mode-google-pay and so on. Filtering on Gopi's ledger with TEST advances saved as legacy 'UPI', 'Bank Transfer' and 'PhonePe': All=3, upi-scan=1 (UPI row), bank-transfer=1, phonepe=1, google-pay/cash/cheque=0, and back to All=3. Cosmetic: the settlement row also shows a sub-line 'Collected from Driver' (the saved note), which repeats the title.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supervisor balance ledger settlement row", "issues": ["The note 'Collected from Driver' is shown as a sub-line under the title 'Collected from Driver · PhonePe', so the text appears twice. The lines filter in the advanceSections memo (~L370) excludes 'Balance settled' but not the default 'Collected from Driver' / 'Paid to Driver by Owner' notes."]},
+      {"screen": "Transaction history filters", "issues": ["Filter chips are 36px tall, which meets the requested minimum but is still under the 44px touch-target guideline."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter293_helper.py", ".screenshots/i294_settle_popup.jpg", ".screenshots/i294_after_save.jpg", ".screenshots/i294_reopen.jpg", ".screenshots/i294_hist_upi.jpg", ".screenshots/i294_hist_all.jpg"],
+  "action_items": [
+    "Optional cosmetic: hide the default 'Collected from Driver' / 'Paid to Driver by Owner' note sub-line on settlement rows, because the title already says it."
+  ],
+  "critical_code_review_comments": [
+    "supervisor-balance/[id].tsx (~2412 lines) and supervisor-transaction-history/[id].tsx (>1100 lines) are well over 700 lines; split them into smaller modules."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (3/3 retest items pass)"},
+  "seed_data_creation": "Using the API as Ravi I created: expense 8d90a223-df21-4349-b8db-30d3e5a18721 (₹1 Driver Advance for Sand, Cash); UI settlement mwm3x7j8-jwo3hnx (PhonePe); temporary expenses 6cee508a-… and 111948e0-…; and Gopi supervisor_ledger rows eaf37cb5-…, 3529c200-…, 610928cb-…. I deleted every one of them by id (all returned 200). The helper list commands now show no rows left for Sand or Gopi.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Helper: /app/backend/tests/iter293_helper.py (export EXPO_PUBLIC_BACKEND_URL). Commands: create/list/delete for Sand's expenses, and sup create/list/delete for Gopi's ledger. The transaction-history page is /supervisor-transaction-history/<supervisorId>. To check a chip's selected state, look for the checkmark-circle glyph 0xf21e; aria-selected is not rendered on web."
+}

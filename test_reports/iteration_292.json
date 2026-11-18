@@ -1,0 +1,39 @@
+{
+  "summary": "Frontend-only test at 390px (and 320px) of the shared payment-method list (AdvanceMethodChips) and the line-icon Home sheets. PASS: 'Give Advance To' sheet (Supervisor=briefcase, Driver=car, no emoji, both route to /supervisor-advances?mode=supervisor|driver). PASS: Driver sheet shows New Driver / Driver Performance / Driver Advance with line icons in 36px round tiles (bg #EFF6FF, radius 18), no emoji, all 3 route correctly. PASS: Give Advance popup dropdown lists all 8 methods with icons; selecting updates the field icon+text; 0-amount error banner uses alert-circle icon (no ⚠️). PASS: ledger Edit popup (supervisor-balance) pre-selects legacy 'UPI'→UPI Scan and 'Bank'→Bank Transfer; tapping the selected chip again keeps it selected; changing to Cheque and saving updated the row text+icon to Cheque. PASS: supervisor-transaction-history Edit popup shows 8 chips, legacy 'UPI'→UPI Scan pre-selected, re-tap keeps it, change to Paytm saved (DB confirmed). PASS: no horizontal overflow at 320px (scrollWidth=320) in Give Advance and both Edit popups. FAIL/NOT REACHABLE: the 'Settle' popup with settle-method-<Name> chips (SettleModal in supervisor-advances.tsx) and the ledger 'Add Advance' popup with adv-method-* chips are dead code — nothing opens them (setSettleModal is only ever set to null; openAddAdvance() is never called). The Settle popup the user can actually reach (ledger advsec-settle-<date> → 'Collect from Driver' / 'Record Payment') has NO payment method field at all.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Settle popup (reachable one)", "issue": "Ledger page Settle popup opened from advsec-settle-<date> ('Collect from Driver') has no Payment Type/method chips. The chips were only added to SettleModal in supervisor-advances.tsx:1503 which is never opened (setSettleModal only called with null at :540/:542; 'Settle Paid' buttons were removed). Requirement 'Settle popup shows the same 8 chips' is not met in any reachable UI.", "testID": "advsec-settle-<date>, settle-method-<Name>", "priority": "HIGH"},
+      {"component": "Add Advance popup (ledger)", "issue": "Add Advance modal in supervisor-balance/[id].tsx:1248-1300 (adv-method-* chips) is unreachable: openAddAdvance() (line 387) is never called anywhere, so no 'Add Advance' button exists on the ledger page.", "testID": "adv-method-cash", "priority": "MEDIUM"},
+      {"component": "Transaction history Payment Mode filter", "issue": "Filter chips are still legacy All/Cash/UPI/Bank/Cheque/Other (supervisor-transaction-history/[id].tsx:118-123). 'UPI' filter does not match PhonePe/Google Pay/Paytm; 'Other' uses exact-match known=['cash','upi','bank','cheque'] so 'UPI Scan', 'Bank Transfer', 'PhonePe', 'Google Pay', 'Paytm' all wrongly appear under 'Other'. Should use normalizeAdvanceMethod()/ADVANCE_METHODS.", "testID": "mode-other, mode-upi", "priority": "MEDIUM"},
+      {"component": "Ledger row method label", "issue": "Legacy rows render the raw stored value ('UPI', 'Bank') as the title (supervisor-balance/[id].tsx:918) while the icon is normalized (qr-code). Display normalizeAdvanceMethod(p.paymentMethod) for consistency.", "testID": "pay-edit-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home Driver sheet", "issues": ["Round icon tile bg (colors.brandTertiary #EFF6FF) is the same tint as the option row background, so the 'round light tile' is practically invisible (see screenshot) — use a contrasting tile colour or white row bg."]},
+      {"screen": "AdvanceMethodChips / Give Advance To sheet", "issues": ["Chips are 40px tall and chooser rows are 40px — below the 44px touch-target guideline (project chose 40px deliberately)."]},
+      {"screen": "Home", "issues": ["Out of scope observation: 'Expenses' quick-action tile icon renders as a blank box glyph at 390px."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/chooser.jpg", ".screenshots/driver_sheet.jpg", ".screenshots/give_dropdown.jpg", ".screenshots/give_zero_err.jpg", ".screenshots/edit_legacy.jpg", ".screenshots/edit_320.jpg", ".screenshots/hist_edit_320.jpg", ".screenshots/settle_popup.jpg"],
+  "action_items": [
+    "Add the AdvanceMethodChips (Payment Type) to the reachable Settle popup in supervisor-balance/[id].tsx (settleOpen modal ~line 1434, 'Collect from Driver'/'Record Payment') and persist paymentMethod on save — or re-expose SettleModal from supervisor-advances.tsx. Otherwise delete the dead SettleModal.",
+    "Either add an 'Add Advance' trigger calling openAddAdvance() on the ledger page or remove the dead Add Advance modal.",
+    "Update transaction-history Payment Mode filter to the 8-method list (or normalize with normalizeAdvanceMethod) so 'Other'/'UPI' filters are correct.",
+    "Show normalizeAdvanceMethod(p.paymentMethod) as row label for legacy values.",
+    "Optional: make driver-sheet icon tile visually distinct from row bg."
+  ],
+  "critical_code_review_comments": [
+    "supervisor-advances.tsx (2172 lines), supervisor-balance/[id].tsx (2397), (tabs)/index.tsx (2304) far exceed 700 lines — split.",
+    "Dead code: SettleModal (supervisor-advances.tsx:1340) and Add Advance modal/openAddAdvance/openSettle (supervisor-balance/[id].tsx:387-398).",
+    "accessibilityState.selected on chips is not exposed as aria-selected on web; tests had to infer selection from border colour."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "85% (6/7 requirements pass; Settle popup chips not reachable)"},
+  "seed_data_creation": "Created (via UI, as Ravi 9666505054) ₹1 TEST advance expense mwm3g3dx-5rhpaod for driver Sand and ₹1 supervisor_ledger mwm3hpiy-j17m015 for Gopi (givenBy TEST_agent); temporarily set their paymentMethod to legacy 'UPI'/'Bank' in DB. Both hard-deleted by id afterwards. Also briefly set existing expenses mup1tqvm-ywno6xn ('UPI Scan') and mup91id9-3vh7msl ('PhonePe') to legacy values and restored them to originals (verified).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login 6363636363 now shows name 'Ravindar' (id mvrlsc83-iyunfoj, Prasara Aggregates) and has no driver advance data; 9666505054 also 'Ravindar' (id 3ae13683-...) with drivers Sand mv25g46y-dbcc6lx, Ramesh mv4yn6ii-042nagj and supervisor Gopi mvqhp4a5-dq5zcby — all ₹0 balances, so create a ₹1 TEST advance and delete it after. Edit row testIDs: pay-edit-E:<expenseId> (ledger), edit-L:<ledgerId> (history). Chip testIDs: edit-mode-<slug>, advance-method-<Name>, give-advance-ok saves. Transaction history is supervisor-only.",
+  "rca_of_issue": "Settle chips: chips were wired into SettleModal, but the 'Settle Paid' buttons that opened it were removed earlier per client request; the live settle flow is the ledger page's settleOpen modal which never got a payment method field."
+}

@@ -1129,7 +1129,7 @@ export default function HomeScreen() {
           {
             key: "supervisor",
             label: "Supervisor Advance",
-            icon: "👔",
+            ionicon: "briefcase-outline",
             tone: "brand",
             testID: "advance-chooser-supervisor",
             onPress: () =>
@@ -1140,7 +1140,7 @@ export default function HomeScreen() {
                 {
                   key: "driver",
                   label: "Driver Advance",
-                  icon: "🚚",
+                  ionicon: "car-outline",
                   tone: "brand" as const,
                   testID: "advance-chooser-driver",
                   onPress: () => router.push("/supervisor-advances?mode=driver"),
@@ -1269,7 +1269,9 @@ function DriverSheet({
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Text style={styles.dsheetOptionEmoji}>👤</Text>
+              <View style={styles.dsheetOptionIcon}>
+                <Ionicons name="person-add-outline" size={20} color={colors.brand} />
+              </View>
               <Text style={styles.dsheetOptionLabel}>New Driver</Text>
             </Pressable>
             <Pressable
@@ -1283,7 +1285,9 @@ function DriverSheet({
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Text style={styles.dsheetOptionEmoji}>📊</Text>
+              <View style={styles.dsheetOptionIcon}>
+                <Ionicons name="trending-up-outline" size={20} color={colors.brand} />
+              </View>
               <Text style={styles.dsheetOptionLabel}>Driver Performance</Text>
             </Pressable>
             <Pressable
@@ -1297,7 +1301,9 @@ function DriverSheet({
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Text style={styles.dsheetOptionEmoji}>🚚</Text>
+              <View style={styles.dsheetOptionIcon}>
+                <Ionicons name="wallet-outline" size={20} color={colors.brand} />
+              </View>
               <Text style={styles.dsheetOptionLabel}>Driver Advance</Text>
             </Pressable>
           </View>
@@ -2262,15 +2268,20 @@ const styles = StyleSheet.create({
     borderColor: colors.brandSecondary,
     borderRadius: radius.md,
     paddingVertical: 8,
-    minHeight: 40,
+    minHeight: 48,
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.sm,
     backgroundColor: colors.brandTertiary,
   },
-  dsheetOptionEmoji: {
-    fontSize: 18,
-    width: 24,
-    textAlign: "center",
+  dsheetOptionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
   },
   dsheetOptionLabel: {
     flex: 1,

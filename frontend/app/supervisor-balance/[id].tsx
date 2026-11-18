@@ -44,6 +44,7 @@ import type { SupervisorLedgerType, Trip, User } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { DateField } from "../../src/DateField";
 import { colors, radius, spacing } from "../../src/theme";
+import { AdvanceMethodChips, advanceMethodIcon, normalizeAdvanceMethod } from "../../src/AdvanceMethodChips";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
 import { useAuth } from "../../src/auth";
@@ -114,6 +115,7 @@ export default function SupervisorBalanceDetailScreen() {
   // simple). The two directions share the SAME sheet UI, only the
   // header + prefill differ.
   const [settleMode, setSettleMode] = useState<"collect" | "pay">("collect");
+  const [settleMethod, setSettleMethod] = useState<string>("Cash");
   // Cap enforced on the amount input so a settlement can never flip
   // the sign of the section (accounting-safety rule, Oct 2026).
   const [settleCap, setSettleCap] = useState<number>(0);
@@ -197,6 +199,7 @@ export default function SupervisorBalanceDetailScreen() {
       kind: "load" | "usage" | "settlement";
       sortKey: string;
       title: string;
+      method?: string | null;
       lines: string[];
       amount: number;
       remainingAfter: number;
@@ -358,14 +361,17 @@ export default function SupervisorBalanceDetailScreen() {
           id: `settle-${r.id}`,
           kind: "settlement",
           sortKey: r.createdAt || "",
-          title: isReim
-            ? "Paid to Driver by Owner"
-            : "Collected from Driver",
+          title: `${isReim ? "Paid to Driver by Owner" : "Collected from Driver"}${
+            normalizeAdvanceMethod(r.paymentMethod) ? ` · ${normalizeAdvanceMethod(r.paymentMethod)}` : ""
+          }`,
+          method: r.paymentMethod || null,
           lines: [
             dateLine,
             ...(cleanNote &&
             cleanNote !== dateLine &&
-            cleanNote !== "Balance settled"
+            cleanNote !== "Balance settled" &&
+            cleanNote !== "Collected from Driver" &&
+            cleanNote !== "Paid to Driver by Owner"
               ? [cleanNote]
               : []),
           ],
@@ -458,6 +464,7 @@ export default function SupervisorBalanceDetailScreen() {
     remaining: number;
   }) => {
     setSettleMode("collect");
+    setSettleMethod("Cash");
     setSettleCap(Math.max(0, sec.remaining));
     setAmount(sec.remaining > 0 ? String(Math.round(sec.remaining)) : "");
     setNote("");
@@ -472,6 +479,7 @@ export default function SupervisorBalanceDetailScreen() {
   const openSectionPay = (sec: { date: string; remaining: number }) => {
     const owed = Math.max(0, -sec.remaining);
     setSettleMode("pay");
+    setSettleMethod("Cash");
     setSettleCap(owed);
     setAmount(owed > 0 ? String(Math.round(owed)) : "");
     setNote("");
@@ -569,15 +577,7 @@ export default function SupervisorBalanceDetailScreen() {
     await load();
   };
   // Icon per payment method for the breakdown rows.
-  const methodIcon = (m?: string | null): string => {
-    const v = (m || "").toLowerCase();
-    if (v === "cash") return "cash-outline";
-    if (v.includes("phone") || v.includes("gpay") || v.includes("upi") || v.includes("paytm"))
-      return "phone-portrait-outline";
-    if (v.includes("bank") || v.includes("card") || v.includes("online"))
-      return "card-outline";
-    return "wallet-outline";
-  };
+  const methodIcon = advanceMethodIcon;
   const submitAdvance = async () => {
     const a = parseFloat(amount);
     if (!a || a <= 0) {
@@ -650,12 +650,14 @@ export default function SupervisorBalanceDetailScreen() {
           note: finalNote,
           date: date || undefined,
           advanceDate,
+          paymentMethod: settleMethod,
         });
       } else {
         await addSupervisorSettlement(supervisorId, capped, {
           note: finalNote,
           date: date || undefined,
           advanceDate,
+          paymentMethod: settleMethod,
         });
       }
       toast.show(
@@ -664,6 +666,7 @@ export default function SupervisorBalanceDetailScreen() {
           : `Collected ${formatCurrency(capped)} from Driver`,
       );
       setSettleOpen(false);
+      setSettleMethod("Cash");
       setSettleDate(null);
       setSettleAdvanceDate(null);
       setSettleMode("collect");
@@ -678,7 +681,7 @@ export default function SupervisorBalanceDetailScreen() {
     setEditRow(r);
     setEditAmount(String(Math.abs(r.amount)));
     setEditType(r.kind === "advance" ? "advance" : "settlement");
-    setEditMode(r.paymentMethod || "");
+    setEditMode(normalizeAdvanceMethod(r.paymentMethod));
     setEditDate((r.date || "").slice(0, 10));
     setEditNote(r.note || "");
     setEditErr(null);
@@ -922,7 +925,7 @@ export default function SupervisorBalanceDetailScreen() {
                         style={styles.advSecRowTitle}
                         maxFontSizeMultiplier={1.1}
                       >
-                        {p.paymentMethod || "Payment"}
+                        {normalizeAdvanceMethod(p.paymentMethod) || "Payment"}
                       </Text>
                       <Text
                         style={styles.advSecRowSub}
@@ -1005,7 +1008,7 @@ export default function SupervisorBalanceDetailScreen() {
                             it.kind === "load"
                               ? "cube-outline"
                               : it.kind === "settlement"
-                                ? "arrow-undo-outline"
+                                ? ((it.method ? advanceMethodIcon(it.method) : "arrow-undo-outline") as any)
                                 : /diesel|fuel/i.test(it.title)
                                   ? "car-outline"
                                   : "receipt-outline"
@@ -1281,28 +1284,11 @@ export default function SupervisorBalanceDetailScreen() {
               style={styles.input}
             />
             <Text style={styles.editLbl}>Payment Mode</Text>
-            <View style={styles.editChipRow}>
-              {["Cash", "UPI", "Bank", "Cheque"].map((m) => {
-                const active = advanceMethod === m;
-                return (
-                  <Pressable
-                    key={m}
-                    testID={`adv-method-${m.toLowerCase()}`}
-                    onPress={() => setAdvanceMethod(m)}
-                    style={[styles.editChip, active && styles.editChipActive]}
-                  >
-                    <Text
-                      style={[
-                        styles.editChipTxt,
-                        active && styles.editChipTxtActive,
-                      ]}
-                    >
-                      {m}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <AdvanceMethodChips
+              value={advanceMethod}
+              onChange={setAdvanceMethod}
+              testIDFor={(m) => `adv-method-${m.replace(/\s+/g, "-").toLowerCase()}`}
+            />
             <TextInput
               testID="advance-note"
               placeholder="Note (optional)"
@@ -1495,6 +1481,12 @@ export default function SupervisorBalanceDetailScreen() {
               value={isoToDmy(settleDate)}
               onChange={(v) => setSettleDate(dmyToIso(v))}
             />
+            <Text style={styles.editLbl}>Payment Method</Text>
+            <AdvanceMethodChips
+              value={settleMethod}
+              onChange={setSettleMethod}
+              testIDFor={(m) => `settle-method-${m.replace(/\s+/g, "-").toLowerCase()}`}
+            />
             <TextInput
               testID="settle-note"
               placeholder="Note (optional)"
@@ -1608,28 +1600,11 @@ export default function SupervisorBalanceDetailScreen() {
             />
 
             <Text style={styles.editLbl}>Payment mode</Text>
-            <View style={styles.editChipRow}>
-              {["Cash", "UPI", "Bank", "Cheque", "Other"].map((m) => {
-                const active = editMode.toLowerCase() === m.toLowerCase();
-                return (
-                  <Pressable
-                    key={m}
-                    testID={`edit-mode-${m.toLowerCase()}`}
-                    onPress={() => setEditMode(active ? "" : m)}
-                    style={[styles.editChip, active && styles.editChipActive]}
-                  >
-                    <Text
-                      style={[
-                        styles.editChipTxt,
-                        active && styles.editChipTxtActive,
-                      ]}
-                    >
-                      {m}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <AdvanceMethodChips
+              value={editMode}
+              onChange={setEditMode}
+              testIDFor={(m) => `edit-mode-${m.replace(/\s+/g, "-").toLowerCase()}`}
+            />
 
             <Text style={styles.editLbl}>Date (YYYY-MM-DD)</Text>
             <TextInput

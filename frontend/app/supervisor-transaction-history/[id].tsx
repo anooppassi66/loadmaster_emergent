@@ -26,11 +26,12 @@ import type { SupervisorLedgerRow } from "../../src/store";
 import type { SupervisorLedgerType, User } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, radius, spacing } from "../../src/theme";
+import { ADVANCE_METHODS, AdvanceMethodChips, normalizeAdvanceMethod, type AdvanceMethod } from "../../src/AdvanceMethodChips";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
 
 type TxnType = "all" | "advance" | "settlement" | "trip" | "expense";
-type PayMode = "all" | "cash" | "upi" | "bank" | "cheque" | "other";
+type PayMode = "all" | AdvanceMethod;
 
 const TYPE_OPTIONS: { key: TxnType; label: string }[] = [
   { key: "all", label: "All" },
@@ -41,11 +42,7 @@ const TYPE_OPTIONS: { key: TxnType; label: string }[] = [
 ];
 const MODE_OPTIONS: { key: PayMode; label: string }[] = [
   { key: "all", label: "All" },
-  { key: "cash", label: "Cash" },
-  { key: "upi", label: "UPI" },
-  { key: "bank", label: "Bank" },
-  { key: "cheque", label: "Cheque" },
-  { key: "other", label: "Other" },
+  ...ADVANCE_METHODS.map((m) => ({ key: m, label: m })),
 ];
 
 /**
@@ -115,11 +112,7 @@ export default function SupervisorTransactionHistoryScreen() {
       if (toDate && d && d > toDate) return false;
       if (typeFilter !== "all" && r.kind !== typeFilter) return false;
       if (modeFilter !== "all") {
-        const pm = (r.paymentMethod || "").toLowerCase();
-        if (modeFilter === "other") {
-          const known = ["cash", "upi", "bank", "cheque"];
-          if (!pm || known.includes(pm)) return false;
-        } else if (!pm.includes(modeFilter)) return false;
+        if (normalizeAdvanceMethod(r.paymentMethod) !== modeFilter) return false;
       }
       return true;
     });
@@ -162,7 +155,7 @@ export default function SupervisorTransactionHistoryScreen() {
     setEditRow(r);
     setEditAmount(String(Math.abs(r.amount)));
     setEditType(r.kind === "advance" ? "advance" : "settlement");
-    setEditMode(r.paymentMethod || "");
+    setEditMode(normalizeAdvanceMethod(r.paymentMethod));
     setEditDate((r.date || "").slice(0, 10));
     setEditNote(r.note || "");
     setEditErr(null);
@@ -332,7 +325,7 @@ export default function SupervisorTransactionHistoryScreen() {
               return (
                 <Pressable
                   key={opt.key}
-                  testID={`mode-${opt.key}`}
+                  testID={`mode-${opt.key.replace(/\s+/g, "-").toLowerCase()}`}
                   onPress={() => setModeFilter(opt.key)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
@@ -459,7 +452,7 @@ export default function SupervisorTransactionHistoryScreen() {
                         {r.paymentMethod ? (
                           <View style={styles.pmChip}>
                             <Text style={styles.pmChipTxt}>
-                              {r.paymentMethod}
+                              {normalizeAdvanceMethod(r.paymentMethod) || r.paymentMethod}
                             </Text>
                           </View>
                         ) : null}
@@ -596,28 +589,11 @@ export default function SupervisorTransactionHistoryScreen() {
             />
 
             <Text style={styles.editLbl}>Payment mode</Text>
-            <View style={styles.chipRow}>
-              {["Cash", "UPI", "Bank", "Cheque", "Other"].map((m) => {
-                const active = editMode.toLowerCase() === m.toLowerCase();
-                return (
-                  <Pressable
-                    key={m}
-                    testID={`edit-mode-${m.toLowerCase()}`}
-                    onPress={() => setEditMode(active ? "" : m)}
-                    style={[styles.chip, active && styles.chipActive]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipTxt,
-                        active && styles.chipTxtActive,
-                      ]}
-                    >
-                      {m}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <AdvanceMethodChips
+              value={editMode}
+              onChange={setEditMode}
+              testIDFor={(m) => `edit-mode-${m.replace(/\s+/g, "-").toLowerCase()}`}
+            />
 
             <Text style={styles.editLbl}>Date</Text>
             <Pressable
@@ -864,8 +840,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    minHeight: 36,
+    justifyContent: "center",
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceSecondary,
     borderWidth: 1,
