@@ -4734,3 +4734,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - GST Billed = issued Tax Invoices of GST customers. BOS Sales = issued Bills of Supply + unbilled Non-GST customer trips (getHomeSales in store.ts). New /bos-sales screen (same source as box).
 - To Collect = customer ledger outstanding (opening balance + GST pending trips included, payments/CNs deducted). Received = payments of current customers (matches Received list).
 - GST Billed now counts ALL issued Tax Invoices of current customers (incl. Non-GST customers). To Collect tap opens ToCollectSheet breakdown (GST + BOS + GST pending + opening − advance − received − CNs + overpaid = To Collect).
+- Customers tab: All/GST/Non-GST segmented tabs (counts + dues per tab, All dues = Home To Collect), GST Pending + Follow-up chips, no-match empty state. Old Total/Active/Follow-up boxes removed.

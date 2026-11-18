@@ -10,8 +10,10 @@ import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
+  formatCurrency,
   getAllCustomerBalances,
 } from "../../src/store";
+import { isGstCustomer } from "../../src/CustomerDetailsCard";
 import type { CustomerBalance } from "../../src/store";
 import { colors, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
@@ -46,9 +48,9 @@ export default function CustomersScreen() {
   >("all");
   // GST dimension: all customers / only GST customers (GSTIN on file) /
   // only GST customers with uninvoiced trips ("GST Pending" badge).
-  const [filterGst, setFilterGst] = useState<"all" | "gst" | "gst_pending">(
-    "all",
-  );
+  const [filterGst, setFilterGst] = useState<"all" | "gst_pending">("all");
+  // Top tabs — All / GST / Non-GST (same customer-type rule as Home).
+  const [tab, setTab] = useState<"all" | "gst" | "non_gst">("all");
 
   // True only after the FIRST data fetch completes — keeps skeletons
   // up and empty states hidden while the backend/local load runs.
@@ -107,13 +109,12 @@ export default function CustomersScreen() {
         (r) => (r.tripCount || 0) + (r.invoiceCount || 0) === 0,
       );
     }
-    if (filterGst === "gst") {
-      list = list.filter((r) => !!(r.customer.gstin || "").trim());
-    } else if (filterGst === "gst_pending") {
+    if (tab === "gst") list = list.filter((r) => isGstCustomer(r.customer));
+    else if (tab === "non_gst") list = list.filter((r) => !isGstCustomer(r.customer));
+    if (filterGst === "gst_pending") {
       // Same rule as the card's "N GST Pending" badge.
       list = list.filter(
-        (r) =>
-          !!(r.customer.gstin || "").trim() && (r.pendingGstCount || 0) > 0,
+        (r) => isGstCustomer(r.customer) && (r.pendingGstCount || 0) > 0,
       );
     }
     // ── Sort by ────────────────────────────────────────────────────
@@ -152,6 +153,7 @@ export default function CustomersScreen() {
     filterFollowUp,
     filterActivity,
     filterGst,
+    tab,
   ]);
 
   const sortLabel: Record<typeof sortBy, string> = {
@@ -175,19 +177,23 @@ export default function CustomersScreen() {
     setFilterGst("all");
   }, []);
 
-  // Compact counters shown just under the header — a quick glance at
-  // the size of the customer base and how many need attention.
-  //   Total     — every customer visible to the current scope
-  //   Active    — customers with at least one trip (real business)
-  //   Follow-up — customers explicitly flagged for a call/visit
-  const counts = useMemo(() => {
-    const total = rows.length;
-    const active = rows.filter(
-      (r) => (r.tripCount || 0) + (r.invoiceCount || 0) > 0,
-    ).length;
-    const followUps = rows.filter((r) => r.customer.followUp).length;
-    return { total, active, followUps };
+  // Per-tab customer count + dues (sum of positive balances — same rule
+  // as Home "To Collect", so All tab dues = Home To Collect).
+  const tabStats = useMemo(() => {
+    const pick = (t: "all" | "gst" | "non_gst") =>
+      t === "all" ? rows : rows.filter((r) => isGstCustomer(r.customer) === (t === "gst"));
+    const stat = (t: "all" | "gst" | "non_gst") => {
+      const list = pick(t);
+      return {
+        count: list.length,
+        due: list.reduce((a, r) => a + (r.net > 0 ? r.net : 0), 0),
+        pending: list.filter((r) => isGstCustomer(r.customer) && (r.pendingGstCount || 0) > 0).length,
+        followUps: list.filter((r) => r.customer.followUp).length,
+      };
+    };
+    return { all: stat("all"), gst: stat("gst"), non_gst: stat("non_gst") };
   }, [rows]);
+  const cur = tabStats[tab];
 
   return (
     <View style={styles.root}>
@@ -215,27 +221,64 @@ export default function CustomersScreen() {
           header + bottom tabs stay fixed) — more room for customer cards. */}
       {(() => { const listHeader = (
       <View style={styles.searchWrap}>
-        <View style={styles.countsRow}>
-          <View style={[styles.countChip, styles.countChipTotal]}>
-            <Text style={styles.countValue}>{counts.total}</Text>
-            <Text style={styles.countLabel}>Total</Text>
+        <View style={styles.tabsRow} accessibilityRole="tablist">
+          {([
+            ["all", "All"],
+            ["gst", "GST"],
+            ["non_gst", "Non-GST"],
+          ] as const).map(([k, label]) => {
+            const on = tab === k;
+            return (
+              <Pressable
+                key={k}
+                testID={`customers-tab-${k}`}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => {
+                  setTab(k);
+                  if (k === "non_gst") setFilterGst("all");
+                  // Drop the follow-up filter when the new tab has none
+                  // (its chip would be hidden, leaving an empty list).
+                  if (tabStats[k].followUps === 0) setFilterFollowUp("all");
+                }}
+                style={[styles.tabBtn, on && styles.tabBtnOn]}
+              >
+                <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>
+                  {label} ({tabStats[k].count})
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={styles.tabSummary}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.tabSummaryLbl}>
+              {tab === "all" ? "Total dues" : tab === "gst" ? "GST customer dues" : "Non-GST customer dues"}
+            </Text>
+            <Text style={styles.tabSummaryAmt} numberOfLines={1} testID="customers-tab-due">
+              {formatCurrency(cur.due)}
+            </Text>
           </View>
-          <View style={[styles.countChip, styles.countChipActive]}>
-            <Text style={[styles.countValue, styles.countValueActive]}>
-              {counts.active}
-            </Text>
-            <Text style={[styles.countLabel, styles.countLabelActive]}>
-              Active
-            </Text>
-          </View>
-          <View style={[styles.countChip, styles.countChipFollow]}>
-            <Text style={[styles.countValue, styles.countValueFollow]}>
-              {counts.followUps}
-            </Text>
-            <Text style={[styles.countLabel, styles.countLabelFollow]}>
-              Follow-up
-            </Text>
-          </View>
+          {tab !== "non_gst" && cur.pending > 0 ? (
+            <Pressable
+              testID="customers-gst-pending-chip"
+              hitSlop={6}
+              onPress={() => setFilterGst(filterGst === "gst_pending" ? "all" : "gst_pending")}
+              style={[styles.miniChip, styles.miniChipAmber, filterGst === "gst_pending" && styles.miniChipAmberOn]}
+            >
+              <Text style={styles.miniChipAmberText}>{cur.pending} GST Pending</Text>
+            </Pressable>
+          ) : null}
+          {cur.followUps > 0 ? (
+            <Pressable
+              testID="customers-followup-chip"
+              hitSlop={6}
+              onPress={() => setFilterFollowUp(filterFollowUp === "flagged" ? "all" : "flagged")}
+              style={[styles.miniChip, filterFollowUp === "flagged" && styles.miniChipOn]}
+            >
+              <Text style={styles.miniChipText}>{cur.followUps} Follow-up</Text>
+            </Pressable>
+          ) : null}
         </View>
         <View style={styles.searchRow}>
           <TextInput
@@ -351,9 +394,7 @@ export default function CustomersScreen() {
             ) : null}
             {filterGst !== "all" ? (
               <AppliedChip
-                label={
-                  filterGst === "gst" ? "GST Customers" : "GST Pending"
-                }
+                label="GST Pending"
                 onClear={() => setFilterGst("all")}
                 testID="chip-gst"
               />
@@ -390,6 +431,24 @@ export default function CustomersScreen() {
           // renders only once the list is confirmed empty.
           !firstLoadDone ? (
             <ListSkeleton rows={4} />
+          ) : rows.length > 0 ? (
+          <View style={styles.empty} testID="customers-no-match">
+            <Text style={styles.emptyTitle}>No customers match</Text>
+            <Text style={styles.emptyText}>
+              Try another tab, search or filter.
+            </Text>
+            <Pressable
+              testID="customers-clear-all"
+              onPress={() => {
+                setQuery("");
+                resetFilters();
+                setTab("all");
+              }}
+              style={styles.emptyCta}
+            >
+              <Text style={styles.emptyCtaText}>Clear search & filters</Text>
+            </Pressable>
+          </View>
           ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>No customers yet</Text>
@@ -411,7 +470,8 @@ export default function CustomersScreen() {
             testID={`customer-row-${item.customer.id}`}
             name={item.customer.name}
             phone={item.customer.phone}
-            gstin={item.customer.gstin}
+            // GST tag follows the customer type (same rule as the tabs).
+            gstin={isGstCustomer(item.customer) ? item.customer.gstin || "GST" : undefined}
             tripCount={item.tripCount}
             invoiceCount={item.invoiceCount}
             pendingGstCount={item.pendingGstCount}
@@ -569,19 +629,7 @@ export default function CustomersScreen() {
                 filterActivity === "inactive" ? "all" : "inactive",
               ),
           },
-          {
-            key: "gst-only",
-            label:
-              filterGst === "gst"
-                ? "GST: GST customers ✓"
-                : "GST: GST customers",
-            icon: "🧾",
-            tone: filterGst === "gst" ? "brand" : "default",
-            testID: "filter-gst-only",
-            onPress: () =>
-              setFilterGst(filterGst === "gst" ? "all" : "gst"),
-          },
-          {
+          ...(tab !== "non_gst" ? [{
             key: "gst-pending",
             label:
               filterGst === "gst_pending"
@@ -592,7 +640,7 @@ export default function CustomersScreen() {
             testID: "filter-gst-pending",
             onPress: () =>
               setFilterGst(filterGst === "gst_pending" ? "all" : "gst_pending"),
-          },
+          }] : []),
           ...(activeFilterCount > 0
             ? [
                 {
@@ -691,64 +739,62 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
   },
-  // Compact chip strip showing Total / Active / Follow-up counts —
-  // sits directly above the search bar so it's the first thing users
-  // see when they open the tab.
-  countsRow: {
+  // All / GST / Non-GST segmented tabs above the search bar.
+  tabsRow: {
     flexDirection: "row",
-    gap: 8,
+    padding: 4,
+    gap: 4,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceTertiary,
     marginBottom: spacing.sm,
   },
-  countChip: {
+  tabBtn: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "baseline",
+    minHeight: 40,
+    borderRadius: radius.sm,
+    alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    paddingHorizontal: 4,
+  },
+  tabBtnOn: {
+    backgroundColor: colors.surface,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  tabText: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
+  tabTextOn: { color: colors.brand, fontWeight: "700" },
+  tabSummary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
     paddingVertical: 10,
     borderRadius: radius.md,
     borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginBottom: spacing.sm,
   },
-  countChipTotal: {
-    backgroundColor: "#EFF6FF",
-    borderColor: "#BFDBFE",
+  tabSummaryLbl: { fontSize: 12, color: colors.onSurfaceSecondary, fontWeight: "500" },
+  tabSummaryAmt: { fontSize: 17, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
+  miniChip: {
+    minHeight: 36,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  countChipActive: {
-    backgroundColor: "#ECFDF5",
-    borderColor: "#A7F3D0",
-    // Client request (Oct 2026): smoother, rounder corners on the
-    // ACTIVE card only — the other two count chips keep radius.md.
-    borderRadius: radius.lg,
-  },
-  countChipFollow: {
-    backgroundColor: "#FFF7ED",
-    borderColor: "#FED7AA",
-  },
-  countValue: {
-    fontSize: 16,
-    fontWeight: "900",
-    color: colors.brand,
-    letterSpacing: -0.3,
-  },
-  countValueActive: {
-    color: "#047857",
-  },
-  countValueFollow: {
-    color: "#B45309",
-  },
-  countLabel: {
-    fontSize: 10.5,
-    fontWeight: "800",
-    color: colors.brand,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-  },
-  countLabelActive: {
-    color: "#047857",
-  },
-  countLabelFollow: {
-    color: "#B45309",
-  },
+  miniChipOn: { borderColor: colors.brand, backgroundColor: colors.brandTertiary },
+  miniChipText: { fontSize: 12, fontWeight: "600", color: colors.onSurface },
+  miniChipAmber: { borderColor: "#FCD34D", backgroundColor: "#FFFBEB" },
+  miniChipAmberOn: { borderColor: "#D97706", backgroundColor: "#FEF3C7" },
+  miniChipAmberText: { fontSize: 12, fontWeight: "700", color: "#B45309" },
   search: {
     flex: 1,
     // minWidth: 0 — lets the input shrink below its placeholder's

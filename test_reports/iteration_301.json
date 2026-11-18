@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only test of the Customers tab redesign (All / GST / Non-GST tabs, a dues summary, and chips). I logged in as Ravi (9666505054) at 390x844. All core requirements PASS. Tabs show All (3), GST (1: Raky) and Non-GST (2: Avanthika, Twins). All dues are ₹3,54,067.80, which equals Home To Collect (₹3,54,067.80). Non-GST dues are ₹3,54,067.80 and GST dues are ₹0.00. Switching tabs filters the cards correctly, and the GST tag appears only on Raky. Search works within a tab, and the query carries over when you switch tabs. All 5 sorts work on All and on Non-GST. The 'GST customers' option is gone from the filter sheet, and 'Pending GST' is still there. For the chip tests I made local-only changes: I added an uninvoiced ₹2,500 trip for Raky and set followUp=true on Avanthika. /api/sync and all non-GET requests were blocked, so no server data was changed. Results: the '1 GST Pending' and '1 Follow-up' chips appeared, each toggled its filter, and the applied-chip row and Reset filters link showed. Reset cleared everything. The GST Pending chip is hidden on Non-GST, and switching to Non-GST clears the GST-pending filter. The GST tab showed dues of ₹2,500 and All showed ₹3,56,567.80, so the tab sums stay consistent. Layout: no horizontal overflow (scrollWidth 390). Tabs are 114x40. When scrolled to the bottom, the last card ends at y=645 and the FAB starts at y=697, so the FAB does not cover it. No page errors. A few minor UX issues are listed below.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Customers empty state", "issue": "When a tab, search or filter returns 0 results (e.g. Non-GST + search 'rak', the GST tab with the Follow-up filter on, or the Pending GST filter on Non-GST), the screen shows 'No customers yet / Add your first customer…' with a '+ New Customer' CTA. This is misleading when customers do exist. It should say something like 'No customers match' and offer a reset/clear option. Reference: app/(tabs)/customers.tsx:429-448", "testID": "customers-empty-add", "priority": "MEDIUM"},
+      {"component": "Follow-up chip on tab switch", "issue": "Turn on the follow-up filter on All, then switch to a tab with 0 follow-ups (GST). The customers-followup-chip disappears (cur.followUps=0) but the filter stays active, so the list is empty. Only the small applied-chip X or Reset can clear it. Consider keeping the chip visible while its filter is active, or resetting the follow-up filter when the tab changes. Reference: customers.tsx:273", "testID": "customers-followup-chip", "priority": "LOW"},
+      {"component": "Filter sheet on Non-GST tab", "issue": "'GST: Pending GST' can still be selected while on the Non-GST tab, and doing so always gives an empty list. Hide or disable it on Non-GST, like the summary chip. Reference: customers.tsx:614-625", "testID": "filter-gst-pending", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customers", "issues": [
+        "Summary chips (customers-gst-pending-chip / customers-followup-chip) have minHeight 32, which is below the 44pt touch-target guideline.",
+        "A settled customer card (Raky, net ₹0.00) shows a red 'WILL GIVE ₹0.00' pill, because CustomerCard treats net>=0 as positive. Show a neutral 'SETTLED' style when net is 0. Reference: src/CustomerCard.tsx:99-102",
+        "Tabs set accessibilityState.selected, but aria-selected is not rendered on web (null). This is a minor accessibility gap."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Show a 'No customers match' empty state (with a Clear search / Reset filters action) when rows.length>0 but the filtered list is empty.",
+    "Keep the Follow-up chip visible while filterFollowUp==='flagged', even if the current tab has 0 follow-ups (or reset that filter on tab change).",
+    "Hide 'GST: Pending GST' in the filter sheet when tab==='non_gst'.",
+    "Optional: show a neutral SETTLED state in CustomerCard when net===0, and raise the mini chips to 40-44px height."
+  ],
+  "critical_code_review_comments": [
+    "customers.tsx is 883 lines (over 700). Consider moving the filter-sheet actions and styles into separate modules.",
+    "There is a stale comment block about the Total/Active/Follow-up counters at customers.tsx:180-184; remove it."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (5/5); 3 minor UX issues"},
+  "seed_data_creation": "None. The chip tests used local-only localStorage changes (TEST_trip_raky_1 and a followUp flag) in a throwaway browser context. /api/sync and non-GET requests were blocked, and the changes were reverted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1 and gsm:has_account=1, then go to /login. Customer card root testID matches /^customer-row-<id>$/ (ids contain one hyphen). Ravi's tenant has no follow-ups and no GST-pending items by default. To test chips, inject into gsm:trips / gsm:customers after login, with page.route aborting /api/sync and non-GET /api/*."
+}
