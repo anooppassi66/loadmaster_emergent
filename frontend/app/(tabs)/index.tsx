@@ -28,7 +28,7 @@ import {
   getDashboardTotals,
   getMyAdminScope,
   listCreditNotes,
-  isDraftInvoice,
+  getHomeSales,
   listQuotes,
   creditNotesForPnL,
   getSupervisorBalance,
@@ -45,7 +45,6 @@ import {
   setActiveTenantId,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
-import { isGstCustomer } from "../../src/CustomerDetailsCard";
 import type { CreditNote, Payment, Trip, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
@@ -191,15 +190,10 @@ export default function HomeScreen() {
       setMonthCn({ count: mine.length, total: mine.reduce((s, c) => s + (Number(c.total) || 0) - (Number(c.refunded) || 0), 0), list: mine });
     }
     // Home summary: GST Billed = issued Tax Invoices (GST customers);
-    // BOS Sales = everything billed to Non-GST customers (trips + BOS).
+    // BOS Sales = issued Bills of Supply + unbilled Non-GST trips.
     {
-      const gstIds = new Set(c.filter((b) => isGstCustomer(b.customer)).map((b) => b.customer.id));
-      const qs = await listQuotes();
-      const gstBilled = qs
-        .filter((q) => q.documentType === "invoice" && !q.voided && !isDraftInvoice(q) && !q.billOfSupply && gstIds.has(q.customerId || ""))
-        .reduce((a, q) => a + (Number(q.total) || 0), 0);
-      const bosSales = c.filter((b) => !gstIds.has(b.customer.id)).reduce((a, b) => a + (Number(b.totalDebit) || 0), 0);
-      setSales({ gstBilled, bosSales });
+      const s = await getHomeSales();
+      setSales({ gstBilled: s.gstBilled, bosSales: s.bosSales });
     }
     setAllCustomers(c);
     setAllPayments(pays);
@@ -611,7 +605,13 @@ export default function HomeScreen() {
                     >
                       <Text style={styles.sumLbl}>Received</Text>
                       <Text style={[styles.sumAmt, styles.sumAmtSm, sm && { fontSize: 15 }, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
-                        {formatCurrency(totals.totalCredit)}
+                        {formatCurrency(
+                          // Same rows as the Received Payments list it opens
+                          // (payments of current customers; credit notes excluded).
+                          allPayments
+                            .filter((p) => allCustomers.some((cb) => cb.customer.id === p.customerId))
+                            .reduce((a, p) => a + (Number(p.amount) || 0), 0),
+                        )}
                       </Text>
                     </Pressable>
                   </View>
@@ -631,7 +631,7 @@ export default function HomeScreen() {
                     </Pressable>
                     <Pressable
                       testID="home-bos-sales"
-                      onPress={() => router.push("/invoices?kind=bos")}
+                      onPress={() => router.push("/bos-sales")}
                       style={({ pressed }) => [styles.sumTile, styles.sumTileAmber, pressed && { opacity: 0.8 }]}
                     >
                       <View style={styles.sumTileTop}>

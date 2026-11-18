@@ -2153,6 +2153,70 @@ export async function getDashboardTotals(): Promise<{
   };
 }
 
+/** One row behind the Home "BOS Sales" box — an issued Bill of Supply or a
+ *  Non-GST customer's trip not yet billed on any document. */
+export type BosSaleRow = {
+  id: string;
+  kind: "bos" | "trip";
+  customerId: string;
+  customerName: string;
+  date: string;
+  label: string;
+  amount: number;
+};
+
+/** Home summary sales (client mapping, Jun 2026):
+ *  GST Billed = issued (non-draft, non-void) Tax Invoices of GST customers.
+ *  BOS Sales  = issued Bills of Supply + Non-GST customers' published trips
+ *               not yet billed/reserved on a document (so a trip converted
+ *               into any invoice/BOS is never counted twice). Cancelled /
+ *               draft trips and void / draft documents are excluded. */
+export async function getHomeSales(): Promise<{ gstBilled: number; bosSales: number; bosRows: BosSaleRow[] }> {
+  const [customers, trips, quotes, reserved] = await Promise.all([
+    listCustomers(),
+    listPublishedTrips(),
+    listQuotes(),
+    reservedTripIdSet(),
+  ]);
+  const isGst = (c: Customer) =>
+    c.customerType != null ? c.customerType === "gst" : !!(c.gstin || "").trim();
+  const byId = new Map(customers.map((c) => [c.id, c]));
+  const issued = quotes.filter((q) => q.documentType === "invoice");
+  const gstBilled = issued
+    .filter((q) => !q.billOfSupply && !!q.customerId && byId.has(q.customerId) && isGst(byId.get(q.customerId)!))
+    .reduce((a, q) => a + (Number(q.total) || 0), 0);
+  const bosRows: BosSaleRow[] = [
+    ...issued
+      .filter((q) => !!q.billOfSupply && !!q.customerId && byId.has(q.customerId))
+      .map((q) => ({
+        id: q.id,
+        kind: "bos" as const,
+        customerId: q.customerId || "",
+        customerName: byId.get(q.customerId || "")?.name || q.billToName || "Customer",
+        date: q.date || q.createdAt || "",
+        label: q.number || "Bill of Supply",
+        amount: Number(q.total) || 0,
+      })),
+    ...trips
+      .filter((t) => {
+        const c = byId.get(t.customerId);
+        return !!c && !isGst(c) && !t.invoicedInInvoiceId && !reserved.has(t.id);
+      })
+      .map((t) => ({
+        id: t.id,
+        kind: "trip" as const,
+        customerId: t.customerId,
+        customerName: byId.get(t.customerId)?.name || "Customer",
+        date: t.date || t.createdAt || "",
+        label: [t.materialName, t.vehicleNumber].filter(Boolean).join(" · ") || "Trip",
+        amount: Number(t.amount) || 0,
+      })),
+  ].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const bosSales = bosRows.reduce((a, r) => a + r.amount, 0);
+  return { gstBilled, bosSales, bosRows };
+}
+
+
 export type DayPnL = {
   date: string; // YYYY-MM-DD
   revenue: number;

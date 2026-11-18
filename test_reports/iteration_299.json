@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the Home summary boxes fix, logged in as Ravi (9666505054, Prasara Aggregates) at 390px. ALL PASS. (1) Home shows To Collect ₹3,54,067.80, Received ₹5,000.00, GST Billed ₹0.00 and BOS Sales ₹3,09,067.80. These match exactly what I worked out from /api/sync: 19 published Non-GST trips (Twins 1,76,367 + Avanthika 1,32,700.80), no quotes, Twins opening balance 50,000, Twins payment 5,000. An orphan payment of 4,000 (deleted customer mvizfdf9-e15o69k) is correctly left out of Received. (2) Tapping home-bos-sales opens /bos-sales. bos-sales-total is ₹3,09,067.80, the same as the box. bos-sales-bills-sum shows (0) ₹0.00 and bos-sales-trips-sum shows (19) ₹3,09,067.80, with 19 trip rows. Tapping a row opens /customer/<id> (Avanthika). (3) GST Billed opens /invoices?kind=tax. Received opens /received-payments, whose Total Received is ₹5,000.00 (1 payment), the same as the box. (4) Optional no-double-count check, done only in the browser's localStorage with /api/sync and all non-GET requests blocked, so nothing reached the server. I added an issued BOS for Twins (₹10,000) that converted trip mvnurros (₹7), a draft BOS reserving Avanthika trip mvmbjic9 (₹3,167.80), a voided BOS (₹777), and an issued Tax Invoice for GST customer Raky (₹5,000). Results: GST Billed ₹5,000. BOS Sales ₹3,15,893.00 = 3,09,067.80 − 7 − 3,167.80 + 10,000. To Collect ₹3,65,893.00. The BOS screen showed Bills (1) ₹10,000 and Trips (17); the converted and reserved trips no longer appear, and the void and draft docs are excluded. Tapping the BOS doc row opens the Twins customer page. localStorage was cleared afterwards. No server data was created or changed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/home_sales_crosscheck.py"],
+  "action_items": [
+    "Optional/minor: in getHomeSales (store.ts ~2189), BOS doc rows are not filtered by byId.has(q.customerId), but gstBilled is. A BOS doc of a removed customer would count in BOS Sales but not in To Collect. Add the same customer-exists filter.",
+    "Optional/minor: a Tax Invoice (billOfSupply false) raised for a NON-GST customer is counted in To Collect but in neither GST Billed nor BOS Sales. Decide which box it belongs in, or block it in the UI.",
+    "Optional/product: trips reserved by a DRAFT document are left out of BOS Sales AND To Collect, because the draft itself is excluded too. This is consistent with the customer ledger, but the sale is invisible on Home until the draft is issued. Confirm with the client."
+  ],
+  "critical_code_review_comments": [
+    "store.ts (4.5k lines) and app/(tabs)/index.tsx (2.4k lines) are well over the 700-line guideline.",
+    "index.tsx loadData calls getHomeSales() after getDashboardTotals()/getAllCustomerBalances(), so customers, trips and quotes are read again. Data could be shared to avoid the extra AsyncStorage parses.",
+    "The Received box amount is computed inline in the render with allCustomers.some() for every payment (O(n·m) on each render). Consider useMemo with a Set of customer ids.",
+    "The home-net-balance testID is on the Text, while the other three box testIDs are on the Pressable. This is inconsistent but works."
+  ],
+  "updated_files": ["/app/backend/tests/home_sales_crosscheck.py (new read-only cross-check script)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "None on server. The conversion scenario was simulated only in an isolated browser localStorage with network writes and sync blocked, then cleared.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ravi tenant adminId 3ae13683-0cc5-44f7-bd6e-45fb36e642ac. Customers: Twins mvlxy911-bn785vg (non_gst, opening 50000), Avanthika mvmao24v-fo9x7gt (non_gst), Raky mvrhkqbz-emnml7k (gst). 19 published Non-GST trips, no quotes. Run `python3 /app/backend/tests/home_sales_crosscheck.py <token>` (with EXPO_PUBLIC_BACKEND_URL exported) to dump the raw sync data. The frontend backend-URL key is EXPO_PUBLIC_BACKEND_URL."
+}
