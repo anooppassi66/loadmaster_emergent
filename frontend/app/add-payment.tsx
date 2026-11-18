@@ -15,6 +15,8 @@ import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import {
   addPayment,
+  formatCurrency,
+  getAllCustomerBalances,
   getCustomerAllocations,
   getMyAdminScope,
   listQuotes,
@@ -37,15 +39,13 @@ import { useToast } from "../src/Toast";
 import { markNewTrip } from "../src/newTripFlash";
 import { useFormDraft } from "../src/useFormDraft";
 
-const METHOD_META: Record<
-  PaymentMethod,
-  { icon: string; tint: string }
-> = {
-  "Cash": { icon: "cash-outline", tint: "#16A34A" },
-  "PhonePe": { icon: "phone-portrait-outline", tint: "#5F259F" },
-  "Google Pay": { icon: "logo-google", tint: "#4285F4" },
-  "Cheque": { icon: "receipt-outline", tint: "#0891B2" },
-  "Account Transfer": { icon: "business-outline", tint: "#1A365D" },
+// Short chip labels — the saved value stays the full method name.
+const METHOD_META: Record<PaymentMethod, { icon: string; short: string }> = {
+  "Cash": { icon: "cash-outline", short: "Cash" },
+  "PhonePe": { icon: "phone-portrait-outline", short: "PhonePe" },
+  "Google Pay": { icon: "logo-google", short: "GPay" },
+  "Cheque": { icon: "document-text-outline", short: "Cheque" },
+  "Account Transfer": { icon: "business-outline", short: "Bank" },
 };
 
 type Errors = { customer?: string; amount?: string; date?: string; method?: string; receipt?: string };
@@ -76,6 +76,22 @@ export default function AddPaymentScreen() {
   // Invoice-wise payment (client request, Jun 2026): null = Auto (oldest
   // pending invoice first); an id = settle THAT invoice first.
   const [invoiceId, setInvoiceId] = useState<string | null>(params.invoiceId || null);
+  // Selected customer's outstanding (+ due, − advance) — same number as Customers list.
+  const [balFor, setBalFor] = useState<{ id: string; net: number } | null>(null);
+  const custBal = balFor && balFor.id === customerId ? balFor.net : null;
+  useEffect(() => {
+    if (!customerId) return;
+    let alive = true;
+    getAllCustomerBalances()
+      .then((all) => {
+        const b = all.find((x) => x.customer.id === customerId);
+        if (alive && b) setBalFor({ id: customerId, net: b.net });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [customerId]);
   const [pendingInv, setPendingInv] = useState<{ id: string; label: string; due: number; bos?: boolean }[]>([]);
 
   // Preserve the in-progress payment across App Lock / process death
@@ -329,6 +345,28 @@ export default function AddPaymentScreen() {
             onPress={() => setShowCust(true)}
             error={errors.customer}
           />
+          {customerId && custBal !== null ? (
+            <View
+              testID="add-payment-cust-balance"
+              style={[
+                styles.balRow,
+                { backgroundColor: custBal > 0.004 ? colors.errorBg : colors.successBg },
+              ]}
+            >
+              <Ionicons
+                name={custBal > 0.004 ? "alert-circle-outline" : "checkmark-circle-outline"}
+                size={16}
+                color={custBal > 0.004 ? colors.error : colors.successStrong}
+              />
+              <Text style={[styles.balText, { color: custBal > 0.004 ? colors.error : colors.successStrong }]}>
+                {custBal > 0.004
+                  ? `Balance due ${formatCurrency(custBal)}`
+                  : custBal < -0.004
+                    ? `Advance ${formatCurrency(-custBal)}`
+                    : "No balance due"}
+              </Text>
+            </View>
+          ) : null}
           <DateField
             testID="add-payment-date"
             label="Date"
@@ -405,7 +443,7 @@ export default function AddPaymentScreen() {
             </>
           ) : null}
 
-          <Text style={styles.groupLabel}>PAYMENT METHOD</Text>
+          <Text style={[styles.groupLabel, { marginTop: spacing.md }]}>PAYMENT METHOD</Text>
           <View style={styles.methodGrid}>
             {PAYMENT_METHODS.map((m) => {
               const active = method === m;
@@ -416,47 +454,22 @@ export default function AddPaymentScreen() {
                   testID={`add-payment-method-${m.replace(/\s+/g, "-").toLowerCase()}`}
                   onPress={() => setMethod(m)}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: method === m }}
-                  aria-selected={method === m}
-                  style={[
-                    styles.methodCard,
-                    active && {
-                      borderColor: meta.tint,
-                      backgroundColor: `${meta.tint}14`,
-                    },
-                  ]}
+                  accessibilityLabel={m}
+                  accessibilityState={{ selected: active }}
+                  aria-selected={active}
+                  style={[styles.methodChip, active && styles.methodChipOn]}
                 >
-                  <View
-                    style={[
-                      styles.methodIcon,
-                      { backgroundColor: active ? meta.tint : colors.surfaceTertiary },
-                    ]}
-                  >
-                    <Ionicons
-                      name={meta.icon as any}
-                      size={20}
-                      color={active ? "#FFFFFF" : colors.onSurfaceSecondary}
-                    />
-                  </View>
+                  <Ionicons
+                    name={(active ? "checkmark-circle" : meta.icon) as any}
+                    size={18}
+                    color={active ? colors.brandPrimary : colors.onSurfaceSecondary}
+                  />
                   <Text
-                    style={[
-                      styles.methodLabel,
-                      { color: active ? meta.tint : colors.onSurface },
-                    ]}
+                    style={[styles.methodLabel, active && styles.methodLabelOn]}
                     numberOfLines={1}
                   >
-                    {m}
+                    {meta.short}
                   </Text>
-                  {active ? (
-                    <View
-                      style={[
-                        styles.tickBadge,
-                        { backgroundColor: meta.tint },
-                      ]}
-                    >
-                      <Text style={styles.tickBadgeText}>✓</Text>
-                    </View>
-                  ) : null}
                 </Pressable>
               );
             })}
@@ -551,42 +564,39 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: spacing.sm,
   },
-  methodCard: {
-    width: "47.5%",
-    borderWidth: 1.5,
+  methodChip: {
+    flexGrow: 1,
+    flexBasis: "30%",
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: spacing.sm,
+    borderRadius: 10,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    alignItems: "center",
-    gap: spacing.sm,
-    position: "relative",
   },
-  methodIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
+  methodChipOn: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
   },
   methodLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    textAlign: "center",
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.onSurface,
   },
-  tickBadge: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+  methodLabelOn: { color: colors.brandPrimary, fontWeight: "600" },
+  balRow: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 6,
+    marginTop: -spacing.xs,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 10,
   },
-  tickBadgeText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "800",
-  },
+  balText: { fontSize: 13, fontWeight: "600" },
 });
