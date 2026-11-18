@@ -618,7 +618,7 @@ export default function HomeScreen() {
                   <View style={styles.sumSide}>
                     <Pressable
                       testID="home-total-debit"
-                      onPress={() => router.push("/invoices")}
+                      onPress={() => router.push("/invoices?kind=tax")}
                       style={({ pressed }) => [styles.sumTile, styles.sumTileRed, pressed && { opacity: 0.8 }]}
                     >
                       <View style={styles.sumTileTop}>
@@ -631,7 +631,7 @@ export default function HomeScreen() {
                     </Pressable>
                     <Pressable
                       testID="home-bos-sales"
-                      onPress={() => router.push("/invoices")}
+                      onPress={() => router.push("/invoices?kind=bos")}
                       style={({ pressed }) => [styles.sumTile, styles.sumTileAmber, pressed && { opacity: 0.8 }]}
                     >
                       <View style={styles.sumTileTop}>

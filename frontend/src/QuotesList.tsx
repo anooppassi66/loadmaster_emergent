@@ -75,7 +75,14 @@ const todayKey = () => {
  * - `fixedType: "quote"`   → Quotes-only page with a Create Quote button.
  * - `fixedType: "invoice"` → Invoices-only page with a Create Invoice button.
  */
-export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
+export function QuotesList({
+  fixedType,
+  initialKind = "all",
+}: {
+  fixedType?: "quote" | "invoice";
+  /** Opens pre-filtered to Tax Invoices or Bills of Supply (Home summary boxes). */
+  initialKind?: "all" | "tax" | "bos";
+}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   // Narrow phones: Preview button collapses to an icon so amounts never squeeze.
@@ -108,7 +115,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const [payStatus, setPayStatus] = useState<Map<string, DebitStatus>>(new Map());
   const [payFilter, setPayFilter] = useState<PayFilter>("all");
   // Invoices page: Tax Invoice vs Bill of Supply filter + "+ New" chooser.
-  const [kindFilter, setKindFilter] = useState<"all" | "tax" | "bos">("all");
+  const [kindFilter, setKindFilter] = useState<"all" | "tax" | "bos">(initialKind);
   const [newOpen, setNewOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
