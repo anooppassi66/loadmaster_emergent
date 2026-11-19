@@ -1326,7 +1326,7 @@ function DriverSheet({
           style={[
             styles.dsheet,
             {
-              paddingBottom: Math.max(insets.bottom, spacing.md),
+              paddingBottom: insets.bottom + spacing.md,
               transform: [{ translateY }],
             },
           ]}
@@ -1394,6 +1394,7 @@ function DriverSheet({
               pressed && { opacity: 0.85 },
             ]}
           >
+            <Ionicons name="close-circle-outline" size={20} color={colors.onSurfaceSecondary} />
             <Text style={styles.dsheetCancelText}>Cancel</Text>
           </Pressable>
         </Animated.View>
@@ -2465,18 +2466,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     marginBottom: spacing.md,
   },
+  // Exactly the shared ActionSheet ("Give Advance To") metrics.
   dsheetTitle: {
-    fontSize: 20,
-    fontWeight: "900",
+    fontSize: 16,
+    fontWeight: "800",
     color: colors.onSurface,
     textAlign: "center",
-    letterSpacing: -0.3,
   },
   dsheetSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: colors.muted,
     textAlign: "center",
-    marginTop: 4,
+    marginTop: 2,
   },
   // Options match the shared ActionSheet style (same as "Give Advance
   // To"): big light-blue rounded buttons with an emoji on the left and
@@ -2487,35 +2488,31 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     borderWidth: 1,
     borderColor: colors.brandSecondary,
-    borderRadius: radius.md,
+    borderRadius: 10,
     paddingVertical: 8,
-    minHeight: 48,
-    paddingHorizontal: spacing.lg,
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
     marginBottom: spacing.sm,
     backgroundColor: colors.brandTertiary,
   },
-  dsheetOptionIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-  },
+  dsheetOptionIcon: { width: 24, alignItems: "center", justifyContent: "center" },
   dsheetOptionLabel: {
     flex: 1,
-    fontSize: 16,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "500",
     color: colors.brand,
   },
   dsheetCancel: {
-    marginTop: spacing.xs,
-    paddingVertical: 8,
+    marginTop: spacing.sm,
     minHeight: 40,
+    paddingHorizontal: spacing.lg,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
     borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
     backgroundColor: colors.surfaceTertiary,
   },
   dsheetCancelText: {
