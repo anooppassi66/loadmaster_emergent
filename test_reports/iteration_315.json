@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend-only test of the Home redesign (A-F), run in Playwright on the Expo web preview at 375x667 and 360x740 as Task admin (6363636363), plus regression checks for Super Admin (Sandeep) and a TEST_ supervisor. All 7 requested flows passed. Two minor UI issues were found. (B) The Smart Banner shows 'Setup 6/7 / Next: add Signature'. Its CTA opens /business-settings. The close button hides it, writes localStorage gsm:biz_setup_dismissed:mvrlsc83-iyunfoj=1, and it stays hidden after a reload. With a TEST_ draft trip, the banner showed 2 items (setup and drafts) with dots [active, inactive]. Horizontal scroll uses scroll-snap x mandatory, and the active dot moves to the second item. The drafts CTA opens /trips?tab=draft. The drafts dismiss lasts only for the session, so the item comes back after a reload, which is the intended behaviour. When both items are dismissed the banner is removed and Quick Create moves up with no empty gap. (A) To Collect is ₹20,000 = GST ₹0 + BOS ₹20,000, which matches Ravi's openingBalance of 20000 (BOS). The draft trip did not change it. Cards are white with a 4px left strip. Zero values are grey rgb(100,116,139). All four summary tap targets go to the right routes. (C) The 5 tiles go to /create-new-trip, /add-payment, /quote?type=invoice and /add-expense, and More opens home-more-sheet. Labels stay on one line at 360px. (D) Recent Payments shows 'No payments yet | + Add', and + Add opens /add-payment. (E) The Top Dues row for Ravi shows 'Opening balance'. (F) The header subtitle is 'Thu, 19 Nov', the logo has no badge, and tapping the logo opens /business-settings. Regression: Super Admin home shows the SA command center with no banner and no page errors. Supervisor home shows the wallet and Quick Actions (home-sup-*), and Create Trip opens /create-new-trip. No deprecated expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "HomeSmartBanner dots vs scroll position", "issue": "Swipe to the 2nd banner item, switch to the Customers tab, then come back to Home. useFocusEffect runs setPage(0), but the ScrollView stays at scrollLeft 343. The drafts card is shown while the FIRST dot is active (reproduced: dots [16,6] with scrollLeft=343). Fix: keep a ScrollView ref and call scrollTo({x:0, animated:false}) when resetting page, or don't reset page on refocus. Reference: /app/frontend/src/HomeSmartBanner.tsx:184-187", "testID": "home-smart-banner", "priority": "LOW"},
+      {"component": "Summary BOS/GST tile amount at 360px", "issue": "At exactly 360px width, the BOS Outstanding amount '₹20,000.00' is cut off as '₹20,000.…'. The small-screen font shrink only applies when winWidth < 360, and adjustsFontSizeToFit does nothing on web. Amounts in lakhs will also be cut off at 375. Use winWidth <= 380 or a font size based on amount length. Reference: /app/frontend/app/(tabs)/index.tsx:581,631", "testID": "home-bos-outstanding", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home Smart Banner", "issues": ["The drafts subtitle 'Check and publish supervisor trips' is cut to 'Check and publish supe…' at 375px (numberOfLines=1 with CTA + close). Use a shorter text such as 'Publish supervisor trips'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/home_banner_seed.py", "/app/tests/home_login_snippet.py"],
+  "action_items": [
+    "HomeSmartBanner: reset the ScrollView offset (ref.scrollTo x:0) together with setPage(0) in useFocusEffect, or keep the page, so the dots match the visible card after refocus",
+    "Home summary tiles: also shrink the amount font at 360-380px widths so BOS/GST amounts are not cut off",
+    "Shorten the drafts banner subtitle so it fits on one line at 360-375px",
+    "Remove stale comments in index.tsx (line 388 'reported by NeedsAttention', lines 679-681 empty 'Plan expiry reminder' block)"
+  ],
+  "critical_code_review_comments": [
+    "app/(tabs)/index.tsx is 2507 lines (>700); split it into modules (summary grid, quick create, recent payments, top dues, sheets)",
+    "HomeSmartBanner: the module-level sessionDismissed Set is shared across users on the same device. If admin A dismisses 'drafts' and admin B logs in during the same session, B's drafts item stays hidden. Key the set by me.id",
+    "HomeSmartBanner: the onScroll and onMomentumScrollEnd handlers both call setPage on every scroll tick (throttle 64ms), so the component re-renders a lot. onMomentumScrollEnd alone (plus onScroll only on web) is enough",
+    "Note: POST /api/trips does not stamp adminId from the admin session (a trip without adminId is invisible to its own admin). The UI always sends adminId, so this is not a user-facing bug, but the server should set it from the session"
+  ],
+  "updated_files": ["/app/backend/tests/home_banner_seed.py (new)", "/app/tests/home_login_snippet.py (new)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested flows (2 minor UI issues)"},
+  "seed_data_creation": "Created and then deleted: 2 TEST_ draft trips for Task (ids 0fc08af5-488b-4640-a363-06d494bf4347 had no adminId and was soft-deleted; 4a341c6d-9251-4da6-9115-dc097d161c2d was soft-deleted), and TEST_ supervisor 9000077123 under Ravi (id 36ebc741-aa56-4547-93d9-69c6fa9fe287, deleted; signin now returns 401). The setup dismissal key gsm:biz_setup_dismissed:mvrlsc83-iyunfoj was removed from localStorage at the end of each run. Each Playwright run uses a fresh browser context, so the user's device was never affected.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Task admin currently has 0 trips, 1 customer Ravi (mwnckgd7-4pmbw1b, BOS, openingBalance 20000), no payments and no invoices, so only the setup banner shows. To get more banner items, POST /api/trips with adminId 'mvrlsc83-iyunfoj' and status 'draft' (adminId MUST be in the body). Use /app/backend/tests/home_banner_seed.py create|delete <id>|customers with EXPO_PUBLIC_BACKEND_URL exported. The signin response token key is sessionToken. The banner scroller is the nearest ancestor of smart-banner-* with overflow-x:auto (scroll-snap). Set scrollLeft=cardW to swipe; dots are b.children[1] (active width 16, inactive 6).",
+  "rca_of_issue": "Dots mismatch: HomeSmartBanner useFocusEffect -> setItems(list); setPage(0) on every focus or trips change, while the native ScrollView keeps its old contentOffset. Repro: 2 items -> swipe to item 2 -> Customers tab -> Home tab -> card 2 is visible with dot 1 active."
+}

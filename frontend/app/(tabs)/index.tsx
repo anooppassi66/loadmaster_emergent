@@ -48,8 +48,7 @@ import type { CreditNote, Payment, Trip, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
-import { BizSetupChecklist } from "../../src/BizSetupChecklist";
-import { NeedsAttention } from "../../src/NeedsAttention";
+import { HomeSmartBanner } from "../../src/HomeSmartBanner";
 import { TenantSwitchSheet } from "../../src/TenantSwitchSheet";
 import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
@@ -386,7 +385,7 @@ export default function HomeScreen() {
     [allCustomers],
   );
 
-  // Overdue receivables (credit-note aware) reported by NeedsAttention.
+  // Overdue receivables (credit-note aware).
   return (
     <View style={styles.root}>
       {/* Fixed header — brand row stays pinned while the page scrolls.
@@ -407,7 +406,7 @@ export default function HomeScreen() {
         <View style={styles.heroBrandRow}>
           <Pressable
             testID="home-logo-edit"
-            onPress={() => router.push("/profile")}
+            onPress={() => router.push(hasAccess(me, "canEditBranding") ? "/business-settings" : "/profile")}
             hitSlop={6}
             style={styles.logoWrap}
           >
@@ -427,11 +426,6 @@ export default function HomeScreen() {
                 />
               </View>
             )}
-            {hasAccess(me, "canEditBranding") ? (
-              <View style={styles.logoEditBadge}>
-                <Ionicons name="pencil" size={10} color="#FFFFFF" />
-              </View>
-            ) : null}
           </Pressable>
           <View style={{ flex: 1 }}>
             {!bizLoaded && !businessName ? (
@@ -469,7 +463,7 @@ export default function HomeScreen() {
             <Text style={styles.heroSub} numberOfLines={1}>
               {me?.role === "supervisor"
                 ? `👷 ${me?.name || "Supervisor"}`
-                : "Business Ledger"}
+                : new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
             </Text>
           </View>
           <Pressable
@@ -584,7 +578,9 @@ export default function HomeScreen() {
                 .filter((p) => custIds.has(p.customerId))
                 .reduce((a, p) => a + (Number(p.amount) || 0), 0);
               // Small phones (<360px): shrink amounts so they never get cut.
-              const sm = winWidth < 360;
+              const sm = winWidth <= 380;
+              // Long amounts (lakhs/crores) step down so they never cut off.
+              const tileFs = (v: number) => { const n = formatCurrency(v).length; return n > 13 ? 12 : n > 10 ? (sm ? 12 : 14) : sm ? 14 : 17; };
               return (
                 <View style={styles.sumGrid}>
                   <View style={styles.sumMain}>
@@ -594,7 +590,7 @@ export default function HomeScreen() {
                       style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
                     >
                       <Text style={styles.sumLbl}>To Collect</Text>
-                      <Text style={[styles.sumAmt, sm && { fontSize: 17 }]} numberOfLines={1} adjustsFontSizeToFit testID="home-net-balance">
+                      <Text style={[styles.sumAmt, sm && { fontSize: 17 }, toCollect <= 0 && styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-net-balance">
                         {formatCurrency(toCollect)}
                       </Text>
                     </Pressable>
@@ -605,7 +601,7 @@ export default function HomeScreen() {
                       style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
                     >
                       <Text style={styles.sumLbl}>Received</Text>
-                      <Text style={[styles.sumAmt, styles.sumAmtSm, sm && { fontSize: 15 }, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
+                      <Text style={[styles.sumAmt, styles.sumAmtSm, sm && { fontSize: 15 }, received > 0 ? { color: colors.success } : styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit>
                         {/* Same rows as the Received Payments list it opens. */}
                         {formatCurrency(received)}
                       </Text>
@@ -621,7 +617,7 @@ export default function HomeScreen() {
                         <Text style={styles.sumTileLbl} numberOfLines={2}>GST Outstanding</Text>
                         <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
                       </View>
-                      <Text style={[styles.sumTileAmt, sm && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit testID="home-gst-outstanding">
+                      <Text style={[styles.sumTileAmt, { fontSize: tileFs(gstOut) }, gstOut > 0 ? { color: colors.brandPrimary } : styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-gst-outstanding">
                         {formatCurrency(gstOut)}
                       </Text>
                     </Pressable>
@@ -634,7 +630,7 @@ export default function HomeScreen() {
                         <Text style={styles.sumTileLbl} numberOfLines={2}>BOS Outstanding</Text>
                         <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
                       </View>
-                      <Text style={[styles.sumTileAmt, sm && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit testID="home-bos-outstanding">
+                      <Text style={[styles.sumTileAmt, { fontSize: tileFs(bosOut) }, bosOut > 0 ? { color: colors.warningStrong } : styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-bos-outstanding">
                         {formatCurrency(bosOut)}
                       </Text>
                     </Pressable>
@@ -674,17 +670,13 @@ export default function HomeScreen() {
           />
         ) : null}
 
-        {me?.role === "admin" ? <BizSetupChecklist userId={me.id} /> : null}
         {me?.role === "admin" || (isSuperAdmin && activeTenant) ? (
-          <NeedsAttention trips={allTripsList} />
+          <HomeSmartBanner trips={allTripsList} me={me} />
         ) : null}
 
         {/* Search bar removed per user request (Sep 2026) — Home stays
             focused on the balance hero + quick actions; full search
             remains available on the Trips and Customers tabs. */}
-
-        {/* Plan expiry reminder for Admins — shows 7 days before the
-            subscription ends (or once it has ended). */}
 
         {!saDashboard ? (
         <>
@@ -851,9 +843,10 @@ export default function HomeScreen() {
             {hasAccess(me, "canAccessTrips") ? (
               <ActionTile
                 testID="home-action-create-new-trip"
+                compact
                 iconSet="mdi"
                 iconName="clipboard-plus-outline"
-                label="New Trip"
+                label="Trip"
                 onPress={() => router.push("/create-new-trip")}
                 iconColor={colors.brand}
               />
@@ -861,9 +854,10 @@ export default function HomeScreen() {
             {hasAccess(me, "canAccessPayments") ? (
               <ActionTile
                 testID="home-action-record-payment"
+                compact
                 iconSet="ion"
                 iconName="cash-outline"
-                label="Record Payment"
+                label="Payment"
                 onPress={() => router.push("/add-payment")}
                 iconColor={colors.brand}
               />
@@ -871,9 +865,10 @@ export default function HomeScreen() {
             {hasAccess(me, "canAccessQuotesInvoices") ? (
               <ActionTile
                 testID="home-action-new-invoice"
+                compact
                 iconSet="ion"
                 iconName="document-text-outline"
-                label="New Invoice"
+                label="Invoice"
                 onPress={() => router.push("/quote?type=invoice")}
                 iconColor={colors.brand}
               />
@@ -881,28 +876,25 @@ export default function HomeScreen() {
             {hasAccess(me, "canAccessExpenses") ? (
               <ActionTile
                 testID="home-action-expenses"
+                compact
                 iconSet="mdi"
                 iconName="receipt-text-outline"
-                label="New Expense"
+                label="Expense"
                 onPress={() => router.push("/add-expense")}
                 iconColor={colors.brand}
               />
             ) : null}
+            <ActionTile
+              testID="home-action-more"
+              iconSet="ion"
+              iconName="grid-outline"
+              label="More"
+              onPress={() => setMoreOpen(true)}
+              iconColor={colors.brand}
+              badge={newTripCount}
+              compact
+            />
           </View>
-          <Pressable
-            testID="home-action-more"
-            onPress={() => setMoreOpen(true)}
-            style={({ pressed }) => [styles.moreRow, pressed && { opacity: 0.7 }]}
-          >
-            <Ionicons name="grid-outline" size={18} color={colors.brand} />
-            <Text style={styles.moreRowText}>More actions</Text>
-            {newTripCount > 0 ? (
-              <View style={styles.moreBadge} testID="home-action-more-badge">
-                <Text style={styles.tileBadgeText}>{newTripCount}</Text>
-              </View>
-            ) : null}
-            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-          </Pressable>
         </View>
         </>
         )}
@@ -938,7 +930,7 @@ export default function HomeScreen() {
                 hitSlop={8}
                 style={styles.emptyRowLink}
               >
-                <Text style={styles.link}>+ Add Payment</Text>
+                <Text style={styles.link}>+ Add</Text>
               </Pressable>
             </View>
           ) : (
@@ -1015,7 +1007,7 @@ export default function HomeScreen() {
                 hitSlop={8}
                 style={styles.emptyRowLink}
               >
-                <Text style={styles.link}>+ New Customer</Text>
+                <Text style={styles.link}>+ Add</Text>
               </Pressable>
             </View>
           ) : (
@@ -1034,8 +1026,11 @@ export default function HomeScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.tripCust} numberOfLines={1}>{c.customer.name}</Text>
                     <Text style={styles.tripMeta} numberOfLines={1}>
-                      {c.tripCount + (c.invoiceCount || 0)} trip{c.tripCount + (c.invoiceCount || 0) === 1 ? "" : "s"}
-                      {c.pendingGstCount ? ` · ${c.pendingGstCount} GST pending` : ""}
+                      {[
+                        c.tripCount ? `${c.tripCount} trip${c.tripCount === 1 ? "" : "s"}` : "",
+                        c.invoiceCount ? `${c.invoiceCount} billed` : "",
+                        c.pendingGstCount ? `${c.pendingGstCount} GST pending` : "",
+                      ].filter(Boolean).join(" · ") || ((c.customer.openingBalance || 0) > 0 ? "Opening balance" : "Balance due")}
                     </Text>
                   </View>
                   <Text style={[styles.tripAmt, { color: colors.error }]}>{formatCurrency(c.net)}</Text>
@@ -1499,7 +1494,10 @@ function ActionTile({
   disabledReason,
   testID,
   badge,
+  compact,
 }: {
+  /** 5-per-row single-line tile (admin Quick Create). */
+  compact?: boolean;
   iconSet: "ion" | "mdi";
   iconName: string;
   label: string;
@@ -1543,6 +1541,7 @@ function ActionTile({
       onPress={handlePress}
       style={({ pressed }) => [
         styles.actionTile,
+        compact && styles.actionTileCompact,
         pressed && !disabled ? { opacity: 0.7 } : null,
         disabled ? styles.actionTileDisabled : null,
       ]}
@@ -1565,7 +1564,9 @@ function ActionTile({
           styles.actionLabel,
           disabled ? styles.actionLabelDisabled : null,
         ]}
-        numberOfLines={2}
+        numberOfLines={compact ? 1 : 2}
+        adjustsFontSizeToFit={compact}
+        minimumFontScale={0.85}
       >
         {label}
       </Text>
@@ -1588,24 +1589,40 @@ const styles = StyleSheet.create({
   sumGrid: { flexDirection: "row", gap: spacing.sm },
   sumMain: {
     flex: 1.35,
-    backgroundColor: colors.brandTertiary,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.brand,
     borderRadius: 14,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
   sumBlock: { paddingVertical: spacing.sm, justifyContent: "center", flex: 1 },
-  sumDivider: { height: 1, backgroundColor: colors.brandSecondary, opacity: 0.5 },
+  sumDivider: { height: 1, backgroundColor: colors.divider },
+  sumZero: { color: colors.muted },
   sumLbl: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
   sumAmt: { fontFamily: monoFont, fontSize: 20, fontWeight: "700", color: colors.onSurface, marginTop: 4 },
   sumAmtSm: { fontSize: 17 },
   sumSide: { flex: 1, gap: spacing.sm },
-  sumTile: { flex: 1, minHeight: 84, borderRadius: 14, paddingVertical: spacing.md, paddingHorizontal: 10, justifyContent: "space-between" },
-  sumTileRed: { backgroundColor: colors.errorBg },
-  sumTileAmber: { backgroundColor: colors.warningBg },
+  sumTile: {
+    flex: 1,
+    minHeight: 84,
+    borderRadius: 14,
+    paddingVertical: spacing.md,
+    paddingHorizontal: 10,
+    justifyContent: "space-between",
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderLeftWidth: 4,
+  },
+  sumTileRed: { borderLeftColor: colors.brandPrimary },
+  sumTileAmber: { borderLeftColor: colors.warningStrong },
   sumTileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sumTileNum: { fontSize: 22, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
   sumTileLbl: { flex: 1, fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary },
-  sumTileAmt: { fontSize: 15, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
+  sumTileAmt: { fontSize: 17, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
   sumTileSub: { fontSize: 11, fontWeight: "600", color: colors.error, marginTop: 1, flexShrink: 0 },
   statLine: { marginTop: spacing.sm, alignItems: "center" },
   statLineText: { fontSize: 12, color: colors.muted, fontWeight: "500" },
@@ -1902,12 +1919,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 2,
+    minHeight: 44,
   },
   emptyRowText: { flex: 1, fontSize: 14, color: colors.onSurfaceSecondary },
   emptyRowLink: { minHeight: 44, justifyContent: "center" },
@@ -2036,6 +2049,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingVertical: spacing.sm,
   },
+  actionTileCompact: { width: "20%" },
   actionTile: {
     width: "25%",
     paddingVertical: spacing.sm,
