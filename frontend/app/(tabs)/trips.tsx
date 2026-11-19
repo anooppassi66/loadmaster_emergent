@@ -918,7 +918,7 @@ export default function TripsScreen() {
           header (client request, Oct 2026). Title / buttons switch to
           white-on-navy so they stay clearly visible. */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
           {me && isSupervisor ? (
             <>
               <Text style={styles.greetText} numberOfLines={1} adjustsFontSizeToFit>
@@ -1497,7 +1497,7 @@ export default function TripsScreen() {
       <PrimaryFab
         testID="trips-add-btn"
         label="Add New Trip"
-        bottom={spacing.lg + 28}
+        onTabs
         collapsed={fab.collapsed}
         onPress={() => {
           if (Date.now() - photoClosedAt.current < 600) return;

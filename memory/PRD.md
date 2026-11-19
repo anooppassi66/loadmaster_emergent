@@ -4764,3 +4764,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Home: one-tap "Invoices" shortcut in the Quick Create header that opens /invoices; only shown with canAccessQuotesInvoices (Jun 2026).
 - Invoices list redesign (Jun 2026): one-line month strip where Due is never cut off, Zoho-style two-line rows with coloured status text, funnel filter icon, no subtitle unless a filter is active. Tested in iteration_318, follow-up fixes checked at 360px.
 - Create Invoice pending-trips note depends on customer type via isGstCustomer: GST customers get an amber "Bill trips" button that auto-opens the trip picker (convert=1 param); Non-GST customers get a blue "View trips" info note (Jun 2026, iteration_319 + fixes).
+- Same FAB position on all tab screens via PrimaryFab onTabs (TAB_FAB_BOTTOM), tab headers have no back arrow or subtitle (ScreenHeader noBack), all headers 44px tall; checked at 360, 390 and 430px (Jun 2026).

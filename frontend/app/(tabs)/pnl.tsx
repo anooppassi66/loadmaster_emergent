@@ -480,7 +480,7 @@ export default function PnLScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Profit & Loss"
-        subtitle="Daily business performance"
+        noBack
         right={
           <Pressable
             testID="pnl-add-expense-btn"

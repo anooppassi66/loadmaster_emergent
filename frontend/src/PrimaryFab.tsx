@@ -34,6 +34,9 @@ export function useFabCollapse() {
   return { collapsed, onScroll };
 }
 
+/** Bottom offset for FABs on bottom-tab screens (16px + 28px Create Bill bump). */
+export const TAB_FAB_BOTTOM = spacing.lg + 28;
+
 export function PrimaryFab({
   label,
   onPress,
@@ -41,6 +44,7 @@ export function PrimaryFab({
   bottom = spacing.lg,
   inline = false,
   collapsed = false,
+  onTabs = false,
   style,
 }: {
   label: string;
@@ -52,8 +56,12 @@ export function PrimaryFab({
   inline?: boolean;
   /** Round "+" only (label hidden) — driven by useFabCollapse while scrolling. */
   collapsed?: boolean;
+  /** Tab screens: one shared spot above the tab bar that clears the raised
+   *  centre "Create Bill" button — every tab FAB sits at the same height. */
+  onTabs?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  if (onTabs) bottom = TAB_FAB_BOTTOM;
   return (
     <Animated.View
       layout={LinearTransition.duration(200)}

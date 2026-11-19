@@ -102,7 +102,7 @@ export default function DriversScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Drivers"
-        subtitle={`${drivers.length} on your team`}
+        noBack
         right={
           <Pressable
             testID="drivers-add-btn"

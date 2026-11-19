@@ -18,6 +18,7 @@ export function ScreenHeader({
   right,
   testID,
   fallbackHref = "/(tabs)",
+  noBack = false,
 }: {
   title: string;
   /** Small badge shown right after the title (e.g. GST status). */
@@ -27,6 +28,8 @@ export function ScreenHeader({
   testID?: string;
   /** Where to go if there's no back stack (e.g. deep link / refresh). */
   fallbackHref?: string;
+  /** Bottom-tab root screens: no back arrow (same as Trips/Customers). */
+  noBack?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   // Small phones (<360px): long titles drop to 15px and may wrap to 2 lines.
@@ -42,14 +45,16 @@ export function ScreenHeader({
   return (
     <View style={[styles.wrap, { paddingTop: insets.top + spacing.md }]} testID={testID}>
       <View style={styles.row}>
-        <Pressable
-          testID="header-back-btn"
-          onPress={onBack}
-          style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </Pressable>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        {noBack ? null : (
+          <Pressable
+            testID="header-back-btn"
+            onPress={onBack}
+            style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}
+          >
+            <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+          </Pressable>
+        )}
+        <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
           <View style={styles.titleRow}>
             <Text
               style={[styles.title, { flexShrink: 1 }, narrow && title.length > 14 ? { fontSize: 15, lineHeight: 18 } : null]}
