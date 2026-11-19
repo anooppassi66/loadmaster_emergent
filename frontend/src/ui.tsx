@@ -19,6 +19,8 @@ type ButtonProps = {
   disabled?: boolean;
   fullWidth?: boolean;
   icon?: React.ReactNode;
+  /** Fixed 48px height, one-line label (shrinks instead of wrapping). */
+  singleLine?: boolean;
 };
 
 export function Button({
@@ -29,6 +31,7 @@ export function Button({
   disabled,
   fullWidth,
   icon,
+  singleLine,
 }: ButtonProps) {
   // While the Global Loading Popup runs, a button disabled only for the
   // busy state keeps its normal look (taps are blocked by the popup).
@@ -41,6 +44,7 @@ export function Button({
       disabled={disabled}
       style={({ pressed }) => [
         s.btn,
+        singleLine && s.btnSingle,
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
@@ -50,7 +54,14 @@ export function Button({
       ]}
     >
       {icon}
-      <Text style={[s.btnLabel, { color: palette.fg }]}>{label}</Text>
+      <Text
+        style={[s.btnLabel, { color: palette.fg }]}
+        numberOfLines={singleLine ? 1 : undefined}
+        adjustsFontSizeToFit={singleLine}
+        minimumFontScale={0.8}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -320,6 +331,8 @@ const s = StyleSheet.create({
     borderWidth: 1,
     minHeight: 40,
   },
+  // Footer action buttons: fixed 48px, label never wraps.
+  btnSingle: { height: 48, minHeight: 48, paddingVertical: 0, paddingHorizontal: spacing.sm },
   btnLabel: {
     fontSize: 14,
     fontWeight: "500",

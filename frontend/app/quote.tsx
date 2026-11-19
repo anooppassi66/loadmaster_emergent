@@ -1181,7 +1181,7 @@ export default function QuoteScreen() {
             const askDelete = () =>
               appAlert(
                 "Delete this item?",
-                `Item #${idx + 1}: ${l.name.trim() || "Material"}${l.qty || l.rate ? `\n${l.qty || 0} × ₹${l.rate || 0} = ₹${amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ""}\nThis item will be removed from the invoice.`,
+                `Item #${idx + 1}: ${l.name.trim() || "Item"}${l.qty || l.rate ? `\n${l.qty || 0} × ₹${l.rate || 0} = ₹${amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ""}\nThis item will be removed from the invoice.`,
                 [
                   { text: "Cancel", style: "cancel" },
                   { text: "Delete", style: "destructive", onPress: () => removeLine(idx) },
@@ -1216,7 +1216,7 @@ export default function QuoteScreen() {
                           below gets the full width (rate never truncates). */}
                       <View style={styles.lineTopRow}>
                         <Text style={[styles.lineName, { flex: 1 }]} numberOfLines={1}>
-                          {open ? `Item ${idx + 1}` : l.name.trim() || "Select material"}
+                          {open ? `Item ${idx + 1}` : l.name.trim() || "Select item"}
                         </Text>
                         {!wideItems ? (
                           <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
@@ -1258,8 +1258,8 @@ export default function QuoteScreen() {
                 <View style={styles.lineBody}>
                 <Field
                   testID={`quote-line-${idx}-mat`}
-                  label="Item / Material *"
-                  placeholder="Select or type material"
+                  label="Item Name *"
+                  placeholder="Select or type item"
                   value={l.name}
                   // Typing makes it a custom item; picking from the list
                   // fills name + HSN (existing material logic).
@@ -1270,7 +1270,7 @@ export default function QuoteScreen() {
                       onPress={() => setPickerLineIdx(idx)}
                       hitSlop={10}
                       accessibilityRole="button"
-                      accessibilityLabel="Select material"
+                      accessibilityLabel="Select item"
                       style={{
                         width: 40,
                         height: 40,
@@ -1517,7 +1517,7 @@ export default function QuoteScreen() {
         <View
           style={[
             styles.footer,
-            { paddingBottom: insets.bottom + spacing.sm },
+            { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm },
           ]}
         >
           <View style={styles.footTotalRow} testID="quote-footer-total-row">
@@ -1532,6 +1532,7 @@ export default function QuoteScreen() {
             // Editing an existing quote / sent invoice — a single Save & Update button.
             <Button
               testID="quote-save-update"
+                  singleLine
               label={"Save & Update"}
               onPress={onSaveOnly}
               fullWidth
@@ -1543,16 +1544,18 @@ export default function QuoteScreen() {
               <View style={{ flex: 1 }}>
                 <Button
                   testID="quote-save-draft"
+                  singleLine
                   label={"Save as Draft"}
                   variant="secondary"
                   onPress={() => onSaveInvoice("draft")}
                   fullWidth
                 />
               </View>
-              <View style={{ width: spacing.sm }} />
+              <View style={{ width: spacing.md }} />
               <View style={{ flex: 1 }}>
                 <Button
                   testID="quote-save-invoice-pdf"
+                  singleLine
                   label={"Save & Mark Sent"}
                   onPress={() => onSaveInvoice("sent")}
                   fullWidth
@@ -1564,12 +1567,13 @@ export default function QuoteScreen() {
               <View style={{ flex: 1 }}>
                 <Button
                   testID="quote-share-pdf"
+                  singleLine
                   label={"Save Quote PDF"}
                   onPress={onSaveQuotePdf}
                   fullWidth
                 />
               </View>
-              <View style={{ width: spacing.sm }} />
+              <View style={{ width: spacing.md }} />
               <Pressable
                 testID="quote-view-pdf"
                 onPress={onViewPdf}
@@ -1655,7 +1659,7 @@ export default function QuoteScreen() {
         testID="quote-mat-modal"
         visible={pickerLineIdx !== null}
         onClose={() => setPickerLineIdx(null)}
-        title="Select Material"
+        title="Select Item"
         headerAction={{
           label: "+ Add New Material",
           testID: "quote-mat-add-new",
@@ -1987,7 +1991,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: "#059669",
     borderRadius: radius.pill,
-    paddingVertical: 12,
+    height: 48,
   },
   invoiceBtnText: {
     color: "#fff",
