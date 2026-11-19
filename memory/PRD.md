@@ -4749,3 +4749,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Date headings (Trips tab section header, Trip Overview date group, Customer ledger day divider) fade+collapse with their last card (NewTripHighlight quiet).
 - Customers: removed GST Pending / Follow-up chip row; amber dot on GST tab + filter button when pending GST exists (filter sheet keeps Pending GST / Follow-up options).
 - Fix: pendingGstCount is 0 for Non-GST customers (store getAllCustomerBalances) — Home Top Dues no longer shows GST pending for Non-GST.
+- All Trips tab: removed header back, segmented All/GST/Non-GST tabs (default All) + summary line, icon-only Drafts with badge, centered empty state without duplicate Add button.

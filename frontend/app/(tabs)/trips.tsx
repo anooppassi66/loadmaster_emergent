@@ -58,17 +58,6 @@ function tripDayKey(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-// Font size that keeps a summary value on one line in its narrow column
-// (adjustsFontSizeToFit is native-only, so size by text length).
-const fitSize = (text: string, base: number) => {
-  const n = text.length;
-  if (n <= 10) return base;
-  if (n <= 12) return base - 2;
-  if (n <= 14) return base - 4;
-  return base - 6;
-};
-
-
 const MONTHS = [
   "January",
   "February",
@@ -155,25 +144,19 @@ export default function TripsScreen() {
   const [filterPicker, setFilterPicker] = useState<
     "customer" | "material" | "vehicle" | "driver" | "month" | null
   >(null);
-  // Supervisor-only view mode: toggle between their pending drafts and
-  // their recently approved trip history.
-  // All Trips tabs — every trip appears in exactly ONE tab: Draft
-  // (sale details pending) / Non-GST / GST (published, split by bill
-  // type). Derived from live trip data, so a trip moves to the correct
-  // tab automatically the moment its status or bill type changes.
-  // All Trips view — Total (Non-GST + GST) / Non-GST / GST tiles for the
-  // selected month, plus the Drafts approval queue. Derived from live
+  // All Trips view — segmented All / GST / Non-GST tabs for the selected
+  // month, plus the Drafts approval queue (icon button). Derived from live
   // trip data, so a trip moves automatically when its status or bill
   // type changes.
-  const [tripTab, setTripTab] = useState<"draft" | "non_gst" | "gst">(
-    () => (me?.role === "supervisor" ? "draft" : "non_gst"),
+  const [tripTab, setTripTab] = useState<"draft" | "all" | "non_gst" | "gst">(
+    () => (me?.role === "supervisor" ? "draft" : "all"),
   );
   // Role may load after first render — pick the default view once.
   const tabDefaulted = useRef(!!me);
   useEffect(() => {
     if (tabDefaulted.current || !me) return;
     tabDefaulted.current = true;
-    setTripTab(me.role === "supervisor" ? "draft" : "non_gst");
+    setTripTab(me.role === "supervisor" ? "draft" : "all");
   }, [me]);
   useEffect(() => {
     if (tabParam === "draft") {
@@ -576,7 +559,7 @@ export default function TripsScreen() {
     setFilterTo("");
     setViewMonth(next);
     // Drafts ignore the month — changing month means "show loads".
-    if (tripTab === "draft") setTripTab("non_gst");
+    if (tripTab === "draft") setTripTab("all");
   };
 
   const resetFilters = useCallback(() => {
@@ -931,14 +914,6 @@ export default function TripsScreen() {
           header (client request, Oct 2026). Title / buttons switch to
           white-on-navy so they stay clearly visible. */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-        <Pressable
-          testID="header-back-btn"
-          onPress={() => router.navigate("/(tabs)")}
-          style={({ pressed }) => [styles.tabBack, pressed && { opacity: 0.7 }]}
-          accessibilityLabel="Back"
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </Pressable>
         <View style={{ flex: 1, minWidth: 0 }}>
           {me && isSupervisor ? (
             <>
@@ -1037,7 +1012,9 @@ export default function TripsScreen() {
         </View>
         <Pressable
           testID="trips-tab-draft"
-          onPress={() => setTripTab("draft")}
+          accessibilityRole="button"
+          accessibilityLabel={`Drafts${draftCount ? `, ${draftCount}` : ""}`}
+          onPress={() => setTripTab(tripTab === "draft" ? "all" : "draft")}
           style={({ pressed }) => [
             styles.draftBtn,
             tripTab === "draft" && styles.draftBtnActive,
@@ -1046,69 +1023,57 @@ export default function TripsScreen() {
         >
           <Ionicons
             name="create-outline"
-            size={15}
+            size={20}
             color={tripTab === "draft" ? colors.onBrandPrimary : colors.onSurfaceSecondary}
           />
-          <Text style={[styles.draftBtnText, tripTab === "draft" && styles.tileTextActive]}>
-            Drafts
-          </Text>
           {draftCount > 0 ? (
-            <View style={[styles.draftBadge, tripTab === "draft" && styles.draftBadgeActive]}>
+            <View style={[styles.draftBadge, styles.draftBadgeCorner, tripTab === "draft" && styles.draftBadgeActive]}>
               <Text style={styles.draftBadgeText}>{draftCount}</Text>
             </View>
           ) : null}
         </Pressable>
       </View>
-      <View style={styles.tilesRow}>
+      {/* Segmented tabs — same control as the Customers page. */}
+      <View style={styles.segRow} accessibilityRole="tablist">
         {(
           [
-            { key: "non_gst", label: "NON-GST" },
-            { key: "gst", label: "GST" },
-            { key: "all", label: "TOTAL LOADS" },
+            ["all", "All"],
+            ["gst", "GST"],
+            ["non_gst", "Non-GST"],
           ] as const
-        ).map((tile) => {
-          const v = tiles[tile.key];
-          const display = tile.key === "all"; // Total = summary only, not a filter
-          const active = !display && tripTab === tile.key;
-          const amt = formatCurrency(v.amount);
+        ).map(([k, label]) => {
+          const on = tripTab === k;
           return (
             <Pressable
-              key={tile.key}
-              testID={`trips-tab-${tile.key}`}
-              disabled={display}
-              onPress={() => {
-                if (tile.key !== "all") setTripTab(tile.key);
-              }}
-              style={({ pressed }) => [
-                styles.tile,
-                display && styles.tileTotal,
-                active && styles.tileActive,
-                pressed && !display && { opacity: 0.85 },
-              ]}
+              key={k}
+              testID={`trips-tab-${k}`}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              aria-selected={on}
+              onPress={() => setTripTab(k)}
+              style={[styles.segBtn, on && styles.segBtnOn]}
             >
-              <Text style={[styles.tileLabel, active && styles.tileTextActive]} numberOfLines={1}>
-                {tile.label}
+              <Text style={[styles.segText, on && styles.segTextOn]} numberOfLines={1}>
+                {label}
               </Text>
-              <Text style={[styles.tileCount, active && styles.tileTextActive]} testID={`trips-count-${tile.key}`}>
-                {v.count}
-                {narrowed ? (
-                  <Text style={[styles.tileOf, active && styles.tileTextActive]}> of {v.total}</Text>
-                ) : null}
-              </Text>
-              <Text
-                style={[
-                  styles.tileAmount,
-                  { fontSize: Math.max(9, fitSize(amt, 12)) },
-                  active && styles.tileTextActive,
-                ]}
-                numberOfLines={1}
-              >
-                {amt}
-              </Text>
+              <View style={[styles.segBadge, on && styles.segBadgeOn]}>
+                <Text style={[styles.segBadgeText, on && styles.segBadgeTextOn]} testID={`trips-count-${k}`}>
+                  {tiles[k].count}
+                </Text>
+              </View>
             </Pressable>
           );
         })}
       </View>
+      {tripTab !== "draft" ? (
+        <Text style={styles.segSummary} testID="trips-tab-summary" numberOfLines={1}>
+          {tiles[tripTab].count}{narrowed ? ` of ${tiles[tripTab].total}` : ""} load{tiles[tripTab].count === 1 ? "" : "s"} · {formatCurrency(tiles[tripTab].amount)}
+        </Text>
+      ) : (
+        <Text style={styles.segSummary} testID="trips-tab-summary" numberOfLines={1}>
+          {draftCount} draft{draftCount === 1 ? "" : "s"} · all months
+        </Text>
+      )}
       {tiles.invLoads > 0 && tripTab !== "draft" && tripTab !== "non_gst" ? (
         <Pressable
           testID="trips-invoice-loads-note"
@@ -1240,7 +1205,8 @@ export default function TripsScreen() {
             <ListSkeleton rows={4} />
           ) : (
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>
+            <Ionicons name="car-outline" size={36} color={colors.muted} style={{ marginBottom: spacing.sm }} />
+            <Text style={[styles.emptyTitle, { textAlign: "center" }]}>
               {tripTab === "draft"
                 ? "No draft trips"
                 : tripTab === "gst"
@@ -1256,19 +1222,10 @@ export default function TripsScreen() {
                 ? isSupervisor
                   ? "Add a new draft trip — it will appear here until your admin approves it."
                   : "Trips saved as drafts will show up here for approval."
-                : "Use the arrows above to see another month, or add a new trip."}
+                : query.trim()
+                  ? "No trips match your search."
+                  : "Try another month, or tap Add New Trip below."}
             </Text>
-            {!isSupervisor || tripTab === "draft" ? (
-              <Pressable
-                testID="trips-empty-add"
-                onPress={() => router.push("/add-trip")}
-                style={styles.emptyCta}
-              >
-                <Text style={styles.emptyCtaText}>
-                  {isSupervisor ? "+ Add Draft Trip" : "+ Add First Trip"}
-                </Text>
-              </Pressable>
-            ) : null}
           </View>
           )
         }
@@ -1882,7 +1839,7 @@ export default function TripsScreen() {
         options={monthOptions}
         onSelect={(id) => {
           setViewMonth(id);
-          if (tripTab === "draft") setTripTab("non_gst");
+          if (tripTab === "draft") setTripTab("all");
           // Month and custom range are mutually exclusive — picking a
           // month clears any custom window.
           setFilterFrom("");
@@ -2043,14 +2000,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     gap: spacing.sm,
     backgroundColor: colors.brand,
-  },
-  tabBack: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.08)",
   },
   title: {
     fontSize: 20,
@@ -2290,9 +2239,9 @@ const styles = StyleSheet.create({
   draftBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    justifyContent: "center",
     height: 44,
-    paddingHorizontal: spacing.sm + 2,
+    width: 44,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -2302,7 +2251,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandPrimary,
     borderColor: colors.brandPrimary,
   },
-  draftBtnText: { fontSize: 13, fontWeight: "800", color: colors.onSurfaceSecondary },
   draftBadge: {
     minWidth: 20,
     height: 18,
@@ -2314,49 +2262,49 @@ const styles = StyleSheet.create({
   },
   draftBadgeActive: { backgroundColor: "rgba(255,255,255,0.25)" },
   draftBadgeText: { fontSize: 11, fontWeight: "900", color: "#FFFFFF" },
-  tilesRow: {
+  segRow: {
     flexDirection: "row",
-    gap: spacing.sm,
+    padding: 3,
+    gap: 2,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceTertiary,
+    marginBottom: 6,
     marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
   },
-  tile: {
+  segBtn: {
     flex: 1,
-    minWidth: 0,
+    height: 40,
+    borderRadius: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 4,
+  },
+  segBtnOn: {
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.sm + 2,
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
   },
-  tileTotal: {
-    // Summary-only tile: soft brand tint so it reads as a total, not a tab.
-    backgroundColor: colors.brandTertiary,
-    borderColor: colors.brandSecondary,
+  segText: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  segTextOn: { color: colors.brand, fontWeight: "600" },
+  segBadge: {
+    minWidth: 20,
+    height: 18,
+    paddingHorizontal: 6,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.border,
   },
-  tileActive: {
-    backgroundColor: colors.brandPrimary,
-    borderColor: colors.brandPrimary,
-  },
-  tileLabel: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-    color: colors.muted,
-  },
-  tileCount: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: colors.onSurface,
-    marginTop: 2,
-  },
-  tileOf: { fontSize: 12, fontWeight: "700", color: colors.muted },
-  tileAmount: {
-    fontWeight: "700",
-    color: colors.onSurfaceSecondary,
-    marginTop: 1,
-  },
+  segBadgeOn: { backgroundColor: colors.brand },
+  segBadgeText: { fontSize: 11, fontWeight: "600", color: colors.onSurfaceSecondary },
+  segBadgeTextOn: { color: colors.onBrand },
+  segSummary: { fontSize: 12.5, fontWeight: "500", color: colors.onSurfaceSecondary, marginBottom: spacing.sm, marginHorizontal: spacing.lg + 2 },
+  draftBadgeCorner: { position: "absolute", top: -6, right: -6 },
   tileTextActive: { color: colors.onBrandPrimary },
   search: {
     flex: 1,
@@ -2748,13 +2696,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
     textAlign: "center",
   },
-  emptyCta: {
-    backgroundColor: colors.brand,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-  },
-  emptyCtaText: { color: "#fff", fontWeight: "700" },
   // ── Supervisor "My Wallet" card (Trips home) ───────────────────
   walletCard: {
     marginHorizontal: spacing.lg,
