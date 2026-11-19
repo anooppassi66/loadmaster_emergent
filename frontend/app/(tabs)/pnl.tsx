@@ -499,7 +499,12 @@ export default function PnLScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
         {/* Period selector — top of page so changing it updates the
             numbers right below (no scroll back up). */}
-        <View style={styles.segWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.segScroll}
+          contentContainerStyle={styles.segWrap}
+        >
           {(["today", "yesterday", "mtd", "prevMonth", "all"] as Range[]).map((r) => (
             <Pressable
               key={r}
@@ -507,16 +512,12 @@ export default function PnLScreen() {
               onPress={() => setRange(r)}
               style={[styles.seg, range === r && styles.segOn]}
             >
-              <Text
-                style={[styles.segText, range === r && styles.segTextOn]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
+              <Text style={[styles.segText, range === r && styles.segTextOn]} numberOfLines={1}>
                 {rangeChipLabel(r)}
               </Text>
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
 
         {/* Hero net profit card */}
         <LinearGradient
@@ -891,7 +892,7 @@ function HeroCell({
 }) {
   return (
     <View style={{ flex: 1, alignItems: "center" }}>
-      <Text style={styles.heroCellLabel}>{label}</Text>
+      <Text style={styles.heroCellLabel} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
       <Text testID={testID} style={styles.heroCellValue} numberOfLines={1}>
         {value}
       </Text>
@@ -1021,25 +1022,24 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   marginChipText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
+  segScroll: { flexGrow: 0, marginTop: spacing.md },
   segWrap: {
     flexDirection: "row",
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
-    padding: 3,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
   },
   seg: {
-    flex: 1,
-    height: 34,
-    borderRadius: radius.md - 2,
+    height: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 2,
   },
-  segOn: { backgroundColor: colors.brand },
+  segOn: { backgroundColor: colors.brand, borderColor: colors.brand },
   segText: { fontSize: 11.5, fontWeight: "700", color: colors.onSurfaceSecondary },
   segTextOn: { color: colors.onBrand },
   heroValue: {
