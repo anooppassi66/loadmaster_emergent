@@ -113,8 +113,9 @@ export default function CustomerLedgerScreen() {
   const toast = useToast();
   const isSupervisor = me?.role === "supervisor";
   const isOwner = me?.role === "admin" || me?.role === "super_admin";
-  const { id, openFollowUp, highlight, summary } = useLocalSearchParams<{
+  const { id, openFollowUp, highlight, summary, convert } = useLocalSearchParams<{
     id: string;
+    convert?: string;
     openFollowUp?: string;
     highlight?: string;
     summary?: string;
@@ -1040,6 +1041,16 @@ export default function CustomerLedgerScreen() {
       }
     })();
   };
+  // Opened from Create Invoice "Bill trips" → open the trip picker once.
+  const convertDoneRef = useRef(false);
+  useEffect(() => {
+    if (convert === "1" && !convertDoneRef.current && !isSupervisor && uninvoicedTrips.length > 0) {
+      convertDoneRef.current = true;
+      router.setParams({ convert: undefined } as any);
+      openConvertModal();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [convert, uninvoicedTrips.length]);
 
   // Add Trip → "Create Invoice": open the convert sheet for that trip once
   // it shows up in this customer's uninvoiced list.

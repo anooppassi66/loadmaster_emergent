@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only test of the customer-type-aware pending-trips note on /quote?type=invoice, run in Playwright on Expo web at 360x800 and 390x844 as admin Task and Super Admin Sandeep. All 5 requested flows work; the issues are copy truncation at 360px and a GST-detection mismatch with the customer page. PASS: (1) Non-GST Ravi shows quote-unbilled-info (blue #EFF6FF / #DBEAFE) with \"Ravi's 2 trips (₹4,20,300.00) are already in the ledger...\". quote-unbilled-open reads 'View trips' and opens /customer/<id> with no convert modal. (2) TEST_319 GstCo (GSTIN, 5 trips: 2 published, 1 draft, 1 cancelled, 1 reserved by a draft invoice, plus 'loading' and 'new' trips) shows quote-unbilled-note (amber #FEF9C3 / #EAB308): 'TEST_319 GstCo has 2 unbilled trips (₹12,000.00)...'. 'Bill trips' opens /customer/<id>?convert=1, where the 'Convert to GST Invoice' modal opens automatically with exactly those 2 trips preselected (₹12,000, INV-109). Closing it via convert-close keeps it closed, and a focus/visibility event does not reopen it. Same result for Super Admin Sandeep. (3) Draft, cancelled, loading, new and draft-invoice-reserved trips are not counted. (4) No note when editing (editId, with or without type=invoice), on /quote (quote), or for a customer with 0 open trips. The note appears with ?customerId= preselect and switches amber→blue→hidden when the customer changes. (5) At 360px the text is clamped to 3 lines and the button stays fully visible (44px tall), but the sentence is cut off. ISSUES: the message truncates at 360px; GST detection differs from the customer page; singular grammar is wrong.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Pending-trips note copy at 360px", "issue": "numberOfLines={3} cuts the message mid-sentence with an ellipsis. Non-GST shows '...already in the ledger. Ad…', so the key instruction 'Add only extra items here, not the same loads' is lost. GST shows '...Bill them from trips to avoid…' (scrollHeight 68 vs 51, so 4 lines are needed). The text column is only about 160px wide because the button sits beside it. At 390px the GST text fits in 3 lines. Reference: /app/frontend/app/quote.tsx:1053", "testID": "quote-unbilled-info / quote-unbilled-note", "priority": "MEDIUM"},
+      {"component": "Singular grammar", "issue": "With 1 trip the copy reads \"X's 1 trip (₹3,000.00) are already in the ledger\" and \"X has 1 unbilled trip ... Bill them from trips\". It should say 'is' and 'Bill it'. Reference: /app/frontend/app/quote.tsx:1055-1056", "testID": "quote-unbilled-info", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "GST detection: Create Invoice vs customer page", "issue": "quote.tsx:1040 decides GST from GSTIN presence (billToGstin). customer/[id].tsx uses isGstCustomer(customer), which follows customerType first. Reproduced: (a) customerType='gst' with no GSTIN (add-customer allows this outside the type=gst flow) shows the blue 'already in the ledger / View trips' note, but the ledger shows the customer as GST with 'New GST Invoice · 1 trip pending', so the guidance is wrong and invites double billing. (b) customerType='non_gst' with a leftover GSTIN shows the amber 'Bill trips' note, which opens 'Convert to Bill of Supply' on a NON-GST ledger. The fix is to use isGstCustomer(customers.find(c => c.id === customerId)) in quote.tsx.", "affected_testIDs": ["quote-unbilled-note", "quote-unbilled-info", "quote-unbilled-open"]}
+    ],
+    "design_issues": [
+      {"screen": "/quote?type=invoice at 360px", "issues": ["Note text is truncated; at narrow widths, move the button below the text or shorten the copy."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter319_unbilled_helper.py", "/app/backend/tests/iter319_mismatch.py", "/app/backend/tests/iter319_loading.py"],
+  "action_items": [
+    "quote.tsx:1040 — compute gstCust with isGstCustomer() (customerType first, then GSTIN), the same as customer/[id].tsx, so the note and the ledger agree.",
+    "quote.tsx:1053 — at width < 380, stop the note truncating mid-sentence: put the button on its own row under the text, or use shorter copy.",
+    "Fix the singular copy for 1 trip ('is already in the ledger' / 'Bill it from trips')."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx:1047 auto-open effect has no isSupervisor guard, unlike the pendingConvert effect at :1058. It is low risk because supervisors don't reach the Create Invoice note.",
+    "?convert=1 stays in the URL after the modal closes, so a browser reload on web reopens the picker. Consider router.setParams({convert: undefined}) after opening.",
+    "quote.tsx and customer/[id].tsx are 2027 and 4457 lines, far above the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/iter319_unbilled_helper.py", "/app/backend/tests/iter319_mismatch.py", "/app/backend/tests/iter319_loading.py"],
+  "success_rate": {"backend": "N/A", "frontend": "85% (all 5 requested flows work; GST-detection mismatch and 360px truncation reported)"},
+  "seed_data_creation": "TEST_319 GstCo (GST) with 5 trips and draft invoice INV-T319-DRF; TEST_319 GstNoGstin and TEST_319 NonGstWithGstin with 1 trip each; 2 loading/new trips. All created under Task and all deleted by id afterwards. Task's data is back to Ravi (2 trips) and Khvv only. No real invoices were created.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin Task (6363636363 / 2288) has non-GST customer Ravi mwnckgd7-4pmbw1b (2 open trips, ₹4,20,300) and GST customer Khvv mwnfmyma-59c7wjr (0 open). Seed a GST customer and trips with EXPO_PUBLIC_BACKEND_URL=<url> python /app/backend/tests/iter319_unbilled_helper.py seed|inspect|cleanup. Trips require materialId and vehicleId (mvrmgm2n-o9jgr9q / mvrpitdw-pb8l2zj). Customer picker options use testID picker-option-<customerId>; convert modal rows use convert-trip-<tripId>; close is convert-close."
+}

@@ -1,3 +1,4 @@
+import { isGstCustomer } from "../src/CustomerDetailsCard";
 import { useLoadingPopup } from "../src/globalLoading";
 import { customerPickerHint } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -106,6 +107,7 @@ export default function QuoteScreen() {
   const [customerId, setCustomerId] = useState<string | null>(null);
   // Count of the selected customer's trips not yet on any GST invoice.
   const [unbilledTrips, setUnbilledTrips] = useState(0);
+  const [unbilledAmt, setUnbilledAmt] = useState(0);
   const [custTrips, setCustTrips] = useState<Trip[]>([]);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [editPending, setEditPending] = useState<string[]>([]);
@@ -124,7 +126,11 @@ export default function QuoteScreen() {
         if (live) setCustTrips(ts);
         // Trips held by a draft convert invoice aren't "unbilled" either.
         const reserved = await reservedTripIdSet();
-        if (live) setUnbilledTrips(ts.filter((t) => !t.invoicedInInvoiceId && !reserved.has(t.id)).length);
+        const open = ts.filter((t) => !t.invoicedInInvoiceId && !reserved.has(t.id) && t.status !== "draft" && t.status !== "cancelled");
+        if (live) {
+          setUnbilledTrips(open.length);
+          setUnbilledAmt(open.reduce((sum, t) => sum + (Number(t.amount) || 0), 0));
+        }
       })
       .catch(() => {});
     return () => {
@@ -1028,24 +1034,44 @@ export default function QuoteScreen() {
               <Text style={styles.gstinRowValue}>{billToGstin}</Text>
             </View>
           ) : null}
-          {/* Unbilled trips → bill them via "Convert to GST Invoice" on the
-              customer page so the same load is never charged twice. */}
-          {startAsInvoice && !params.editId && customerId && unbilledTrips > 0 ? (
-            <View style={styles.unbilledNote} testID="quote-unbilled-note">
-              <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
-              <Text style={styles.unbilledText}>
-                This customer has {unbilledTrips} unbilled trip{unbilledTrips === 1 ? "" : "s"}. To bill those loads, use “New GST Invoice → From pending trips” on the customer page — otherwise they are counted twice.
-              </Text>
-              <Pressable
-                testID="quote-unbilled-open"
-                onPress={() => router.push(`/customer/${customerId}`)}
-                hitSlop={6}
-                style={styles.unbilledBtn}
+          {/* Pending trips for the picked customer — wording follows the
+              CUSTOMER type: GST trips must be billed via the trip picker;
+              Non-GST trips are already in the ledger (don't re-enter them). */}
+          {startAsInvoice && !params.editId && customerId && unbilledTrips > 0 ? (() => {
+            const cust = customers.find((c) => c.id === customerId);
+            const gstCust = cust ? isGstCustomer(cust) : !!(billToGstin || "").trim();
+            const one = unbilledTrips === 1;
+            const tripWord = `${unbilledTrips} ${gstCust ? "unbilled " : ""}trip${one ? "" : "s"}`;
+            const amt = formatCurrency(unbilledAmt);
+            return (
+              <View
+                style={[styles.unbilledNote, !gstCust && styles.unbilledNoteInfo]}
+                testID={gstCust ? "quote-unbilled-note" : "quote-unbilled-info"}
               >
-                <Text style={styles.unbilledBtnText}>Open</Text>
-              </Pressable>
-            </View>
-          ) : null}
+                <Ionicons
+                  name={gstCust ? "alert-circle-outline" : "information-circle-outline"}
+                  size={18}
+                  color={gstCust ? colors.warningStrong : colors.brandPrimary}
+                  style={{ marginTop: 1 }}
+                />
+                <Text style={styles.unbilledText}>
+                  {gstCust
+                    ? `${billToName} has ${tripWord} (${amt}). Bill ${one ? "it" : "them"} from trips to avoid double billing.`
+                    : `${billToName}'s ${tripWord} (${amt}) ${one ? "is" : "are"} already in the ledger. Add only extra items here, not the same ${one ? "load" : "loads"}.`}
+                </Text>
+                <Pressable
+                  testID="quote-unbilled-open"
+                  onPress={() => router.push(`/customer/${customerId}${gstCust ? "?convert=1" : ""}` as any)}
+                  hitSlop={6}
+                  style={[styles.unbilledBtn, !gstCust && styles.unbilledBtnInfo]}
+                >
+                  <Text style={[styles.unbilledBtnText, !gstCust && { color: colors.brandPrimary }]} numberOfLines={1}>
+                    {gstCust ? "Bill trips" : "View trips"}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })() : null}
           <View style={styles.dateRow}>
             <View style={{ flex: 1 }}>
               <Field
@@ -1835,7 +1861,8 @@ const styles = StyleSheet.create({
   },
   unbilledNote: {
     flexDirection: "row",
-    alignItems: "center",
+    flexWrap: "wrap",
+    alignItems: "flex-start",
     gap: spacing.sm,
     backgroundColor: colors.warningBg,
     borderWidth: 1,
@@ -1844,8 +1871,11 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     marginBottom: spacing.md,
   },
-  unbilledText: { flex: 1, fontSize: 11.5, color: colors.onSurfaceSecondary, fontWeight: "600", lineHeight: 16 },
+  unbilledText: { flex: 1, minWidth: 220, fontSize: 12.5, color: colors.onSurface, fontWeight: "600", lineHeight: 17 },
+  unbilledNoteInfo: { backgroundColor: colors.brandTertiary, borderColor: colors.brandSecondary },
+  unbilledBtnInfo: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.brandSecondary },
   unbilledBtn: {
+    marginLeft: "auto",
     backgroundColor: colors.brand,
     borderRadius: radius.pill,
     paddingHorizontal: 14,
