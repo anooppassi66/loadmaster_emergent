@@ -1,6 +1,6 @@
 import { appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -104,56 +104,31 @@ export default function ManageScreen() {
           paddingBottom: insets.bottom + spacing.xl,
         }}
       >
-        {/* Storage Health */}
-        <View style={styles.storageCard} testID="manage-storage-card">
-          <View style={styles.storageHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.storageLabel}>Device Storage</Text>
-              <Text style={styles.storageSub}>
-                {formatBytes(storage.usedBytes)} of {formatBytes(storage.limitBytes)} used
-                {storage.top && storage.top.bytes > 0
-                  ? `  Largest: ${prettyKey(storage.top.key)}`
-                  : ""}
-              </Text>
-            </View>
-            <View style={[styles.chip, { backgroundColor: chipBg }]}>
-              <Text style={[styles.chipText, { color: chipFg }]}>{pct}%</Text>
-            </View>
-          </View>
-          <View style={[styles.bar, { backgroundColor: barBg }]}>
-            <View
-              style={[
-                styles.barFill,
-                { width: `${pct}%`, backgroundColor: barFill },
-              ]}
-            />
-          </View>
-          {pct >= 60 ? (
-            <Pressable
-              testID="manage-free-space"
-              onPress={onFreeSpace}
-              style={({ pressed }) => [
-                styles.freeBtn,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Text style={styles.freeBtnText}>Free up space</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <Row
-          icon="person-outline"
-          label="My Profile"
-          hint="Update your name, phone & PIN"
+        <Pressable
           testID="manage-profile"
           onPress={() => router.push("/profile")}
-        />
+          style={({ pressed }) => [styles.profileCard, pressed && { opacity: 0.9 }]}
+        >
+          <View style={styles.profileAvatar}>
+            <Text style={styles.profileAvatarText}>
+              {(me?.name || "?").trim().charAt(0).toUpperCase()}
+            </Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.label} numberOfLines={1}>{me?.name || "My Profile"}</Text>
+            <Text style={styles.hint} numberOfLines={1}>
+              {(me?.role || "").replace("_", " ").toUpperCase()} · View profile
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Pressable>
+
+        <Group title="MASTER DATA">
         {hasAccess(me, "canAccessMaterials") ? (
           <Row
             icon="cube-outline"
             label="Materials"
-            hint="Add/manage material types"
+            hint="Add & edit material types"
             testID="manage-materials"
             onPress={() => router.push("/add-material")}
           />
@@ -162,18 +137,9 @@ export default function ManageScreen() {
           <Row
             icon="bus-outline"
             label="Vehicles"
-            hint="Add/manage vehicle numbers"
+            hint="Add & edit vehicle numbers"
             testID="manage-vehicles"
             onPress={() => router.push("/add-vehicle")}
-          />
-        ) : null}
-        {hasAccess(me, "canAccessVehicles") && hasAccess(me, "canViewDashboardAnalytics") ? (
-          <Row
-            icon="bar-chart-outline"
-            label="Vehicle ROI"
-            hint="Per-truck profit, cost & idle days"
-            testID="manage-vehicle-roi"
-            onPress={() => router.push("/vehicle-roi")}
           />
         ) : null}
         {hasAccess(me, "canAccessVehicles") ? (
@@ -185,13 +151,24 @@ export default function ManageScreen() {
             onPress={() => router.push("/add-loading-point")}
           />
         ) : null}
+        </Group>
+        <Group title="DRIVERS & STAFF">
         {hasAccess(me, "canAccessDrivers") ? (
           <Row
             icon="car-outline"
             label="Drivers"
-            hint="Add/manage driver names"
+            hint="Add & edit drivers"
             testID="manage-drivers"
             onPress={() => router.push("/add-driver")}
+          />
+        ) : null}
+        {hasAccess(me, "canAccessDrivers") ? (
+          <Row
+            icon="calendar-outline"
+            label="Attendance"
+            hint="Mark daily driver attendance"
+            testID="manage-attendance"
+            onPress={() => router.push("/attendance")}
           />
         ) : null}
         {hasAccess(me, "canAccessDrivers") && hasAccess(me, "canViewDashboardAnalytics") ? (
@@ -205,31 +182,29 @@ export default function ManageScreen() {
         ) : null}
         {hasAccess(me, "canAccessDrivers") ? (
           <Row
-            icon="calendar-outline"
-            label="Attendance"
-            hint="Mark daily driver attendance"
-            testID="manage-attendance"
-            onPress={() => router.push("/attendance")}
-          />
-        ) : null}
-        {hasAccess(me, "canAccessDrivers") ? (
-          <Row
             icon="cash-outline"
             label="Driver Daily Bhatta"
-            hint="Driver-wise daily bhatta  pending & paid"
+            hint="Daily bhatta · Pending & paid"
             testID="manage-driver-allowances"
             onPress={() => router.push("/driver-allowances")}
           />
         ) : null}
-        {hasAccess(me, "canAccessExpenses") ? (
+        {me?.role === "super_admin" ||
+        (me?.role === "admin" && hasAccess(me, "canManageSupervisors")) ? (
           <Row
-            icon="wallet-outline"
-            label="Expenses"
-            hint="Track daily overheads"
-            testID="manage-expenses"
-            onPress={() => router.push("/add-expense")}
+            icon="people-outline"
+            label="Users"
+            hint={
+              me?.role === "super_admin"
+                ? "Add Admins & Supervisors"
+                : "Manage your Supervisors"
+            }
+            testID="manage-users"
+            onPress={() => router.push("/users")}
           />
         ) : null}
+        </Group>
+        <Group title="BILLING & GST">
         {/* Quotation and Invoice are two SEPARATE features — never merge
             them (client request, Oct 2026). Each gets its own Manage row
             pointing at its own dedicated page. The old combined
@@ -270,6 +245,17 @@ export default function ManageScreen() {
             onPress={() => router.push("/purchase-bills")}
           />
         ) : null}
+        </Group>
+        <Group title="MONEY & REPORTS">
+        {hasAccess(me, "canAccessExpenses") ? (
+          <Row
+            icon="wallet-outline"
+            label="Expenses"
+            hint="Track daily overheads"
+            testID="manage-expenses"
+            onPress={() => router.push("/add-expense")}
+          />
+        ) : null}
         {/* Customer Reports — moved here from the Home quick-actions
             grid (client request, Oct 2026). Same /customer-report
             target, same visibility (no gate, exactly as before). */}
@@ -290,6 +276,28 @@ export default function ManageScreen() {
           testID="manage-monthly-expense"
           onPress={() => router.push("/monthly-expense-report")}
         />
+        {hasAccess(me, "canAccessVehicles") && hasAccess(me, "canViewDashboardAnalytics") ? (
+          <Row
+            icon="bar-chart-outline"
+            label="Vehicle ROI"
+            hint="Per-truck profit, cost & idle days"
+            testID="manage-vehicle-roi"
+            onPress={() => router.push("/vehicle-roi")}
+          />
+        ) : null}
+        </Group>
+        <Group title="SETTINGS & DATA">
+        {/* Supervisor Advances row removed from Manage per user request
+            (Oct 2026) — the Home page entry points stay untouched. */}
+        {me?.role !== "supervisor" && hasAccess(me, "canEditBranding") ? (
+          <Row
+            icon="business-outline"
+            label="Business Settings"
+            hint="Name · Logo · GST · Bank"
+            testID="manage-business"
+            onPress={() => router.push("/business-settings")}
+          />
+        ) : null}
         <Row
           icon="cloud-outline"
           label="Data Backup"
@@ -297,31 +305,46 @@ export default function ManageScreen() {
           testID="manage-backup"
           onPress={() => router.push("/backup")}
         />
-        {me?.role === "super_admin" ||
-        (me?.role === "admin" && hasAccess(me, "canManageSupervisors")) ? (
-          <Row
-            icon="people-outline"
-            label="Users"
-            hint={
-              me?.role === "super_admin"
-                ? "Add Admins & Supervisors"
-                : "Manage your Supervisors"
-            }
-            testID="manage-users"
-            onPress={() => router.push("/users")}
-          />
-        ) : null}
-        {/* Supervisor Advances row removed from Manage per user request
-            (Oct 2026) — the Home page entry points stay untouched. */}
-        {me?.role !== "supervisor" && hasAccess(me, "canEditBranding") ? (
-          <Row
-            icon="business-outline"
-            label="Business Settings"
-            hint="Name  Logo  GST  Bank details"
-            testID="manage-business"
-            onPress={() => router.push("/business-settings")}
-          />
-        ) : null}
+        </Group>
+        {/* Storage Health */}
+        <View style={styles.storageCard} testID="manage-storage-card">
+          <View style={styles.storageHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.storageLabel}>Device Storage</Text>
+              <Text style={styles.storageSub}>
+                {formatBytes(storage.usedBytes)} of {formatBytes(storage.limitBytes)} used
+                {storage.top && storage.top.bytes > 0
+                  ? ` · Largest: ${prettyKey(storage.top.key)}`
+                  : ""}
+              </Text>
+            </View>
+            <View style={[styles.chip, { backgroundColor: chipBg }]}>
+              <Text style={[styles.chipText, { color: chipFg }]}>{pct}%</Text>
+            </View>
+          </View>
+          <View style={[styles.bar, { backgroundColor: barBg }]}>
+            <View
+              style={[
+                styles.barFill,
+                { width: `${pct}%`, backgroundColor: barFill },
+              ]}
+            />
+          </View>
+          {pct >= 60 ? (
+            <Pressable
+              testID="manage-free-space"
+              onPress={onFreeSpace}
+              style={({ pressed }) => [
+                styles.freeBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.freeBtnText}>Free up space</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Group>
         <Row
           icon="log-out-outline"
           label={me ? `Sign out (${me.name})` : "Sign out"}
@@ -334,7 +357,27 @@ export default function ManageScreen() {
             router.replace("/login");
           }}
         />
+        </Group>
       </ScrollView>
+    </View>
+  );
+}
+
+/** One white card per group; rows split by hairline dividers. */
+function Group({ title, children }: { title?: string; children: React.ReactNode }) {
+  const items = React.Children.toArray(children).filter(Boolean);
+  if (items.length === 0) return null;
+  return (
+    <View style={{ marginBottom: spacing.md }}>
+      {title ? <Text style={styles.groupTitle}>{title}</Text> : null}
+      <View style={styles.groupCard}>
+        {items.map((child, i) => (
+          <View key={i}>
+            {i > 0 ? <View style={styles.divider} /> : null}
+            {child}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -358,24 +401,25 @@ function Row({
     <Pressable
       testID={testID}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceSecondary }]}
     >
       <View
         style={[
           styles.icon,
           {
-            backgroundColor: danger ? "#FEE2E2" : colors.brandSecondary,
+            backgroundColor: danger ? colors.errorBg : colors.brandTertiary,
           },
         ]}
       >
         <Ionicons
           name={icon as any}
-          size={20}
-          color={danger ? colors.error : colors.onBrandSecondary}
+          size={18}
+          color={danger ? colors.error : colors.brand}
         />
       </View>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Text
+          numberOfLines={1}
           style={[
             styles.label,
             danger && { color: colors.error },
@@ -383,9 +427,9 @@ function Row({
         >
           {label}
         </Text>
-        <Text style={styles.hint}>{hint}</Text>
+        <Text style={styles.hint} numberOfLines={1}>{hint}</Text>
       </View>
-      <Text style={styles.chev}>›</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
   );
 }
@@ -467,21 +511,53 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
+    minHeight: 56,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  groupTitle: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    color: colors.muted,
+    marginBottom: spacing.xs + 2,
+    marginLeft: spacing.xs,
+  },
+  groupCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
+  },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 64 },
+  profileCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
     padding: spacing.md,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.lg,
   },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  profileAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.brandTertiary,
     alignItems: "center",
     justifyContent: "center",
   },
-  label: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
-  hint: { fontSize: 12, color: colors.muted, marginTop: 2, fontWeight: "600" },
-  chev: { color: colors.muted, fontSize: 24, marginLeft: 8, lineHeight: 24 },
+  profileAvatarText: { fontSize: 18, fontWeight: "800", color: colors.brand },
+  icon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  label: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
+  hint: { fontSize: 12, color: colors.muted, marginTop: 1, fontWeight: "500" },
 });
