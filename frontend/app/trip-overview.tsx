@@ -1,4 +1,5 @@
 import { appAlert } from "../src/ActionPopup";
+import { PrimaryFab } from "../src/PrimaryFab";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../src/undoDelete";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -566,18 +567,12 @@ export default function TripOverviewScreen() {
         )}
       </ScrollView>
 
-      <Pressable
+      <PrimaryFab
         testID="trip-overview-fab-create"
+        label="Create New Trip"
         onPress={() => router.push("/create-new-trip")}
-        style={({ pressed }) => [
-          styles.fab,
-          { bottom: insets.bottom + 24 },
-          pressed && { transform: [{ scale: 0.96 }] },
-        ]}
-      >
-        <Ionicons name="add" size={26} color="#FFFFFF" />
-        <Text style={styles.fabText}>Create New Trip</Text>
-      </Pressable>
+        bottom={insets.bottom + spacing.lg}
+      />
 
       {/* Driver picker — opened from a card's "Assign Driver" button. */}
       <PickerModal
@@ -1116,28 +1111,6 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "800",
-    letterSpacing: 0.3,
-  },
-  fab: {
-    position: "absolute",
-    right: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: colors.brandPrimary,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 999,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  fabText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 14,
     letterSpacing: 0.3,
   },
 });

@@ -4744,3 +4744,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Create New Trip: removed bottom info/help card.
 - Card animations (NewTripHighlight): add = fade + 8px slide + 1s green tint + New badge + success haptic; delete = fade + shrink + height collapse + light haptic. Applied Trips tab, Customer ledger, Trip Overview (cancel/delete).
 - Invoices page: E-Way Bill moved from header into + New Bill speed-dial.
+- Shared PrimaryFab (src/PrimaryFab.tsx): 48px brand pill, + icon, 15/700 label; used by Add New Customer, Add New Trip, Create New Trip, New Bill.

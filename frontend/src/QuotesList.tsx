@@ -1,4 +1,5 @@
 import { appAlert } from "./ActionPopup";
+import { PrimaryFab } from "./PrimaryFab";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NewTripHighlight, NEW_TRIP_FLASH_MS, waitCardFadeOut } from "./NewTripHighlight";
@@ -1367,21 +1368,22 @@ export function QuotesList({
       <View
         style={[
           styles.fabRow,
-          { bottom: insets.bottom + spacing.md },
+          { bottom: insets.bottom + spacing.lg },
         ]}
       >
-        {fixedType !== "quote" ? (
+        {fixedType === "invoice" ? (
+          <PrimaryFab testID="qh-fab-invoice" label="New Bill" inline onPress={() => setNewOpen(true)} />
+        ) : fixedType !== "quote" ? (
           <Pressable
             testID="qh-fab-invoice"
-            onPress={() => (fixedType === "invoice" ? setNewOpen(true) : router.push("/quote?type=invoice"))}
+            onPress={() => router.push("/quote?type=invoice")}
             style={({ pressed }) => [
               styles.fabInv,
-              fixedType === "invoice" && styles.fabNewBill,
               pressed && { opacity: 0.85 },
             ]}
           >
-            <Ionicons name={fixedType === "invoice" ? "add" : "receipt-outline"} size={18} color="#fff" />
-            <Text style={styles.fabText}>{fixedType === "invoice" ? "New Bill" : "Create Invoice"}</Text>
+            <Ionicons name="receipt-outline" size={18} color="#fff" />
+            <Text style={styles.fabText}>Create Invoice</Text>
           </Pressable>
         ) : null}
         {fixedType !== "invoice" ? (
@@ -2108,7 +2110,6 @@ const styles = StyleSheet.create({
     right: 0,
   },
   // Invoices page "New Bill" — same blue as Customer Details "New Invoice".
-  fabNewBill: { backgroundColor: colors.brandPrimary },
   fabInv: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { PrimaryFab } from "../../src/PrimaryFab";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FlatList,
@@ -489,16 +490,11 @@ export default function CustomersScreen() {
       ); })()}
 
       {!isSupervisor ? (
-        <Pressable
+        <PrimaryFab
           testID="customers-add-btn"
+          label="Add New Customer"
           onPress={() => router.push("/add-customer")}
-          style={({ pressed }) => [styles.fab, pressed && { opacity: 0.9, transform: [{ scale: 0.97 }] }]}
-          accessibilityRole="button"
-          accessibilityLabel="Add New Customer"
-        >
-          <Ionicons name="person-add" size={15} color="#FFFFFF" />
-          <Text style={styles.fabText}>Add New Customer</Text>
-        </Pressable>
+        />
       ) : null}
 
       <CustomerRowMenu
@@ -720,24 +716,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandTertiary,
     position: "relative",
   },
-  fab: {
-    position: "absolute",
-    right: spacing.lg,
-    bottom: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brand,
-    shadowColor: "#000",
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  fabText: { color: "#fff", fontWeight: "800", fontSize: 12.5 },
   searchWrap: {
     // List content already has the side padding.
     paddingTop: spacing.md,

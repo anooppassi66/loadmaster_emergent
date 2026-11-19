@@ -1,4 +1,5 @@
 import { ConfirmPopup } from "../../src/ActionPopup";
+import { PrimaryFab } from "../../src/PrimaryFab";
 import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1518,19 +1519,14 @@ export default function TripsScreen() {
       />
 
       {/* Floating "Add New Trip" — replaces the old header button. */}
-      <Pressable
+      <PrimaryFab
         testID="trips-add-btn"
+        label="Add New Trip"
         onPress={() => {
           if (Date.now() - photoClosedAt.current < 600) return;
           router.push("/add-trip");
         }}
-        style={({ pressed }) => [styles.fab, pressed && { opacity: 0.9, transform: [{ scale: 0.97 }] }]}
-        accessibilityRole="button"
-        accessibilityLabel="Add New Trip"
-      >
-        <Ionicons name="add-circle" size={17} color="#FFFFFF" />
-        <Text style={styles.fabText}>Add New Trip</Text>
-      </Pressable>
+      />
 
       <ActionSheet
         testID="trip-row-sheet"
@@ -2073,24 +2069,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-  fab: {
-    position: "absolute",
-    right: spacing.lg,
-    bottom: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brand,
-    shadowColor: "#000",
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  fabText: { color: "#fff", fontWeight: "800", fontSize: 12.5 },
   iconAction: {
     width: 32,
     height: 32,
