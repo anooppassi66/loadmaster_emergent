@@ -1,5 +1,5 @@
 import { ConfirmPopup } from "../../src/ActionPopup";
-import { PrimaryFab } from "../../src/PrimaryFab";
+import { PrimaryFab, useFabCollapse } from "../../src/PrimaryFab";
 import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -638,6 +638,7 @@ export default function TripsScreen() {
   }, [filtered, isSupervisor]);
 
   const listRef = useRef<SectionList<Trip, any>>(null);
+  const fab = useFabCollapse();
   useEffect(() => {
     if (!flashId || flashScrolled.current) return;
     for (let s = 0; s < sections.length; s++) {
@@ -984,6 +985,8 @@ export default function TripsScreen() {
       <SectionList
         ref={listRef}
         onScrollToIndexFailed={() => {}}
+        onScroll={fab.onScroll}
+        scrollEventThrottle={16}
         sections={sections}
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
@@ -1522,6 +1525,7 @@ export default function TripsScreen() {
       <PrimaryFab
         testID="trips-add-btn"
         label="Add New Trip"
+        collapsed={fab.collapsed}
         onPress={() => {
           if (Date.now() - photoClosedAt.current < 600) return;
           router.push("/add-trip");

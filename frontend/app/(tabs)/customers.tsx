@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { PrimaryFab } from "../../src/PrimaryFab";
+import { PrimaryFab, useFabCollapse } from "../../src/PrimaryFab";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FlatList,
@@ -28,6 +28,7 @@ export default function CustomersScreen() {
   const router = useRouter();
   const { user: me } = useAuth();
   const isSupervisor = me?.role === "supervisor";
+  const fab = useFabCollapse();
   const [rows, setRows] = useState<CustomerBalance[]>([]);
   const [query, setQuery] = useState("");
   const [sheet, setSheet] = useState<{ open: boolean; row?: CustomerBalance }>({ open: false });
@@ -423,6 +424,8 @@ export default function CustomersScreen() {
         data={filtered}
         keyExtractor={(item) => item.customer.id}
         ListHeaderComponent={listHeader}
+        onScroll={fab.onScroll}
+        scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
@@ -493,6 +496,7 @@ export default function CustomersScreen() {
         <PrimaryFab
           testID="customers-add-btn"
           label="Add New Customer"
+          collapsed={fab.collapsed}
           onPress={() => router.push("/add-customer")}
         />
       ) : null}

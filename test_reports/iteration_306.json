@@ -1,0 +1,25 @@
+{
+  "summary": "Tested the FAB shrink-on-scroll feature (useFabCollapse + PrimaryFab collapsed) in the web preview on all 4 screens, using mouse.wheel and also setting scrollTop from code. Accounts: Ravi 9666505054 and Task 6363636363 (Task has invoices and trips, so its lists can scroll). It works on all 4 screens. Scrolling down shrinks the FAB to a 48x48 round '+' with the label removed. Scrolling up, or getting back near the top (y<24), brings the label back. Before collapse the FABs measured: Add New Trip 162px, Add New Customer 207px, Create New Trip 184px, New Bill 123px. Tapping a collapsed FAB still works: trips-add-btn opens /add-trip, customers-add-btn opens /add-customer, trip-overview-fab-create opens /create-new-trip, and qh-fab-invoice opens the New Bill speed-dial menu. No console errors. The only warnings are existing RN-Web deprecation warnings (shadow*, pointerEvents, useNativeDriver).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "None blocking. Optional: there are existing RN-Web warnings ('shadow*' deprecated, use boxShadow; props.pointerEvents deprecated, use style.pointerEvents). These are not related to this feature."
+  ],
+  "critical_code_review_comments": [
+    "onScroll + scrollEventThrottle={16} work on RN-Web for FlatList (customers), SectionList (trips) and ScrollView (trip-overview, QuotesList). The scroll container is correct and the Tabs navigator does not interfere.",
+    "Why E1's own check failed: for Ravi at a 390x600 viewport the Trips SectionList can only scroll 56px (scrollHeight 501 vs clientHeight 445), and at taller viewports it cannot scroll at all. If scrollTop is set on a non-scrolling element, or is clamped below 24px, the hook never collapses, which is how it is meant to work. Setting scrollTop=200 from code on the real scroll element (Task account, 390x380) did collapse the FAB, and scrollTop=0 expanded it again.",
+    "Minor: collapsed state is per-screen, and if the screen stays mounted it remains collapsed after navigating away and back while the list is still scrolled. This is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. A small viewport (390x380) was used to make the short lists scrollable.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ravi has 0 invoices and 0 trip-overview trips, so use Task 6363636363/2288 for Invoices and Trip Overview. Shrink the viewport to 390x380 after login so the lists scroll. Find the scroll container by filtering elements with overflowY auto/scroll and scrollHeight > clientHeight. Collapsed FAB width is 48."
+}

@@ -1,5 +1,5 @@
 import { appAlert } from "./ActionPopup";
-import { PrimaryFab } from "./PrimaryFab";
+import { PrimaryFab, useFabCollapse } from "./PrimaryFab";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NewTripHighlight, NEW_TRIP_FLASH_MS, waitCardFadeOut } from "./NewTripHighlight";
@@ -118,6 +118,7 @@ export function QuotesList({
   // Invoices page: Tax Invoice vs Bill of Supply filter + "+ New" chooser.
   const [kindFilter, setKindFilter] = useState<"all" | "tax" | "bos">(initialKind);
   const [newOpen, setNewOpen] = useState(false);
+  const fab = useFabCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("created_desc");
@@ -829,6 +830,8 @@ export function QuotesList({
       </View>
 
       <ScrollView
+        onScroll={fab.onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
           paddingBottom: insets.bottom + 100,
@@ -1372,7 +1375,7 @@ export function QuotesList({
         ]}
       >
         {fixedType === "invoice" ? (
-          <PrimaryFab testID="qh-fab-invoice" label="New Bill" inline onPress={() => setNewOpen(true)} />
+          <PrimaryFab testID="qh-fab-invoice" label="New Bill" inline collapsed={fab.collapsed} onPress={() => setNewOpen(true)} />
         ) : fixedType !== "quote" ? (
           <Pressable
             testID="qh-fab-invoice"

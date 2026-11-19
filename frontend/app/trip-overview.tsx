@@ -1,5 +1,5 @@
 import { appAlert } from "../src/ActionPopup";
-import { PrimaryFab } from "../src/PrimaryFab";
+import { PrimaryFab, useFabCollapse } from "../src/PrimaryFab";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../src/undoDelete";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -144,6 +144,7 @@ export default function TripOverviewScreen() {
   const [trips, setTrips] = useState<Trip[]>([]);
   // Card currently animating out (cancel / delete) — same system as Trips tab.
   const [fadingId, setFadingId] = useState<string | null>(null);
+  const fab = useFabCollapse();
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [active, setActive] = useState<TabKey>("new");
@@ -464,6 +465,8 @@ export default function TripOverviewScreen() {
       </View>
 
       <ScrollView
+        onScroll={fab.onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={{
           padding: spacing.md,
           paddingBottom: insets.bottom + 120,
@@ -570,6 +573,7 @@ export default function TripOverviewScreen() {
       <PrimaryFab
         testID="trip-overview-fab-create"
         label="Create New Trip"
+        collapsed={fab.collapsed}
         onPress={() => router.push("/create-new-trip")}
         bottom={insets.bottom + spacing.lg}
       />
