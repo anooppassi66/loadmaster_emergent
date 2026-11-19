@@ -15,6 +15,8 @@ export type PickerOption = {
   id: string;
   label: string;
   hint?: string;
+  /** Small GST / NON-GST tag shown right after the label. */
+  badge?: "GST" | "NON-GST";
 };
 
 export type PickerHeaderAction = {
@@ -203,6 +205,16 @@ export function PickerModal({
                 >
                   {item.label}
                 </Text>
+                {item.badge ? (
+                  <View
+                    testID={`picker-badge-${item.id}`}
+                    style={[styles.badge, item.badge === "GST" ? styles.badgeGst : styles.badgeNon]}
+                  >
+                    <Text style={[styles.badgeText, { color: item.badge === "GST" ? colors.brand : colors.onSurfaceSecondary }]}>
+                      {item.badge}
+                    </Text>
+                  </View>
+                ) : null}
                 {item.hint ? (
                   <Text style={styles.itemHint} numberOfLines={1}>{item.hint}</Text>
                 ) : null}
@@ -350,6 +362,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   itemLabel: { fontSize: 15, fontWeight: "600", color: colors.onSurface },
+  badge: { borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, flexShrink: 0 },
+  badgeGst: { backgroundColor: colors.brandTertiary },
+  badgeNon: { backgroundColor: colors.surfaceTertiary },
+  badgeText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.4 },
   itemHint: { marginLeft: "auto", flexShrink: 0, fontSize: 12.5, color: colors.muted },
   itemTick: {
     fontSize: 18,

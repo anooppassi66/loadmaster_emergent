@@ -13,9 +13,7 @@ export function isValidGstin(g: string): boolean {
 }
 
 /** Picker hint for a customer: phone, plus GSTIN only when the customer has one. */
-export function customerPickerHint(c: { phone?: string; gstin?: string }): string {
-  const phone = (c.phone || "").trim();
-  const gstin = (c.gstin || "").trim();
-  if (!gstin) return phone;
-  return phone ? `${phone}  •  GSTIN: ${gstin}` : `GSTIN: ${gstin}`;
+/** Customer picker badge — GST when a GSTIN is on file, else NON-GST. */
+export function customerBadge(c: { gstin?: string }): "GST" | "NON-GST" {
+  return (c.gstin || "").trim() ? "GST" : "NON-GST";
 }

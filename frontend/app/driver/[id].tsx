@@ -595,15 +595,20 @@ export default function DriverDetailsScreen() {
                   </View>
                 ) : null}
               </View>
-              {driver?.phone ? (
-                // Plain text phone number — no call icon, no button
-                // styling; the number is display-only on this card.
-                <Text style={styles.phonePlain} testID="driver-phone-text">
-                  {driver.phone}
-                </Text>
-              ) : (
-                <Text style={styles.phoneMuted}>No phone on file</Text>
-              )}
+              {/* Phone already sits in the header — the card shows the
+                  driver's shift and pay instead (no duplicate). */}
+              <Text style={styles.phoneMuted} testID="driver-pay-text" numberOfLines={1}>
+                {[
+                  driver?.dutyType === "24h" ? "24h duty" : driver?.dutyType === "night" ? "Night shift" : driver?.dutyType ? "Day shift" : "",
+                  driver?.driverType === "rent"
+                    ? `₹${driver?.dailyRent || 0}/day`
+                    : driver?.monthlySalary
+                      ? `${formatCurrency(driver.monthlySalary)}/mo`
+                      : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "No pay set"}
+              </Text>
             </View>
             {/* Trips badge beside the driver name — Revenue & Expenses stay
                 together in the stats row below. */}
@@ -666,6 +671,32 @@ export default function DriverDetailsScreen() {
               </View>
             </>
           ) : null}
+
+          {/* Quick actions — the two most common jobs, one tap each. */}
+          <View style={styles.quickRow}>
+            <Pressable
+              testID="driver-quick-attendance"
+              onPress={() => router.push("/attendance")}
+              style={({ pressed }) => [styles.quickBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="checkmark-done-outline" size={16} color={colors.brand} />
+              <Text style={styles.quickText}>Mark Attendance</Text>
+            </Pressable>
+            {!isSupervisor ? (
+              <Pressable
+                testID="driver-quick-advance"
+                onPress={() =>
+                  router.push(
+                    `/add-expense?category=${encodeURIComponent("Driver Advance")}&driverId=${id}`,
+                  )
+                }
+                style={({ pressed }) => [styles.quickBtn, pressed && { opacity: 0.85 }]}
+              >
+                <Ionicons name="wallet-outline" size={16} color={colors.brand} />
+                <Text style={styles.quickText}>Give Advance</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
 
         {/* Compact section list — the page stays clean; tapping a section
@@ -679,14 +710,14 @@ export default function DriverDetailsScreen() {
                 label: "Salary Details",
                 sub:
                   dailyRate > 0
-                    ? `Earned ${formatCurrency(earnedThisMonth)}  Balance ${formatCurrency(monthBalance)}`
+                    ? `Earned ${formatCurrency(earnedThisMonth)} · Due ${formatCurrency(monthBalance)}`
                     : "No salary / rent set",
               },
               {
                 key: "attendance" as const,
                 icon: "calendar-outline",
                 label: "Attendance Details",
-                sub: `${Number.isInteger(presentDaysThisMonth) ? presentDaysThisMonth : presentDaysThisMonth.toFixed(1)} payable days this month`,
+                sub: `${Number.isInteger(presentDaysThisMonth) ? presentDaysThisMonth : presentDaysThisMonth.toFixed(1)} payable day${presentDaysThisMonth === 1 ? "" : "s"} this month`,
               },
               ...(!isSupervisor
                 ? [
@@ -694,19 +725,19 @@ export default function DriverDetailsScreen() {
                       key: "bhatta" as const,
                       icon: "fast-food-outline",
                       label: "Allowances / Bhatta Details",
-                      sub: `Pending ${formatCurrency(bhattaTotals.pending)}  This month ${formatCurrency(bhattaTotals.total)}`,
+                      sub: `Pending ${formatCurrency(bhattaTotals.pending)} · This month ${formatCurrency(bhattaTotals.total)}`,
                     },
                     {
                       key: "trips" as const,
                       icon: "cube-outline",
                       label: "Trip Details",
-                      sub: `${trips.length} trip${trips.length === 1 ? "" : "s"}  ${formatCurrency(stats.revenue)}`,
+                      sub: `${trips.length} trip${trips.length === 1 ? "" : "s"} · ${formatCurrency(stats.revenue)}`,
                     },
                     {
                       key: "expenses" as const,
                       icon: "receipt-outline",
                       label: "Expenses Details",
-                      sub: `Purchases ${formatCurrency(stats.tripPurchases)} + ${expenses.length} entr${expenses.length === 1 ? "y" : "ies"}  ${formatCurrency(stats.expenses)}`,
+                      sub: `Material ${formatCurrency(stats.tripPurchases)} · Other ${formatCurrency(stats.directExpenses)}`,
                     },
                   ]
                 : []),
@@ -722,7 +753,7 @@ export default function DriverDetailsScreen() {
               ]}
             >
               <View style={styles.secIcon}>
-                <Ionicons name={s.icon as any} size={20} color={colors.onBrandSecondary} />
+                <Ionicons name={s.icon as any} size={18} color={colors.brand} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.secLabel}>{s.label}</Text>
@@ -1760,11 +1791,25 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.md,
   },
-  secIcon: {
-    width: 40,
+  quickRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  quickBtn: {
+    flex: 1,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.brandSecondary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+  },
+  quickText: { fontSize: 13, fontWeight: "700", color: colors.brand },
+  secIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.brandTertiary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1932,12 +1977,6 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.onSurfaceSecondary,
     lineHeight: 19,
-  },
-  phonePlain: {
-    marginTop: 2,
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.onSurfaceSecondary,
   },
   phoneMuted: { fontSize: 12, color: colors.muted, marginTop: 2 },
   statsGrid: {

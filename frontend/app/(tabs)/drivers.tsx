@@ -23,6 +23,7 @@ import { ScreenHeader } from "../../src/ScreenHeader";
 import { useAuth } from "../../src/auth";
 import { useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
+import { PrimaryFab, useFabCollapse } from "../../src/PrimaryFab";
 
 function todayKey(): string {
   const d = new Date();
@@ -41,6 +42,7 @@ export default function DriversScreen() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [attendance, setAttendance] = useState<Attendance[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const fab = useFabCollapse();
 
   // True only after the FIRST data fetch completes — keeps skeletons
   // up and empty states hidden while the backend/local load runs.
@@ -102,21 +104,12 @@ export default function DriversScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Drivers"
-        noBack
-        right={
-          <Pressable
-            testID="drivers-add-btn"
-            onPress={() => router.push("/add-driver")}
-            style={styles.addBtn}
-            hitSlop={8}
-          >
-            <Ionicons name="add" size={22} color="#FFFFFF" />
-          </Pressable>
-        }
       />
 
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}
+        onScroll={fab.onScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
@@ -139,14 +132,19 @@ export default function DriversScreen() {
             </View>
           ))}
         </View>
+        {drivers.length > 0 && todayAttendance.length < drivers.length ? (
+          <Text style={styles.notMarkedNote} testID="drivers-not-marked-note">
+            {drivers.length - todayAttendance.length} not marked yet today
+          </Text>
+        ) : null}
 
         {/* Quick actions */}
         <View style={styles.actionsRow}>
           <ActionCard
             testID="drivers-mark-attendance"
             icon="calendar"
-            label="Mark Attendance"
-            hint="Today's status"
+            label="Attendance"
+            hint="Mark today's status"
             color={colors.brand}
             onPress={() => router.push("/attendance")}
           />
@@ -220,11 +218,9 @@ export default function DriversScreen() {
                   ]}
                 >
                   <View style={styles.avatar}>
-                    <MaterialCommunityIcons
-                      name="account-tie"
-                      size={20}
-                      color={colors.brandPrimary}
-                    />
+                    <Text style={styles.avatarText}>
+                      {(driver.name || "?").trim().charAt(0).toUpperCase()}
+                    </Text>
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={styles.nameRow}>
@@ -275,20 +271,26 @@ export default function DriversScreen() {
                       ) : null}
                     </View>
                     <View style={styles.pillsRow}>
-                      <View
-                        style={[styles.attChip, { backgroundColor: chipBg }]}
-                      >
-                        <Text style={[styles.attChipText, { color: chipFg }]}>
-                          {todayStatus
-                            ? todayStatus.charAt(0).toUpperCase() +
-                              todayStatus.slice(1)
-                            : "Not marked"}
-                        </Text>
-                      </View>
+                      {todayStatus ? (
+                        <View style={[styles.attChip, { backgroundColor: chipBg }]}>
+                          <Text style={[styles.attChipText, { color: chipFg }]}>
+                            {todayStatus.charAt(0).toUpperCase() + todayStatus.slice(1)}
+                          </Text>
+                        </View>
+                      ) : (
+                        <Pressable
+                          testID={`drivers-mark-today-${driver.id}`}
+                          onPress={() => router.push("/attendance")}
+                          hitSlop={6}
+                          style={[styles.attChip, styles.markChip]}
+                        >
+                          <Ionicons name="time-outline" size={11} color={colors.warningStrong} />
+                          <Text style={[styles.attChipText, { color: colors.warningStrong }]}>Mark today</Text>
+                        </Pressable>
+                      )}
                       {!isSupervisor ? (
                         <Text style={styles.tripCount} numberOfLines={1}>
-                          {dcCount} trip{dcCount === 1 ? "" : "s"} {" "}
-                          {formatCurrency(revenue)}
+                          {dcCount} trip{dcCount === 1 ? "" : "s"} · {shortInr(revenue)} revenue
                         </Text>
                       ) : null}
                     </View>
@@ -304,8 +306,26 @@ export default function DriversScreen() {
           </View>
         )}
       </ScrollView>
+      {!isSupervisor ? (
+        <PrimaryFab
+          testID="drivers-add-btn"
+          label="Add Driver"
+          collapsed={fab.collapsed}
+          bottom={insets.bottom + spacing.lg}
+          onPress={() => router.push("/add-driver")}
+        />
+      ) : null}
     </View>
   );
+}
+
+/** Compact rupee amount for list rows: ₹1.65L / ₹45.2K / ₹950. */
+function shortInr(n: number): string {
+  const a = Math.abs(n);
+  if (a >= 1e7) return `₹${(n / 1e7).toFixed(2).replace(/\.?0+$/, "")}Cr`;
+  if (a >= 1e5) return `₹${(n / 1e5).toFixed(2).replace(/\.?0+$/, "")}L`;
+  if (a >= 1e3) return `₹${(n / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+  return `₹${Math.round(n)}`;
 }
 
 function ActionCard({
@@ -332,24 +352,32 @@ function ActionCard({
         pressed && { opacity: 0.9 },
       ]}
     >
-      <View style={[styles.actionIcon, { backgroundColor: color }]}>
-        <Ionicons name={icon} size={20} color="#FFFFFF" />
+      <View style={styles.actionIcon}>
+        <Ionicons name={`${icon}-outline` as any} size={18} color={color} />
       </View>
-      <Text style={styles.actionLabel}>{label}</Text>
-      <Text style={styles.actionHint}>{hint}</Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.actionLabel} numberOfLines={1}>{label}</Text>
+        <Text style={styles.actionHint} numberOfLines={1}>{hint}</Text>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  addBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.16)",
+  notMarkedNote: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    color: colors.warningStrong,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
   },
+  markChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: colors.warningBg,
+  },
+  avatarText: { fontSize: 16, fontWeight: "800", color: colors.brand },
   statsRow: {
     flexDirection: "row",
     gap: spacing.sm,
@@ -419,7 +447,12 @@ const styles = StyleSheet.create({
   },
   actionCard: {
     flex: 1,
-    padding: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 56,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderColor: colors.border,
@@ -431,7 +464,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: spacing.sm,
+    backgroundColor: colors.brandTertiary,
   },
   actionLabel: {
     fontSize: 13,

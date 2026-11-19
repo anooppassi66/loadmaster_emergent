@@ -1,6 +1,6 @@
 import { isGstCustomer } from "../src/CustomerDetailsCard";
 import { useLoadingPopup } from "../src/globalLoading";
-import { customerPickerHint } from "../src/gstin";
+import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { consumeLastAdded } from "../src/pickerHints";
@@ -1657,7 +1657,7 @@ export default function QuoteScreen() {
           .map((c) => ({
             id: c.id,
             label: c.name,
-            hint: customerPickerHint(c),
+            badge: customerBadge(c),
           }))}
         emptyText={
           allCust

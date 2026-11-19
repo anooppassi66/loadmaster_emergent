@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -511,7 +512,7 @@ export default function CreateNewTripScreen() {
         visible={showCustomerPicker}
         onClose={() => setShowCustomerPicker(false)}
         title="Pick Customer"
-        options={customers.map((c) => ({ id: c.id, label: c.name, hint: c.gstin?.trim() ? `GSTIN: ${c.gstin.trim()}` : undefined }))}
+        options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c) }))}
         onSelect={(id) => {
           setCustomerId(id);
           setShowCustomerPicker(false);

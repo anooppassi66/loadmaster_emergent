@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../../src/globalLoading";
+import { customerBadge } from "../../src/gstin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -815,7 +816,7 @@ export default function PnLScreen() {
         visible={filterPicker === "customer"}
         onClose={() => setFilterPicker(null)}
         title="Filter by Customer"
-        options={customers.map((c) => ({ id: c.id, label: c.name, hint: c.gstin?.trim() ? `GSTIN: ${c.gstin.trim()}` : undefined }))}
+        options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c) }))}
         onSelect={(id) => {
           setFilterCustomerId(id);
           setFilterPicker(null);

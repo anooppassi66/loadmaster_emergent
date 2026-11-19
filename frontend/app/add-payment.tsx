@@ -1,5 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
-import { customerPickerHint } from "../src/gstin";
+import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -491,7 +491,7 @@ export default function AddPaymentScreen() {
         visible={showCust}
         onClose={() => setShowCust(false)}
         title="Select Customer"
-        options={customers.map((c) => ({ id: c.id, label: c.name, hint: customerPickerHint(c) }))}
+        options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c) }))}
         onSelect={(id) => {
           setCustomerId(id);
           setErrors((e) => ({ ...e, customer: undefined }));
