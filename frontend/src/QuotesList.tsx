@@ -702,7 +702,9 @@ export function QuotesList({
             ? `${allCns.length} credit notes`
             : fixedType === "invoice" && (payFilter !== "all" || kindFilter !== "all" || query.trim())
               ? `${filtered.length} of ${typeCount} records`
-              : `${typeCount} saved records`
+              : fixedType === "invoice"
+                ? undefined
+                : `${typeCount} saved records`
         }
         right={
           <View style={styles.headerBtnRow}>
@@ -789,7 +791,7 @@ export function QuotesList({
             </ScrollView>
             <View style={styles.invTabSep} />
             <Pressable testID="qh-inv-more" onPress={() => setMoreOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="More filters">
-              <Ionicons name="caret-down" size={16} color={colors.onSurface} />
+              <Ionicons name="funnel-outline" size={17} color={colors.onSurface} />
               {kindFilter === "tax" || ["overdue", "partial", "paid", "ewb", "void", "draft", "cn"].includes(payFilter) ? <View style={styles.invDot} /> : null}
             </Pressable>
             <Pressable testID="qh-inv-sort" onPress={() => setSortOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="Sort">
@@ -857,13 +859,29 @@ export function QuotesList({
           </View>
         ) : null}
         {fixedType === "invoice" && payFilter !== "cn" && monthSummary.billed > 0 ? (
-          <View style={styles.monthCard} testID="qh-month-summary">
-            <Text style={styles.monthTitle}>THIS MONTH</Text>
-            <View style={styles.monthRow}>
-              <MonthCell label="Billed" value={monthSummary.billed} color={colors.onSurface} testID="qh-month-billed" />
-              <MonthCell label="Received" value={monthSummary.received} color={colors.success} testID="qh-month-received" />
-              <MonthCell label="Due" value={monthSummary.due} color={colors.error} testID="qh-month-due" />
-            </View>
+          <View style={styles.monthStrip} testID="qh-month-summary">
+            <Text style={[styles.monthStripText, { flexShrink: 1 }]} numberOfLines={1}>
+              <Text style={styles.monthStripMonth}>
+                {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(todayKey().slice(5, 7)) - 1]}
+              </Text>
+              {" · Billed "}
+              <Text style={styles.monthStripVal} testID="qh-month-billed">{formatCurrency(monthSummary.billed)}</Text>
+              {monthSummary.received > 0 ? (
+                <>
+                  <Text style={styles.monthStripSep}>{"  |  "}</Text>
+                  {"Rcvd "}
+                  <Text style={[styles.monthStripVal, { color: colors.success }]} testID="qh-month-received">
+                    {formatCurrency(monthSummary.received)}
+                  </Text>
+                </>
+              ) : null}
+            </Text>
+            <Text style={[styles.monthStripText, { flexShrink: 0 }]} numberOfLines={1}>
+              {"Due "}
+              <Text style={[styles.monthStripVal, monthSummary.due > 0 && { color: colors.error }]} testID="qh-month-due">
+                {formatCurrency(monthSummary.due)}
+              </Text>
+            </Text>
           </View>
         ) : null}
         {fixedType === "invoice" && payFilter !== "cn" && (draftCount > 0 || payFilter === "draft") ? (
@@ -1634,32 +1652,6 @@ export function QuotesList({
   );
 }
 
-function MonthCell({
-  label,
-  value,
-  color,
-  testID,
-}: {
-  label: string;
-  value: number;
-  color: string;
-  testID: string;
-}) {
-  const w = useWindowDimensions().width;
-  return (
-    <View style={{ flex: 1 }}>
-      <Text style={styles.monthLabel}>{label}</Text>
-      <Text
-        style={[styles.monthValue, { color }, w < 360 ? { fontSize: 12 } : w < 400 ? { fontSize: 13 } : null]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        testID={testID}
-      >
-        {formatCurrency(value)}
-      </Text>
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   attChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 12, minHeight: 40, borderRadius: radius.pill ?? 999, backgroundColor: colors.brandTertiary },
@@ -1903,19 +1895,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surfaceTertiary,
   },
-  monthCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    marginVertical: spacing.md,
-  },
-  monthTitle: { fontSize: 10.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.6, lineHeight: 14 },
-  monthRow: { flexDirection: "row", gap: spacing.sm, marginTop: 8 },
-  monthLabel: { fontSize: 11, color: colors.muted, fontWeight: "700" },
-  monthValue: { fontSize: 15, fontWeight: "900", marginTop: 2 },
+  monthStrip: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, paddingVertical: spacing.md, paddingHorizontal: 2 },
+  monthStripText: { fontSize: 12.5, color: colors.onSurfaceSecondary, fontWeight: "500" },
+  monthStripMonth: { fontWeight: "800", color: colors.onSurface },
+  monthStripVal: { fontWeight: "800", color: colors.onSurface },
+  monthStripSep: { color: colors.border },
   itemsBlock: {
     marginTop: 12,
     borderTopWidth: 1,

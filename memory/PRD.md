@@ -4762,3 +4762,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Welcome Card (quarry illustration, shown to new admins until the first trip) + How It Works 4-step sheet (Jun 2026, iteration_316).
 - All Trips redesign A–H (Jun 2026): compact cards, amber chip when the loading point is missing, search moved up, summary strip, Drafts chip, FAB raised to clear Create Bill. Tested in iteration_317.
 - Home: one-tap "Invoices" shortcut in the Quick Create header that opens /invoices; only shown with canAccessQuotesInvoices (Jun 2026).
+- Invoices list redesign (Jun 2026): one-line month strip where Due is never cut off, Zoho-style two-line rows with coloured status text, funnel filter icon, no subtitle unless a filter is active. Tested in iteration_318, follow-up fixes checked at 360px.
