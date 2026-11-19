@@ -80,6 +80,7 @@ export default function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Saving...");
   const [showNewPin, setShowNewPin] = useState(false);
+  const [showConfirmPin, setShowConfirmPin] = useState(false);
   // Super-Admin only — the list of trusted devices for the "Trusted
   // Devices" section. `currentDeviceId` lets the UI badge the current
   // device and prevent the user from accidentally revoking themselves.
@@ -246,6 +247,7 @@ export default function ProfileScreen() {
     setNewPin(candidate);
     setConfirmPin(candidate);
     setShowNewPin(true);
+    setShowConfirmPin(true);
     setSuggestedPinDialog(candidate);
     setErrors((e) => ({ ...e, newPin: undefined, confirmPin: undefined }));
   };
@@ -647,7 +649,7 @@ export default function ProfileScreen() {
           <View style={styles.card}>
             <View style={styles.pinHeaderRow}>
               <View style={styles.titleWithInfo}>
-                <Text style={styles.cardTitle}>Login PIN</Text>
+                <Text style={[styles.cardTitle, { marginBottom: 0 }]}>Login PIN</Text>
                 <Pressable
                   testID="profile-pin-info"
                   onPress={() => setInfoSheet("pin")}
@@ -687,6 +689,18 @@ export default function ProfileScreen() {
               maxLength={4}
               mono
               error={errors.newPin}
+              right={
+                <Pressable
+                  testID="profile-toggle-show-pin"
+                  onPress={() => setShowNewPin((v) => !v)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={showNewPin ? "Hide PIN" : "Show PIN"}
+                  style={styles.eyeBtn}
+                >
+                  <Ionicons name={showNewPin ? "eye-outline" : "eye-off-outline"} size={20} color={colors.onSurfaceSecondary} />
+                </Pressable>
+              }
             />
             <Field
               testID="profile-confirm-pin"
@@ -698,21 +712,23 @@ export default function ProfileScreen() {
                 setErrors((e) => ({ ...e, confirmPin: undefined }));
               }}
               keyboardType="number-pad"
-              secureTextEntry={!showNewPin}
+              secureTextEntry={!showConfirmPin}
               maxLength={4}
               mono
               error={errors.confirmPin}
+              right={
+                <Pressable
+                  testID="profile-toggle-show-confirm-pin"
+                  onPress={() => setShowConfirmPin((v) => !v)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={showConfirmPin ? "Hide PIN" : "Show PIN"}
+                  style={styles.eyeBtn}
+                >
+                  <Ionicons name={showConfirmPin ? "eye-outline" : "eye-off-outline"} size={20} color={colors.onSurfaceSecondary} />
+                </Pressable>
+              }
             />
-            <Pressable
-              testID="profile-toggle-show-pin"
-              onPress={() => setShowNewPin((v) => !v)}
-              hitSlop={6}
-              style={{ alignSelf: "flex-start", marginTop: 2, minHeight: 44, justifyContent: "center" }}
-            >
-              <Text style={styles.toggleLink}>
-                {showNewPin ? "Hide PIN" : "Show PIN"}
-              </Text>
-            </Pressable>
           </View>
 
           {/* Current PIN gate — only visible when the user is trying to change
@@ -1387,12 +1403,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 4,
+    marginBottom: spacing.sm,
   },
   titleWithInfo: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+  },
+  // Eye toggle inside the PIN inputs — same 44×44 target in both fields.
+  eyeBtn: {
+    width: 44,
+    height: 44,
+    marginRight: -8,
+    alignItems: "center",
+    justifyContent: "center",
   },
   regenBtn: {
     flexDirection: "row",
