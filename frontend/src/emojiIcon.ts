@@ -37,6 +37,21 @@ const MAP: Record<string, string> = {
   "🔑": "key-outline",
   "🌅": "sunny-outline",
   "▤": "list-outline",
+  "↩️": "arrow-undo-outline",
+  "📆": "calendar-clear-outline",
+  "♾️": "infinite-outline",
+  "🕒": "time-outline",
+  "💰": "cash-outline",
+  "🔤": "text-outline",
+  "🪙": "wallet-outline",
+  "☀️": "sunny-outline",
+  "🌙": "moon-outline",
+  "🕛": "time-outline",
+  "★": "star-outline",
+  "☆": "star-outline",
+  "✓": "checkmark-circle-outline",
+  "⏸": "pause-circle-outline",
+  "🚫": "ban-outline",
 };
 
 /** Ionicons outline name for a legacy emoji (or the name itself if it already is one). */
