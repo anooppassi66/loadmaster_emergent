@@ -323,7 +323,7 @@ export default function AddCustomerScreen() {
                 accessibilityLabel="Pick from Contacts"
                 hitSlop={8}
               >
-                <Ionicons name="person-circle" size={22} color="#FFFFFF" />
+                <Ionicons name="person-add-outline" size={15} color={colors.brand} />
               </Pressable>
             }
           />
@@ -473,38 +473,52 @@ export default function AddCustomerScreen() {
               ) : null}
             </View>
           ) : null}
+          {/* Money fields — Opening + Advance share one row; Credit Days
+              sits alone below at half width so the block stays compact. */}
+          <Text style={styles.moneyHead}>Balances (optional)</Text>
+          <View style={styles.moneyRow}>
+          <View style={{ flex: 1 }}>
           <Field
             testID="add-customer-opening"
-            label="Opening Balance (optional)"
+            label="Opening Balance"
             icon="cash-outline"
-            placeholder="Opening balance"
+            placeholder="₹0"
             value={opening}
             onChangeText={setOpening}
             keyboardType="decimal-pad"
             mono
           />
+          </View>
+          <View style={{ flex: 1 }}>
           <Field
             testID="add-customer-advance"
-            label="Advance Payment (optional)"
+            label="Advance"
             icon="wallet-outline"
-            placeholder="Advance payment"
+            placeholder="₹0"
             value={advance}
             onChangeText={setAdvance}
             keyboardType="decimal-pad"
             mono
           />
+          </View>
+          </View>
+          <View style={styles.moneyRow}>
+          <View style={{ flex: 1 }}>
           <Field
             testID="add-customer-credit-days"
-            label="Credit Days (optional)"
+            label="Credit Days"
             icon="calendar-outline"
-            placeholder="Credit days"
+            placeholder="e.g. 30"
             value={creditDays}
             onChangeText={(v) => setCreditDays(v.replace(/[^0-9]/g, "").slice(0, 3))}
             keyboardType="number-pad"
             mono
           />
+          </View>
+          <View style={{ flex: 1 }} />
+          </View>
         </KeyboardAwareScrollView>
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
           <Button
             testID="add-customer-save"
             label={editing ? "Update Customer" : "Save Customer"}
@@ -575,8 +589,19 @@ const styles = StyleSheet.create({
     color: colors.muted,
     lineHeight: 15,
   },
+  moneyHead: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    color: colors.muted,
+    textTransform: "uppercase",
+    marginBottom: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  moneyRow: { flexDirection: "row", gap: spacing.sm },
   footer: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     backgroundColor: colors.surface,
     borderTopColor: colors.border,
     borderTopWidth: 1,
@@ -595,10 +620,10 @@ const styles = StyleSheet.create({
     // right slot. Matching the eye-toggle style used elsewhere.
     alignItems: "center",
     justifyContent: "center",
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.brandPrimary,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.brandTertiary,
     marginLeft: spacing.xs,
   },
   fetchBtn: {
