@@ -157,27 +157,9 @@ export default function ManageScreen() {
           <Row
             icon="car-outline"
             label="Drivers"
-            hint="Add & edit drivers"
+            hint="Drivers · Attendance · Performance"
             testID="manage-drivers"
-            onPress={() => router.push("/add-driver")}
-          />
-        ) : null}
-        {hasAccess(me, "canAccessDrivers") ? (
-          <Row
-            icon="calendar-outline"
-            label="Attendance"
-            hint="Mark daily driver attendance"
-            testID="manage-attendance"
-            onPress={() => router.push("/attendance")}
-          />
-        ) : null}
-        {hasAccess(me, "canAccessDrivers") && hasAccess(me, "canViewDashboardAnalytics") ? (
-          <Row
-            icon="trending-up-outline"
-            label="Driver Performance"
-            hint="See trips, revenue & profit per driver"
-            testID="manage-driver-performance"
-            onPress={() => router.push("/driver-performance")}
+            onPress={() => router.push("/drivers")}
           />
         ) : null}
         {hasAccess(me, "canAccessDrivers") ? (
