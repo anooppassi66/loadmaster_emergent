@@ -4761,3 +4761,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Home redesign (Jun 2026): HomeSmartBanner (replaces NeedsAttention + BizSetupChecklist), white summary cards with colour strips, 5-tile Quick Create, inline empty rows, Top Dues reason, date subtitle. Tested in iteration_315.
 - Welcome Card (quarry illustration, shown to new admins until the first trip) + How It Works 4-step sheet (Jun 2026, iteration_316).
 - All Trips redesign A–H (Jun 2026): compact cards, amber chip when the loading point is missing, search moved up, summary strip, Drafts chip, FAB raised to clear Create Bill. Tested in iteration_317.
+- Home: one-tap "Invoices" shortcut in the Quick Create header that opens /invoices; only shown with canAccessQuotesInvoices (Jun 2026).

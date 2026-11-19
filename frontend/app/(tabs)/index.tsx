@@ -839,7 +839,23 @@ export default function HomeScreen() {
             tiles are silently skipped so the grid stays symmetrical
             for any role. */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick Create</Text>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Quick Create</Text>
+            {hasAccess(me, "canAccessQuotesInvoices") ? (
+              <Pressable
+                testID="home-invoices-shortcut"
+                onPress={() => router.push("/invoices")}
+                hitSlop={8}
+                style={styles.invShortcut}
+                accessibilityRole="link"
+                accessibilityLabel="Open invoices list"
+              >
+                <Ionicons name="documents-outline" size={15} color={colors.brandPrimary} />
+                <Text style={styles.link}>Invoices</Text>
+                <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} />
+              </Pressable>
+            ) : null}
+          </View>
           <View style={styles.actionsGrid}>
             {hasAccess(me, "canAccessTrips") ? (
               <ActionTile
@@ -2054,6 +2070,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   actionTileCompact: { width: "20%" },
+  invShortcut: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
   actionTile: {
     width: "25%",
     paddingVertical: spacing.sm,
