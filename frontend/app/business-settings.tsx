@@ -1,7 +1,7 @@
 import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Image,
   Platform,
@@ -46,6 +46,10 @@ export default function BusinessSettingsScreen() {
   useLoadingPopup(busy, "Uploading image...");
   const [saving, setSaving] = useState(false);
   useLoadingPopup(saving, "Saving...");
+  // Saved A/C number is masked (••••1234) until the eye is tapped.
+  const [showAcc, setShowAcc] = useState(true);
+  // Snapshot of the loaded values → Save is enabled only after an edit.
+  const [initial, setInitial] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -64,6 +68,14 @@ export default function BusinessSettingsScreen() {
       setBankIfsc(s.bankIfsc || "");
       setBankBranch(s.bankBranch || "");
       setEwbIntra(String((s as any).ewbIntraThreshold || 50000));
+      setShowAcc(!s.bankAccountNumber);
+      setInitial(
+        JSON.stringify([
+          s.logo || "", s.signature || "", s.address || "", s.gstin || "", s.gstRegistered !== false,
+          s.phone || "", s.email || "", s.bankName || "", s.bankAccountHolder || "", s.bankAccountNumber || "",
+          s.bankIfsc || "", s.bankBranch || "", String((s as any).ewbIntraThreshold || 50000),
+        ]),
+      );
     } catch (e: any) {
       toast.show(e?.message || "Failed to load settings", "error");
     }
@@ -72,6 +84,13 @@ export default function BusinessSettingsScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const dirty =
+    initial !== null &&
+    JSON.stringify([
+      logo || "", signature || "", address, gstin, gstRegistered, phone, email, bankName, bankHolder, bankAcc,
+      bankIfsc, bankBranch, ewbIntra,
+    ]) !== initial;
 
   const onSave = async () => {
     setSaving(true);
@@ -142,402 +161,350 @@ export default function BusinessSettingsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader
-        title="Business Settings"
-        subtitle="Logo, GST & bank details"
-      />
+      <ScreenHeader title="Business Settings" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <KeyboardAwareScrollView
           bottomOffset={24}
-          contentContainerStyle={{
-            padding: spacing.lg,
-            paddingBottom: insets.bottom + spacing.xl,
-          }}
+          contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Logo preview */}
-          <View style={styles.logoCard}>
-            <View style={styles.logoWrap}>
-              {logo ? (
-                <Image source={{ uri: logo }} style={styles.logoImg} />
-              ) : (
-                <View style={styles.logoPlaceholder}>
-                  <Ionicons
-                    name="image-outline"
-                    size={32}
-                    color={colors.muted}
-                  />
-                  <Text style={styles.placeholderText}>No logo yet</Text>
-                </View>
-              )}
+          <SectionCard title="BRANDING" note="Printed on PDFs">
+            <View style={styles.tileRow}>
+              <BrandTile
+                title="Logo"
+                uri={logo}
+                icon="image-outline"
+                busy={busy}
+                onPick={() => pickLogo(false)}
+                onCamera={() => pickLogo(true)}
+                onRemove={() => setLogo(undefined)}
+                ids={{ pick: "business-pick-gallery", camera: "business-pick-camera", remove: "business-remove-logo" }}
+              />
+              <BrandTile
+                title="Signature / Stamp"
+                uri={signature}
+                icon="create-outline"
+                busy={busy}
+                onPick={() => pickLogo(false, "signature")}
+                onCamera={() => pickLogo(true, "signature")}
+                onRemove={() => setSignature(undefined)}
+                ids={{
+                  card: "business-signature-card",
+                  img: "business-signature-img",
+                  pick: "business-signature-gallery",
+                  camera: "business-signature-camera",
+                  remove: "business-signature-remove",
+                }}
+              />
             </View>
-            <View style={styles.logoActions}>
-              <Pressable
-                testID="business-pick-gallery"
-                onPress={() => pickLogo(false)}
-                disabled={busy}
-                style={({ pressed }) => [
-                  styles.logoBtn,
-                  { backgroundColor: colors.brandTertiary },
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Ionicons
-                  name="images-outline"
-                  size={16}
-                  color={colors.brandPrimary}
-                />
-                <Text style={[styles.logoBtnText, { color: colors.brandPrimary }]}>
-                  {logo ? "Change" : "Upload"}
-                </Text>
-              </Pressable>
-              {Platform.OS !== "web" ? (
-                <Pressable
-                  testID="business-pick-camera"
-                  onPress={() => pickLogo(true)}
-                  disabled={busy}
-                  style={({ pressed }) => [
-                    styles.logoBtn,
-                    { backgroundColor: colors.brandTertiary },
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <Ionicons
-                    name="camera-outline"
-                    size={16}
-                    color={colors.brandPrimary}
-                  />
-                  <Text
-                    style={[styles.logoBtnText, { color: colors.brandPrimary }]}
+            <Text style={styles.hint} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+              Square logo 256×256+ · signature on white paper
+            </Text>
+          </SectionCard>
+
+          <SectionCard title="BUSINESS CONTACT" note="Shown on quotes & invoices">
+            <Field
+              testID="business-phone"
+              icon="call-outline"
+              label="Phone"
+              placeholder="10-digit mobile number"
+              value={phone}
+              onChangeText={(t) => setPhone(t.replace(/[^\d]/g, "").slice(0, 15))}
+              keyboardType="phone-pad"
+              maxLength={15}
+              mono
+            />
+            <Field
+              testID="business-email"
+              icon="mail-outline"
+              label="Email"
+              placeholder="business@example.com"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+            <Field
+              testID="business-address"
+              icon="home-outline"
+              label="Address"
+              placeholder="Full postal address"
+              value={address}
+              onChangeText={setAddress}
+              multiline
+            />
+          </SectionCard>
+
+          <SectionCard title="GST & TAX" note="Used on invoices">
+            <Text style={styles.gstRegLabel}>GST Registered?</Text>
+            <View style={styles.segWrap}>
+              {[
+                { v: true, label: "Yes" },
+                { v: false, label: "No" },
+              ].map((o) => {
+                const on = gstRegistered === o.v;
+                return (
+                  <Pressable
+                    key={o.label}
+                    testID={`business-gst-registered-${o.v ? "yes" : "no"}`}
+                    onPress={() => setGstRegistered(o.v)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    style={[styles.segBtn, on && styles.segBtnOn]}
                   >
-                    Camera
-                  </Text>
-                </Pressable>
-              ) : null}
-              {logo ? (
-                <Pressable
-                  testID="business-remove-logo"
-                  onPress={() => setLogo(undefined)}
-                  style={[
-                    styles.logoBtn,
-                    { backgroundColor: colors.errorBg },
-                  ]}
-                >
-                  <Ionicons
-                    name="trash-outline"
-                    size={16}
-                    color={colors.error}
-                  />
-                  <Text style={[styles.logoBtnText, { color: colors.error }]}>
-                    Remove
-                  </Text>
-                </Pressable>
-              ) : null}
+                    <Text style={[styles.segText, on && styles.segTextOn]}>{o.label}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
-            <Text style={styles.hint}>
-              Recommended: square PNG at least 256×256. Displayed on the login
-              screen, home header, and printed PDF statements.
+            <Text style={styles.gstRegHint}>
+              {gstRegistered
+                ? "Invoices are issued as GST Tax Invoices."
+                : "Invoices are issued as Bill of Supply (no GST charged)."}
             </Text>
-          </View>
+            {gstRegistered ? (
+              <>
+                <Field
+                  testID="business-gstin"
+                  icon="document-text-outline"
+                  label="GSTIN"
+                  placeholder="Enter GSTIN"
+                  value={gstin}
+                  onChangeText={(t) => setGstin(t.replace(/\s+/g, "").toUpperCase().slice(0, 15))}
+                  autoCapitalize="characters"
+                  maxLength={15}
+                  mono
+                />
+                <Field
+                  testID="business-ewb-intra"
+                  icon="car-outline"
+                  label="E-Way Bill limit – within state (₹)"
+                  placeholder="50000"
+                  value={ewbIntra}
+                  onChangeText={(t) => setEwbIntra(t.replace(/[^\d]/g, "").slice(0, 8))}
+                  keyboardType="number-pad"
+                  mono
+                />
+                <Text style={styles.gstRegHint}>Other state ₹50,000 fixed · within state per state rule</Text>
+              </>
+            ) : null}
+          </SectionCard>
 
-          {/* Signature / stamp — printed above "Authorized Signature" on PDFs */}
-          <View style={styles.logoCard} testID="business-signature-card">
-            <Text style={styles.sigTitle}>Signature / Stamp</Text>
-            <View style={styles.sigWrap}>
-              {signature ? (
-                <Image source={{ uri: signature }} style={styles.logoImg} testID="business-signature-img" />
-              ) : (
-                <View style={styles.logoPlaceholder}>
-                  <Ionicons name="create-outline" size={28} color={colors.muted} />
-                  <Text style={styles.placeholderText}>No signature yet</Text>
-                </View>
-              )}
-            </View>
-            <View style={styles.logoActions}>
-              <Pressable
-                testID="business-signature-gallery"
-                onPress={() => pickLogo(false, "signature")}
-                disabled={busy}
-                style={({ pressed }) => [styles.logoBtn, { backgroundColor: colors.brandTertiary }, pressed && { opacity: 0.85 }]}
-              >
-                <Ionicons name="images-outline" size={16} color={colors.brandPrimary} />
-                <Text style={[styles.logoBtnText, { color: colors.brandPrimary }]}>{signature ? "Change" : "Upload"}</Text>
-              </Pressable>
-              {Platform.OS !== "web" ? (
-                <Pressable
-                  testID="business-signature-camera"
-                  onPress={() => pickLogo(true, "signature")}
-                  disabled={busy}
-                  style={({ pressed }) => [styles.logoBtn, { backgroundColor: colors.brandTertiary }, pressed && { opacity: 0.85 }]}
-                >
-                  <Ionicons name="camera-outline" size={16} color={colors.brandPrimary} />
-                  <Text style={[styles.logoBtnText, { color: colors.brandPrimary }]}>Camera</Text>
-                </Pressable>
-              ) : null}
-              {signature ? (
-                <Pressable
-                  testID="business-signature-remove"
-                  onPress={() => setSignature(undefined)}
-                  style={[styles.logoBtn, { backgroundColor: colors.errorBg }]}
-                >
-                  <Ionicons name="trash-outline" size={16} color={colors.error} />
-                  <Text style={[styles.logoBtnText, { color: colors.error }]}>Remove</Text>
-                </Pressable>
-              ) : null}
-            </View>
-            <Text style={styles.hint}>
-              Sign on white paper or use your stamp, then take a clear photo. Shown above “Authorized Signature” on Invoice PDFs.
-            </Text>
-          </View>
-
-          <Text style={styles.sectionHead}>
-            GST DETAILS (used on Quotes & Invoices)
-          </Text>
-          <Field
-            testID="business-address"
-            icon="home-outline"
-            label="Address"
-            placeholder="Full postal address"
-            value={address}
-            onChangeText={setAddress}
-            multiline
-          />
-          <Text style={styles.gstRegLabel}>GST Registered?</Text>
-          <View style={styles.gstRegRow}>
-            {[
-              { v: true, label: "Yes" },
-              { v: false, label: "No" },
-            ].map((o) => {
-              const on = gstRegistered === o.v;
-              return (
-                <Pressable
-                  key={o.label}
-                  testID={`business-gst-registered-${o.v ? "yes" : "no"}`}
-                  onPress={() => setGstRegistered(o.v)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  style={[styles.gstRegOpt, on && styles.gstRegOptOn]}
-                >
-                  <Text style={[styles.gstRegText, on && { color: colors.brandPrimary }]}>{o.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={styles.gstRegHint}>
-            {gstRegistered
-              ? "Invoices are issued as GST Tax Invoices."
-              : "Invoices are issued as Bill of Supply (no GST charged)."}
-          </Text>
-          {gstRegistered ? (
-          <Field
-            testID="business-gstin"
-            icon="document-text-outline"
-            label="GSTIN"
-            placeholder="Enter GSTIN"
-            value={gstin}
-            onChangeText={(t) =>
-              setGstin(t.replace(/\s+/g, "").toUpperCase().slice(0, 15))
-            }
-            autoCapitalize="characters"
-            maxLength={15}
-            mono
-          />
-          ) : null}
-          {gstRegistered ? (
-          <Field
-            testID="business-ewb-intra"
-            icon="car-outline"
-            label="E-Way Bill limit – within state (₹)"
-            placeholder="50000"
-            value={ewbIntra}
-            onChangeText={(t) => setEwbIntra(t.replace(/[^\d]/g, "").slice(0, 8))}
-            keyboardType="number-pad"
-            mono
-          />
-          ) : null}
-          {gstRegistered ? (
-            <Text style={styles.gstRegHint}>Other state: fixed ₹50,000. Within state: as per your state rule.</Text>
-          ) : null}
-          <Field
-            testID="business-phone"
-            icon="call-outline"
-            label="Phone (shown on quotes)"
-            placeholder="10-digit mobile number"
-            value={phone}
-            onChangeText={(t) => setPhone(t.replace(/[^\d]/g, "").slice(0, 15))}
-            keyboardType="phone-pad"
-            maxLength={15}
-            mono
-          />
-          <Field
-            testID="business-email"
-            icon="mail-outline"
-            label="Email"
-            placeholder="business@example.com"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-
-          <Text style={styles.sectionHead}>
-            BANK DETAILS (shown on invoices)
-          </Text>
-          <Field
-            testID="business-bank-name"
-            icon="business-outline"
-            label="Bank Name"
-            placeholder="Enter Bank Name"
-            value={bankName}
-            onChangeText={setBankName}
-          />
-          <Field
-            testID="business-bank-holder"
-            icon="person-outline"
-            label="Account Holder Name"
-            placeholder="Enter Account Holder Name"
-            value={bankHolder}
-            onChangeText={setBankHolder}
-          />
-          <Field
-            testID="business-bank-acc"
-            icon="card-outline"
-            label="A/C Number"
-            placeholder="Enter A/C Number"
-            value={bankAcc}
-            onChangeText={(t) => setBankAcc(t.replace(/[^\d]/g, "").slice(0, 20))}
-            keyboardType="number-pad"
-            mono
-          />
-          <Field
-            testID="business-bank-ifsc"
-            icon="keypad-outline"
-            label="IFSC Code"
-            placeholder="Enter IFSC Code"
-            value={bankIfsc}
-            onChangeText={(t) =>
-              setBankIfsc(t.replace(/\s+/g, "").toUpperCase().slice(0, 11))
-            }
-            autoCapitalize="characters"
-            maxLength={11}
-            mono
-          />
-          <Field
-            testID="business-bank-branch"
-            icon="git-branch-outline"
-            label="Branch (optional)"
-            placeholder="Enter Branch"
-            value={bankBranch}
-            onChangeText={setBankBranch}
-          />
-
+          <SectionCard title="BANK DETAILS" note="Printed on invoices">
+            <Field
+              testID="business-bank-name"
+              icon="business-outline"
+              label="Bank Name"
+              placeholder="Enter Bank Name"
+              value={bankName}
+              onChangeText={setBankName}
+            />
+            <Field
+              testID="business-bank-holder"
+              icon="person-outline"
+              label="Account Holder Name"
+              placeholder="Enter Account Holder Name"
+              value={bankHolder}
+              onChangeText={setBankHolder}
+            />
+            <Field
+              testID="business-bank-acc"
+              icon="card-outline"
+              label="A/C Number"
+              placeholder="Enter A/C Number"
+              value={showAcc ? bankAcc : `•••• ${bankAcc.slice(-4)}`}
+              editable={showAcc}
+              onChangeText={(t) => setBankAcc(t.replace(/[^\d]/g, "").slice(0, 20))}
+              keyboardType="number-pad"
+              mono
+              right={
+                bankAcc ? (
+                  <Pressable
+                    testID="business-bank-acc-eye"
+                    onPress={() => setShowAcc((v) => !v)}
+                    hitSlop={8}
+                    style={styles.eyeBtn}
+                    accessibilityLabel={showAcc ? "Hide account number" : "Show account number"}
+                  >
+                    <Ionicons name={showAcc ? "eye-off-outline" : "eye-outline"} size={20} color={colors.muted} />
+                  </Pressable>
+                ) : undefined
+              }
+            />
+            <Field
+              testID="business-bank-ifsc"
+              icon="keypad-outline"
+              label="IFSC Code"
+              placeholder="Enter IFSC Code"
+              value={bankIfsc}
+              onChangeText={(t) => setBankIfsc(t.replace(/\s+/g, "").toUpperCase().slice(0, 11))}
+              autoCapitalize="characters"
+              maxLength={11}
+              mono
+            />
+            <Field
+              testID="business-bank-branch"
+              icon="git-branch-outline"
+              label="Branch (Optional)"
+              placeholder="Enter Branch"
+              value={bankBranch}
+              onChangeText={setBankBranch}
+            />
+          </SectionCard>
+        </KeyboardAwareScrollView>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm }]}>
           <Button
             testID="business-save"
             label={"Save Changes"}
             onPress={onSave}
-            disabled={saving}
+            disabled={saving || !dirty}
             fullWidth
+            singleLine
           />
-        </KeyboardAwareScrollView>
+        </View>
       </KeyboardAvoidingView>
     </View>
   );
 }
 
+function SectionCard({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeadRow}>
+        <Text style={styles.sectionHead}>{title}</Text>
+        {note ? <Text style={styles.sectionNote}>{note}</Text> : null}
+      </View>
+      <View style={styles.card}>{children}</View>
+    </View>
+  );
+}
+
+function BrandTile({
+  title,
+  uri,
+  icon,
+  busy,
+  onPick,
+  onCamera,
+  onRemove,
+  ids,
+}: {
+  title: string;
+  uri?: string;
+  icon: string;
+  busy: boolean;
+  onPick: () => void;
+  onCamera: () => void;
+  onRemove: () => void;
+  ids: { card?: string; img?: string; pick: string; camera: string; remove: string };
+}) {
+  return (
+    <View style={styles.tile} testID={ids.card}>
+      <Text style={styles.tileTitle} numberOfLines={1}>{title}</Text>
+      <Pressable onPress={onPick} disabled={busy} style={styles.tileImgWrap} accessibilityLabel={`Upload ${title}`}>
+        {uri ? (
+          <Image source={{ uri }} style={styles.logoImg} testID={ids.img} />
+        ) : (
+          <View style={styles.logoPlaceholder}>
+            <Ionicons name={icon as any} size={26} color={colors.muted} />
+            <Text style={styles.placeholderText}>Tap to upload</Text>
+          </View>
+        )}
+      </Pressable>
+      <View style={styles.tileActions}>
+        <Pressable testID={ids.pick} onPress={onPick} disabled={busy} hitSlop={6} style={styles.linkBtn}>
+          <Text style={styles.linkText}>{uri ? "Change" : "Upload"}</Text>
+        </Pressable>
+        {Platform.OS !== "web" ? (
+          <Pressable testID={ids.camera} onPress={onCamera} disabled={busy} hitSlop={6} style={styles.linkBtn}>
+            <Ionicons name="camera-outline" size={18} color={colors.brandPrimary} />
+          </Pressable>
+        ) : null}
+        {uri ? (
+          <Pressable testID={ids.remove} onPress={onRemove} hitSlop={6} style={styles.linkBtn}>
+            <Text style={[styles.linkText, { color: colors.muted }]}>Remove</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  logoCard: {
+  section: { marginBottom: spacing.lg },
+  sectionHeadRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+    paddingHorizontal: 2,
+  },
+  sectionHead: { color: colors.onSurfaceSecondary, fontWeight: "800", fontSize: 11.5, letterSpacing: 0.8 },
+  sectionNote: { color: colors.muted, fontWeight: "600", fontSize: 11.5 },
+  card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-    alignItems: "center",
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
   },
-  logoWrap: {
-    width: 128,
-    height: 128,
+  tileRow: { flexDirection: "row", gap: spacing.md },
+  tile: { flex: 1, minWidth: 0, alignItems: "center" },
+  tileTitle: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginBottom: spacing.sm },
+  tileImgWrap: {
+    width: "100%",
+    height: 100,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceSecondary,
     overflow: "hidden",
-    marginBottom: spacing.md,
   },
+  tileActions: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, marginTop: 4 },
+  linkBtn: { minHeight: 44, minWidth: 44, paddingHorizontal: spacing.sm, alignItems: "center", justifyContent: "center" },
+  linkText: { fontSize: 13, fontWeight: "800", color: colors.brandPrimary },
   logoImg: { width: "100%", height: "100%", resizeMode: "contain" },
-  sigTitle: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginBottom: spacing.sm },
-  sigWrap: {
-    width: 220,
-    height: 96,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceSecondary,
-    overflow: "hidden",
-    marginBottom: spacing.md,
-  },
-  logoPlaceholder: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  placeholderText: {
-    fontSize: 11,
-    color: colors.muted,
-    fontWeight: "700",
-  },
-  logoActions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    justifyContent: "center",
-  },
-  logoBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    minHeight: 44,
-    borderRadius: radius.pill,
-  },
-  logoBtnText: {
-    fontSize: 12,
-    fontWeight: "800",
-  },
+  logoPlaceholder: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6 },
+  placeholderText: { fontSize: 11, color: colors.muted, fontWeight: "700" },
   hint: {
-    marginTop: spacing.md,
     fontSize: 11,
     color: colors.muted,
     fontWeight: "600",
     textAlign: "center",
-    paddingHorizontal: spacing.sm,
-  },
-  sectionHead: {
-    color: colors.brandPrimary,
-    fontWeight: "800",
-    fontSize: 11,
-    letterSpacing: 0.8,
-    marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
   gstRegLabel: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginBottom: 6 },
-  gstRegRow: { flexDirection: "row", gap: spacing.sm },
-  gstRegOpt: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: 14,
+  segWrap: {
+    flexDirection: "row",
+    padding: 3,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: colors.surfaceTertiary,
   },
-  gstRegOptOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
-  gstRegText: { fontSize: 15, fontWeight: "700", color: colors.muted },
+  segBtn: { flex: 1, minHeight: 44, borderRadius: radius.md - 2, alignItems: "center", justifyContent: "center" },
+  segBtnOn: {
+    backgroundColor: colors.surface,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  segText: { fontSize: 14, fontWeight: "700", color: colors.muted },
+  segTextOn: { color: colors.brandPrimary, fontWeight: "800" },
   gstRegHint: { fontSize: 12, color: colors.muted, marginTop: 6, marginBottom: spacing.md },
+  eyeBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  footer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    backgroundColor: colors.surface,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+  },
 });

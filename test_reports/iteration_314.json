@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the Business Settings redesign (A–G), run in Playwright on the Expo web preview at 390x844 and 360x740 as Task admin (6363636363). All 7 requested flows passed. (1) The header shows only 'Business Settings' with no subtitle. The BRANDING card has Logo and Signature/Stamp tiles side by side with a one-line hint (14px high, so it does not wrap at 360). The BUSINESS CONTACT, GST & TAX and BANK DETAILS cards are present, and each heading has its gray right-side note. (2) Save (business-save) is aria-disabled with pointer-events:none on load. It becomes enabled after a phone edit, GST No, an A/C edit or a logo remove/pick, and goes back to disabled when the value is reverted. Revealing the A/C number alone does not enable Save. (3) The A/C number shows '•••• 4984' and is not editable. The eye shows the full 20-digit number and makes it editable; tapping it again masks it. After saving with only phone and email edited (A/C still masked), GET /api/business-settings still returned the real bankAccountNumber 64646488494949484984. (4) GST No hides the GSTIN and E-Way fields and shows the 'Bill of Supply' hint. Yes shows them again with the GSTIN kept. (5) The logo remove link hides the image, the link changes to 'Upload' and Save enables. business-pick-gallery opens the web file chooser and the picked image shows ('Change' and 'Remove' appear). Signature gallery, image and remove all work. These picks were not saved. (6) Save from Manage → Business Settings shows the 'Business settings saved' toast, goes back to /manage and persists only phone and email. When opened directly, Save falls back to /profile. The original values were restored through the UI, and an API diff against a pre-test snapshot shows NO DIFF (logo kept, signature empty, GST yes, phone 9464584845, email gsmsuppliers18@gmail.com). (7) The footer button is 48px high and fully visible: y=772–820 at 844 and y=668–716 at 740. The last field (Branch) is not covered by the footer when scrolled to the bottom. No page errors. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "business-settings", "issues": [
+        "Minor: the large 'Tap to upload' image area in each tile (Pressable) has no testID. Only the text links have testIDs.",
+        "Minor: there is no 'discard unsaved changes?' confirm when leaving with dirty edits (optional UX improvement)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/bs_snapshot.py"],
+  "action_items": [
+    "Optional: add testIDs to the tile image Pressables (e.g. business-logo-tile, business-signature-tile).",
+    "Optional: confirm before discarding unsaved changes on back."
+  ],
+  "critical_code_review_comments": [
+    "Dirty tracking (a JSON snapshot compare) and the A/C mask are correct. The masked string is only used for display and is never written into state, so the PATCH always sends the real bankAcc.",
+    "Minor: ewbIntraThreshold arrives as the float 50000.0. String() gives '50000' in JS, so there is no false dirty state.",
+    "The file is 510 lines (under the 700 limit). A few inline style objects remain in the JSX (contentContainerStyle, the outer View) and could move to StyleSheet."
+  ],
+  "updated_files": ["/app/backend/tests/bs_snapshot.py (new helper: snapshot/diff/restore business settings)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. The tenant business settings were changed temporarily (phone 9464584846, email test_gsm@example.com), then restored through the UI and checked with an API diff: no diff.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend URL key is EXPO_PUBLIC_BACKEND_URL in frontend/.env. Signin endpoint is POST /api/signin {phone,pin,deviceId}. Task admin's Manage page shows 'Sign out (Ravindar)' and the logo is Prasara Aggregates. Use /app/backend/tests/bs_snapshot.py snap|diff|restore|show to protect the business settings (snapshot at /tmp/bs_original.json). Entry point: /manage → testID manage-business. On web there is no camera link, and Save is disabled via aria-disabled with pointer-events:none (not the disabled attribute)."
+}

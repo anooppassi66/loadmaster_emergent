@@ -4757,3 +4757,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Create Invoice page polish A–I (Jun 2026): Tax Invoice/BOS segmented control, Customer-first details, hint chips, sticky footer total, More Options card, "Save & Mark Sent". Tested iteration_312.
 - Instant delete (no loader) for trips/payments/invoices via ActionPopup `instant` flag; login no longer waits for fullResync; App Lock instant unlock with fade + wrong-PIN shake (Jun 2026, iteration_313).
 - Invoice items: "Material" renamed to "Item Name"; invoice and quote footer buttons are now a fixed 48px, one line, and stay inside the safe area (Jun 2026).
+- Business Settings redesign A–G (Jun 2026): Branding tiles, section cards, Yes/No segmented, sticky Save button that is enabled only after an edit, masked A/C number. Tested in iteration_314.
