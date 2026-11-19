@@ -110,18 +110,22 @@ export function PickerModal({
         <View style={styles.grabber} />
         <View style={styles.headerRow}>
           <Text style={styles.title}>{title}</Text>
-          <Pressable onPress={onClose} testID="picker-close">
+          <Pressable onPress={onClose} testID="picker-close" hitSlop={4} style={styles.closeBtn} accessibilityLabel="Close">
             <Text style={styles.close}>✕</Text>
           </Pressable>
         </View>
-        <TextInput
-          value={q}
-          onChangeText={setQ}
-          placeholder="Search"
-          placeholderTextColor={colors.muted}
-          style={styles.search}
-          testID="picker-search"
-        />
+        {/* Search only for long lists — short lists (drivers, vehicles)
+            stay compact like the Give Advance sheet. */}
+        {options.length > 7 || q ? (
+          <TextInput
+            value={q}
+            onChangeText={setQ}
+            placeholder="Search"
+            placeholderTextColor={colors.muted}
+            style={styles.search}
+            testID="picker-search"
+          />
+        ) : null}
         {headerAction ? (
           <Pressable
             testID={headerAction.testID || "picker-header-action"}
@@ -152,7 +156,7 @@ export function PickerModal({
           data={rows}
           keyExtractor={(i) => i.id}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: spacing.xl }}
+          contentContainerStyle={{ paddingBottom: spacing.xs }}
           ListEmptyComponent={
             <View style={{ padding: spacing.lg, alignItems: "center" }}>
               <Text style={{ color: colors.muted }}>
@@ -185,19 +189,22 @@ export function PickerModal({
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <View style={{ flex: 1, pointerEvents: "none" }}>
+              {/* Label + hint on ONE line → every row is the same 52px. */}
+              <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: spacing.sm, pointerEvents: "none" }}>
                 <Text
                   testID={`picker-option-label-${item.id}`}
-                  style={
+                  style={[
                     item.id === "__create__"
                       ? styles.createItemLabel
-                      : styles.itemLabel
-                  }
+                      : styles.itemLabel,
+                    { flexShrink: 1 },
+                  ]}
+                  numberOfLines={1}
                 >
                   {item.label}
                 </Text>
                 {item.hint ? (
-                  <Text style={styles.itemHint}>{item.hint}</Text>
+                  <Text style={styles.itemHint} numberOfLines={1}>{item.hint}</Text>
                 ) : null}
               </View>
               {selectedId != null && item.id === selectedId ? (
@@ -253,7 +260,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    maxHeight: "85%",
+    maxHeight: "75%",
     backgroundColor: colors.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -273,10 +280,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: spacing.md,
+    minHeight: 44,
+    marginBottom: spacing.sm,
   },
   title: { fontSize: 17, fontWeight: "800", color: colors.onSurface },
-  close: { fontSize: 18, color: colors.muted, paddingHorizontal: 6 },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceSecondary,
+  },
+  close: { fontSize: 16, color: colors.muted },
   search: {
     backgroundColor: colors.surfaceSecondary,
     borderColor: colors.border,
@@ -324,7 +340,8 @@ const styles = StyleSheet.create({
   item: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 14,
+    minHeight: 52,
+    paddingVertical: 8,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceSecondary,
@@ -333,7 +350,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   itemLabel: { fontSize: 15, fontWeight: "600", color: colors.onSurface },
-  itemHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  itemHint: { marginLeft: "auto", flexShrink: 0, fontSize: 12.5, color: colors.muted },
   itemTick: {
     fontSize: 18,
     fontWeight: "900",
@@ -356,7 +373,8 @@ const styles = StyleSheet.create({
   },
   addNew: {
     marginTop: spacing.sm,
-    paddingVertical: 14,
+    height: 48,
+    justifyContent: "center",
     alignItems: "center",
     borderRadius: radius.md,
     backgroundColor: colors.brandTertiary,
