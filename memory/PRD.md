@@ -4739,3 +4739,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Customers tab: summary dues card removed; compact 36px segmented tabs with count badges; GST Pending/Follow-up chips only when relevant (under search).
 - My Profile UI: grouped ACCOUNT/SECURITY/BUSINESS/PLAN labels, sticky Save bar only when dirty, lighter typography.
 - GST flow (Jun 2026): Record Payment in tax invoice menu; GST customer split row (Invoiced due / Overdue / Not invoiced); single New GST Invoice entry (sheet: from trips / blank); status labels DRAFT / PARTIALLY PAID. Pending medium: sent-invoice edit warning, overdue WhatsApp reminder, payment receipt PDF; low: ageing, activity history.
+- Customer details: Net Balance card no longer repeats customer name (shows Net Balance + Opening only; "· Refund due" when negative).

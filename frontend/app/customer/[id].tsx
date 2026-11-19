@@ -1449,11 +1449,10 @@ export default function CustomerLedgerScreen() {
 
           <View style={styles.netHeroCard}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[styles.metricLabel, { marginBottom: 2 }]}>Net Balance</Text>
-              <Text style={styles.netHint} numberOfLines={1}>
-                {customer?.name || "Customer"}{" "}
-                {totals.net >= 0 ? "will give" : "gets refund"}
+              <Text style={[styles.metricLabel, { marginBottom: 2 }]}>
+                Net Balance{totals.net < 0 ? " · Refund due" : ""}
               </Text>
+              {/* Customer name already shows in the header — no repeat here. */}
               {totals.opening !== 0 ? (
                 <Text style={styles.netHint} numberOfLines={2} testID="ledger-net-opening-hint">
                   incl. Opening {compactInr(Math.abs(totals.opening))}{" "}
