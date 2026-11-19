@@ -194,7 +194,7 @@ function Row({ label, value }: { label: string; value: string }) {
 const s = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.md, marginBottom: spacing.md },
   head: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: spacing.sm },
-  title: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  title: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   sub: { fontSize: 13, color: colors.onSurfaceSecondary, marginBottom: spacing.sm },
   doneRow: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.surfaceTertiary, borderRadius: radius.md, padding: spacing.md },
   doneText: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.onSurface },

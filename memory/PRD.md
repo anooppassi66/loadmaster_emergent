@@ -4737,3 +4737,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Customers tab: All/GST/Non-GST segmented tabs (counts + dues per tab, All dues = Home To Collect), GST Pending + Follow-up chips, no-match empty state. Old Total/Active/Follow-up boxes removed.
 - Jun 2026 FINAL: Home boxes = GST Outstanding (GST customers ledger dues) + BOS Outstanding (Non-GST customers ledger dues) = To Collect. Boxes open Customers tab ?tab=gst|non_gst|all. Removed ToCollectSheet, /bos-sales, getHomeSales.
 - Customers tab: summary dues card removed; compact 36px segmented tabs with count badges; GST Pending/Follow-up chips only when relevant (under search).
+- My Profile UI: grouped ACCOUNT/SECURITY/BUSINESS/PLAN labels, sticky Save bar only when dirty, lighter typography.

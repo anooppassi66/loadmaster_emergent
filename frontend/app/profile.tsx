@@ -592,12 +592,249 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          {/* Subscription Details (moved here from Home). Admins only. */}
-          {me.role === "admin" ? <SubscriptionDetailsCard user={me} /> : null}
-          {me.role === "admin" ? <UpgradeBusinessCard /> : null}
+          <Text style={styles.sectionLabel} testID="profile-section-account">ACCOUNT</Text>
+          {/* Basic details */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Basic Details</Text>
+            <Field
+              testID="profile-name"
+              icon="person-outline"
+              label="Name"
+              value={name}
+              onChangeText={(t) => {
+                setName(t);
+                setErrors((e) => ({ ...e, name: undefined }));
+              }}
+              autoCapitalize="words"
+              error={errors.name}
+            />
+            <Field
+              testID="profile-phone"
+              icon="call-outline"
+              label="Phone Number"
+              value={phone}
+              onChangeText={(t) => {
+                setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
+                setErrors((e) => ({ ...e, phone: undefined }));
+              }}
+              keyboardType="number-pad"
+              maxLength={10}
+              mono
+              error={errors.phone}
+            />
+            <Field
+              testID="profile-gmail"
+              icon="mail-outline"
+              label={
+                me.role === "super_admin"
+                  ? "Gmail (for new-admin alerts)"
+                  : "Gmail (optional)"
+              }
+              placeholder="you@gmail.com"
+              value={gmail}
+              onChangeText={(t) => {
+                setGmail(t);
+                setErrors((e) => ({ ...e, gmail: undefined }));
+              }}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              error={errors.gmail}
+            />
+          </View>
 
-          {me.role === "admin" || me.role === "super_admin" ? <PdfDisplaySettings /> : null}
+          <Text style={styles.sectionLabel} testID="profile-section-security">SECURITY</Text>
+          {/* PIN section */}
+          <View style={styles.card}>
+            <View style={styles.pinHeaderRow}>
+              <View style={styles.titleWithInfo}>
+                <Text style={styles.cardTitle}>Login PIN</Text>
+                <Pressable
+                  testID="profile-pin-info"
+                  onPress={() => setInfoSheet("pin")}
+                  hitSlop={14}
+                >
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={16}
+                    color={colors.muted}
+                  />
+                </Pressable>
+              </View>
+              <Pressable
+                testID="profile-regenerate-pin"
+                onPress={regeneratePin}
+                style={({ pressed }) => [
+                  styles.regenBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+                hitSlop={8}
+              >
+                <Ionicons name="sync" size={12} color={colors.brandPrimary} />
+                <Text style={styles.regenBtnText}>Regenerate</Text>
+              </Pressable>
+            </View>
+            <Field
+              testID="profile-new-pin"
+              icon="lock-closed-outline"
+              label="New 4-digit PIN"
+              value={newPin}
+              onChangeText={(t) => {
+                setNewPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                setErrors((e) => ({ ...e, newPin: undefined }));
+              }}
+              keyboardType="number-pad"
+              secureTextEntry={!showNewPin}
+              maxLength={4}
+              mono
+              error={errors.newPin}
+            />
+            <Field
+              testID="profile-confirm-pin"
+              icon="lock-closed-outline"
+              label="Confirm PIN"
+              value={confirmPin}
+              onChangeText={(t) => {
+                setConfirmPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                setErrors((e) => ({ ...e, confirmPin: undefined }));
+              }}
+              keyboardType="number-pad"
+              secureTextEntry={!showNewPin}
+              maxLength={4}
+              mono
+              error={errors.confirmPin}
+            />
+            <Pressable
+              testID="profile-toggle-show-pin"
+              onPress={() => setShowNewPin((v) => !v)}
+              hitSlop={6}
+              style={{ alignSelf: "flex-start", marginTop: 2, minHeight: 44, justifyContent: "center" }}
+            >
+              <Text style={styles.toggleLink}>
+                {showNewPin ? "Hide PIN" : "Show PIN"}
+              </Text>
+            </Pressable>
+          </View>
 
+          {/* Current PIN gate — only visible when the user is trying to change
+              phone or PIN. Non-sensitive fields (name, Gmail, business
+              profile) don't force a re-auth so the screen stays lightweight
+              in the common case. */}
+          {requiresCurrentPin ? (
+            <View style={[styles.card, styles.gateCard]} testID="profile-gate">
+              <View style={styles.gateHeaderRow}>
+                <Ionicons
+                  name="lock-closed"
+                  size={14}
+                  color={colors.brandPrimary}
+                />
+                <Text style={styles.gateTitle}>Confirm with current PIN</Text>
+              </View>
+              <Text style={styles.cardHint}>
+                For your security, enter your current PIN to save changes to
+                phone number or PIN.
+              </Text>
+              <Field
+                testID="profile-current-pin"
+                icon="key-outline"
+                label="Current PIN"
+                value={currentPin}
+                onChangeText={(t) => {
+                  setCurrentPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                  setErrors((e) => ({ ...e, currentPin: undefined }));
+                }}
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={4}
+                mono
+                error={errors.currentPin}
+              />
+            </View>
+          ) : null}
+
+          {/* App Lock toggle — available to every role. Stored per-user
+              in AsyncStorage so the choice doesn't leak between accounts
+              sharing a device. */}
+          <View style={styles.trustedCard}>
+            <View style={styles.trustedHeader}>
+              <View style={styles.trustedIconWrap}>
+                <Ionicons
+                  name={
+                    appLockEnabled
+                      ? "lock-closed-outline"
+                      : "lock-open-outline"
+                  }
+                  size={16}
+                  color={colors.brandPrimary}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.trustedTitle}>App Lock (PIN)</Text>
+                <Text style={styles.trustedHint}>
+                  {appLockEnabled
+                    ? "You'll be asked for your 4-digit PIN each time the app opens."
+                    : "PIN prompt is off — the app opens straight to your dashboard."}
+                </Text>
+              </View>
+              <Pressable
+                testID="profile-applock-toggle"
+                onPress={onToggleAppLock}
+                disabled={appLockBusy}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.appLockSwitch,
+                  appLockEnabled
+                    ? styles.appLockSwitchOn
+                    : styles.appLockSwitchOff,
+                  appLockBusy && { opacity: 0.5 },
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.appLockKnob,
+                    appLockEnabled
+                      ? styles.appLockKnobOn
+                      : styles.appLockKnobOff,
+                  ]}
+                />
+              </Pressable>
+            </View>
+            {appLockEnabled && bioLabel ? (
+              <View style={[styles.trustedHeader, styles.bioRow]}>
+                <View style={styles.trustedIconWrap}>
+                  <Ionicons
+                    name={bioLabel === "Fingerprint" ? "finger-print-outline" : "scan-outline"}
+                    size={16}
+                    color={colors.brandPrimary}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.trustedTitle}>Unlock with {bioLabel}</Text>
+                  <Text style={styles.trustedHint}>
+                    {bioOn
+                      ? `Use your ${bioLabel.toLowerCase()} instead of typing the PIN. PIN still works.`
+                      : "Off — the app asks for your 4-digit PIN."}
+                  </Text>
+                </View>
+                <Pressable
+                  testID="profile-biometric-toggle"
+                  onPress={onToggleBiometric}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.appLockSwitch,
+                    bioOn ? styles.appLockSwitchOn : styles.appLockSwitchOff,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <View style={[styles.appLockKnob, bioOn ? styles.appLockKnobOn : styles.appLockKnobOff]} />
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+
+          {me.role === "admin" || me.role === "super_admin" ? (
+            <Text style={styles.sectionLabel} testID="profile-section-business">BUSINESS</Text>
+          ) : null}
           {/* Edit Business Profile — logo + name + tagline. Only the
               brand owner (Admin / Super Admin) edits these; the values
               surface on the login screen, home header, and PDFs. GST and
@@ -702,8 +939,7 @@ export default function ProfileScreen() {
                   ) : null}
                 </View>
                 <Text style={styles.bizLogoHint}>
-                  Recommended: square PNG at least 256×256. Displayed on the
-                  login screen, home header, and printed PDF statements.
+                  Square PNG, 256×256 or larger.
                 </Text>
               </View>
               <Field
@@ -730,256 +966,14 @@ export default function ProfileScreen() {
             </View>
           ) : null}
 
-          {/* Basic details */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Basic Details</Text>
-            <Field
-              testID="profile-name"
-              icon="person-outline"
-              label="Name"
-              value={name}
-              onChangeText={(t) => {
-                setName(t);
-                setErrors((e) => ({ ...e, name: undefined }));
-              }}
-              autoCapitalize="words"
-              error={errors.name}
-            />
-            <Field
-              testID="profile-phone"
-              icon="call-outline"
-              label="Phone Number"
-              value={phone}
-              onChangeText={(t) => {
-                setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
-                setErrors((e) => ({ ...e, phone: undefined }));
-              }}
-              keyboardType="number-pad"
-              maxLength={10}
-              mono
-              error={errors.phone}
-            />
-            <Field
-              testID="profile-gmail"
-              icon="mail-outline"
-              label={
-                me.role === "super_admin"
-                  ? "Gmail (for new-admin alerts)"
-                  : "Gmail (optional)"
-              }
-              placeholder="you@gmail.com"
-              value={gmail}
-              onChangeText={(t) => {
-                setGmail(t);
-                setErrors((e) => ({ ...e, gmail: undefined }));
-              }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              error={errors.gmail}
-            />
-          </View>
+          {me.role === "admin" || me.role === "super_admin" ? <PdfDisplaySettings /> : null}
 
-          {/* PIN section */}
-          <View style={styles.card}>
-            <View style={styles.pinHeaderRow}>
-              <View style={styles.titleWithInfo}>
-                <Text style={styles.cardTitle}>Login PIN</Text>
-                <Pressable
-                  testID="profile-pin-info"
-                  onPress={() => setInfoSheet("pin")}
-                  hitSlop={8}
-                >
-                  <Ionicons
-                    name="information-circle-outline"
-                    size={16}
-                    color={colors.muted}
-                  />
-                </Pressable>
-              </View>
-              <Pressable
-                testID="profile-regenerate-pin"
-                onPress={regeneratePin}
-                style={({ pressed }) => [
-                  styles.regenBtn,
-                  pressed && { opacity: 0.85 },
-                ]}
-                hitSlop={6}
-              >
-                <Ionicons name="sync" size={12} color={colors.brandPrimary} />
-                <Text style={styles.regenBtnText}>Regenerate</Text>
-              </Pressable>
-            </View>
-            <Field
-              testID="profile-new-pin"
-              icon="lock-closed-outline"
-              label="New 4-digit PIN"
-              value={newPin}
-              onChangeText={(t) => {
-                setNewPin(t.replace(/[^\d]/g, "").slice(0, 4));
-                setErrors((e) => ({ ...e, newPin: undefined }));
-              }}
-              keyboardType="number-pad"
-              secureTextEntry={!showNewPin}
-              maxLength={4}
-              mono
-              error={errors.newPin}
-            />
-            <Field
-              testID="profile-confirm-pin"
-              icon="lock-closed-outline"
-              label="Confirm PIN"
-              value={confirmPin}
-              onChangeText={(t) => {
-                setConfirmPin(t.replace(/[^\d]/g, "").slice(0, 4));
-                setErrors((e) => ({ ...e, confirmPin: undefined }));
-              }}
-              keyboardType="number-pad"
-              secureTextEntry={!showNewPin}
-              maxLength={4}
-              mono
-              error={errors.confirmPin}
-            />
-            <Pressable
-              testID="profile-toggle-show-pin"
-              onPress={() => setShowNewPin((v) => !v)}
-              hitSlop={6}
-              style={{ alignSelf: "flex-start", marginTop: 2 }}
-            >
-              <Text style={styles.toggleLink}>
-                {showNewPin ? "Hide PIN" : "Show PIN"}
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Current PIN gate — only visible when the user is trying to change
-              phone or PIN. Non-sensitive fields (name, Gmail, business
-              profile) don't force a re-auth so the screen stays lightweight
-              in the common case. */}
-          {requiresCurrentPin ? (
-            <View style={[styles.card, styles.gateCard]} testID="profile-gate">
-              <View style={styles.gateHeaderRow}>
-                <Ionicons
-                  name="lock-closed"
-                  size={14}
-                  color={colors.brandPrimary}
-                />
-                <Text style={styles.gateTitle}>Confirm with current PIN</Text>
-              </View>
-              <Text style={styles.cardHint}>
-                For your security, enter your current PIN to save changes to
-                phone number or PIN.
-              </Text>
-              <Field
-                testID="profile-current-pin"
-                icon="key-outline"
-                label="Current PIN"
-                value={currentPin}
-                onChangeText={(t) => {
-                  setCurrentPin(t.replace(/[^\d]/g, "").slice(0, 4));
-                  setErrors((e) => ({ ...e, currentPin: undefined }));
-                }}
-                keyboardType="number-pad"
-                secureTextEntry
-                maxLength={4}
-                mono
-                error={errors.currentPin}
-              />
-            </View>
+          {me.role === "admin" ? (
+            <Text style={styles.sectionLabel} testID="profile-section-plan">PLAN</Text>
           ) : null}
-
-          <Button
-            testID="profile-save"
-            label={"Save Changes"}
-            onPress={onSave}
-            disabled={busy || !dirty}
-            fullWidth
-          />
-          {!dirty ? (
-            <Text style={styles.noChangeHint}>
-              Make a change to enable Save.
-            </Text>
-          ) : null}
-
-          {/* App Lock toggle — available to every role. Stored per-user
-              in AsyncStorage so the choice doesn't leak between accounts
-              sharing a device. */}
-          <View style={styles.trustedCard}>
-            <View style={styles.trustedHeader}>
-              <View style={styles.trustedIconWrap}>
-                <Ionicons
-                  name={
-                    appLockEnabled
-                      ? "lock-closed-outline"
-                      : "lock-open-outline"
-                  }
-                  size={16}
-                  color={colors.brandPrimary}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.trustedTitle}>App Lock (PIN)</Text>
-                <Text style={styles.trustedHint}>
-                  {appLockEnabled
-                    ? "You'll be asked for your 4-digit PIN each time the app opens."
-                    : "PIN prompt is off — the app opens straight to your dashboard."}
-                </Text>
-              </View>
-              <Pressable
-                testID="profile-applock-toggle"
-                onPress={onToggleAppLock}
-                disabled={appLockBusy}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  styles.appLockSwitch,
-                  appLockEnabled
-                    ? styles.appLockSwitchOn
-                    : styles.appLockSwitchOff,
-                  appLockBusy && { opacity: 0.5 },
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.appLockKnob,
-                    appLockEnabled
-                      ? styles.appLockKnobOn
-                      : styles.appLockKnobOff,
-                  ]}
-                />
-              </Pressable>
-            </View>
-            {appLockEnabled && bioLabel ? (
-              <View style={[styles.trustedHeader, styles.bioRow]}>
-                <View style={styles.trustedIconWrap}>
-                  <Ionicons
-                    name={bioLabel === "Fingerprint" ? "finger-print-outline" : "scan-outline"}
-                    size={16}
-                    color={colors.brandPrimary}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.trustedTitle}>Unlock with {bioLabel}</Text>
-                  <Text style={styles.trustedHint}>
-                    {bioOn
-                      ? `Use your ${bioLabel.toLowerCase()} instead of typing the PIN. PIN still works.`
-                      : "Off — the app asks for your 4-digit PIN."}
-                  </Text>
-                </View>
-                <Pressable
-                  testID="profile-biometric-toggle"
-                  onPress={onToggleBiometric}
-                  hitSlop={8}
-                  style={({ pressed }) => [
-                    styles.appLockSwitch,
-                    bioOn ? styles.appLockSwitchOn : styles.appLockSwitchOff,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <View style={[styles.appLockKnob, bioOn ? styles.appLockKnobOn : styles.appLockKnobOff]} />
-                </Pressable>
-              </View>
-            ) : null}
-          </View>
+          {/* Subscription Details (moved here from Home). Admins only. */}
+          {me.role === "admin" ? <SubscriptionDetailsCard user={me} /> : null}
+          {me.role === "admin" ? <UpgradeBusinessCard /> : null}
 
           {me.role === "super_admin" ? (
             <View style={styles.trustedCard}>
@@ -1100,6 +1094,19 @@ export default function ProfileScreen() {
             </View>
           ) : null}
         </KeyboardAwareScrollView>
+        {/* Sticky Save bar — appears only when something changed, so the
+            action is always one thumb-reach away (no scrolling to find it). */}
+        {dirty ? (
+          <View style={[styles.saveBar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]} testID="profile-save-bar">
+            <Button
+              testID="profile-save"
+              label={"Save Changes"}
+              onPress={onSave}
+              disabled={busy}
+              fullWidth
+            />
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
 
       {/* Suggested-PIN dialog — shows the regenerated code once so the user
@@ -1235,18 +1242,35 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   cardTitle: {
-    fontSize: 14,
-    fontWeight: "800",
+    fontSize: 15,
+    fontWeight: "700",
     color: colors.onSurface,
     marginBottom: 6,
     letterSpacing: 0.2,
   },
   cardHint: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: colors.muted,
     marginBottom: spacing.sm,
-    lineHeight: 16,
+    lineHeight: 17,
+    fontWeight: "400",
+  },
+  // Grouped-settings label above each block (Account / Security / …).
+  sectionLabel: {
+    fontSize: 11.5,
     fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    letterSpacing: 0.8,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    marginLeft: 4,
+  },
+  saveBar: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   // Edit Business Profile — nested white logo card (matches the Business
   // Settings logo card) plus Change / Camera / Remove pills.
@@ -1404,17 +1428,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   gateTitle: {
-    fontSize: 13.5,
-    fontWeight: "900",
+    fontSize: 14,
+    fontWeight: "700",
     color: colors.onSurface,
     letterSpacing: 0.2,
-  },
-  noChangeHint: {
-    marginTop: spacing.sm,
-    textAlign: "center",
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: "700",
   },
   purgeCard: {
     marginTop: spacing.xl,
@@ -1428,7 +1445,7 @@ const styles = StyleSheet.create({
   // card in the profile scroll. Soft brand-tinted card so it's clearly
   // a security section without competing with the destructive Purge.
   trustedCard: {
-    marginTop: spacing.xl,
+    marginBottom: spacing.md,
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -1482,8 +1499,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   trustedTitle: {
-    fontSize: 13,
-    fontWeight: "900",
+    fontSize: 14,
+    fontWeight: "600",
     color: colors.onSurface,
     letterSpacing: 0.2,
   },

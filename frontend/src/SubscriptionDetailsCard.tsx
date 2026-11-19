@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   head: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: spacing.sm },
-  cardTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  cardTitle: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   planRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm },
   planName: { fontSize: 16, fontWeight: "800", color: colors.onSurface, flex: 1 },
   typeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, backgroundColor: colors.surfaceTertiary, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: spacing.md, marginBottom: spacing.sm },

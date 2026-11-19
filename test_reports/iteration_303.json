@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend-only test of the redesigned My Profile page (Ravi 9666505054, admin, 390x844). Everything requested passed. The Identity card is followed by the ACCOUNT, SECURITY, BUSINESS and PLAN labels, in that order. The sticky Save bar (profile-save-bar) is hidden at first, appears after editing the Name, and disappears when the edit is reverted. The old inline Save button and its hint are gone. Saving a tagline change ('King' -> 'King TEST_') showed the 'Profile updated' toast, went back to Home, and the new value was there when the page was reopened. The tagline was then restored to 'King' and saved again, and the restore was checked. Show/Hide PIN switches the input type. Typing a new PIN shows profile-gate, and clearing it hides the gate. Regenerate opens the dialog and fills both PIN fields; the fields were cleared afterwards and the PIN was not changed. The PIN info popup opens and closes. The App Lock toggle turns on and off (turning off asks for confirmation), and it was left OFF as it started. PDF radios save with a toast and were restored to 'both'. The Logo Size & Position link opens /pdf-logo-settings and Back returns to the page. The Subscription card renders. The Upgrade card does NOT render for Ravi: UpgradeBusinessCard returns null when the business type is unknown (it shows '—'), so this is data-driven, not caused by the redesign. The logout button's confirm opens and Cancel keeps the user on /profile. Layout: no overlap. With a 480px-high viewport (a stand-in for an open keyboard), the focused current-PIN input stays above the Save bar, and the last card ends above the bar. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "My Profile", "issues": [
+        "Touch targets under 44pt: profile-save button is 40px tall; profile-toggle-show-pin 'Show PIN' is 55x17 (about 29px with hitSlop 6); profile-pin-info icon is 16x17 (about 33px with hitSlop 8); profile-regenerate-pin is 28px tall (40 with hitSlop); profile-applock-toggle is 44x26 (42 tall with hitSlop).",
+        "Typography doesn't match what was described: cardHint is fontSize 11.5, not 12 (profile.tsx ~line 1252). sectionLabel is also 11.5.",
+        "The Sign-out confirm dialog (profile-logout-btn) uses the generic confirmDestructive red trash-can icon. A log-out icon would fit better.",
+        "The 'App Lock turned on/off' toast uses the default '!' info icon. It's a success action, so toast.success would fit better."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Polish) Make the touch targets at least 44pt: Save button height, Show PIN link, PIN info icon, Regenerate pill, App Lock switch.",
+    "(Polish) Set cardHint to 12 to match the spec, or confirm 11.5 is intended.",
+    "(Native check) On Android (KAV behavior='height' plus KeyboardAwareScrollView), the Save bar appears on the first keystroke and the scroll view shrinks by about 57px. If the focused input is near the bottom, it may sit under the bar until the user scrolls. Check this on a device with fields such as the tagline and current PIN.",
+    "(Optional) Use a sign-out icon in the logout confirm, and toast.success for the App Lock toggle."
+  ],
+  "critical_code_review_comments": [
+    "The dirty and save logic is unchanged. Save only renders when dirty, so the old disabled state is no longer needed. requiresCurrentPin still gates on phone or PIN changes only.",
+    "Turning App Lock ON immediately shows the PIN lock screen (subscribeAppLockChange -> resetSessionUnlocked). The comment says it should appear on the next screen change. This was already the behavior and is not part of this UI change; noting it only.",
+    "profile.tsx is 1669 lines, above the 700-line guideline. Consider extracting the Trusted Devices, App Lock and Business Profile cards into components."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all requested flows passed; minor polish items only)"},
+  "seed_data_creation": "None. Tagline was temporarily set to 'King TEST_' and restored to 'King'. PDF mode was toggled to 'name' and restored to 'both'. App Lock was toggled on and restored to off (it is stored per browser in local storage). Name and PIN are unchanged.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: Ravi 9666505054/2288 with localStorage gsm:device_id=e2e-test-device-1 and gsm:has_account=1. Open the profile via home-logo-edit -> /profile. Ravi's original tagline is 'King' (not empty) and his PDF mode is 'both'. The Upgrade card is hidden for Ravi because his business type is unknown. Turning App Lock on shows the lock screen right away; type 2288 on the keypad to unlock. Saving non-sensitive changes calls router.back() to Home."
+}
