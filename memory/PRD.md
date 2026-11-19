@@ -4741,3 +4741,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - GST flow (Jun 2026): Record Payment in tax invoice menu; GST customer split row (Invoiced due / Overdue / Not invoiced); single New GST Invoice entry (sheet: from trips / blank); status labels DRAFT / PARTIALLY PAID. Pending medium: sent-invoice edit warning, overdue WhatsApp reminder, payment receipt PDF; low: ageing, activity history.
 - Customer details: Net Balance card no longer repeats customer name (shows Net Balance + Opening only; "· Refund due" when negative).
 - ScreenHeader aligned to Customers header (padding insets+12 top / 12 bottom, 16 sides, 40px row, title 20/900, subtitle 11.5/500). Trip Overview subtitle "New · Pending · Cancelled".
+- Create New Trip: removed bottom info/help card.
