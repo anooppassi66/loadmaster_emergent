@@ -4747,3 +4747,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Shared PrimaryFab (src/PrimaryFab.tsx): 48px brand pill, + icon, 15/700 label; used by Add New Customer, Add New Trip, Create New Trip, New Bill.
 - PrimaryFab collapses to round + while scrolling down (useFabCollapse), expands on scroll up / top. Customers, Trips, Trip Overview, Invoices.
 - Date headings (Trips tab section header, Trip Overview date group, Customer ledger day divider) fade+collapse with their last card (NewTripHighlight quiet).
+- Customers: removed GST Pending / Follow-up chip row; amber dot on GST tab + filter button when pending GST exists (filter sheet keeps Pending GST / Follow-up options).

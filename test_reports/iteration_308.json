@@ -1,0 +1,30 @@
+{
+  "summary": "Customers page compact GST-pending indicator tested via UI at 390x844 (admin Task 6363636363 has 1 GST customer 'Ramya Krishnan Krishna' with 2 pending GST trips; Ravi 9666505054 has none). All requested checks PASS: no chip row between search and list in the default state; amber dot (customers-gst-pending-dot, rgb(245,158,11), 7x7) shows next to the GST tab count; filter button dot (customers-filter-pending-dot) shows on the All and GST tabs, is hidden on the Non-GST tab, and is hidden once a filter is applied (a '1' count badge shows instead). The Filter sheet's 'GST: Pending GST' option is hidden on the Non-GST tab. On All, it narrows the list to Ramya only, the 'GST Pending' applied chip and 'Reset filters' appear, and reset brings back the full list and the dot. 'Follow-up: Flagged only' applies the chip-followup chip (Task has no flagged customers, so it shows the 'No customers match' empty state); clearing the chip brings back the list and the dot. For Ravi, who has no pending trips, neither dot is rendered. Tabs row: 3 tabs of 116px each, scrollWidth == clientWidth (358), document width 390, so nothing overflows. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customers", "issues": [
+        "Minor: the amber pending dots are color-only and have no accessibilityLabel, so screen readers don't announce that GST is pending. Consider accessibilityLabel='GST invoices pending' on the GST tab or the filter button.",
+        "Minor wording mismatch: the sheet option reads 'GST: Pending GST' but the applied chip reads 'GST Pending'. Consider 'GST: Pending' for both."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: add an accessibilityLabel to the pending dots or their parent Pressables.",
+    "Optional: use the same label for the GST pending filter in the sheet and in the applied chip."
+  ],
+  "critical_code_review_comments": [
+    "customers.tsx is 857 lines (over 700) and should be split, e.g. move the filter/sort sheets and AppliedChip into components.",
+    "Logic is correct: the filter dot condition (activeFilterCount===0 && tab!=='non_gst' && cur.pending>0) matches the spec, and switching to Non-GST resets filterGst."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Used Task's existing data (Ramya Krishnan Krishna has pending GST trips).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To test the GST pending dot, log in as Task 6363636363/2288 (localStorage gsm:device_id=e2e-test-device-1). Task has 2 customers: Mathru (non-GST) and Ramya Krishnan Krishna (GST, 2 pending). Ravi has no pending GST customers. The [data-testid^=customer-row-] selector also matches child elements, so count cards by name instead."
+}

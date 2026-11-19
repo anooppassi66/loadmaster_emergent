@@ -256,6 +256,10 @@ export default function CustomersScreen() {
                     {tabStats[k].count}
                   </Text>
                 </View>
+                {/* Amber dot = some customers here have trips not yet invoiced. */}
+                {k === "gst" && tabStats.gst.pending > 0 ? (
+                  <View style={styles.pendingDot} testID="customers-gst-pending-dot" accessible accessibilityLabel="GST trips pending invoice" />
+                ) : null}
               </Pressable>
             );
           })}
@@ -311,6 +315,9 @@ export default function CustomersScreen() {
                   : colors.onSurfaceSecondary
               }
             />
+            {activeFilterCount === 0 && tab !== "non_gst" && cur.pending > 0 ? (
+              <View style={[styles.pendingDot, styles.filterDot]} testID="customers-filter-pending-dot" accessible accessibilityLabel="Pending GST available in filter" />
+            ) : null}
             {activeFilterCount > 0 ? (
               <View style={styles.iconBtnBadge}>
                 <Text style={styles.iconBtnBadgeText}>
@@ -320,30 +327,6 @@ export default function CustomersScreen() {
             ) : null}
           </Pressable>
         </View>
-        {(tab !== "non_gst" && cur.pending > 0) || cur.followUps > 0 ? (
-          <View style={styles.quickRow}>
-            {tab !== "non_gst" && cur.pending > 0 ? (
-              <Pressable
-                testID="customers-gst-pending-chip"
-                hitSlop={6}
-                onPress={() => setFilterGst(filterGst === "gst_pending" ? "all" : "gst_pending")}
-                style={[styles.miniChip, styles.miniChipAmber, filterGst === "gst_pending" && styles.miniChipAmberOn]}
-              >
-                <Text style={styles.miniChipAmberText}>{cur.pending} GST Pending</Text>
-              </Pressable>
-            ) : null}
-            {cur.followUps > 0 ? (
-              <Pressable
-                testID="customers-followup-chip"
-                hitSlop={6}
-                onPress={() => setFilterFollowUp(filterFollowUp === "flagged" ? "all" : "flagged")}
-                style={[styles.miniChip, filterFollowUp === "flagged" && styles.miniChipOn]}
-              >
-                <Text style={styles.miniChipText}>{cur.followUps} Follow-up</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
         {sortBy !== "recent" || activeFilterCount > 0 ? (
           <View style={styles.appliedRow}>
             {sortBy !== "recent" ? (
@@ -398,7 +381,7 @@ export default function CustomersScreen() {
             ) : null}
             {filterGst !== "all" ? (
               <AppliedChip
-                label="GST Pending"
+                label="Pending GST"
                 onClear={() => setFilterGst("all")}
                 testID="chip-gst"
               />
@@ -766,22 +749,8 @@ const styles = StyleSheet.create({
   tabBadgeOn: { backgroundColor: colors.brand },
   tabBadgeText: { fontSize: 11, fontWeight: "600", color: colors.onSurfaceSecondary },
   tabBadgeTextOn: { color: colors.onBrand },
-  quickRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm },
-  miniChip: {
-    minHeight: 36,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  miniChipOn: { borderColor: colors.brand, backgroundColor: colors.brandTertiary },
-  miniChipText: { fontSize: 12, fontWeight: "600", color: colors.onSurface },
-  miniChipAmber: { borderColor: "#FCD34D", backgroundColor: "#FFFBEB" },
-  miniChipAmberOn: { borderColor: "#D97706", backgroundColor: "#FEF3C7" },
-  miniChipAmberText: { fontSize: 12, fontWeight: "700", color: "#B45309" },
+  pendingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#F59E0B", marginLeft: -2 },
+  filterDot: { position: "absolute", top: 6, right: 6, marginLeft: 0 },
   search: {
     flex: 1,
     // minWidth: 0 — lets the input shrink below its placeholder's
