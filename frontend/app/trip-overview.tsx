@@ -422,7 +422,7 @@ export default function TripOverviewScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title="Trip Overview"
-        subtitle="New  Pending  Cancelled"
+        subtitle="New · Pending · Cancelled"
         onBack={() => router.back()}
       />
       <View style={styles.tabsRow}>

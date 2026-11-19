@@ -40,7 +40,7 @@ export function ScreenHeader({
     }
   };
   return (
-    <View style={[styles.wrap, { paddingTop: insets.top }]} testID={testID}>
+    <View style={[styles.wrap, { paddingTop: insets.top + spacing.md }]} testID={testID}>
       <View style={styles.row}>
         <Pressable
           testID="header-back-btn"
@@ -76,13 +76,15 @@ export function ScreenHeader({
 const styles = StyleSheet.create({
   wrap: {
     backgroundColor: colors.brand,
-    paddingHorizontal: spacing.md,
+    // Same rhythm as the Customers tab header: equal space above and below
+    // the 44px content row, 16px side padding.
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 44,
+    minHeight: 40, // = back button height, same as Customers header
   },
   back: {
     width: 40,
@@ -93,7 +95,8 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.08)",
     marginRight: spacing.sm,
   },
-  title: { color: "#fff", fontSize: 18, fontWeight: "800" },
+  // Same type scale as the Customers tab header.
+  title: { color: "#fff", fontSize: 20, fontWeight: "900", letterSpacing: -0.3 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
-  subtitle: { color: "#CBD5E1", fontSize: 12, marginTop: 2 },
+  subtitle: { color: "#CBD5E1", fontSize: 11.5, fontWeight: "500", marginTop: 1 },
 });
