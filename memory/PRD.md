@@ -4770,3 +4770,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 - (Nov 2026) All bottom sheets (ActionSheet) now use a clean tap-list: one card, dividers, icon circle, hint line, chevron, plain Cancel. Home More Actions grouped (Trips/Drivers/More); custom Driver sheet replaced by shared ActionSheet so heights match.
 - (Nov 2026) Statement page: removed sticky duplicate summary; one summary card + thin pinned Net Balance strip on scroll; date-grouped rows; bold entry title, Bal chip below; light pink YOU GAVE column (colors.errorTint); Credit Note badge.
+- (Nov 2026) P&L page: period segmented bar at top (5 equal), hero 'Net Profit · <period>' + margin% chip, small credit-note info, COGS renamed Material Cost, slim Monthly Report row, day label '10 Nov · Tue', 36px filter button.

@@ -81,8 +81,11 @@ function rangeWindow(
 }
 
 function formatDayLabel(key: string): string {
-  const [y, m, d] = key.split("-");
-  return `${d}-${m}-${y}`;
+  const [y, m, d] = key.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const mon = dt.toLocaleString("en-US", { month: "short" });
+  const wd = dt.toLocaleString("en-US", { weekday: "short" });
+  return `${d} ${mon} · ${wd}`;
 }
 
 export default function PnLScreen() {
@@ -494,6 +497,27 @@ export default function PnLScreen() {
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
+        {/* Period selector — top of page so changing it updates the
+            numbers right below (no scroll back up). */}
+        <View style={styles.segWrap}>
+          {(["today", "yesterday", "mtd", "prevMonth", "all"] as Range[]).map((r) => (
+            <Pressable
+              key={r}
+              testID={`pnl-range-${r}`}
+              onPress={() => setRange(r)}
+              style={[styles.seg, range === r && styles.segOn]}
+            >
+              <Text
+                style={[styles.segText, range === r && styles.segTextOn]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {rangeChipLabel(r)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
         {/* Hero net profit card */}
         <LinearGradient
           colors={
@@ -506,15 +530,23 @@ export default function PnLScreen() {
           style={styles.hero}
         >
           <Text style={styles.heroLabel}>
-            Net {isPositive ? "Profit" : "Loss"}{" "}
-            <Text style={styles.heroRange}> {rangeLabel(range)}</Text>
+            Net {isPositive ? "Profit" : "Loss"} · {rangeChipLabel(range)}
           </Text>
-          <Text testID="pnl-net-profit" style={styles.heroValue}>
-            {formatCurrency(Math.abs(rangeTotals.netProfit))}
-          </Text>
+          <View style={styles.heroValueRow}>
+            <Text testID="pnl-net-profit" style={styles.heroValue}>
+              {formatCurrency(Math.abs(rangeTotals.netProfit))}
+            </Text>
+            {rangeTotals.revenue > 0 ? (
+              <View style={styles.marginChip} testID="pnl-margin">
+                <Text style={styles.marginChipText}>
+                  {Math.round((rangeTotals.netProfit / rangeTotals.revenue) * 100)}% margin
+                </Text>
+              </View>
+            ) : null}
+          </View>
           {rangeCredit > 0 ? (
             <Text testID="pnl-cn-note" style={styles.cnNote}>
-              Revenue is after credit notes −{formatCurrency(rangeCredit)}
+              ⓘ Includes −{formatCurrency(rangeCredit)} credit notes
             </Text>
           ) : null}
           <View style={styles.heroRow}>
@@ -525,7 +557,7 @@ export default function PnLScreen() {
             />
             <View style={styles.vDiv} />
             <HeroCell
-              label="COGS"
+              label="Material Cost"
               value={formatCurrency(rangeTotals.cogs)}
               testID="pnl-cogs"
             />
@@ -540,12 +572,12 @@ export default function PnLScreen() {
 
         {/* Monthly Business Report card */}
         <View style={styles.reportCard}>
+          <View style={styles.reportIcon}>
+            <Ionicons name="document-text-outline" size={18} color={colors.brand} />
+          </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.reportTitle}>Monthly Report</Text>
-            <Text style={styles.reportSubtitle}>{currentMonthLabel}</Text>
-            <Text style={styles.reportHint}>
-              Trips  Payments  Profit — one-tap PDF
-            </Text>
+            <Text style={styles.reportTitle} numberOfLines={1}>{currentMonthLabel} Report</Text>
+            <Text style={styles.reportHint} numberOfLines={1}>Trips, payments & profit</Text>
           </View>
           <View style={styles.reportBtnCol}>
             <Pressable
@@ -562,8 +594,8 @@ export default function PnLScreen() {
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Ionicons name="document-text" size={16} color={colors.onSurface} />
-              <Text style={[styles.reportBtnText, { color: colors.onSurface }]}>
+              <Ionicons name="download-outline" size={15} color={colors.brand} />
+              <Text style={[styles.reportBtnText, { color: colors.brand }]}>
                 PDF
               </Text>
             </Pressable>
@@ -574,40 +606,6 @@ export default function PnLScreen() {
             here as a comment so future contributors know where it
             lives now. */}
 
-
-        {/* Range chips + Filter By */}
-        <View style={styles.rangeRow}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.chipsRow}
-            contentContainerStyle={styles.chipsContent}
-          >
-            {(["today", "yesterday", "mtd", "prevMonth", "all"] as Range[]).map((r) => (
-              <Pressable
-                key={r}
-                testID={`pnl-range-${r}`}
-                onPress={() => setRange(r)}
-                style={[
-                  styles.chip,
-                  range === r && {
-                    backgroundColor: colors.brand,
-                    borderColor: colors.brand,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    range === r && { color: colors.onBrand },
-                  ]}
-                >
-                  {rangeChipLabel(r)}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
 
         {activeFilterCount > 0 ? (
           <View style={styles.appliedRow}>
@@ -936,7 +934,7 @@ function DayCard({ day, maxAbs }: { day: DayPnL; maxAbs: number }) {
           color={colors.success}
         />
         <BarRow
-          label="COGS"
+          label="Material"
           value={formatCurrency(day.cogs)}
           pct={cogsPct}
           color={colors.warning}
@@ -1000,7 +998,7 @@ const styles = StyleSheet.create({
   headerCtaText: { color: "#fff", fontWeight: "800", fontSize: 12 },
   hero: {
     marginHorizontal: spacing.lg,
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
     borderRadius: radius.md,
     padding: spacing.lg,
     borderWidth: 1,
@@ -1013,8 +1011,37 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: "uppercase",
   },
-  heroRange: { color: "rgba(255,255,255,0.65)", fontWeight: "600" },
-  cnNote: { color: "rgba(255,255,255,0.85)", fontSize: 11.5, fontWeight: "700", marginTop: 2 },
+  cnNote: { color: "rgba(255,255,255,0.75)", fontSize: 11, fontWeight: "500", marginTop: 2 },
+  heroValueRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" },
+  marginChip: {
+    marginTop: spacing.xs,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  marginChipText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
+  segWrap: {
+    flexDirection: "row",
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    padding: 3,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  seg: {
+    flex: 1,
+    height: 34,
+    borderRadius: radius.md - 2,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 2,
+  },
+  segOn: { backgroundColor: colors.brand },
+  segText: { fontSize: 11.5, fontWeight: "700", color: colors.onSurfaceSecondary },
+  segTextOn: { color: colors.onBrand },
   heroValue: {
     fontFamily: monoFont,
     color: "#fff",
@@ -1047,22 +1074,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
   },
-  chipsRow: { marginTop: spacing.md, marginBottom: spacing.sm, flex: 1 },
-  chipsContent: {
-    paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  rangeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingRight: spacing.lg,
-    gap: spacing.sm,
-  },
   filterBtn: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -1179,18 +1193,6 @@ const styles = StyleSheet.create({
     marginLeft: 4,
     flexBasis: "100%",
   },
-  chip: {
-    flexShrink: 0,
-    height: 36,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chipText: { color: colors.onSurfaceSecondary, fontWeight: "700", fontSize: 11 },
   section: { paddingHorizontal: spacing.lg, marginTop: spacing.md },
   sectionHeaderRow: {
     flexDirection: "row",
@@ -1390,9 +1392,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.surface,
     marginHorizontal: spacing.lg,
-    marginTop: -spacing.md,
-    marginBottom: spacing.md,
-    padding: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -1409,25 +1412,28 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     letterSpacing: -0.2,
   },
-  reportSubtitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.brandPrimary,
-    marginTop: 1,
-  },
   reportHint: {
     fontSize: 10.5,
     color: colors.muted,
     marginTop: 3,
     fontWeight: "600",
   },
-  reportBtnCol: { width: 108 },
+  reportBtnCol: {},
+  reportIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   reportBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 8,
+    gap: 4,
+    height: 32,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
   },
   reportBtnText: {
