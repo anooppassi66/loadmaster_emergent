@@ -650,17 +650,6 @@ export default function CustomerReportScreen() {
           </View>
           <View style={styles.tableTopBarActions}>
             <Pressable
-              testID="report-sig-toggle"
-              onPress={() => setShowSigModal(true)}
-              style={({ pressed }) => [
-                styles.colsBtn,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Ionicons name="create-outline" size={16} color={colors.brand} />
-              <Text style={styles.colsBtnText}>Signatures</Text>
-            </Pressable>
-            <Pressable
               testID="report-cols-toggle"
               onPress={() => setShowColsModal(true)}
               style={({ pressed }) => [
