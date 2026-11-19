@@ -127,6 +127,10 @@ function fmtDmy(d: Date): string {
 function fmtDotted(d: Date): string {
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
 }
+/** "01 Nov" — compact on-screen date (PDF keeps its own format). */
+function fmtShort(d: Date): string {
+  return `${pad(d.getDate())} ${d.toLocaleString("en-US", { month: "short" })}`;
+}
 /** Return the Monday of the ISO week that contains `d`. */
 function startOfWeek(d: Date): Date {
   const c = new Date(d);
@@ -433,7 +437,7 @@ export default function CustomerReportScreen() {
   }, [selectedCustomer]);
 
   const dateRangeLabel = useMemo(
-    () => `DATE : ${fmtDotted(window.from)} to ${fmtDotted(window.to)}`,
+    () => `${fmtShort(window.from)} – ${fmtShort(window.to)} ${window.to.getFullYear()}`,
     [window],
   );
 
@@ -442,7 +446,8 @@ export default function CustomerReportScreen() {
       brandName,
       brandLogo,
       projectTitle,
-      dateRangeLabel,
+      // PDF keeps its approved "DATE : dd.mm.yyyy to dd.mm.yyyy" line.
+      dateRangeLabel: `DATE : ${fmtDotted(window.from)} to ${fmtDotted(window.to)}`,
       rows: rows.map((r) => ({
         dcNo: r.dcNo,
         invoiceDate: r.invoiceDate,
@@ -473,7 +478,7 @@ export default function CustomerReportScreen() {
         },
       },
     }),
-    [brandName, brandLogo, projectTitle, dateRangeLabel, rows, totals, materialSummary, grandTotals, colVis, sigs],
+    [brandName, brandLogo, projectTitle, window, rows, totals, materialSummary, grandTotals, colVis, sigs],
   );
 
   const guardEmpty = (): boolean => {
@@ -510,7 +515,7 @@ export default function CustomerReportScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Customer Report"
-        subtitle="Monthly / Weekly / Custom date range"
+        subtitle={selectedCustomer ? `${selectedCustomer.name} · ${window.label}` : "Pick a customer"}
       />
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
@@ -635,7 +640,14 @@ export default function CustomerReportScreen() {
 
         {/* Table header row with Columns + Signature toggle buttons */}
         <View style={[styles.tableTopBar, !selectedCustomer && styles.hidden]}>
-          <Text style={styles.tableTopBarTitle}>Trip Details</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.tableTopBarTitle}>Trip Details</Text>
+            {rows.length > 0 ? (
+              <Text style={styles.quickSummary} numberOfLines={1} testID="report-quick-summary">
+                {grandTotals.loads} load{grandTotals.loads === 1 ? "" : "s"} · {fmtQty(totals.receivedQty)} MT
+              </Text>
+            ) : null}
+          </View>
           <View style={styles.tableTopBarActions}>
             <Pressable
               testID="report-sig-toggle"
@@ -645,7 +657,7 @@ export default function CustomerReportScreen() {
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Ionicons name="create" size={16} color={colors.brandPrimary} />
+              <Ionicons name="create-outline" size={16} color={colors.brand} />
               <Text style={styles.colsBtnText}>Signatures</Text>
             </Pressable>
             <Pressable
@@ -656,7 +668,7 @@ export default function CustomerReportScreen() {
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Ionicons name="options" size={16} color={colors.brandPrimary} />
+              <Ionicons name="options-outline" size={16} color={colors.brand} />
               <Text style={styles.colsBtnText}>Columns</Text>
             </Pressable>
           </View>
@@ -672,7 +684,6 @@ export default function CustomerReportScreen() {
                 <THead label="S.No" w={44} align="center" />
                 {colVis.dcNo ? <THead label="DC No" w={90} align="center" /> : null}
                 <THead label="Invoice Date" w={110} align="center" />
-                <THead label="Customer" w={140} align="center" />
                 <THead label="Item" w={130} align="center" />
                 <THead label="UOM" w={54} align="center" />
                 {colVis.invoiceQty ? (
@@ -685,15 +696,7 @@ export default function CustomerReportScreen() {
                 {colVis.total ? <THead label="Total" w={100} align="center" /> : null}
                 {colVis.vehicleNo ? <THead label="Vehicle No" w={120} align="center" /> : null}
               </View>
-              {rows.length === 0 ? (
-                <View style={styles.emptyRow}>
-                  <Text style={styles.emptyText}>
-                    {selectedCustomer
-                      ? "No trips found for this customer in the selected period."
-                      : "Pick a customer above to view their report."}
-                  </Text>
-                </View>
-              ) : (
+              {rows.length === 0 ? null : (
                 rows.map((r, idx) => (
                   <View
                     key={r.id}
@@ -704,7 +707,6 @@ export default function CustomerReportScreen() {
                       <TCell w={90} align="center" text={r.dcNo || "—"} mono />
                     ) : null}
                     <TCell w={110} align="center" text={r.invoiceDate} mono />
-                    <TCell w={140} align="center" text={r.customerName} />
                     <TCell w={130} align="center" text={r.itemName} />
                     <TCell w={54} align="center" text={r.uom} />
                     {colVis.invoiceQty ? (
@@ -753,7 +755,6 @@ export default function CustomerReportScreen() {
                   <TCell w={44} align="center" text="" />
                   {colVis.dcNo ? <TCell w={90} align="center" text="" /> : null}
                   <TCell w={110} align="center" text="" />
-                  <TCell w={140} align="center" text="" />
                   <TCell w={130} align="center" text="" />
                   <TCell w={54} align="center" text="TOTAL" weight="800" />
                   {colVis.invoiceQty ? (
@@ -789,6 +790,11 @@ export default function CustomerReportScreen() {
               ) : null}
             </View>
           </ScrollView>
+          {rows.length === 0 ? (
+            <View style={styles.emptyRow} testID="report-empty">
+              <Text style={styles.emptyText}>No trips for this customer in the selected period.</Text>
+            </View>
+          ) : null}
           {rows.length > 0 ? (
             <Text style={styles.scrollHint}>
               ← Swipe left/right to see all columns →
@@ -803,7 +809,7 @@ export default function CustomerReportScreen() {
             <View style={styles.summaryHeader}>
               <SumCell text="Material" flex={1.5} align="center" bold />
               <SumCell text="No. of Loads" flex={1} align="center" bold />
-              <SumCell text="Total Qty" flex={1.2} align="center" bold />
+              <SumCell text="Received Qty" flex={1.2} align="center" bold />
             </View>
             {materialSummary.map((m, idx) => (
               <View
@@ -825,14 +831,14 @@ export default function CustomerReportScreen() {
       </ScrollView>
 
       {/* Action bar */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
         <Pressable
           testID="report-print"
           onPress={onPrint}
-          style={({ pressed }) => [styles.footerBtn, pressed && { opacity: 0.9 }]}
+          style={({ pressed }) => [styles.footerBtn, styles.footerBtnOutline, pressed && { opacity: 0.9 }]}
         >
-          <Ionicons name="print" size={18} color="#FFFFFF" />
-          <Text style={styles.footerBtnText}>Print</Text>
+          <Ionicons name="print-outline" size={18} color={colors.brand} />
+          <Text style={[styles.footerBtnText, { color: colors.brand }]}>Print</Text>
         </Pressable>
         <View style={{ width: spacing.sm }} />
         <Pressable
@@ -840,11 +846,10 @@ export default function CustomerReportScreen() {
           onPress={onDownloadPdf}
           style={({ pressed }) => [
             styles.footerBtn,
-            { backgroundColor: colors.brandPrimary },
             pressed && { opacity: 0.9 },
           ]}
         >
-          <Ionicons name="download" size={18} color="#FFFFFF" />
+          <Ionicons name="download-outline" size={18} color="#FFFFFF" />
           <Text style={styles.footerBtnText}>PDF</Text>
         </Pressable>
       </View>
@@ -1131,13 +1136,11 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   filterLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
     marginBottom: 6,
     marginTop: spacing.sm,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
   },
   hint: {
     fontSize: 12,
@@ -1160,7 +1163,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   segmentBtnActive: {
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: colors.brand,
   },
   segmentText: {
     fontWeight: "700",
@@ -1193,8 +1196,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     paddingVertical: spacing.md + 4,
     paddingHorizontal: spacing.md,
-    backgroundColor: "#FEF9C3",
-    borderColor: "#F5D74A",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 14,
     alignItems: "center",
@@ -1213,24 +1216,24 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   reportBrand: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "800",
-    color: "#1E3A8A",
+    color: colors.brand,
     textAlign: "center",
     letterSpacing: 0.3,
   },
   reportSub: {
     marginTop: 4,
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.onSurface,
     textAlign: "center",
   },
   reportDate: {
-    marginTop: 8,
-    fontSize: 13,
+    marginTop: 4,
+    fontSize: 12,
     fontWeight: "500",
-    color: "#111",
+    color: colors.muted,
     textAlign: "center",
   },
   tableWrap: {
@@ -1264,19 +1267,20 @@ const styles = StyleSheet.create({
   colsBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 4,
+    height: 36,
     borderWidth: 1,
-    borderColor: colors.brandPrimary,
+    borderColor: colors.border,
     backgroundColor: colors.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
     borderRadius: 8,
   },
   colsBtnText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: "700",
-    color: colors.brandPrimary,
+    color: colors.brand,
   },
+  quickSummary: { fontSize: 12, fontWeight: "600", color: colors.onSurface, marginTop: 2 },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(15, 23, 42, 0.55)",
@@ -1522,7 +1526,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   tRowTotal: {
-    backgroundColor: "#FEF08A",
+    backgroundColor: colors.surfaceTertiary,
   },
   tdCell: {
     borderRightWidth: 1,
@@ -1573,15 +1577,15 @@ const styles = StyleSheet.create({
   summaryHeading: {
     fontSize: 14,
     fontWeight: "800",
-    color: "#1D4ED8",
+    color: colors.brand,
     padding: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: "#94A3B8",
-    backgroundColor: "#DBEAFE",
+    backgroundColor: colors.brandTertiary,
   },
   summaryHeader: {
     flexDirection: "row",
-    backgroundColor: "#FEF08A",
+    backgroundColor: colors.surfaceSecondary,
     borderBottomWidth: 1,
     borderBottomColor: "#94A3B8",
   },
@@ -1605,9 +1609,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: colors.brand || "#1D4ED8",
-    paddingVertical: 12,
+    backgroundColor: colors.brand,
+    height: 48,
     borderRadius: 10,
+  },
+  footerBtnOutline: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.brand,
   },
   footerBtnText: {
     color: "#FFFFFF",
