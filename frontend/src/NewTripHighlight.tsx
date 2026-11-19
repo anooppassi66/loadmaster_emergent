@@ -42,6 +42,7 @@ export function NewTripHighlight({
   scrollRef,
   contentRef,
   showBadge = true,
+  quiet = false,
 }: {
   active: boolean;
   removing?: boolean;
@@ -52,6 +53,8 @@ export function NewTripHighlight({
   contentRef?: RefObject<View | null>;
   /** "✓ New" badge — off when highlighting an existing row (deep link). */
   showBadge?: boolean;
+  /** No haptic (date headings collapsing alongside their last card). */
+  quiet?: boolean;
 }) {
   // A card that MOUNTS as new starts invisible (no full-opacity frame).
   const opacity = useSharedValue(active ? 0 : 1);
@@ -90,20 +93,20 @@ export function NewTripHighlight({
 
   useEffect(() => {
     if (removing) {
-      haptic("light");
+      if (!quiet) haptic("light");
       const ease = Easing.inOut(Easing.quad);
       opacity.set(withTiming(0, { duration: 220, easing: Easing.in(Easing.quad) }));
       scale.set(withTiming(0.97, { duration: 220, easing: ease }));
       if (measured.current > 0) {
         height.set(measured.current);
-        height.set(withTiming(0, { duration: CARD_FADE_OUT_MS, easing: ease }));
+        height.set(withTiming(0, { duration: CARD_FADE_OUT_MS - 40, easing: ease }));
       }
     } else {
       height.set(-1);
       scale.set(1);
       if (!active) opacity.set(1);
     }
-  }, [removing, active, opacity, scale, height]);
+  }, [removing, active, opacity, scale, height, quiet]);
 
   useEffect(() => {
     if (!active || !scrollRef || !contentRef) return;

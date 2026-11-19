@@ -4746,3 +4746,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoices page: E-Way Bill moved from header into + New Bill speed-dial.
 - Shared PrimaryFab (src/PrimaryFab.tsx): 48px brand pill, + icon, 15/700 label; used by Add New Customer, Add New Trip, Create New Trip, New Bill.
 - PrimaryFab collapses to round + while scrolling down (useFabCollapse), expands on scroll up / top. Customers, Trips, Trip Overview, Invoices.
+- Date headings (Trips tab section header, Trip Overview date group, Customer ledger day divider) fade+collapse with their last card (NewTripHighlight quiet).

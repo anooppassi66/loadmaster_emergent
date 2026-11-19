@@ -1710,6 +1710,11 @@ export default function CustomerLedgerScreen() {
                 return (
                   <View key={`${row.kind}-${row.id}`}>
                     {showDayHdr ? (
+                      // Day divider fades + collapses with the day's LAST row.
+                      <NewTripHighlight
+                        active={false} quiet
+                        removing={row.id === fadingId && (!displayRows[idx + 1] || rowDay(displayRows[idx + 1]) !== rowDay(row))}
+                      >
                       <View style={styles.dayDivider}>
                         <View style={styles.dayDividerLine} />
                         <Text style={styles.dayDividerLabel}>
@@ -1717,6 +1722,7 @@ export default function CustomerLedgerScreen() {
                         </Text>
                         <View style={styles.dayDividerLine} />
                       </View>
+                      </NewTripHighlight>
                     ) : null}
                     <NewTripHighlight
                       active={row.id === flashId}

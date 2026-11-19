@@ -491,7 +491,9 @@ export default function TripOverviewScreen() {
           </View>
         ) : (
           dateGroups.map((g) => (
-            <View key={g.iso} style={styles.dateGroup}>
+            // Whole date group fades + collapses with its LAST card.
+            <NewTripHighlight key={g.iso} active={false} quiet removing={g.list.length === 1 && g.list[0].id === fadingId}>
+            <View style={styles.dateGroup}>
               {/* Date header: dynamic label + actual date + material-wise
                   load count for that date. */}
               <View style={styles.dateHead} testID={`date-group-${g.iso}`}>
@@ -566,6 +568,7 @@ export default function TripOverviewScreen() {
                 </NewTripHighlight>
               ))}
             </View>
+            </NewTripHighlight>
           ))
         )}
       </ScrollView>

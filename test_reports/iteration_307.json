@@ -1,0 +1,25 @@
+{
+  "summary": "Date heading fade/collapse together with its last card, tested via UI as admin Ravi at 390x844, sampling every animation frame (requestAnimationFrame). TRIPS TAB (Drafts): TEST_ draft on unique date 14/10 -> Delete Draft: card-fading-out count = 2 (wrapper of trips-section-2026-10-14 + trip-row). Both fade 1->0 and collapse together (header wrapper 42->4px, card 191->19px in ~305ms); the next section header glides up 511->302 and the row/header unmount. UNDO restores header (h=38, opacity 1, '1 pending') + card (h=183, opacity 1); delete again commits. Date 12/10 with 2 drafts: deleting one -> only 1 fading (card), header stays with count updated to '1 pending'; deleting the remaining one -> 2 fading, header removed. TRIP OVERVIEW (/create-new-trip, past dates go to the Pending tab): created 2 trips on 13/10 + 1 on 11/10. Cancel one of 13/10 -> 1 fading, group stays. Cancel 11/10 -> 2 fading (date-group wrapper 247->7 + card), group removed, counts Pending(1)/Cancelled(2). Cancelled tab Delete -> group fades (2 fading); Undo restores date-group + card at opacity 1 / full height; delete again commits. Remaining ones cancelled/deleted with group fade each time. CUSTOMER LEDGER (Twins): only row of 08 Oct deleted -> divider '08 Oct 26' fades + collapses with row (2 fading), divider removed; Undo restores divider (opacity 1) + row (h=114); delete again commits. 06 Oct with 2 rows: deleting one -> 1 fading, divider stays; deleting last -> divider fades. No console errors in any run. All 9 TEST_ trips are deleted=true in the DB.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips tab / Trip Overview (minor, pre-existing timing)", "issues": ["The row is removed by setTimeout(CARD_FADE_OUT_MS=320) while the height withTiming also lasts 320ms, so the last 1-2 frames are skipped. The residual collapsed height snaps away at unmount, measured at 10-24px on the Trips tab (header 2-4px + card 8-19px) and ~12px on Trip Overview. Everything is already at opacity 0, so it is barely visible. Optional polish: make the height collapse slightly shorter than the removal delay (e.g. 280ms), or wait CARD_FADE_OUT_MS + 1 frame."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter307_heading_helper.py", "/app/backend/tests/iter307_pub.py"],
+  "action_items": ["None blocking. Optional: remove the small 10-24px final-frame snap by making the height timing a bit shorter than the removal delay in NewTripHighlight.tsx."],
+  "critical_code_review_comments": [
+    "The NewTripHighlight wrapper is always mounted around headers (removing toggles only), so onLayout records the height before removal. This is correct: had the wrapper been mounted only on delete, measured would be 0 and the height would not collapse.",
+    "Trip Overview: testID date-group-<iso> is on the dateHead View inside the group wrapper, not on the whole group wrapper as the request said. The wrapper itself gets card-fading-out while removing.",
+    "Customer ledger: the divider sits in the FIRST row of each day, and the removal check is 'next row is a different day', so it fades only when the deleted row is the only row of that day. Correct."
+  ],
+  "updated_files": ["/app/backend/tests/iter307_heading_helper.py (new test helper)", "/app/backend/tests/iter307_pub.py (new test helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created and then deleted (deleted=true): 3 TEST_HeadingDraft drafts, 3 TEST_HeadingOverview trip-overview trips, 3 TEST_HeadingLedger published trips (DC 1046-1048 were used up). No seed/user data modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "App 'today' is 2026-11-19, and Ravi's trips are in Oct 2026. Trip Overview puts past-dated new trips in the Pending tab, not New. Use iter307_heading_helper.py draft <srcId> <dateISO> for drafts and iter307_pub.py <srcId> <dateISO> for published ledger rows (src tmvoqq6la5lnrbv, customer Twins mvlxy911-bn785vg, material mu6m71x3-wgm5848). Trips section testID is trips-section-YYYY-MM-DD. Ledger day dividers have no testID; find them by text 'DD Mon YY'. Sample with requestAnimationFrame and count [data-testid=card-fading-out]."
+}

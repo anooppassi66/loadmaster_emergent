@@ -1279,6 +1279,8 @@ export default function TripsScreen() {
           const published = loads - drafts;
           const supApproved = isSupervisor && tripTab !== "draft";
           return (
+            // Date heading fades + collapses together with its last card.
+            <NewTripHighlight active={false} quiet removing={loads === 1 && s.data[0]?.id === fadingId}>
             <View style={styles.sectionHeader} testID={`trips-section-${s.key}`}>
               <Ionicons name="calendar-outline" size={18} color={colors.brand} />
               <Text style={styles.sectionTitle} numberOfLines={1}>{s.title}</Text>
@@ -1297,6 +1299,7 @@ export default function TripsScreen() {
                 </Text>
               ) : null}
             </View>
+            </NewTripHighlight>
           );
         }}
         renderItem={({ item }) => {
