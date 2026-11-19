@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the Home Welcome Card and the How It Works sheet, run in Playwright on the Expo web preview at 390x844. All 7 requested flows passed. (1) For Task admin with 0 trips, home-welcome-card appears below Quick Create (More tile bottom 468, card top 493) and above Recent Payments. The image is 356x119, which is 3:1 (natural size 1000x333, loaded). The title reads 'Welcome to LoadMaster' and both buttons are 162x44. (2) home-welcome-first-trip opens /create-new-trip. (3) home-welcome-how opens how-it-works-sheet with how-step-1 to 4 (Loading point, Assign vehicle, Delivery site, Invoice & payment). 'Got it' (how-close, 48px tall) and a backdrop tap both close the sheet. (4) home-welcome-close hides the card and writes localStorage gsm:welcome_dismissed:mvrlsc83-iyunfoj=1. The card stays hidden after a reload, and comes back after the key is removed and the page reloaded. The key has been removed. (5) After a TEST_ draft trip was created via the API, the card is hidden on login and on reload. It also disappears in-session after switching to the Trips tab and back to Home. After the trip was deleted, the card returned. (6) The card does not show for a TEST_ supervisor under Task, which has 0 trips, or for Super Admin Sandeep in Dashboard mode. (7) Regression: the Smart Banner (setup, plus drafts when a draft exists), the 5 Quick Create tiles, Recent Payments, Top Dues/View all customers and the hero totals all render.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home - Welcome Card", "issues": ["The close button (home-welcome-close) is 32x32. hitSlop=8 brings it to about 48 on native, but react-native-web ignores hitSlop, so the web tap target stays under 44px. This is minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter316_welcome_helper.py"],
+  "action_items": [
+    "Optional: make home-welcome-close 44x44, or wrap a 32px visual inside a 44px Pressable, so the web/PWA tap target is large enough."
+  ],
+  "critical_code_review_comments": [
+    "WelcomeCard.tsx: hidden starts as true, so the card does not flash for users who already dismissed it. The rendering conditions are role==='admin' && firstLoadDone && allTripsList.length===0, and the card sits inside the non-supervisor branch. Both guards are correct.",
+    "Draft trips count as 'first trip exists' because listTrips returns all statuses, so the card hides as soon as a draft exists. This matches the spec.",
+    "No deprecated Expo packages are used in the reviewed files. All text is inside AppText and styles use StyleSheet.create."
+  ],
+  "updated_files": ["/app/backend/tests/iter316_welcome_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created and deleted 2 TEST_ draft trips for Task (2f426b90-..., 1ae727e3-...); Task's trip count is back to 0. Created and deleted the TEST_WelcomeSup supervisor (3fc2e4cc-..., phone 9031631601). Removed the dismiss key gsm:welcome_dismissed:mvrlsc83-iyunfoj. Note: a Ravi Cash payment of 5,000 dated 18/11/2026 appeared on Task's Home during this run (Received went from 0 to 5,000). It was NOT created by this agent and was probably made by another concurrent session; left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "On the login flow, the root redirects to /register-admin. Click get_by_text('Login', exact=True).last to open the login form, then use login-phone, login-pin and login-submit. Set localStorage gsm:device_id=e2e-test-device-1 first. Helper: EXPO_PUBLIC_BACKEND_URL=<url> python /app/backend/tests/iter316_welcome_helper.py list|create|delete <id>|sup_create <phone>|sup_delete <id>. The Welcome Card shows only when Task has 0 trips, including drafts."
+}

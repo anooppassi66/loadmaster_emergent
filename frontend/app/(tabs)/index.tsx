@@ -49,6 +49,7 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
 import { HomeSmartBanner } from "../../src/HomeSmartBanner";
+import { WelcomeCard } from "../../src/WelcomeCard";
 import { TenantSwitchSheet } from "../../src/TenantSwitchSheet";
 import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
@@ -896,6 +897,9 @@ export default function HomeScreen() {
             />
           </View>
         </View>
+        {me?.role === "admin" && firstLoadDone && allTripsList.length === 0 ? (
+          <WelcomeCard userId={me.id} />
+        ) : null}
         </>
         )}
 
