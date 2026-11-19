@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only test of the All Trips redesign (A–H), run in Playwright on the Expo web preview at 390x844 and 375x667. Signed in as Super Admin Sandeep, and as a TEST_ supervisor under Task that was cleaned up afterwards. 8 of the 9 requested flows passed; flow 8 passed partly because no older-year data exists. One visible UI bug and two minor formatting bugs were found. PASS: (1) /trips for Nov 2026 shows All 9 / GST 7 / Non-GST 2, the summary '9 loads | ₹1,92,712.90', '3 missing loading point' and the one-line note '6 billed on GST invoices · View'. The header shows only 'All Trips', with no subtitle. The cards are compact ('Robo Sand · 23.9 × ₹200.00', no 'QTY:', no truck avatar column). The amber chip 'No loading point' appears once per card (3 chips). The missing-slip icon is neutral (bg #F1F5F9, icon #64748B). Date headers read 'Wed, 18 Nov' / 'Mon, 2 Nov' with a non-uppercase pill ('2 loads'). Search (44px) and filter (44x44) sit directly under the tabs. (2) The tabs switch: GST shows '7 loads | ₹83,212.90' with 1 missing; Non-GST shows '2 loads | ₹1,09,500.00' with 2 missing and the invoice note hidden; All restores the totals. (3) Searching 'Ravi' leaves 1 card. The filter sheet opens; Status: Published adds chip-status and a filter badge of 1; Reset all clears both. (4) The Drafts chip shows badge 1 and toggles the draft view (1 Ravi draft, chip turns blue). Tapping it again returns to All. (5) trips-invoice-loads-note opens /invoices. (6) Tapping a card opens trip-row-sheet, and the backdrop closes it. Tapping the POD icon on Puri opens the photo viewer, not the sheet. (7) trips-add-btn opens /add-trip. The FAB (y 661–709) sits about 31px above the Create Bill button (y 740). At scroll end the last card (bottom 601) is fully visible; same at 375x667. (8) Month prev goes to Oct 2026 (24 / 0 / 24, ₹4,05,680.80, 21 missing) and Sep 2026. Next returns to Nov and is disabled there. (9) The supervisor header keeps 'Hi 👋 TEST_TripsSup' plus a subtitle that changes with the tab ('Your draft trips awaiting approval' / 'Your approved trips'). The draft card shows the purchase amount ₹1,230.00 (10 × ₹123). BUGS: in the Drafts view the summary text 'N drafts · all months' renders flush against the left screen edge (x=0, width 390). Sep 2026 shows the header 'Tue, 15 Sept' (en-IN locale gives 'Sept', not 'Sep'). The search-narrowed summary reads '1 of 9 load'. The year-suffix logic for older years was checked in code only, because there is no data from a previous year.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "The sign-in response includes the user's bcrypt 'pinHash'. This was seen while signing in the TEST_ supervisor. It is not part of this change but is a data-exposure risk; strip pinHash from the auth response."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Drafts view summary line", "issue": "In the draft branch (trips.tsx:1183) the Text 'N drafts · all months' is not wrapped in the sumStrip container and has no marginHorizontal. It renders at x=0 against the screen edge, while every other header row is inset 16px. Seen for both the Super Admin and the supervisor.", "testID": "trips-tab-summary", "priority": "MEDIUM"},
+      {"component": "Section date header", "issue": "toLocaleString('en-IN', {month:'short'}) gives 'Sept' for September ('Tue, 15 Sept'), which is inconsistent with 'Oct' and 'Nov'. Use a fixed 3-letter MONTHS array next to DAYS. Reference: trips.tsx:621", "testID": "trips-section-2026-09-15", "priority": "LOW"},
+      {"component": "Summary strip pluralisation", "issue": "When results are narrowed the plural is based on the filtered count, so it reads '1 of 9 load'. It should read '1 of 9 loads'. Reference: trips.tsx:1172", "testID": "trips-tab-summary", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter317_trips_redesign_helper.py"],
+  "action_items": [
+    "trips.tsx:1183 — give the draft-view summary the same horizontal inset as sumStrip, for example by wrapping it in <View style={styles.sumStrip}> or adding marginHorizontal: spacing.lg + 2.",
+    "trips.tsx:621 — replace d.toLocaleString('en-IN',{month:'short'}) with a fixed MONTHS array so September shows 'Sep'.",
+    "trips.tsx:1172 — base the plural on the total when narrowed ('1 of 9 loads').",
+    "(Optional, unrelated) Remove pinHash from the /api/signin response payload."
+  ],
+  "critical_code_review_comments": [
+    "trips.tsx is 2,772 lines, well over the 700-line guideline. Extract TripCard (renderItem), the list header (month bar, tabs, search, summary) and the filter or date-range sheets into separate components.",
+    "The sections useMemo depends on new Date().getFullYear() but does not list it as a dependency. This is harmless, but the label logic would be cleaner in a small formatDayHeader() util."
+  ],
+  "updated_files": ["/app/backend/tests/iter317_trips_redesign_helper.py (new test helper only; no app code changed)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "89% (8/9 flows fully pass; older-year header verified by code only; 1 medium + 2 low UI bugs)"},
+  "seed_data_creation": "Created a TEST_TripsSup supervisor (9555317317 / 3164) under Task, plus one TEST_ draft trip (siteLandmark TEST_trips_redesign). Both were deleted by id; DELETE returned 200 and Sandeep's trip count is back to 32. Sandeep's real trips were not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then get_by_text('Login', exact=True).last, then login-phone / login-pin / login-submit. Sandeep's Nov 2026 view shows 3 cards; the other 6 GST loads are invoiced and hidden behind trips-invoice-loads-note. Supervisor trips need createdByUserId set to the supervisor id to appear in the supervisor's view. Helper: EXPO_PUBLIC_BACKEND_URL=<url> python /app/backend/tests/iter317_trips_redesign_helper.py setup <phone> | cleanup <tripId> <supId>. The setup body is patched to send createdByUserId.",
+  "rca_of_issue": "Draft summary at x=0: the redesign wrapped the non-draft summary in styles.sumStrip, which supplies marginHorizontal. The draft-branch Text stayed bare, and the list header has no horizontal padding of its own because each row sets its own margin."
+}

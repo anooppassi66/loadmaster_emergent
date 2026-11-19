@@ -572,6 +572,10 @@ export default function TripsScreen() {
     setFilterTo("");
   }, []);
 
+  // Published loads in view with no loading point (one summary warning).
+  const missingLp = filtered.filter(
+    (t) => t.status !== "draft" && !t.loadingPointName && !loadingPoints.some((l) => l.id === t.loadingPointId),
+  ).length;
   const sections = useMemo(() => {
     // Group by trip DATE (local calendar day), newest day first. Within a
     // day, trips keep the incoming order (newest-created first from the
@@ -614,7 +618,7 @@ export default function TripsScreen() {
       const d = new Date(`${k}T00:00:00`);
       const label =
         k && !isNaN(d.getTime())
-          ? `${DAYS[d.getDay()]}, ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`
+          ? `${DAYS[d.getDay()]}, ${d.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ""}`
           : "Unscheduled";
       return { key: k, title: label, total, data: items, draftCount };
     });
@@ -935,9 +939,6 @@ export default function TripsScreen() {
               <Text style={styles.title} numberOfLines={1}>
                 All Trips
               </Text>
-              <Text style={styles.subtitle} numberOfLines={1}>
-                Manage your trips
-              </Text>
             </>
           )}
         </View>
@@ -1021,13 +1022,9 @@ export default function TripsScreen() {
             pressed && { opacity: 0.8 },
           ]}
         >
-          <Ionicons
-            name="create-outline"
-            size={20}
-            color={tripTab === "draft" ? colors.onBrandPrimary : colors.onSurfaceSecondary}
-          />
+          <Text style={[styles.draftBtnText, tripTab === "draft" && { color: colors.onBrandPrimary }]}>Drafts</Text>
           {draftCount > 0 ? (
-            <View style={[styles.draftBadge, styles.draftBadgeCorner, tripTab === "draft" && styles.draftBadgeActive]}>
+            <View style={[styles.draftBadge, tripTab === "draft" && styles.draftBadgeActive]}>
               <Text style={styles.draftBadgeText}>{draftCount}</Text>
             </View>
           ) : null}
@@ -1065,28 +1062,6 @@ export default function TripsScreen() {
           );
         })}
       </View>
-      {tripTab !== "draft" ? (
-        <Text style={styles.segSummary} testID="trips-tab-summary" numberOfLines={1}>
-          {tiles[tripTab].count}{narrowed ? ` of ${tiles[tripTab].total}` : ""} load{tiles[tripTab].count === 1 ? "" : "s"} · {formatCurrency(tiles[tripTab].amount)}
-        </Text>
-      ) : (
-        <Text style={styles.segSummary} testID="trips-tab-summary" numberOfLines={1}>
-          {draftCount} draft{draftCount === 1 ? "" : "s"} · all months
-        </Text>
-      )}
-      {tiles.invLoads > 0 && tripTab !== "draft" && tripTab !== "non_gst" ? (
-        <Pressable
-          testID="trips-invoice-loads-note"
-          onPress={() => router.push("/invoices")}
-          style={styles.invNote}
-        >
-          <Ionicons name="document-text-outline" size={16} color={colors.brandPrimary} />
-          <Text style={styles.invNoteText} numberOfLines={2}>
-            {tiles.invLoads} load{tiles.invLoads === 1 ? "" : "s"} billed directly on GST invoices this period
-          </Text>
-          <Text style={styles.invNoteLink}>View →</Text>
-        </Pressable>
-      ) : null}
       <View style={styles.searchWrap}>
         <View style={styles.searchRow}>
           <TextInput
@@ -1191,12 +1166,45 @@ export default function TripsScreen() {
         ) : null}
       </View>
 
+      {tripTab !== "draft" ? (
+        <View style={styles.sumStrip}>
+          <Text style={styles.segSummary} testID="trips-tab-summary" numberOfLines={1}>
+            {tiles[tripTab].count}{narrowed ? ` of ${tiles[tripTab].total}` : ""} load{(narrowed ? tiles[tripTab].total : tiles[tripTab].count) === 1 ? "" : "s"}
+            <Text style={styles.sumSep}>{"  |  "}</Text>
+            <Text style={styles.sumAmt}>{formatCurrency(tiles[tripTab].amount)}</Text>
+          </Text>
+          {missingLp > 0 ? (
+            <Text style={styles.sumWarn} numberOfLines={1} testID="trips-missing-lp">
+              {missingLp} missing loading point
+            </Text>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.sumStrip}>
+          <Text style={styles.segSummary} testID="trips-tab-summary" numberOfLines={1}>
+            {draftCount} draft{draftCount === 1 ? "" : "s"} · all months
+          </Text>
+        </View>
+      )}
+      {tiles.invLoads > 0 && tripTab !== "draft" && tripTab !== "non_gst" ? (
+        <Pressable
+          testID="trips-invoice-loads-note"
+          onPress={() => router.push("/invoices")}
+          style={styles.invNote}
+        >
+          <Ionicons name="document-text-outline" size={16} color={colors.brandPrimary} />
+          <Text style={styles.invNoteText} numberOfLines={1}>
+            {tiles.invLoads} billed on GST invoices
+          </Text>
+          <Text style={styles.invNoteLink}>View</Text>
+        </Pressable>
+      ) : null}
           </View>
         }
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
           // Room so the last trip can scroll clear of the floating button.
-          paddingBottom: 128,
+          paddingBottom: 144,
         }}
         ListEmptyComponent={
           // Skeleton until the first fetch answers — the "No trips yet"
@@ -1319,9 +1327,6 @@ export default function TripsScreen() {
                 </View>
               ) : null}
               <View style={styles.cardRow}>
-                <View style={[styles.truckAvatar, isDraft && { backgroundColor: "#FEF3C7" }]}>
-                  <MaterialCommunityIcons name="truck" size={22} color={isDraft ? "#92400E" : colors.brand} />
-                </View>
                 <View style={styles.cardBody}>
                   <View style={styles.rowTop}>
                     <Text style={styles.custName} numberOfLines={1}>
@@ -1368,20 +1373,21 @@ export default function TripsScreen() {
                   </View>
                   <View style={styles.infoLine}>
                     <Ionicons name="cube-outline" size={14} color={colors.muted} style={styles.lineIcon} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={[styles.compactMat, styles.compactMatName]} numberOfLines={1}>
+                    <Text style={{ flex: 1, minWidth: 0 }} numberOfLines={1}>
+                      <Text style={[styles.compactMat, styles.compactMatName]}>
                         {mat?.name || item.materialName || "⚠ Fix material"}
                       </Text>
-                      <Text style={styles.compactQty} numberOfLines={1}>
+                      <Text style={styles.compactQty}>
+                        {"  ·  "}
                         {(() => {
                           // At least 2 decimals (25.60); keep a 3rd when the
                           // stored quantity has one (23.699) — never round data away.
                           const q = Number(displayQty || 0);
                           const dp = Math.abs(q * 100 - Math.round(q * 100)) < 1e-6 ? 2 : 3;
-                          return `QTY: ${q.toFixed(dp)} × ${formatCurrency(Number(displayRate) || 0)}`;
+                          return `${parseFloat(q.toFixed(dp))} × ${formatCurrency(Number(displayRate) || 0)}`;
                         })()}
                       </Text>
-                    </View>
+                    </Text>
                   </View>
                   {(() => {
                     // Loading Point → Site always shown, side by side on one line.
@@ -1392,9 +1398,15 @@ export default function TripsScreen() {
                     return (
                       <View style={styles.routeLine} testID={`trip-route-lines-${item.id}`}>
                         <Ionicons name="location" size={13} color={colors.brand} />
-                        <Text style={[styles.routeText, styles.routeFrom, !lp && styles.routeMissing]} numberOfLines={1}>
-                          {lp || "Loading point not set"}
-                        </Text>
+                        {lp ? (
+                          <Text style={[styles.routeText, styles.routeFrom]} numberOfLines={1}>
+                            {lp}
+                          </Text>
+                        ) : (
+                          <View style={styles.lpChip} testID={`trip-lp-missing-${item.id}`}>
+                            <Text style={styles.lpChipText} numberOfLines={1}>No loading point</Text>
+                          </View>
+                        )}
                         <Ionicons name="arrow-forward" size={12} color={colors.muted} style={styles.routeArrow} />
                         <Text
                           style={[styles.routeText, !item.siteLandmark && styles.routeMissing]}
@@ -1445,7 +1457,7 @@ export default function TripsScreen() {
                         </Pressable>
                       ) : (
                         <View testID={`trip-miss-slip-${item.id}`} style={[styles.docIcon, styles.docIconMiss]}>
-                          <Ionicons name="alert-circle-outline" size={14} color={colors.error} />
+                          <Ionicons name="document-outline" size={14} color={colors.muted} />
                         </View>
                       )}
                       {item.royaltyPhoto ? (
@@ -1485,6 +1497,7 @@ export default function TripsScreen() {
       <PrimaryFab
         testID="trips-add-btn"
         label="Add New Trip"
+        bottom={spacing.lg + 28}
         collapsed={fab.collapsed}
         onPress={() => {
           if (Date.now() - photoClosedAt.current < 600) return;
@@ -2206,8 +2219,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    marginBottom: spacing.sm,
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
   },
   monthBar: {
     flex: 1,
@@ -2242,7 +2255,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     height: 44,
-    width: 44,
+    gap: 6,
+    paddingHorizontal: spacing.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -2269,7 +2283,7 @@ const styles = StyleSheet.create({
     gap: 2,
     borderRadius: 10,
     backgroundColor: colors.surfaceTertiary,
-    marginBottom: 6,
+    marginBottom: spacing.md,
     marginHorizontal: spacing.lg,
   },
   segBtn: {
@@ -2293,18 +2307,18 @@ const styles = StyleSheet.create({
   segText: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
   segTextOn: { color: colors.brand, fontWeight: "600" },
   segBadge: {
-    minWidth: 20,
-    height: 18,
-    paddingHorizontal: 6,
-    borderRadius: 9,
+    minWidth: 18,
+    height: 16,
+    paddingHorizontal: 5,
+    borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.border,
   },
   segBadgeOn: { backgroundColor: colors.brand },
-  segBadgeText: { fontSize: 11, fontWeight: "600", color: colors.onSurfaceSecondary },
+  segBadgeText: { fontSize: 10, fontWeight: "700", color: colors.onSurfaceSecondary },
   segBadgeTextOn: { color: colors.onBrand },
-  segSummary: { fontSize: 12.5, fontWeight: "500", color: colors.onSurfaceSecondary, marginBottom: spacing.sm, marginHorizontal: spacing.lg + 2 },
+  segSummary: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
   draftBadgeCorner: { position: "absolute", top: -6, right: -6 },
   tileTextActive: { color: colors.onBrandPrimary },
   search: {
@@ -2322,7 +2336,7 @@ const styles = StyleSheet.create({
     // Fixed height (not paddingVertical) — a tall padding-built input let
     // the placeholder paint a clipped second "ghost" line under the text
     // on some renderers (client report: dots under the search box).
-    height: 48,
+    height: 44,
     // Shared input typography — matches Field/SelectRow/Picker search.
     fontSize: 16,
     color: colors.onSurface,
@@ -2354,10 +2368,27 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 4,
-    paddingLeft: 10,
-    borderLeftWidth: 1,
-    borderLeftColor: colors.divider,
   },
+  lpChip: {
+    flexShrink: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    backgroundColor: colors.warningBg,
+  },
+  lpChipText: { fontSize: 11, fontWeight: "700", color: colors.warningStrong },
+  sumStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    marginHorizontal: spacing.lg + 2,
+    marginBottom: spacing.md,
+  },
+  sumSep: { color: colors.border },
+  sumAmt: { fontWeight: "800", color: colors.onSurface },
+  sumWarn: { flexShrink: 1, fontSize: 12, fontWeight: "700", color: colors.warningStrong },
+  draftBtnText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
   vehPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -2419,7 +2450,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.brandTertiary,
   },
-  docIconMiss: { backgroundColor: "#FEF2F2" },
+  docIconMiss: { backgroundColor: colors.surfaceTertiary },
   detBox: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -2632,7 +2663,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.brand,
     letterSpacing: 0.2,
-    textTransform: "uppercase",
   },
   sectionTotal: {
     marginLeft: "auto",
