@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-nat
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import { emojiToIonicon } from "../src/emojiIcon";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { Field } from "../src/ui";
@@ -192,7 +193,7 @@ export default function BusinessSetupScreen() {
 
             <Text style={s.label}>Business Type</Text>
             <View style={[s.typeRow, s.typeOn]} testID="bs-type-locked">
-              <Text style={{ fontSize: 18 }}>{BIZ_TYPES.find((b) => b.key === bizType)?.icon || "🏢"}</Text>
+              <Ionicons name={emojiToIonicon(BIZ_TYPES.find((b) => b.key === bizType)?.icon || "🏢") as any} size={20} color={colors.brand} />
               <Text style={s.typeText}>{BIZ_TYPES.find((b) => b.key === bizType)?.label || "—"}</Text>
               <Ionicons name="lock-closed" size={16} color={colors.muted} />
             </View>

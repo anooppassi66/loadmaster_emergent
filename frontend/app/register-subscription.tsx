@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import { emojiToIonicon } from "../src/emojiIcon";
 import { Modal } from "../src/AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
@@ -417,7 +418,7 @@ export default function RegisterSubscriptionScreen() {
               const on = editType === b.key;
               return (
                 <Pressable key={b.key} testID={`rs-edit-type-${b.key}`} onPress={() => setEditType(b.key)} style={[s.typeRow, on && s.planOn]}>
-                  <Text style={{ fontSize: 18 }}>{b.icon}</Text>
+                  <Ionicons name={emojiToIonicon(b.icon) as any} size={20} color={colors.brand} />
                   <Text style={s.typeText}>{b.label}</Text>
                   <Ionicons name={on ? "radio-button-on" : "radio-button-off"} size={20} color={on ? colors.brandPrimary : colors.muted} />
                 </Pressable>

@@ -11,6 +11,7 @@ import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import { colors, radius, spacing } from "./theme";
+import { emojiToIonicon } from "./emojiIcon";
 
 // Permanent fix (Oct 2026): this Modal uses navigationBarTranslucent, so
 // it ALWAYS draws edge-to-edge and the system nav bar can cover the last
@@ -153,7 +154,7 @@ export function ActionSheet({
                         {a.ionicon ? (
                           <Ionicons name={a.ionicon as any} size={18} color={row.fg} />
                         ) : a.icon ? (
-                          <Text style={[styles.actionIcon, { color: row.fg }]}>{a.icon}</Text>
+                          <Ionicons name={emojiToIonicon(a.icon) as any} size={18} color={row.fg} />
                         ) : (
                           <Ionicons name="ellipse-outline" size={14} color={row.fg} />
                         )}
