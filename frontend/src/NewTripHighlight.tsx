@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import * as Haptics from "expo-haptics";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -12,16 +13,26 @@ import { AppText as Text } from "./AppText";
 import { spacing } from "./theme";
 
 const BADGE_MS = 3500;
-const FADE_IN_MS = 400;
-/** Delete fade-out length — callers wait this long before removing the row. */
-export const CARD_FADE_OUT_MS = 300;
+const FADE_IN_MS = 350;
+const TINT_MS = 1000;
+/** Delete fade + collapse length — callers wait this long before removing the row. */
+export const CARD_FADE_OUT_MS = 320;
+const haptic = (kind: "success" | "light") => {
+  if (Platform.OS === "web") return;
+  (kind === "success"
+    ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+  ).catch(() => {});
+};
 export const waitCardFadeOut = () =>
   new Promise<void>((r) => setTimeout(r, CARD_FADE_OUT_MS));
 
 // ONE animation system for every Trip / Invoice card:
-//  • active   → smooth fade-in + small "✓ New" badge (add / convert / Draft→Sent)
-//  • removing → smooth fade-out (delete); caller removes the row afterwards
-// No bounce, slide, zoom or border flash.
+//  • active   → fade-in + 8px slide-down + 1s soft green tint + "✓ New" badge
+//               + success haptic (add / convert / Draft→Sent)
+//  • removing → fade + slight shrink + height collapse so the cards below
+//               glide up (no jump) + light haptic; caller removes the row after
+// 250–350ms, no bounce or zoom.
 // Optional `scrollRef` + `contentRef`: scrolls a plain ScrollView so the
 // highlighted card is visible (contentRef = the View wrapping its content).
 export function NewTripHighlight({
@@ -44,6 +55,12 @@ export function NewTripHighlight({
 }) {
   // A card that MOUNTS as new starts invisible (no full-opacity frame).
   const opacity = useSharedValue(active ? 0 : 1);
+  const shift = useSharedValue(active ? -8 : 0);
+  const tint = useSharedValue(0);
+  const scale = useSharedValue(1);
+  // Measured height → animated to 0 on delete (-1 = natural height).
+  const measured = useRef(0);
+  const height = useSharedValue(-1);
   const [badgeDone, setBadgeDone] = useState(false);
   const badge = active && showBadge && !badgeDone;
   const selfRef = useRef<View>(null);
@@ -57,20 +74,36 @@ export function NewTripHighlight({
     // Already on screen (e.g. Draft → Sent): soft dip instead of a blink.
     opacity.set(fresh ? 0 : 0.4);
     opacity.set(withTiming(1, { duration: FADE_IN_MS, easing: Easing.out(Easing.quad) }));
+    if (fresh) {
+      shift.set(-8);
+      shift.set(withTiming(0, { duration: FADE_IN_MS, easing: Easing.out(Easing.cubic) }));
+    }
+    tint.set(1);
+    tint.set(withTiming(0, { duration: TINT_MS, easing: Easing.in(Easing.quad) }));
+    haptic("success");
     const t = setTimeout(() => setBadgeDone(true), BADGE_MS);
     return () => {
       clearTimeout(t);
       setBadgeDone(false);
     };
-  }, [active, opacity]);
+  }, [active, opacity, shift, tint]);
 
   useEffect(() => {
     if (removing) {
-      opacity.set(withTiming(0, { duration: CARD_FADE_OUT_MS, easing: Easing.in(Easing.quad) }));
-    } else if (!active) {
-      opacity.set(1);
+      haptic("light");
+      const ease = Easing.inOut(Easing.quad);
+      opacity.set(withTiming(0, { duration: 220, easing: Easing.in(Easing.quad) }));
+      scale.set(withTiming(0.97, { duration: 220, easing: ease }));
+      if (measured.current > 0) {
+        height.set(measured.current);
+        height.set(withTiming(0, { duration: CARD_FADE_OUT_MS, easing: ease }));
+      }
+    } else {
+      height.set(-1);
+      scale.set(1);
+      if (!active) opacity.set(1);
     }
-  }, [removing, active, opacity]);
+  }, [removing, active, opacity, scale, height]);
 
   useEffect(() => {
     if (!active || !scrollRef || !contentRef) return;
@@ -91,16 +124,27 @@ export function NewTripHighlight({
     return () => clearTimeout(t);
   }, [active, scrollRef, contentRef]);
 
-  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const style = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: shift.value }, { scale: scale.value }],
+    ...(height.value >= 0 ? { height: height.value, overflow: "hidden" as const } : null),
+  }));
+  const tintStyle = useAnimatedStyle(() => ({ opacity: tint.value }));
 
   return (
     <Animated.View
       ref={selfRef as any}
       style={style}
+      onLayout={(e) => {
+        if (!removing) measured.current = e.nativeEvent.layout.height;
+      }}
       pointerEvents={removing ? "none" : "auto"}
       testID={removing ? "card-fading-out" : undefined}
     >
       {children}
+      {active ? (
+        <Animated.View pointerEvents="none" style={[styles.tint, tintStyle]} testID="trip-new-tint" />
+      ) : null}
       {badge ? (
         <Animated.View
           entering={FadeIn.duration(250)}
@@ -117,6 +161,13 @@ export function NewTripHighlight({
 }
 
 const styles = StyleSheet.create({
+  // Soft green wash over a freshly added card; fades out in 1s.
+  tint: {
+    ...StyleSheet.absoluteFillObject,
+    bottom: spacing.sm,
+    borderRadius: 12,
+    backgroundColor: "rgba(22,163,74,0.10)",
+  },
   badge: {
     position: "absolute",
     top: -8,

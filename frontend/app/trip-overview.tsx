@@ -13,6 +13,7 @@ import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
+import { NewTripHighlight, waitCardFadeOut } from "../src/NewTripHighlight";
 import { colors, radius, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
 import { ListSkeleton } from "../src/ListSkeleton";
@@ -140,6 +141,8 @@ export default function TripOverviewScreen() {
   const isSupplier = useIsSupplier();
   const canDrivers = hasAccess(me, "canAccessDrivers") && !isSupplier;
   const [trips, setTrips] = useState<Trip[]>([]);
+  // Card currently animating out (cancel / delete) — same system as Trips tab.
+  const [fadingId, setFadingId] = useState<string | null>(null);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [active, setActive] = useState<TabKey>("new");
@@ -254,11 +257,15 @@ export default function TripOverviewScreen() {
     (t: Trip) => {
       const doIt = async () => {
         try {
+          setFadingId(t.id);
+          await waitCardFadeOut();
           await cancelTrip(t.id);
           toast.success("Trip cancelled.");
           await load();
         } catch (e: any) {
           toast.error(e?.message || "Could not cancel.");
+        } finally {
+          setFadingId(null);
         }
       };
       appAlert("Cancel trip?", "The trip will move to Cancelled.", [
@@ -272,9 +279,12 @@ export default function TripOverviewScreen() {
   /** Permanently remove a cancelled trip (irreversible). */
   const onDelete = useCallback(
     (t: Trip) => {
-      const doIt = () => {
+      const doIt = async () => {
+        setFadingId(t.id);
+        await waitCardFadeOut();
         scheduleDelete(t.id, () => deleteTrip(t.id));
         setTrips((l) => l.filter((x) => x.id !== t.id));
+        setFadingId(null);
         toast.show("Trip deleted", "info", {
           durationMs: UNDO_MS,
           action: {
@@ -505,8 +515,8 @@ export default function TripOverviewScreen() {
               </View>
               <Text style={styles.dateHeadSub}>{materialCounts(g.list)}</Text>
               {g.list.map((t) => (
+                <NewTripHighlight key={t.id} active={false} removing={t.id === fadingId}>
                 <TripCard
-                  key={t.id}
                   trip={t}
                   loadingPoints={loadingPoints}
                   statusColor={
@@ -549,6 +559,7 @@ export default function TripOverviewScreen() {
                   }}
                   onMoveDraft={() => onMoveDraft(t)}
                 />
+                </NewTripHighlight>
               ))}
             </View>
           ))
@@ -676,7 +687,7 @@ function TripCard({
                 e.stopPropagation();
                 onCancel();
               }}
-              hitSlop={6}
+              hitSlop={10}
               style={({ pressed }) => [
                 styles.cancelIconBtn,
                 pressed && { opacity: 0.7 },

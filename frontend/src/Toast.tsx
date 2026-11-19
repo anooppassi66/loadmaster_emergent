@@ -154,7 +154,7 @@ function ToastCard({
 
   const palette = getPalette(item.kind);
   const icon =
-    item.kind === "success" ? "✓" : item.kind === "error" ? "✕" : "!";
+    item.kind === "success" ? "✓" : item.kind === "error" ? "✕" : "i";
   return (
     <Animated.View
       testID={`toast-${item.kind}`}

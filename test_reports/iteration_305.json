@@ -1,0 +1,38 @@
+{
+  "summary": "Trip card add/delete animations (NewTripHighlight) tested through the UI as admin Ravi at 390x844. ADD: after Add Trip → Save → 'View Ledger', the new card on the customer ledger fades in (opacity 0.97→1, translateY -0.03→0 within ~300ms). trip-new-tint fades 0.91→0 in ~1s. trip-new-badge '✓ New' shows, then is gone after ~3.5s. No layout glitch. DELETE on Trips tab (draft card ⋮ → Delete Draft → confirm): card-fading-out wraps the card. Opacity goes 1→0, scale goes to 0.97 and height goes 189→2px in about 320ms, then the row unmounts. The 'Draft deleted' toast has UNDO. Undo restores the row once at opacity 1 and height 189 (not stuck). Deleting again commits it (deleted=true in the DB after 5s). Customer ledger delete fades and collapses 114→15px, then removes the row. Undo restores it, it is fine after reload, and delete again commits. Trip Overview: Create New Trip → card appears in New (1). Cancel → fade + collapse 204→18px, then 'Trip cancelled.' toast and New(0)/Cancelled(1). Cancelled tab Delete → fade + collapse 170→15px and 'Trip deleted' with Undo. Undo restores at full opacity/height and Cancelled goes back to 1. After a reload the card is normal. Delete again commits. No animation-related console errors. All 3 TEST_ trips were cleaned up (deleted=true).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/trips/{id}/assign-dc", "issue": "404 'trip not found' console error right after saving a new trip from Add Trip. Cause: a race where the client calls assign-dc before the local-first trip has synced to the server. The DC no. is still assigned. Pre-existing and not related to the animation."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Trips tab add animation", "issue": "For admins, Add Trip (from the Trips tab +) always replaces to /customer/{id} after 'View Ledger' (add-trip.tsx onSavePopupOk L1251-1254). The ledger consumes takeNewTrip(), so the Trips tab never shows the tint/✓ New badge for admin-added trips. The animation works on the ledger. On the Trips tab it is only reachable for supervisor/no-customer paths. Confirm this is intended.", "affected_testIDs": ["trip-new-tint", "trip-new-badge"]},
+      {"flow": "Trips tab delete", "issue": "Delete is only offered for DRAFT trips on the Trips tab (by design, trips.tsx L899-910). Published trips are deleted from the Customer Ledger. The request mentioned 'Delete Trip' on the Trips tab; it was tested with a TEST_ draft.", "affected_testIDs": ["trip-delete", "trip-confirm-delete-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "Customer ledger / Trip Overview", "issues": ["When the removed card is the only one in its date group, the card collapses smoothly but the date header ('19 NOV 26' / 'TODAY 19/11/2026') disappears abruptly once the row is removed. The content below jumps by the header height. Consider collapsing the group header too.", "Trip Overview card ✕ cancel button (trip-cancel-<id>) is 24x24 with hitSlop 6, so the effective target is 36px, below the 44px minimum. The Delete/Reload buttons are about 36px tall.", "Info toast shows a '!' icon for neutral messages like 'Trip deleted' / '1 new trip synced', which reads like a warning."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter305_anim_helper.py", "/app/backend/tests/iter305_anim_peek.py"],
+  "action_items": [
+    "(Optional) Decide whether admin Add Trip from the Trips tab should also flash the card on the Trips tab. Today only the ledger shows it.",
+    "(Minor) Collapse or fade the date-group header when its last card is removed (ledger, Trip Overview, Trips tab).",
+    "(Minor) Increase the trip-cancel ✕ hit target to ≥44px (hitSlop 10+).",
+    "(Minor) Guard assign-dc so it is called only after the trip is pushed to the server, or treat 404 as silent retry."
+  ],
+  "critical_code_review_comments": [
+    "NewTripHighlight: height collapse only runs if measured.current > 0. If a card is set to removing before its first onLayout, it only fades with no collapse. This is acceptable.",
+    "trip-overview onCancel: the card stays collapsed (height 0) while the cancelTrip API call and load() run. On failure, setFadingId(null) restores it correctly (removing=false → height -1, opacity 1).",
+    "trips.tsx / customer/[id].tsx / trip-overview.tsx are 2.8k / 4.4k / 1.1k lines, far above the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/iter305_anim_helper.py", "/app/backend/tests/iter305_anim_peek.py"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested animation flows pass"},
+  "seed_data_creation": "Created and then deleted (deleted=true): trip tmwn5dfi05tct4t (Twins, siteLandmark TEST_AnimSite, via UI), draft 26e8f7c9-60db-4c37-b685-92aed78cdde6 (TEST_AnimDraft, cloned via API), and trip mwn5neyr-v6yt1d4 (TEST_AnimOverview, via Create New Trip). No live TEST_Anim trips remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ravi login: localStorage gsm:device_id=e2e-test-device-1 and gsm:has_account=1, then /login with phone 9666505054 and PIN 2288. The Trips tab only lists drafts after clicking the 'Drafts' toggle, and Delete is draft-only there. Use iter305_anim_helper.py draft <srcTripId> to clone a TEST_ draft. Pickers use testID picker-option-<id>; '__type_new__' gives a free-text site field (a TEXTAREA with the same testID). Ledger rows use ledger-row-<id> → row-delete → confirm-delete-row-btn. Trip Overview uses trip-cancel-<id>, trip-delete-<id>, and appAlert buttons with text 'Cancel Trip'/'Delete' (no testIDs). Toast undo button testID is toast-action. The new trip DC got 1045."
+}
