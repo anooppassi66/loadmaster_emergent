@@ -159,6 +159,9 @@ export type ConfirmAction = {
   icon?: string;
   onPress: () => void | Promise<void>;
   testID?: string;
+  /** Close the popup at once and run in the background — no loader
+   *  (local, undo-able actions such as Delete). */
+  instant?: boolean;
 };
 
 export function ConfirmPopup({
@@ -185,6 +188,11 @@ export function ConfirmPopup({
   }, [visible]);
 
   const run = async (a: ConfirmAction) => {
+    if (a.instant) {
+      onClose();
+      Promise.resolve(a.onPress()).catch((e) => console.log("[popup] action failed", e));
+      return;
+    }
     setPhase("busy");
     const stop = startLoading("Please wait...");
     try {
@@ -243,6 +251,8 @@ export type AlertButton = {
   text: string;
   style?: "default" | "cancel" | "destructive";
   onPress?: () => void | Promise<void>;
+  /** Close at once and run without the loader (see ConfirmAction.instant). */
+  instant?: boolean;
 };
 
 type AlertState = {
@@ -290,6 +300,11 @@ export function ActionPopupHost() {
 
   const press = async (b: AlertButton) => {
     const current = state;
+    if (b.instant) {
+      setState((s) => (s === current ? null : s));
+      Promise.resolve(b.onPress?.()).catch((e) => console.log("[popup] action failed", e));
+      return;
+    }
     setBusy(true);
     const stop = startLoading("Please wait...");
     try {

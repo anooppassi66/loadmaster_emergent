@@ -4755,3 +4755,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Icon inputs (ui.tsx Field/SelectRow with icon): left padding 16, icon→text gap 8; multiline icon aligns with first text line.
 
 - Create Invoice page polish A–I (Jun 2026): Tax Invoice/BOS segmented control, Customer-first details, hint chips, sticky footer total, More Options card, "Save & Mark Sent". Tested iteration_312.
+- Instant delete (no loader) for trips/payments/invoices via ActionPopup `instant` flag; login no longer waits for fullResync; App Lock instant unlock with fade + wrong-PIN shake (Jun 2026, iteration_313).

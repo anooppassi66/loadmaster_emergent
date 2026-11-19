@@ -153,11 +153,11 @@ export default function LoginScreen() {
       // exactly — every trip / payment / customer created on any other
       // device becomes visible immediately, regardless of when this
       // device last synced. Backend DB is the single source of truth.
-      try {
-        await fullResync();
-      } catch {
+      // Runs in the background — Home paints cached data at once (and its
+      // own focus resync / first-load skeleton covers a fresh device).
+      fullResync().catch(() => {
         /* offline is ok */
-      }
+      });
       await refresh();
       // Explicit sign-in means the session is authenticated & unlocked
       // — AppLockGate will now let us through without a PIN prompt.

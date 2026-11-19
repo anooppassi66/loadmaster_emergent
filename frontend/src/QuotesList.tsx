@@ -569,7 +569,7 @@ export function QuotesList({
       `${rec.number}  ${rec.billToName}\n${n ? `The ${n} trip${n > 1 ? "s" : ""} converted into this invoice (and their trip expenses) will also be deleted (on the Customer page too).\n` : ""}This cannot be undone.`,
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: doAction },
+        { text: "Delete", style: "destructive", instant: true, onPress: doAction },
       ],
     );
   };

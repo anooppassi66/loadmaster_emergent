@@ -1535,6 +1535,7 @@ export default function TripsScreen() {
             icon: "🗑",
             tone: "danger",
             testID: "trip-confirm-delete-btn",
+            instant: true,
             onPress: async () => {
               if (!confirmDel.trip) return;
               const tid = confirmDel.trip.id;

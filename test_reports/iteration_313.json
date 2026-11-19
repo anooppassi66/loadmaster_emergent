@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the instant delete and fast login/App Lock changes, run in Playwright on the Expo web preview at 390x844 as Task admin (6363636363). All 6 requested flows passed. (1) Trips tab Drafts delete: the confirm popup closes as soon as Delete is tapped (it is gone after ~350ms, which includes the modal fade). The card fades out and is removed in under 500ms, and a 'Draft deleted' toast with UNDO appears. Undo brings the trip back. Without Undo the trip is soft-deleted on the server after ~5s. The global-loading-popup, global-loading-blocker and popup-spinner never appeared, including during the delayed server delete. (2) Customer ledger trip delete (confirm-delete-row-btn): the row is removed in ~360ms with a 'Trip deleted' toast and Undo. Undo restores the row, the second delete persisted on the server, and no loader appeared. (3) Invoices list delete from the menu (draft invoice and sent invoice): the appAlert closes in ~316ms, the row is gone in ~345ms, a 'TEST-DRF-xxxx deleted' toast shows, no loader appears and the delete persisted. (4) Login: Home (home-receivables) appears 0.22s after tapping Login, from a cleared localStorage. Only the invisible loading blocker showed, for ~160ms (signin request); the 'Signing in...' card never became visible. Data filled in. (5) App Lock: turned on in Profile, then the page was reloaded and the lock sheet showed. Wrong PIN 1111 shows 'Wrong PIN — try again' and the dots shake (translateX sampled at 0 to 10px). The correct PIN unlocks on the 4th digit: the lock sheet left the DOM 98ms later. On '/', the dashboard shows after unlock. After 4 wrong tries the message says '(1 left)'; the 5th wrong try goes to /login and clears the session token. App Lock was turned back OFF afterwards (gsm:app_lock_enabled_users=[]). (6) Regression: Mark as Sent (not instant) still shows its confirm popup and still goes through startLoading (global-loading-blocker seen), and the status changes to DUE TODAY. No deprecated Expo packages found (no expo-av, expo-barcode-scanner or expo-background-fetch).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "Existed before this change and is outside the review scope: the signin response body includes 'pinHash' (bcrypt hash) and trustedDevices. Suggest stripping pinHash from the user payload sent to clients."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter_instant_delete.py"],
+  "action_items": [
+    "Optional: in ConfirmPopup/ActionPopupHost, an instant action that throws is only console.logged. Current callers handle their own errors (QuotesList doAction and customer onDeleteRowConfirmed show appAlert; trips use scheduleDelete), but any future instant action needs its own try/catch that surfaces errors.",
+    "Optional: strip pinHash from the /api/signin response (existed before this change)."
+  ],
+  "critical_code_review_comments": [
+    "ActionPopup.tsx: the instant path closes first and then runs onPress, and the non-instant path (startLoading) is unchanged. Implementation is correct.",
+    "login.tsx finalizeLogin: fullResync() is fire-and-forget with .catch, and refresh(), markSessionUnlocked() and the redirect still run in order. Correct.",
+    "AppLock.tsx: no setTimeout on the unlock path. The fade uses Animated.timing with pointerEvents='none' while fading, so taps go through to the app during the fade. The shake uses useNativeDriver except on web. OK."
+  ],
+  "updated_files": ["/app/frontend/src/AppLock.tsx (added testID='applock-screen' on the lock root and testID='applock-error' on the wrong-PIN text, for tests only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (6/6 flows)"},
+  "seed_data_creation": "Created TEST_trip_draftA/draftB/done_1795083073, TEST_trip_cust_c1_1795083281, TEST_invoice_draft_1795083073/1795083374, TEST_invoice_sent_1795083443 and TEST_invoice_ms2_1795083605 under Task admin. All are now deleted (by id, through the UI or the API). The App Lock setting was put back to OFF.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Task admin (6363636363) has only 1 active customer: 'Ravi' id mwnckgd7-4pmbw1b. 'Twins Canduer' mvw3w5u6-lr6v9h2 is soft-deleted, so its trips and invoices do not show on the customer page or the Invoices list. Trips tab Delete only appears for drafts; open the Drafts list with testID trips-tab-draft. The invoice ⋮ button testID is qh-more-btn-{id} (InvoiceListRow), not qh-more-{id}. The global loader shows the invisible 'global-loading-blocker' first; 'global-loading-popup' appears only after 300ms. App Lock state is localStorage gsm:app_lock_enabled_users (per device)."
+}

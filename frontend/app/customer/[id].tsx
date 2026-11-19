@@ -2959,6 +2959,7 @@ export default function CustomerLedgerScreen() {
             icon: "🗑",
             tone: "danger",
             testID: "confirm-delete-row-btn",
+            instant: true,
             onPress: () =>
               confirmDelRow.row && onDeleteRowConfirmed(confirmDelRow.row),
           },

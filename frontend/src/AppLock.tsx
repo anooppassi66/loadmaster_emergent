@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Animated,
   AppState,
   Platform,
   Pressable,
@@ -321,6 +322,34 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     !sessionUnlocked &&
     trustedChecked;
 
+  // Smooth exit: the lock sheet fades out (150ms) instead of vanishing.
+  const [lockFading, setLockFading] = useState(false);
+  const lockOpacity = useRef(new Animated.Value(1)).current;
+  const wasLockedRef = useRef(false);
+  useEffect(() => {
+    if (locked) {
+      wasLockedRef.current = true;
+      lockOpacity.stopAnimation();
+      lockOpacity.setValue(1);
+      setLockFading(false);
+    } else if (wasLockedRef.current) {
+      wasLockedRef.current = false;
+      setLockFading(true);
+      Animated.timing(lockOpacity, { toValue: 0, duration: 150, useNativeDriver: Platform.OS !== "web" }).start(() =>
+        setLockFading(false),
+      );
+    }
+  }, [locked, lockOpacity]);
+  // Wrong PIN → short horizontal shake of the dots.
+  const shakeX = useRef(new Animated.Value(0)).current;
+  const shake = () => {
+    const nd = Platform.OS !== "web";
+    shakeX.setValue(0);
+    Animated.sequence(
+      [10, -10, 7, -7, 0].map((v) => Animated.timing(shakeX, { toValue: v, duration: 45, useNativeDriver: nd })),
+    ).start();
+  };
+
   // PIN entry state.
   const [pin, setPin] = useState("");
   const [attempts, setAttempts] = useState(0);
@@ -396,6 +425,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     setAttempts(nextTries);
     setPin("");
     setErrMsg("Wrong PIN — try again");
+    shake();
     if (nextTries >= 5) {
       (async () => {
         // Navigate first so the underlying tabs never flash. Then clear
@@ -423,8 +453,12 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   return (
     <View style={{ flex: 1 }}>
       {children}
-      {ready && user && locked ? (
-        <View style={styles.lockRoot}>
+      {ready && user && (locked || lockFading) ? (
+        <Animated.View
+          testID="applock-screen"
+          style={[styles.lockRoot, { opacity: lockOpacity }]}
+          pointerEvents={locked ? "auto" : "none"}
+        >
         {/* Solid white sheet — no GSM logo behind the PIN card so the
             loading/lock screen reads as a clean minimal surface. */}
         <View
@@ -448,7 +482,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
               Enter your 4-digit PIN to continue
             </Text>
 
-            <View style={styles.dotRow}>
+            <Animated.View style={[styles.dotRow, { transform: [{ translateX: shakeX }] }]}>
               {[0, 1, 2, 3].map((i) => (
                 <View
                   key={i}
@@ -459,10 +493,10 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
                   ]}
                 />
               ))}
-            </View>
+            </Animated.View>
 
             {errMsg ? (
-              <Text style={styles.errText}>
+              <Text style={styles.errText} testID="applock-error">
                 {errMsg}
                 {attempts >= 3 ? ` (${5 - attempts} left)` : ""}
               </Text>
@@ -474,9 +508,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
                 const next = (pin + d).slice(0, 4);
                 setPin(next);
                 if (errMsg) setErrMsg(undefined);
-                if (next.length === 4) {
-                  setTimeout(() => tryUnlock(next), 120);
-                }
+                if (next.length === 4) tryUnlock(next);
               }}
               onBackspace={() => {
                 setPin((p) => p.slice(0, -1));
@@ -524,7 +556,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
             </Pressable>
           </View>
         </View>
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
