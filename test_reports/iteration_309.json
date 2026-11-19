@@ -1,0 +1,22 @@
+{
+  "summary": "Tested the GST-pending fix for Non-GST customers in the UI at 390x844, logged in as admin Task 6363636363 (device e2e-test-device-1). Every requested check passed. Home > Top Dues shows 2 rows: 'Ramya Krishnan Krishna | 3 trips · 2 GST pending | ₹74,452.24' and 'Mathru | 4 trips | ₹73,835.00', with no GST pending on Mathru. On the Customers page, the Mathru card has no GST Pending badge, Ramya still has the '2 GST Pending' badge and the GST tag, the amber dot (customers-gst-pending-dot) still shows next to the GST tab, and the Pending GST filter on the All tab lists only Ramya. No console or page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/home_topdues.png", ".screenshots/customers_all.png", ".screenshots/customers_filter.png"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor DRY issue: store.ts:2115 repeats the isGstCustomer rule inline. It matches src/CustomerDetailsCard.tsx:12 today. Consider moving isGstCustomer into store.ts (or a shared util) and calling it in both places so the two rules can't drift apart."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Task account (6363636363/2288, localStorage gsm:device_id=e2e-test-device-1, gsm:has_account=1) has 2 customers: Ramya Krishnan Krishna (GST, 2 uninvoiced trips plus 1 invoice item, so 3 trips) and Mathru (Non-GST, 4 trips). Home Top Dues rows use testID home-customer-row-<id>. Customer tab testIDs are customers-tab-all, customers-tab-gst and customers-tab-non_gst.",
+  "rca_of_issue": "pendingGstCount was set to the uninvoiced trip count for every customer. It is now gated on the GST customer check (customerType==='gst', or no customerType and a GSTIN present), so Non-GST customers get 0."
+}

@@ -2110,7 +2110,11 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
       // represented by their invoice's item count on the customer card.
       tripCount: uninvoicedTrips.length,
       invoiceCount: cInvoices.reduce((s, q) => s + (q.items?.length || 0), 0),
-      pendingGstCount: uninvoicedTrips.length,
+      // "GST pending" applies to GST customers only (same rule as
+      // isGstCustomer); Non-GST customers never have GST pending trips.
+      pendingGstCount: (c.customerType != null ? c.customerType === "gst" : !!(c.gstin || "").trim())
+        ? uninvoicedTrips.length
+        : 0,
       lastActivity,
     };
   });

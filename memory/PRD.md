@@ -4748,3 +4748,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - PrimaryFab collapses to round + while scrolling down (useFabCollapse), expands on scroll up / top. Customers, Trips, Trip Overview, Invoices.
 - Date headings (Trips tab section header, Trip Overview date group, Customer ledger day divider) fade+collapse with their last card (NewTripHighlight quiet).
 - Customers: removed GST Pending / Follow-up chip row; amber dot on GST tab + filter button when pending GST exists (filter sheet keeps Pending GST / Follow-up options).
+- Fix: pendingGstCount is 0 for Non-GST customers (store getAllCustomerBalances) — Home Top Dues no longer shows GST pending for Non-GST.
