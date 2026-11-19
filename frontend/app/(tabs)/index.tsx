@@ -403,7 +403,7 @@ export default function HomeScreen() {
         <View style={styles.heroBrandRow}>
           <Pressable
             testID="home-logo-edit"
-            onPress={() => router.push(hasAccess(me, "canEditBranding") ? "/business-settings" : "/profile")}
+            onPress={() => router.push("/profile")}
             hitSlop={6}
             style={styles.logoWrap}
           >
