@@ -4769,3 +4769,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Home Driver sheet restyled to the same size and spacing as the shared ActionSheet used by Give Advance To: 40px rows, plain icons, 16px title, Cancel with an icon (Jun 2026).
 
 - (Nov 2026) All bottom sheets (ActionSheet) now use a clean tap-list: one card, dividers, icon circle, hint line, chevron, plain Cancel. Home More Actions grouped (Trips/Drivers/More); custom Driver sheet replaced by shared ActionSheet so heights match.
+- (Nov 2026) Statement page: removed sticky duplicate summary; one summary card + thin pinned Net Balance strip on scroll; date-grouped rows; bold entry title, Bal chip below; light pink YOU GAVE column (colors.errorTint); Credit Note badge.

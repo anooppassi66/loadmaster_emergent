@@ -4,7 +4,7 @@ import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NewTripHighlight, NEW_TRIP_FLASH_MS, waitCardFadeOut } from "../../src/NewTripHighlight";
 import { takeConvertTrip, takeNewTrip } from "../../src/newTripFlash";
 import {
@@ -244,6 +244,9 @@ export default function CustomerLedgerScreen() {
   // Statement list screen controls: free-text search + the custom
   // From/To range picker modal opened by the date cards.
   const [stmtSearch, setStmtSearch] = useState("");
+  // Thin Net Balance strip pins at the top once the summary card scrolls away.
+  const [stmtPinned, setStmtPinned] = useState(false);
+  const [stmtSummaryBottom, setStmtSummaryBottom] = useState(0);
   const [stmtRangeOpen, setStmtRangeOpen] = useState(false);
   const [stmtRangeFrom, setStmtRangeFrom] = useState("");
   const [stmtRangeTo, setStmtRangeTo] = useState("");
@@ -2196,10 +2199,15 @@ export default function CustomerLedgerScreen() {
             <View style={{ width: 36 }} />
           </View>
 
+          <View style={{ flex: 1 }}>
           <ScrollView
             style={{ flex: 1 }}
-            stickyHeaderIndices={[1]}
             contentContainerStyle={{ paddingBottom: spacing.lg }}
+            scrollEventThrottle={32}
+            onScroll={(e) => {
+              const pin = e.nativeEvent.contentOffset.y > stmtSummaryBottom && stmtSummaryBottom > 0;
+              if (pin !== stmtPinned) setStmtPinned(pin);
+            }}
           >
             {/* Filters — these scroll away with the transactions; only
                 Net Balance + the summary strip stay pinned (reference
@@ -2282,13 +2290,21 @@ export default function CustomerLedgerScreen() {
               </View>
             </View>
 
-            {/* Fixed header — Net Balance + totals stay pinned while the
-                list scrolls underneath (stickyHeaderIndices). */}
-            <View style={styles.stmtSticky}>
+            {/* Summary card — Net Balance + totals shown ONCE (the old
+                sticky header duplicated itself mid-list on phones). */}
+            <View
+              style={styles.stmtSticky}
+              onLayout={(e) => setStmtSummaryBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+            >
 
           {/* Net balance hero */}
           <View style={styles.stmtHero} testID="stmt-summary">
-            <Text style={styles.stmtHeroLabel}>Net Balance</Text>
+            <Text style={styles.stmtHeroLabel}>
+              Net Balance
+              <Text style={styles.stmtHeroHint}>
+                {totals.net > 0 ? "  · To Collect" : totals.net < 0 ? "  · Refund due" : ""}
+              </Text>
+            </Text>
             <Text
               style={[
                 styles.stmtHeroValue,
@@ -2359,7 +2375,9 @@ export default function CustomerLedgerScreen() {
                   </Text>
                 );
               }
-              return shown.map((row) => {
+              return shown.map((row, idx) => {
+                const day = ddMmmYy(row.date);
+                const newDay = idx === 0 || ddMmmYy(shown[idx - 1].date) !== day;
                 const isPay = row.kind === "payment";
                 const isInv = row.kind === "invoice";
                 const amt = isPay
@@ -2400,28 +2418,40 @@ export default function CustomerLedgerScreen() {
                       ]
                         .filter(Boolean)
                         .join(" · ");
+                const isCn = isPay && /credit note/i.test(`${row.method || ""} ${line2}`);
                 return (
+                  <React.Fragment key={`${row.kind}-${row.id}`}>
+                  {newDay ? (
+                    <View style={styles.stmtDayHead}>
+                      <Text style={styles.stmtDayText}>{day}</Text>
+                    </View>
+                  ) : null}
                   <View
-                    key={`${row.kind}-${row.id}`}
                     style={styles.stmtEntry}
                     testID={`stmt-row-${row.kind}-${row.id}`}
                   >
                     <View style={styles.stmtEntryLeft}>
-                      <Text style={styles.stmtEntryDate}>{ddMmmYy(row.date)}</Text>
+                      <View style={styles.stmtDescRow}>
+                        <Text style={styles.stmtEntryDesc} numberOfLines={2}>
+                          {line1}
+                        </Text>
+                        {isCn ? (
+                          <View style={styles.stmtCnBadge}>
+                            <Text style={styles.stmtCnText}>Credit Note</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      {line2 ? (
+                        <Text style={styles.stmtEntrySub} numberOfLines={2}>
+                          {isCn ? line2.replace(/^credit note\s*·\s*/i, "") : line2}
+                        </Text>
+                      ) : null}
                       {bal !== undefined ? (
                         <View style={styles.stmtBalChip}>
                           <Text style={styles.stmtBalText}>
                             Bal. {formatCurrency(Math.abs(bal))}
                           </Text>
                         </View>
-                      ) : null}
-                      <Text style={styles.stmtEntryDesc} numberOfLines={2}>
-                        {line1}
-                      </Text>
-                      {line2 ? (
-                        <Text style={styles.stmtEntrySub} numberOfLines={1}>
-                          {line2}
-                        </Text>
                       ) : null}
                     </View>
                     {/* YOU GAVE column — pink band, red debit amounts */}
@@ -2449,10 +2479,22 @@ export default function CustomerLedgerScreen() {
                       ) : null}
                     </View>
                   </View>
+                  </React.Fragment>
                 );
               });
             })()}
           </ScrollView>
+          {stmtPinned ? (
+            <View style={styles.stmtPinStrip} testID="stmt-pinned-strip" pointerEvents="none">
+              <Text style={styles.stmtHeroLabel}>Net Balance</Text>
+              <Text
+                style={[styles.stmtPinValue, { color: totals.net >= 0 ? colors.error : colors.success }]}
+              >
+                {formatCurrency(Math.abs(totals.net))}
+              </Text>
+            </View>
+          ) : null}
+          </View>
 
           <View style={styles.podToggleRow}>
             <Ionicons name="images-outline" size={18} color={colors.brand} />
@@ -4053,14 +4095,49 @@ const styles = StyleSheet.create({
   // Sticky statement header — pins Net Balance + totals strip while
   // filters and rows scroll underneath (reference design, Oct 2026).
   stmtSticky: {
+    backgroundColor: colors.surface,
+    marginTop: spacing.md,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.divider,
+  },
+  stmtHeroHint: { fontSize: 11, fontWeight: "500", color: colors.muted },
+  stmtPinStrip: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+  stmtPinValue: { fontSize: 16, fontWeight: "800" },
+  stmtDayHead: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
     backgroundColor: colors.surfaceSecondary,
   },
+  stmtDayText: { fontSize: 11, fontWeight: "700", color: colors.muted, letterSpacing: 0.4 },
+  stmtDescRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs + 2, flexWrap: "wrap" },
+  stmtCnBadge: {
+    backgroundColor: colors.successBg,
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  stmtCnText: { fontSize: 9.5, fontWeight: "700", color: colors.successStrong },
   // Statement row amount columns (reference design): the pink YOU GAVE
   // band keeps its background on every row so it reads as one
   // continuous column; red = you gave, green = you got.
   stmtGaveCell: {
     width: 96,
-    backgroundColor: colors.errorBg,
+    backgroundColor: colors.errorTint,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.xs,
@@ -4246,8 +4323,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
   },
   stmtHeroLabel: {
     fontSize: 12,
@@ -4261,11 +4338,9 @@ const styles = StyleSheet.create({
   },
   stmtTotals: {
     flexDirection: "row",
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.divider,
     backgroundColor: colors.surface,
-    paddingVertical: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.md,
     // No horizontal padding here — the cells carry their own so the
     // YOU GAVE / YOU GOT values land exactly over the 96px amount
     // columns of every transaction row below.
@@ -4315,36 +4390,31 @@ const styles = StyleSheet.create({
   },
   stmtEntryLeft: {
     flex: 1,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm + 2,
     paddingLeft: spacing.lg,
     paddingRight: spacing.sm,
-  },
-  stmtEntryDate: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.onSurface,
   },
   stmtBalChip: {
     alignSelf: "flex-start",
     backgroundColor: colors.surfaceTertiary,
     borderRadius: 5,
     paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingVertical: 1,
     marginTop: 4,
   },
   stmtBalText: {
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: "500",
     color: colors.muted,
   },
   stmtEntryDesc: {
-    fontSize: 12,
-    fontWeight: "500",
+    fontSize: 13,
+    fontWeight: "700",
     color: colors.onSurface,
-    marginTop: 6,
+    flexShrink: 1,
   },
   stmtEntrySub: {
-    fontSize: 10,
+    fontSize: 11,
     color: colors.muted,
     marginTop: 2,
   },

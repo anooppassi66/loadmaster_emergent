@@ -26,6 +26,8 @@ export const colors = {
   onWarning: "#FFFFFF",
   error: "#DC2626",
   errorBg: "#FEE2E2",
+  /** Very light red wash — long debit columns (statement YOU GAVE). */
+  errorTint: "#FFF6F6",
   onError: "#FFFFFF",
   // `danger` is an alias for `error` — some screens historically use
   // `colors.danger` for red/destructive UI (Clear day, delete confirm,
