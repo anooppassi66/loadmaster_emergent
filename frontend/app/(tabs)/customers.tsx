@@ -440,17 +440,12 @@ export default function CustomersScreen() {
           </View>
           ) : (
           <View style={styles.empty}>
+            <Ionicons name="people-outline" size={36} color={colors.muted} style={{ marginBottom: spacing.sm }} />
             <Text style={styles.emptyTitle}>No customers yet</Text>
-            <Text style={styles.emptyText}>
-              Add your first customer to start tracking business.
+            {/* Single action = the "Add New Customer" button below. */}
+            <Text style={[styles.emptyText, { marginBottom: 0 }]} testID="customers-empty">
+              Tap Add New Customer below to get started.
             </Text>
-            <Pressable
-              testID="customers-empty-add"
-              onPress={() => router.push("/add-customer")}
-              style={styles.emptyCta}
-            >
-              <Text style={styles.emptyCtaText}>+ New Customer</Text>
-            </Pressable>
           </View>
           )
         }
@@ -838,7 +833,7 @@ const styles = StyleSheet.create({
     color: "#DC2626",
     textDecorationLine: "underline",
   },
-  empty: { padding: spacing.xl, alignItems: "center" },
+  empty: { padding: spacing.lg, alignItems: "center" },
   emptyTitle: { fontSize: 16, fontWeight: "700", color: colors.onSurface },
   emptyText: {
     color: colors.muted,
