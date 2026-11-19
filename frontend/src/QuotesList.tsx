@@ -704,17 +704,6 @@ export function QuotesList({
         }
         right={
           <View style={styles.headerBtnRow}>
-            {fixedType === "invoice" ? (
-              <Pressable
-                testID="qh-eway-bills"
-                onPress={() => router.push("/eway-bills" as any)}
-                hitSlop={8}
-                style={({ pressed }) => [styles.headerEwbBtn, pressed && { opacity: 0.85 }]}
-              >
-                <Ionicons name="car-outline" size={16} color={colors.brandPrimary} />
-                <Text style={styles.headerEwbText}>E-Way Bill</Text>
-              </Pressable>
-            ) : null}
             {fixedType !== "quote" && fixedType !== "invoice" ? (
               <Pressable
                 testID="qh-new-invoice"
@@ -1504,6 +1493,15 @@ export function QuotesList({
             testID: "qh-new-cn",
             onPress: () => router.push("/credit-note" as any),
           },
+          // E-Way Bills moved here from the header (cleaner header).
+          {
+            key: "ewb",
+            label: "E-Way Bill",
+            icon: "car-outline",
+            color: "#8B5CF6",
+            testID: "qh-eway-bills",
+            onPress: () => router.push("/eway-bills" as any),
+          },
         ]}
       />
 
@@ -2076,30 +2074,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.35)",
   },
-  // Invoices page E-Way Bill button — white pill, brand-blue icon + text
   // so it reads clearly on the blue header.
-  headerEwbBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    minHeight: 36,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-  },
-  headerEwbText: { color: colors.brandPrimary, fontWeight: "800", fontSize: 13 },
-  headerInvBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: "#16A34A",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
-  },
   headerNewBtnText: {
     color: "#fff",
     fontWeight: "900",

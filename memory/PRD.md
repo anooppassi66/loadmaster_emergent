@@ -4743,3 +4743,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - ScreenHeader aligned to Customers header (padding insets+12 top / 12 bottom, 16 sides, 40px row, title 20/900, subtitle 11.5/500). Trip Overview subtitle "New · Pending · Cancelled".
 - Create New Trip: removed bottom info/help card.
 - Card animations (NewTripHighlight): add = fade + 8px slide + 1s green tint + New badge + success haptic; delete = fade + shrink + height collapse + light haptic. Applied Trips tab, Customer ledger, Trip Overview (cancel/delete).
+- Invoices page: E-Way Bill moved from header into + New Bill speed-dial.
