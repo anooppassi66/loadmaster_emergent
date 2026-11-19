@@ -4736,3 +4736,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - GST Billed now counts ALL issued Tax Invoices of current customers (incl. Non-GST customers). To Collect tap opens ToCollectSheet breakdown (GST + BOS + GST pending + opening − advance − received − CNs + overpaid = To Collect).
 - Customers tab: All/GST/Non-GST segmented tabs (counts + dues per tab, All dues = Home To Collect), GST Pending + Follow-up chips, no-match empty state. Old Total/Active/Follow-up boxes removed.
 - Jun 2026 FINAL: Home boxes = GST Outstanding (GST customers ledger dues) + BOS Outstanding (Non-GST customers ledger dues) = To Collect. Boxes open Customers tab ?tab=gst|non_gst|all. Removed ToCollectSheet, /bos-sales, getHomeSales.
+- Customers tab: summary dues card removed; compact 36px segmented tabs with count badges; GST Pending/Follow-up chips only when relevant (under search).

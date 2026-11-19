@@ -10,7 +10,6 @@ import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
-  formatCurrency,
   getAllCustomerBalances,
 } from "../../src/store";
 import { isGstCustomer } from "../../src/CustomerDetailsCard";
@@ -191,7 +190,6 @@ export default function CustomersScreen() {
       const list = pick(t);
       return {
         count: list.length,
-        due: list.reduce((a, r) => a + (r.net > 0 ? r.net : 0), 0),
         pending: list.filter((r) => isGstCustomer(r.customer) && (r.pendingGstCount || 0) > 0).length,
         followUps: list.filter((r) => r.customer.followUp).length,
       };
@@ -249,41 +247,16 @@ export default function CustomersScreen() {
                 style={[styles.tabBtn, on && styles.tabBtnOn]}
               >
                 <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>
-                  {label} ({tabStats[k].count})
+                  {label}
                 </Text>
+                <View style={[styles.tabBadge, on && styles.tabBadgeOn]}>
+                  <Text style={[styles.tabBadgeText, on && styles.tabBadgeTextOn]} testID={`customers-tab-${k}-count`}>
+                    {tabStats[k].count}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
-        </View>
-        <View style={styles.tabSummary}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.tabSummaryLbl}>
-              {tab === "all" ? "Total dues" : tab === "gst" ? "GST customer dues" : "Non-GST customer dues"}
-            </Text>
-            <Text style={styles.tabSummaryAmt} numberOfLines={1} testID="customers-tab-due">
-              {formatCurrency(cur.due)}
-            </Text>
-          </View>
-          {tab !== "non_gst" && cur.pending > 0 ? (
-            <Pressable
-              testID="customers-gst-pending-chip"
-              hitSlop={6}
-              onPress={() => setFilterGst(filterGst === "gst_pending" ? "all" : "gst_pending")}
-              style={[styles.miniChip, styles.miniChipAmber, filterGst === "gst_pending" && styles.miniChipAmberOn]}
-            >
-              <Text style={styles.miniChipAmberText}>{cur.pending} GST Pending</Text>
-            </Pressable>
-          ) : null}
-          {cur.followUps > 0 ? (
-            <Pressable
-              testID="customers-followup-chip"
-              hitSlop={6}
-              onPress={() => setFilterFollowUp(filterFollowUp === "flagged" ? "all" : "flagged")}
-              style={[styles.miniChip, filterFollowUp === "flagged" && styles.miniChipOn]}
-            >
-              <Text style={styles.miniChipText}>{cur.followUps} Follow-up</Text>
-            </Pressable>
-          ) : null}
         </View>
         <View style={styles.searchRow}>
           <TextInput
@@ -345,6 +318,30 @@ export default function CustomersScreen() {
             ) : null}
           </Pressable>
         </View>
+        {(tab !== "non_gst" && cur.pending > 0) || cur.followUps > 0 ? (
+          <View style={styles.quickRow}>
+            {tab !== "non_gst" && cur.pending > 0 ? (
+              <Pressable
+                testID="customers-gst-pending-chip"
+                hitSlop={6}
+                onPress={() => setFilterGst(filterGst === "gst_pending" ? "all" : "gst_pending")}
+                style={[styles.miniChip, styles.miniChipAmber, filterGst === "gst_pending" && styles.miniChipAmberOn]}
+              >
+                <Text style={styles.miniChipAmberText}>{cur.pending} GST Pending</Text>
+              </Pressable>
+            ) : null}
+            {cur.followUps > 0 ? (
+              <Pressable
+                testID="customers-followup-chip"
+                hitSlop={6}
+                onPress={() => setFilterFollowUp(filterFollowUp === "flagged" ? "all" : "flagged")}
+                style={[styles.miniChip, filterFollowUp === "flagged" && styles.miniChipOn]}
+              >
+                <Text style={styles.miniChipText}>{cur.followUps} Follow-up</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {sortBy !== "recent" || activeFilterCount > 0 ? (
           <View style={styles.appliedRow}>
             {sortBy !== "recent" ? (
@@ -749,44 +746,45 @@ const styles = StyleSheet.create({
   // All / GST / Non-GST segmented tabs above the search bar.
   tabsRow: {
     flexDirection: "row",
-    padding: 4,
-    gap: 4,
-    borderRadius: radius.md,
+    padding: 3,
+    gap: 2,
+    borderRadius: 10,
     backgroundColor: colors.surfaceTertiary,
     marginBottom: spacing.sm,
   },
   tabBtn: {
     flex: 1,
-    minHeight: 40,
-    borderRadius: radius.sm,
+    height: 36,
+    borderRadius: 8,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
     paddingHorizontal: 4,
   },
   tabBtnOn: {
     backgroundColor: colors.surface,
     shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
+    elevation: 1,
   },
-  tabText: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
-  tabTextOn: { color: colors.brand, fontWeight: "700" },
-  tabSummary: {
-    flexDirection: "row",
+  tabText: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  tabTextOn: { color: colors.brand, fontWeight: "600" },
+  tabBadge: {
+    minWidth: 20,
+    height: 18,
+    paddingHorizontal: 6,
+    borderRadius: 9,
     alignItems: "center",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    marginBottom: spacing.sm,
+    justifyContent: "center",
+    backgroundColor: colors.border,
   },
-  tabSummaryLbl: { fontSize: 12, color: colors.onSurfaceSecondary, fontWeight: "500" },
-  tabSummaryAmt: { fontSize: 17, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
+  tabBadgeOn: { backgroundColor: colors.brand },
+  tabBadgeText: { fontSize: 11, fontWeight: "600", color: colors.onSurfaceSecondary },
+  tabBadgeTextOn: { color: colors.onBrand },
+  quickRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm },
   miniChip: {
     minHeight: 36,
     paddingHorizontal: 10,
