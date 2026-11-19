@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test of the Create Invoice UI polish (A–I) in app/quote.tsx, run as Task admin 6363636363 at 390x844, with extra checks at 360 and 320px. All 9 changes and the regression flows PASS. A: the header reads 'Create Invoice' with no subtitle. B: the segmented control (quote-type-tax / quote-bos-toggle) replaces the Switch, and no role=switch element is left. Tapping Bill of Supply changes the title to 'Create Bill of Supply' and hides the CGST/SGST rows and the tax-type chip. Picking the non-GST customer Ravi forces BOS. Tapping Tax Invoice then shows the toast 'Ravi has no GSTIN — a Tax Invoice needs a GST customer.' and stays on BOS. C: the details summary is hidden while the card is open and appears when it is collapsed ('BOS-010 · Ravi · 19/11/2026'). Bill To comes first with a person icon, Invoice No and PO No sit side by side, and Place of Supply has a location icon. D: quote-due-hint shows 'Due on receipt', or '7 days credit' for a TEST_ customer with creditDays 7. quote-tax-type shows 'Same state · CGST + SGST' for a 36 GSTIN and 'Other state · IGST' for a 37 GSTIN, and the IGST row appears. E: no drag handle with 1 item, handles appear with 2 and go away again after deleting one. The open header reads 'Item 1' and the collapsed header shows 'Qty 1 × ₹1000.00'. F: quote-footer-total updates live and always matches quote-total (2×1000 → ₹2,100.00, 3×1000 → ₹3,150.00, 3×1250.5 → ₹3,939.08); with 2+ items the label reads 'Total · 2 items'. G: Notes is empty with the placeholder 'Looking forward for your business.' and the label 'Notes (Optional)'; the saved notes are ''. H: the MORE OPTIONS rows open the POD / Bill Attachments sheet and the Invoice PDF Settings sheet. I: 'Save as Draft' saved INV-102 (draft, ₹2,100, PO TESTPO1, due 2026-11-26) and 'Save & Mark Sent' saved INV-103 (sent, ₹1,575, IGST); both went to /invoices and were confirmed via the API. A BOS draft (BOS-010, billOfSupply=true, ₹200) also saved. Regression: editing the draft (/quote?editId=) shows 'Edit Invoice INV-102' with the collapsed summary and the two buttons; qty 4 saved as ₹4,200. Editing the sent invoice shows only 'Save & Update'; rate 600 saved as ₹1,890. The Get Quote page (/quote) renders 'Quote Details' with no PO, due hint or attachments, and 'Save Quote PDF' saved QT-016 and went to /quotes. All test records were deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice (/quote?type=invoice)", "issues": [
+        "At 360px width the PO No placeholder 'Customer PO' is cut off ('Customer P…'): the receipt and PO icons only drop below 360px (narrowDates). Fix: use the narrow layout below 380px, or shorten the placeholder to 'PO No'.",
+        "At 320px the footer button label 'Save & Mark Sent' wraps onto 2 lines.",
+        "The collapsed item header prints the rate without thousands separators ('Qty 1 × ₹1000.00') while every other amount uses en-IN grouping ('₹1,000.00'). Fix: format it with toLocaleString('en-IN', {minimumFractionDigits: 2}). Reference: app/quote.tsx:1230",
+        "Segment buttons are 40px tall (minHeight 40), below the 44px touch-target minimum. Reference: app/quote.tsx:1728",
+        "After switching from a GST customer (AP, 37) to a non-GST customer (Ravi), Place of Supply stays 'Andhra Pradesh (37)' from the previous customer (likely pre-existing, low impact because BOS has no GST)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter312_quote_ui_helper.py"],
+  "action_items": [
+    "(Low) Drop the PO/Invoice No field icons below 380px, or shorten the placeholder, so 'Customer PO' is not cut off at 360px.",
+    "(Low) Use en-IN grouping for the rate in the collapsed item header (quote.tsx:1230).",
+    "(Low) Raise the segmented control's minHeight to 44.",
+    "(Low/optional) Reset or recompute Place of Supply when the newly picked customer has no GSTIN."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1999 lines, well over the 700-line guideline; consider extracting the line-item card, footer and MORE OPTIONS into components.",
+    "useFormDraft restore (quote.tsx:233-258) does not save or restore bosRecord or run routeInvoiceType. A restored non-GST customer would therefore come back as a Tax Invoice. In testing, the draft was not restored at all after a full page reload (the form came back empty), so this could not be reproduced. Please check that the in-progress draft really persists on web."
+  ],
+  "updated_files": ["/app/backend/tests/iter312_quote_ui_helper.py"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (A–I + regression all pass; only minor design nits)"},
+  "seed_data_creation": "Created TEST_GST Net7 (36 GSTIN, creditDays 7) and TEST_GST AP (37 GSTIN), plus invoices INV-102 and INV-103, BOS-010 and quote QT-016. All were deleted by id (HTTP 200). Side effect: the Task tenant's number counters moved on (the next invoice now shows INV-105, and the BOS and QT series also advanced), leaving gaps in the numbering.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Task admin has only one live customer, 'Ravi' (non-GST, id mwnckgd7-4pmbw1b). Use 'python3 /app/backend/tests/iter312_quote_ui_helper.py create|list|cleanup' to make GST TEST_ customers and remove them along with any new TEST_ quotes. The CollapsibleSection testIDs are quote-details-toggle and quote-details-summary (there is no plain quote-details element in the DOM). Customer picker options are picker-option-<customerId>. The segmented buttons do not expose aria-selected on web, so check the title text instead.",
+  "rca_of_issue": ""
+}

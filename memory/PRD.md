@@ -4753,3 +4753,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Trips section header: date never truncates (flexShrink 0), count pill shrinks; Drafts view pill shows "N drafts" (not "0 loads · N pending").
 - Customers empty state: removed duplicate + New Customer button (FAB only), added people icon, compact padding.
 - Icon inputs (ui.tsx Field/SelectRow with icon): left padding 16, icon→text gap 8; multiline icon aligns with first text line.
+
+- Create Invoice page polish A–I (Jun 2026): Tax Invoice/BOS segmented control, Customer-first details, hint chips, sticky footer total, More Options card, "Save & Mark Sent". Tested iteration_312.

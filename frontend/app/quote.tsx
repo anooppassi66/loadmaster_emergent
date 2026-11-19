@@ -12,7 +12,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Switch,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -154,7 +153,7 @@ export default function QuoteScreen() {
   useEffect(() => {
     if (!expiryTouchedRef.current) setExpiryDate(addDaysIso(invDate, 15));
   }, [invDate]);
-  const [notes, setNotes] = useState("Looking forward for your business.");
+  const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   // Accordion: only one line item is expanded at a time (null = all closed).
   const [openIdx, setOpenIdx] = useState<number | null>(0);
@@ -955,17 +954,6 @@ export default function QuoteScreen() {
                 : "Create Invoice"
               : "Get Quote"
         }
-        subtitle={
-          editingId
-            ? "Update details and re-save"
-            : startAsInvoice
-              ? isBos
-                ? "Non-GST bill — no tax charged"
-                : "Create a GST tax invoice PDF"
-              : noGst
-                ? "Quote without GST — non-GST customer"
-                : "Create a GST quote PDF"
-        }
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -973,33 +961,41 @@ export default function QuoteScreen() {
       >
         <KeyboardAwareScrollView
           bottomOffset={160}
-          contentContainerStyle={{ padding: spacing.lg, paddingBottom: 140 }}
+          contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}
           keyboardShouldPersistTaps="handled"
         >
           {/* Document number — pre-filled with the next number, editable.
               Left untouched → the server assigns it atomically on save. */}
           {isInvoiceDoc && biz.gstRegistered && !editingId ? (
-            <View style={styles.bosToggleRow} testID="quote-bos-toggle-row">
-              <Ionicons name="document-text-outline" size={18} color={isBos ? colors.brandPrimary : colors.muted} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.bosToggleTitle}>Bill of Supply (no GST)</Text>
-                <Text style={styles.bosToggleHint}>For exempt goods or non-GST customers · BOS series</Text>
-              </View>
-              <Switch
-                testID="quote-bos-toggle"
-                value={isBos}
-                onValueChange={(v) => {
-                  if (!v && customerId && !(billToGstin || "").trim()) {
-                    toast.show(`${billToName} has no GSTIN — a Tax Invoice needs a GST customer.`, "error");
-                    return;
-                  }
-                  setBosRecord(v);
-                }}
-                trackColor={{ true: colors.brandPrimary, false: colors.border }}
-              />
+            <View style={styles.segWrap} testID="quote-bos-toggle-row">
+              {([
+                { v: false, label: "Tax Invoice", id: "quote-type-tax" },
+                { v: true, label: "Bill of Supply", id: "quote-bos-toggle" },
+              ] as const).map((o) => {
+                const on = isBos === o.v;
+                return (
+                  <Pressable
+                    key={o.id}
+                    testID={o.id}
+                    onPress={() => {
+                      if (on) return;
+                      if (!o.v && customerId && !(billToGstin || "").trim()) {
+                        toast.show(`${billToName} has no GSTIN — a Tax Invoice needs a GST customer.`, "error");
+                        return;
+                      }
+                      setBosRecord(o.v);
+                    }}
+                    style={[styles.segBtn, on && styles.segBtnOn]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                  >
+                    <Text style={[styles.segText, on && styles.segTextOn]}>{o.label}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
           ) : null}
-          {isBos ? (
+          {isBos && !(isInvoiceDoc && biz.gstRegistered && !editingId) ? (
             <View style={styles.bosBadge} testID="quote-bos-badge">
               <Ionicons name="document-text" size={13} color={colors.brandPrimary} />
               <Text style={styles.bosBadgeText}>BILL OF SUPPLY · GST not charged</Text>
@@ -1009,7 +1005,7 @@ export default function QuoteScreen() {
             testID="quote-details"
             icon="document-text-outline"
             title={isInvoiceDoc ? "Invoice Details" : "Quote Details"}
-            summary={[
+            summary={detailsOpen ? undefined : [
               docNumber,
               billToName || "No customer",
               isInvoiceDoc ? isoToDmy(invDate).replace(/-/g, "/") : "",
@@ -1017,25 +1013,10 @@ export default function QuoteScreen() {
             open={detailsOpen}
             onToggle={() => setDetailsOpen((o) => !o)}
           >
-          <Field
-            testID="quote-doc-number"
-            label={
-              startAsInvoice || existingDocType === "invoice"
-                ? "Invoice No"
-                : "Quote No"
-            }
-            placeholder="Auto-generated on save"
-            value={docNumber}
-            onChangeText={(t) => {
-              numberTouchedRef.current = true;
-              setDocNumber(t);
-            }}
-            autoCapitalize="characters"
-            mono
-          />
-          {/* Bill To */}
+          {/* Bill To — the key field, so it comes first. */}
           <SelectRow
             testID="quote-cust-picker"
+            icon="person-outline"
             label="Bill To (Customer) *"
             value={billToName || undefined}
             placeholder="Select customer"
@@ -1065,17 +1046,38 @@ export default function QuoteScreen() {
               </Pressable>
             </View>
           ) : null}
+          <View style={styles.dateRow}>
+            <View style={{ flex: 1 }}>
+              <Field
+                testID="quote-doc-number"
+                icon={winW < 380 ? undefined : "receipt-outline"}
+                label={isInvoiceDoc ? "Invoice No" : "Quote No"}
+                placeholder="Auto on save"
+                value={docNumber}
+                onChangeText={(t) => {
+                  numberTouchedRef.current = true;
+                  setDocNumber(t);
+                }}
+                autoCapitalize="characters"
+                mono
+              />
+            </View>
+            {isInvoiceDoc ? (
+              <View style={{ flex: 1 }}>
+                <Field
+                  testID="quote-po-number"
+                  icon={winW < 380 ? undefined : "document-attach-outline"}
+                  label="PO No (Optional)"
+                  placeholder="Customer PO"
+                  value={poNumber}
+                  onChangeText={(t) => setPoNumber(t.toUpperCase())}
+                  autoCapitalize="characters"
+                />
+              </View>
+            ) : null}
+          </View>
           {isInvoiceDoc ? (
             <>
-              <Field
-                testID="quote-po-number"
-                icon="document-attach-outline"
-                label="PO Number (Optional)"
-                placeholder="Customer PO no."
-                value={poNumber}
-                onChangeText={(t) => setPoNumber(t.toUpperCase())}
-                autoCapitalize="characters"
-              />
               <View style={styles.dateRow}>
                 <View style={{ flex: 1 }}>
                   <DateField
@@ -1107,11 +1109,11 @@ export default function QuoteScreen() {
                   />
                 </View>
               </View>
-              <Text style={styles.dueHint} testID="quote-due-hint">
-                {creditDays > 0
-                  ? `Suggested: ${creditDays} day${creditDays === 1 ? "" : "s"} credit for this customer`
-                  : "Suggested: due on receipt"}
-              </Text>
+              <HintChip
+                testID="quote-due-hint"
+                icon="time-outline"
+                text={creditDays > 0 ? `${creditDays} day${creditDays === 1 ? "" : "s"} credit` : "Due on receipt"}
+              />
             </>
           ) : (
             <View style={styles.dateRow}>
@@ -1148,15 +1150,18 @@ export default function QuoteScreen() {
           )}
           <SelectRow
             testID="quote-place"
+            icon="location-outline"
             label="Place of Supply"
             placeholder="Select State"
             value={placeOfSupply}
             onPress={() => setShowPos(true)}
           />
           {!noGst ? (
-            <Text style={styles.dueHint} testID="quote-tax-type">
-              {interState ? "Other state → IGST will be charged" : "Same state → CGST + SGST will be charged"}
-            </Text>
+            <HintChip
+              testID="quote-tax-type"
+              icon="pricetag-outline"
+              text={interState ? "Other state · IGST" : "Same state · CGST + SGST"}
+            />
           ) : null}
           </CollapsibleSection>
 
@@ -1194,7 +1199,7 @@ export default function QuoteScreen() {
                 {(handle) => (
               <View style={[styles.lineCard, open && styles.lineCardOpen]}>
                 <View style={styles.lineHeader}>
-                  {handle}
+                  {lines.length > 1 ? handle : null}
                   <Pressable
                     testID={`quote-line-${idx}-header`}
                     onPress={() => setOpenIdx(open ? null : idx)}
@@ -1211,7 +1216,7 @@ export default function QuoteScreen() {
                           below gets the full width (rate never truncates). */}
                       <View style={styles.lineTopRow}>
                         <Text style={[styles.lineName, { flex: 1 }]} numberOfLines={1}>
-                          {l.name.trim() || "Select material"}
+                          {open ? `Item ${idx + 1}` : l.name.trim() || "Select material"}
                         </Text>
                         {!wideItems ? (
                           <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
@@ -1219,12 +1224,14 @@ export default function QuoteScreen() {
                           </Text>
                         ) : null}
                       </View>
+                      {open ? null : (
                       <View style={styles.lineSubRow}>
                         <Text style={styles.lineSub} numberOfLines={1} testID={`quote-line-${idx}-qtyline`}>
-                          {`QTY: ${(parseFloat(l.qty) || 0).toFixed(3)}\u00A0×\u00A0₹${(parseFloat(l.rate) || 0).toFixed(2)}`}
+                          {`Qty ${parseFloat((parseFloat(l.qty) || 0).toFixed(3))}\u00A0×\u00A0₹${(parseFloat(l.rate) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                         </Text>
-                        {taxBad && !open ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
+                        {taxBad ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
                       </View>
+                      )}
                     </View>
                     {wideItems ? (
                       <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
@@ -1449,19 +1456,20 @@ export default function QuoteScreen() {
 
           <Field
             testID="quote-notes"
-            label="Notes"
+            label="Notes (Optional)"
             placeholder="Looking forward for your business."
             value={notes}
             onChangeText={setNotes}
           />
+          <Text style={styles.moreTitle}>MORE OPTIONS</Text>
+          <View style={styles.moreCard}>
           {isInvoiceDoc ? (
             <Pressable
               testID="quote-attachments"
               onPress={() => setAttOpen(true)}
-              hitSlop={6}
-              style={({ pressed }) => [styles.pdfSettingsRow, pressed && { opacity: 0.8 }]}
+              style={({ pressed }) => [styles.pdfSettingsRow, styles.moreDivider, pressed && { opacity: 0.8 }]}
             >
-              <Ionicons name="attach-outline" size={16} color={colors.onSurfaceSecondary} />
+              <Ionicons name="attach-outline" size={18} color={colors.onSurfaceSecondary} />
               <Text style={styles.pdfSettingsText}>
                 POD / Bill Attachments
                 {(() => {
@@ -1469,19 +1477,19 @@ export default function QuoteScreen() {
                   return n ? ` (${n})` : "";
                 })()}
               </Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
             </Pressable>
           ) : null}
           <Pressable
             testID="quote-pdf-settings"
             onPress={() => setPdfSettingsOpen(true)}
-            hitSlop={6}
             style={({ pressed }) => [styles.pdfSettingsRow, pressed && { opacity: 0.8 }]}
           >
-            <Ionicons name="settings-outline" size={16} color={colors.onSurfaceSecondary} />
+            <Ionicons name="settings-outline" size={18} color={colors.onSurfaceSecondary} />
             <Text style={styles.pdfSettingsText}>{isInvoiceDoc ? "Invoice PDF Settings" : "Quote PDF Settings"}</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
+          </View>
         </KeyboardAwareScrollView>
         <InvoiceAttachmentsSheet
           visible={attOpen}
@@ -1512,6 +1520,14 @@ export default function QuoteScreen() {
             { paddingBottom: insets.bottom + spacing.sm },
           ]}
         >
+          <View style={styles.footTotalRow} testID="quote-footer-total-row">
+            <Text style={styles.footTotalLabel}>
+              Total{lines.length > 1 ? ` · ${lines.length} items` : ""}
+            </Text>
+            <Text style={styles.footTotalVal} testID="quote-footer-total">
+              ₹{totals.total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </Text>
+          </View>
           {editingId && !(existingDocType === "invoice" && existingStatus === "draft") ? (
             // Editing an existing quote / sent invoice — a single Save & Update button.
             <Button
@@ -1537,7 +1553,7 @@ export default function QuoteScreen() {
               <View style={{ flex: 1 }}>
                 <Button
                   testID="quote-save-invoice-pdf"
-                  label={"Save as Sent"}
+                  label={"Save & Mark Sent"}
                   onPress={() => onSaveInvoice("sent")}
                   fullWidth
                 />
@@ -1679,6 +1695,15 @@ export default function QuoteScreen() {
   );
 }
 
+function HintChip({ icon, text, testID }: { icon: string; text: string; testID: string }) {
+  return (
+    <View style={styles.hintChip} testID={testID}>
+      <Ionicons name={icon as any} size={12} color={colors.onSurfaceSecondary} />
+      <Text style={styles.hintChipText}>{text}</Text>
+    </View>
+  );
+}
+
 function Row({ label, value }: { label: string; value: number }) {
   return (
     <View style={styles.totalRow}>
@@ -1691,20 +1716,56 @@ function Row({ label, value }: { label: string; value: number }) {
 }
 
 const styles = StyleSheet.create({
-  bosToggleRow: {
+  segWrap: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    padding: spacing.md,
+    padding: 3,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceTertiary,
     marginBottom: spacing.md,
-    minHeight: 56,
   },
-  bosToggleTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
-  bosToggleHint: { fontSize: 11, color: colors.muted, fontWeight: "600", marginTop: 2 },
+  segBtn: { flex: 1, minHeight: 44, borderRadius: radius.md - 2, alignItems: "center", justifyContent: "center" },
+  segBtnOn: {
+    backgroundColor: colors.surface,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  segText: { fontSize: 13, fontWeight: "700", color: colors.muted },
+  segTextOn: { color: colors.brandPrimary, fontWeight: "800" },
+  hintChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceTertiary,
+    marginTop: -6,
+    marginBottom: spacing.md,
+  },
+  hintChipText: { fontSize: 11, fontWeight: "700", color: colors.onSurfaceSecondary },
+  moreTitle: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6, marginBottom: spacing.xs, marginLeft: 2 },
+  moreCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+  },
+  moreDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  footTotalRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  footTotalLabel: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
+  footTotalVal: { fontFamily: monoFont, fontSize: 17, fontWeight: "900", color: colors.onSurface },
   bosBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -1722,8 +1783,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
     marginBottom: 12,
     shadowColor: "#1E3A8A",
     shadowOpacity: 0.05,
@@ -1807,7 +1868,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   dateRow: { flexDirection: "row", gap: spacing.sm },
-  dueHint: { fontSize: 11, color: colors.muted, fontWeight: "600", marginTop: -8, marginBottom: spacing.md },
   gstinRowValue: {
     fontFamily: monoFont,
     fontSize: 14,
@@ -1904,16 +1964,13 @@ const styles = StyleSheet.create({
   pdfSettingsRow: {
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
-    marginTop: spacing.xs,
-    marginBottom: spacing.md,
+    gap: spacing.sm,
+    minHeight: 50,
   },
-  pdfSettingsText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
+  pdfSettingsText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.onSurface },
   footer: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
     backgroundColor: colors.surface,
     borderTopColor: colors.border,
     borderTopWidth: 1,
