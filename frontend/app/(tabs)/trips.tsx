@@ -1243,11 +1243,11 @@ export default function TripsScreen() {
               <Text style={styles.sectionTitle} numberOfLines={1}>{s.title}</Text>
               <View style={styles.sectionPill}>
                 <Text style={styles.sectionSub} numberOfLines={1}>
-                  {isSupervisor
-                    ? tripTab === "draft"
-                      ? `${drafts} ${drafts === 1 ? "draft" : "drafts"}`
-                      : `${published} approved`
-                    : `${published} ${published === 1 ? "load" : "loads"}${drafts > 0 ? ` · ${drafts} pending` : ""}`}
+                  {tripTab === "draft"
+                    ? `${drafts} ${drafts === 1 ? "draft" : "drafts"}`
+                    : isSupervisor
+                      ? `${published} approved`
+                      : `${published} ${published === 1 ? "load" : "loads"}${drafts > 0 ? ` · ${drafts} pending` : ""}`}
                 </Text>
               </View>
               {!isSupervisor || supApproved ? (
@@ -2611,24 +2611,26 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   sectionTitle: {
-    flexShrink: 1,
+    // Date never truncates — the count pill gives way instead.
+    flexShrink: 0,
     fontSize: 14,
     fontWeight: "800",
     color: colors.onSurface,
     letterSpacing: 0.1,
   },
   sectionPill: {
+    flexShrink: 1,
+    minWidth: 0,
     backgroundColor: colors.brandTertiary,
     borderRadius: radius.pill,
-    paddingHorizontal: 9,
+    paddingHorizontal: 6,
     paddingVertical: 3,
-    flexShrink: 1,
   },
   sectionSub: {
     fontSize: 10.5,
     fontWeight: "800",
     color: colors.brand,
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
     textTransform: "uppercase",
   },
   sectionTotal: {

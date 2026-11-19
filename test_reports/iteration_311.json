@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only retest of Trips tab section-header truncation fix (app/(tabs)/trips.tsx). Logged in as Ravi 9666505054 and created 2 TEST_ drafts (20/10/2026 and 15/09/2026) via tests/trips_tab_test_drafts.py; both cleaned up and verified gone. DRAFTS view: at 360px the headers show the full 'Tue, 20/10/2026' / 'Tue, 15/09/2026', the pill '1 DRAFT' and '₹1,000.00', with nothing truncated. At 320px the date and total are full; the pill shows '1 DRA…' (truncated by about 2px, which the spec allows). ALL tab (Oct 2026, 19 loads): at 360px headers show the full date, '10 LOADS' and '₹1,82,715.00' with nothing truncated. At 320px the date and total are full, but every pill truncates ('10 LOADS' becomes '1…', '1 LOAD' becomes '1…'), which is misleading. No horizontal overflow. The All tab excludes drafts, so the '· N pending' suffix never renders and could not be verified. Console: only a 401 on GET /api/business-settings (no adminId) fired around login; it is not related to trips.tsx.",
+  "backend_issues": {"critical": [], "minor": [{"endpoint": "GET /api/business-settings", "issue": "A call without adminId/token fires around login and returns 401 (console error). Later calls with adminId return 200. Not part of this change."}]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trips section header pill (All/GST/Non-GST) at 320px", "issue": "The pill truncates to '1…' for both '10 LOADS' and '1 LOAD', so the count is lost or misleading. Row content is about 283px in about 280px available (date 114 + pill 64 + total up to ~90 + gaps 6x3 + icon 18). Fix: reduce the pill's paddingHorizontal (9 to 6) or the gap, or drop the 'LOADS' word or the letterSpacing at narrow widths. Pill also truncates in Drafts at 320 ('1 DRA…'), which the spec allows.", "testID": "trips-section-<date>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Trips (All tab)", "issues": ["'· N pending' suffix in the section pill is unreachable: the filtered list for All/GST/Non-GST excludes drafts (trips.tsx ~line 516), so sections[].draftCount is always 0 outside the Drafts view. Either remove the dead branch or include the per-day draft count if pending should be shown."]}],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/trips_tab_test_drafts.py"],
+  "action_items": [
+    "Optional: make the section pill fit at 320px (smaller padding/letterSpacing, or a compact label like '10' with an icon) so the count is never cut to '1…'.",
+    "Clarify or remove the unreachable '· N pending' suffix in the All-tab section pill (drafts are excluded from All).",
+    "Optional: avoid the pre-auth GET /api/business-settings call that returns 401 at login."
+  ],
+  "critical_code_review_comments": ["sectionTitle flexShrink:0, sectionPill flexShrink:1 + minWidth:0, and the sectionTotal marginLeft:auto + flexShrink:0 are implemented as requested; the Drafts label 'N draft(s)' is correct."],
+  "updated_files": ["/app/test_reports/iteration_311.json"],
+  "success_rate": {"backend": "N/A", "frontend": "90%"},
+  "seed_data_creation": "2 TEST_ draft trips for Ravi (TEST_0e9ea20377, TEST_099c7b64e1); deleted afterwards and verified absent.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "App 'today' is Nov 2026. Ravi's 19 published trips are in Oct 2026 (use trips-month-prev). Run 'BASE_URL=<url> python3 /app/tests/trips_tab_test_drafts.py create|cleanup' to make and remove drafts. Header text parts can be measured via leaf divs inside [data-testid^=trips-section-] (scrollWidth > clientWidth means truncated)."
+}
