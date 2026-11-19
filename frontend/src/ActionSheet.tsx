@@ -27,6 +27,10 @@ export type SheetAction = {
   icon?: string;
   /** Ionicons glyph name — rendered at a uniform size before the label. */
   ionicon?: string;
+  /** Short grey line under the label explaining the action. */
+  hint?: string;
+  /** Group heading — shown above the first row of each new section. */
+  section?: string;
   onPress: () => void;
   testID?: string;
 };
@@ -122,36 +126,55 @@ export function ActionSheet({
                   </Text>
                 </Pressable>
               );
-            return (
-              <Pressable
-                key={a.key}
-                testID={a.testID}
-                onPress={() => {
-                  onClose();
-                  // defer callback slightly so modal can unmount
-                  setTimeout(a.onPress, 60);
-                }}
-                style={({ pressed }) => [
-                  styles.action,
-                  { backgroundColor: palette.bg, borderColor: palette.border },
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                {a.ionicon ? (
-                  <View style={styles.ionBox}>
-                    <Ionicons name={a.ionicon as any} size={18} color={palette.fg} />
-                  </View>
-                ) : a.icon ? (
-                  <Text style={[styles.actionIcon, { color: palette.fg }]}>
-                    {a.icon}
-                  </Text>
-                ) : null}
-                <Text style={[styles.actionLabel, { color: palette.fg }]}>
-                  {a.label}
-                </Text>
-              </Pressable>
-            );
+            return null;
           })}
+          {horizontal ? null : (
+            <View style={styles.listCard}>
+              {actions.map((a, i) => {
+                const row = getRowTone(a.tone || "default");
+                return (
+                  <View key={a.key}>
+                    {a.section && (i === 0 || actions[i - 1].section !== a.section) ? (
+                      <Text style={[styles.sectionLabel, i > 0 && styles.sectionGap]}>{a.section}</Text>
+                    ) : i > 0 ? (
+                      <View style={styles.divider} />
+                    ) : null}
+                    <Pressable
+                      testID={a.testID}
+                      onPress={() => {
+                        onClose();
+                        // defer callback slightly so modal can unmount
+                        setTimeout(a.onPress, 60);
+                      }}
+                      style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: colors.surfaceSecondary }]}
+                      accessibilityRole="button"
+                    >
+                      <View style={[styles.iconCircle, { backgroundColor: row.iconBg }]}>
+                        {a.ionicon ? (
+                          <Ionicons name={a.ionicon as any} size={18} color={row.fg} />
+                        ) : a.icon ? (
+                          <Text style={[styles.actionIcon, { color: row.fg }]}>{a.icon}</Text>
+                        ) : (
+                          <Ionicons name="ellipse-outline" size={14} color={row.fg} />
+                        )}
+                      </View>
+                      <View style={styles.rowText}>
+                        <Text style={[styles.actionLabel, { color: row.label }]} numberOfLines={1}>
+                          {a.label}
+                        </Text>
+                        {a.hint ? (
+                          <Text style={styles.rowHint} numberOfLines={1}>
+                            {a.hint}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </View>
         </ScrollView>
         {closeIcon ? null : (
@@ -162,13 +185,25 @@ export function ActionSheet({
             accessibilityRole="button"
             accessibilityLabel="Cancel"
           >
-            <Ionicons name="close-circle-outline" size={20} color={colors.onSurfaceSecondary} />
             <Text style={styles.cancelText} numberOfLines={1}>Cancel</Text>
           </Pressable>
         )}
       </View>
     </Modal>
   );
+}
+
+// Clean tap-list palette: neutral row, tinted icon circle; only danger /
+// success change the label colour so destructive rows stand out.
+function getRowTone(tone: NonNullable<SheetAction["tone"]>) {
+  switch (tone) {
+    case "danger":
+      return { iconBg: colors.errorBg, fg: colors.error, label: colors.error };
+    case "success":
+      return { iconBg: colors.successBg, fg: colors.success, label: colors.onSurface };
+    default:
+      return { iconBg: colors.brandTertiary, fg: colors.brand, label: colors.onSurface };
+  }
 }
 
 function getTone(tone: NonNullable<SheetAction["tone"]>) {
@@ -231,20 +266,41 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 2,
   },
-  action: {
+  listCard: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  listRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 8,
+    minHeight: 52,
+    paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
-    minHeight: 40,
-    marginBottom: spacing.sm,
   },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 64 },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    color: colors.muted,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: 2,
+  },
+  sectionGap: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    marginTop: spacing.xs,
+  },
+  iconCircle: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  rowText: { flex: 1, minWidth: 0 },
+  rowHint: { fontSize: 12, color: colors.muted, marginTop: 1 },
   actionIcon: { fontSize: 16, fontWeight: "800", width: 20, textAlign: "center" },
-  actionLabel: { fontSize: 14, fontWeight: "500" },
-  ionBox: { width: 24, alignItems: "center", justifyContent: "center" },
+  actionLabel: { fontSize: 15, fontWeight: "600" },
   hRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
   hAction: {
     flex: 1,
@@ -260,17 +316,13 @@ const styles = StyleSheet.create({
   },
   hLabel: { fontSize: 14, fontWeight: "500", flexShrink: 1 },
   cancel: {
-    marginTop: spacing.sm,
-    minHeight: 40,
+    marginTop: spacing.xs,
+    minHeight: 48,
     paddingHorizontal: spacing.lg,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceTertiary,
   },
   cancelText: { color: colors.onSurfaceSecondary, fontWeight: "700", fontSize: 15 },
 });

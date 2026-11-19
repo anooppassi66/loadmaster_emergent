@@ -3,10 +3,7 @@ import { setStatusBarStyle } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Animated,
   Image,
-  PanResponder,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,7 +11,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Modal } from "../../src/AppModal";
 import { AppText as Text } from "../../src/AppText";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import { LinearGradient } from "expo-linear-gradient";
@@ -1139,6 +1135,8 @@ export default function HomeScreen() {
                   ionicon: "clipboard-outline",
                   tone: "brand" as const,
                   testID: "home-action-trip-overview",
+                  section: "TRIPS",
+                  hint: "Send a trip to a driver",
                   onPress: () => router.push("/trip-overview"),
                 },
                 {
@@ -1147,6 +1145,8 @@ export default function HomeScreen() {
                   ionicon: "add-circle-outline",
                   tone: "brand" as const,
                   testID: "home-action-add-trip",
+                  section: "TRIPS",
+                  hint: "Record a finished trip yourself",
                   onPress: () => router.push("/add-trip"),
                 },
               ]
@@ -1159,6 +1159,8 @@ export default function HomeScreen() {
                   ionicon: "car-outline",
                   tone: "brand" as const,
                   testID: "home-action-driver",
+                  section: "DRIVERS",
+                  hint: "Add drivers, see performance",
                   onPress: () => setTimeout(() => setDriverSheetOpen(true), 250),
                 },
               ]
@@ -1171,6 +1173,8 @@ export default function HomeScreen() {
                   ionicon: "wallet-outline",
                   tone: "brand" as const,
                   testID: "home-action-advance-give",
+                  section: "DRIVERS",
+                  hint: "Pay money to a driver or supervisor",
                   onPress: () => setTimeout(() => setAdvanceChooserOpen(true), 250),
                 },
               ]
@@ -1183,6 +1187,8 @@ export default function HomeScreen() {
                   ionicon: "reader-outline",
                   tone: "brand" as const,
                   testID: "home-action-quotation",
+                  section: "SALES",
+                  hint: "Create and share price quotes",
                   onPress: () => router.push("/quotes"),
                 },
               ]
@@ -1193,6 +1199,8 @@ export default function HomeScreen() {
             ionicon: "settings-outline",
             tone: "brand" as const,
             testID: "home-action-manage",
+            section: "MORE",
+            hint: "Business, users, reports",
             onPress: () => router.push("/manage"),
           },
         ]}
@@ -1211,6 +1219,7 @@ export default function HomeScreen() {
             ionicon: "briefcase-outline",
             tone: "brand",
             testID: "advance-chooser-supervisor",
+            hint: "Advance for site supervisors",
             onPress: () =>
               router.push("/supervisor-advances?mode=supervisor"),
           },
@@ -1222,6 +1231,7 @@ export default function HomeScreen() {
                   ionicon: "car-outline",
                   tone: "brand" as const,
                   testID: "advance-chooser-driver",
+                  hint: "Advance for drivers",
                   onPress: () => router.push("/supervisor-advances?mode=driver"),
                 },
               ]
@@ -1236,170 +1246,19 @@ export default function HomeScreen() {
 
       {/* Driver quick action — bottom sheet with three options:
           New Driver, Driver Performance and Driver Advance. */}
-      <DriverSheet
+      <ActionSheet
+        testID="driver-sheet"
         visible={driverSheetOpen}
         onClose={() => setDriverSheetOpen(false)}
-        onNewDriver={() => router.push("/add-driver")}
-        onPerformance={() => router.push("/driver-performance")}
-        onAdvance={() => router.push("/supervisor-advances?mode=driver")}
+        title="Driver"
+        subtitle="Choose an option"
+        actions={[
+          { key: "new", label: "New Driver", hint: "Add a driver to your team", ionicon: "person-add-outline", testID: "driver-sheet-new", onPress: () => router.push("/add-driver") },
+          { key: "perf", label: "Driver Performance", hint: "Trips and earnings per driver", ionicon: "trending-up-outline", testID: "driver-sheet-performance", onPress: () => router.push("/driver-performance") },
+          { key: "adv", label: "Driver Advance", hint: "Pay or settle driver advances", ionicon: "wallet-outline", testID: "driver-sheet-advance", onPress: () => router.push("/supervisor-advances?mode=driver") },
+        ]}
       />
     </View>
-  );
-}
-
-/** Driver quick-action bottom sheet — slides up smoothly from the
- *  bottom over the dimmed Home screen with three options:
- *  New Driver, Driver Performance and Driver Advance (the Advances
- *  page filtered to driver cards — same target as the Advance Give
- *  chooser's "Driver Advance" option). Dismiss by tapping the backdrop
- *  or swiping the sheet down (grabber gesture). */
-function DriverSheet({
-  visible,
-  onClose,
-  onNewDriver,
-  onPerformance,
-  onAdvance,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onNewDriver: () => void;
-  onPerformance: () => void;
-  onAdvance: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const translateY = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (visible) translateY.setValue(0);
-  }, [visible, translateY]);
-
-  const closeAnimated = useCallback(() => {
-    Animated.timing(translateY, {
-      toValue: 400,
-      duration: 180,
-      useNativeDriver: true,
-    }).start(() => {
-      onClose();
-      translateY.setValue(0);
-    });
-  }, [translateY, onClose]);
-
-  // Swipe-down to dismiss. The responder only claims MOVE gestures
-  // (dy > 4) so normal taps still reach the option buttons.
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_e, g) => g.dy > 4,
-      onPanResponderMove: (_e, g) => {
-        if (g.dy > 0) translateY.setValue(g.dy);
-      },
-      onPanResponderRelease: (_e, g) => {
-        if (g.dy > 80 || g.vy > 0.5) {
-          closeAnimated();
-        } else {
-          Animated.spring(translateY, {
-            toValue: 0,
-            useNativeDriver: true,
-          }).start();
-        }
-      },
-    }),
-  ).current;
-
-  return (
-    <Modal
-        statusBarTranslucent
-        navigationBarTranslucent
-      visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
-    >
-      <View style={styles.dsheetBackdrop}>
-        <Pressable
-          testID="driver-sheet-backdrop"
-          style={{ flex: 1 }}
-          onPress={onClose}
-        />
-        <Animated.View
-          testID="driver-sheet"
-          style={[
-            styles.dsheet,
-            {
-              paddingBottom: insets.bottom + spacing.md,
-              transform: [{ translateY }],
-            },
-          ]}
-          {...pan.panHandlers}
-        >
-          <View style={styles.dsheetGrabber} />
-          <Text style={styles.dsheetTitle}>Driver</Text>
-          <Text style={styles.dsheetSubtitle}>Choose an option</Text>
-          <View style={{ marginTop: spacing.md }}>
-            <Pressable
-              testID="driver-sheet-new"
-              onPress={() => {
-                onClose();
-                // Defer navigation slightly so the sheet can unmount first.
-                setTimeout(onNewDriver, 60);
-              }}
-              style={({ pressed }) => [
-                styles.dsheetOption,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <View style={styles.dsheetOptionIcon}>
-                <Ionicons name="person-add-outline" size={20} color={colors.brand} />
-              </View>
-              <Text style={styles.dsheetOptionLabel}>New Driver</Text>
-            </Pressable>
-            <Pressable
-              testID="driver-sheet-performance"
-              onPress={() => {
-                onClose();
-                setTimeout(onPerformance, 60);
-              }}
-              style={({ pressed }) => [
-                styles.dsheetOption,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <View style={styles.dsheetOptionIcon}>
-                <Ionicons name="trending-up-outline" size={20} color={colors.brand} />
-              </View>
-              <Text style={styles.dsheetOptionLabel}>Driver Performance</Text>
-            </Pressable>
-            <Pressable
-              testID="driver-sheet-advance"
-              onPress={() => {
-                onClose();
-                setTimeout(onAdvance, 60);
-              }}
-              style={({ pressed }) => [
-                styles.dsheetOption,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <View style={styles.dsheetOptionIcon}>
-                <Ionicons name="wallet-outline" size={20} color={colors.brand} />
-              </View>
-              <Text style={styles.dsheetOptionLabel}>Driver Advance</Text>
-            </Pressable>
-          </View>
-          <Pressable
-            testID="driver-sheet-cancel"
-            onPress={onClose}
-            style={({ pressed }) => [
-              styles.dsheetCancel,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="close-circle-outline" size={20} color={colors.onSurfaceSecondary} />
-            <Text style={styles.dsheetCancelText}>Cancel</Text>
-          </Pressable>
-        </Animated.View>
-      </View>
-    </Modal>
   );
 }
 
@@ -2433,92 +2292,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     textTransform: "uppercase",
     marginTop: 2,
-  },
-  // ── Driver quick-action bottom sheet ──
-  dsheetBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(15,23,42,0.5)",
-    justifyContent: "flex-end",
-    // Web: pin the modal backdrop above sticky headers.
-    ...(Platform.OS === "web"
-      ? ({
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: 999,
-        } as any)
-      : {}),
-  },
-  dsheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
-  dsheetGrabber: {
-    alignSelf: "center",
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
-    marginBottom: spacing.md,
-  },
-  // Exactly the shared ActionSheet ("Give Advance To") metrics.
-  dsheetTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: colors.onSurface,
-    textAlign: "center",
-  },
-  dsheetSubtitle: {
-    fontSize: 12,
-    color: colors.muted,
-    textAlign: "center",
-    marginTop: 2,
-  },
-  // Options match the shared ActionSheet style (same as "Give Advance
-  // To"): big light-blue rounded buttons with an emoji on the left and
-  // a bold navy label.
-  dsheetOption: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    borderRadius: 10,
-    paddingVertical: 8,
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.sm,
-    backgroundColor: colors.brandTertiary,
-  },
-  dsheetOptionIcon: { width: 24, alignItems: "center", justifyContent: "center" },
-  dsheetOptionLabel: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "500",
-    color: colors.brand,
-  },
-  dsheetCancel: {
-    marginTop: spacing.sm,
-    minHeight: 40,
-    paddingHorizontal: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceTertiary,
-  },
-  dsheetCancelText: {
-    color: colors.onSurfaceSecondary,
-    fontWeight: "700",
-    fontSize: 15,
   },
 
 });

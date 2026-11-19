@@ -4767,3 +4767,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Same FAB position on all tab screens via PrimaryFab onTabs (TAB_FAB_BOTTOM), tab headers have no back arrow or subtitle (ScreenHeader noBack), all headers 44px tall; checked at 360, 390 and 430px (Jun 2026).
 - Picker (dropdown) compact (Jun 2026): fixed 52px one-line rows with the hint on the right, search box only when there are more than 7 options, max 75% screen height, 36px close button, 48px Add New button.
 - Home Driver sheet restyled to the same size and spacing as the shared ActionSheet used by Give Advance To: 40px rows, plain icons, 16px title, Cancel with an icon (Jun 2026).
+
+- (Nov 2026) All bottom sheets (ActionSheet) now use a clean tap-list: one card, dividers, icon circle, hint line, chevron, plain Cancel. Home More Actions grouped (Trips/Drivers/More); custom Driver sheet replaced by shared ActionSheet so heights match.
