@@ -1,0 +1,45 @@
+{
+  "summary": "I tested the GST customer flow (Zoho benchmark) through the UI as admin Ravi at 390px and 430px widths. All 4 HIGH-priority items work. (1) Record Payment (qh-pay-<id>) is the first item in the ⋮ menu for sent, partially paid and overdue invoices. It opens /add-payment with the customer, invoice id, due amount (1050, then 1049 after a ₹1 payment) and the note 'Invoice INV-076', and the INV 076 chip is selected. It does not show for Draft, Paid or Void invoices. (2) The ledger-gst-split row appears only for GST customers (Raky) and not for Twins (non-GST). Not invoiced showed ₹1.5K for a 1-trip test trip, Invoiced due showed ₹1.1K for a sent ₹1,050 invoice, and Overdue showed ₹1K in red (rgb 220,38,38) once the due date was in the past. (3) New GST Invoice: with pending trips it opens ledger-new-invoice-sheet. 'From pending trips' opens the existing convert sheet (sub ₹1,500, total ₹1,575, Cancel closes it) and 'New blank invoice' opens /quote?type=invoice&customerId=. With no pending trips the button goes straight to the blank invoice. (4) Labels: a draft shows 'DRAFT' (both the Invoices row and the ledger draft chip) and a ₹1 partial payment shows 'PARTIALLY PAID' at 390px and 430px. Voiding the invoice set it to VOID and the split went back to ₹0. Navigation Customers → GST tab → Raky works. No regression in the convert sheet. Minor issues are listed below.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/payments/{id}", "issue": "When a payment that fully settled an invoice is deleted through the API, the stored quote.status stays 'paid'. The UI recomputes the status from payments, so it correctly shows OVERDUE again. Only stored data or reports that read quote.status would be stale. This was seen via the API only, not through the UI delete flow."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Create Invoice unbilled banner", "issue": "The quote-unbilled-note copy still says 'use “Convert to GST Invoice” on the customer page', but that button is now 'New GST Invoice → From pending trips'. Reference: /app/frontend/app/quote.tsx:1056", "testID": "quote-unbilled-note", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Draft → Mark as Sent (Invoices ⋮)", "issue": "'Mark as Sent' from the list is fully blocked when the business GSTIN is missing ('Fill these details first': Cancel / Edit now). 'Save as Sent' in the editor offers 'Save Anyway' for the same condition. The two paths behave differently. Because of this block I could not check Record Payment on an invoice converted from draft to sent via Mark as Sent; I checked a directly-sent invoice instead.", "affected_testIDs": ["qh-mark-sent-<id>", "quote-save-invoice-pdf"]}
+    ],
+    "design_issues": [
+      {"screen": "Customer detail (GST split row)", "issues": [
+        "compactInr loses precision right next to the exact Net Balance: ₹1,050 shows as '₹1.1K' and ₹1,049 as '₹1K', while Net Balance above shows ₹1,049.00. Suggest showing 1.05K or full values when the amount is under 1L.",
+        "The Overdue tile counts only invoiced dues. An un-invoiced trip card showing 'OVERDUE BY 1 DAY' still gives Overdue = ₹0, which can confuse users. Consider a hint or a tooltip-style label such as 'Invoiced overdue'.",
+        "The ledger-convert-gst-btn touch target is 41px tall (below 44) and the ActionSheet option rows are 40px."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/inspect_gst_customer.py"],
+  "action_items": [
+    "Update the quote.tsx:1056 banner copy to refer to 'New GST Invoice → From pending trips'.",
+    "Make the missing-GSTIN handling the same in 'Mark as Sent' (list) and 'Save as Sent' (editor): either both allow 'Save Anyway' or both block.",
+    "Optional: in the split row, make 'Not invoiced' use the same scope as 'Invoiced due'. Today 'Not invoiced' uses ledgerTrips, which follows the date filter (filteredTrips), while 'Invoiced due' sums tripStatus across ALL invoices. Under a statement date filter the two numbers cover different periods. Also, 'Not invoiced' uses ledgerTrips but the button count uses uninvoicedTrips (completed/published only), so they can disagree if non-completed trips appear in the ledger.",
+    "Optional: when an invoice's last linked payment is deleted, change the stored quote.status back from 'paid'.",
+    "Optional: raise the New GST Invoice button and ActionSheet rows to at least 44px."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx:1487: 'Not invoiced' (unbilled) is computed from ledgerTrips, which is date-filtered and excludes reserved trips but does not filter by status. 'Invoiced due' (billed) is computed from all invoices in tripStatus. These are different scopes. The button label uses uninvoicedTrips (status published/completed, not date-filtered).",
+    "customer/[id].tsx is 4440 lines and QuotesList.tsx is 2157 lines, far above the 700-line guideline. They should be split.",
+    "QuotesList.tsx:675-680: Record Payment for a tax invoice falls back to rec.total when ps (the computed status) is missing, which is fine. It is correctly hidden when due ≤ 0.5 or there is no customerId."
+  ],
+  "updated_files": ["/app/backend/tests/inspect_gst_customer.py (new helper, read-only data inspection)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows (13/13 checks passed); 3 minor issues"},
+  "seed_data_creation": "All test data was created and then removed by id. Created: TEST_ trip 84fe4826-d116-4ec8-8e29-34eac9ab8d5c for Raky (deleted); TEST_ sent invoice INV-076 mwn14sxa-8cus5ye (₹1,050; voided, then deleted); TEST_ draft INV-077 mwn19qe7-du3wiw5 (deleted); payments mwn17qkg-y4n0yxc (₹1) and mwn1blth-blsyen1 (₹1,049) (both deleted). The invoice counter was restored to 75 (next is INV-076 again). Side effect that remains: payment serials #041 and #042 are used up, so the next serial is #043. By design, tombstoned serials are never reused. I also set the dueDate of my TEST invoice to a past date via PATCH (before deleting it) to test Overdue.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi tenant: Raky (mvrhkqbz-emnml7k, GST) has no trips, invoices or payments. Twins (mvlxy911-bn785vg) is non-GST. On the Invoices page the collapsed-row ⋮ testID is qh-more-btn-<id> (not qh-more-<id>). Saving an invoice shows a 'Business details missing → Save Anyway' prompt. Mark as Sent from the list is blocked because Ravi has no business GSTIN. Creating a trip via the API needs materialId and similar fields; copy them from a Twins trip.",
+  "rca_of_issue": ""
+}

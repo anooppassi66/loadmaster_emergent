@@ -4738,3 +4738,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026 FINAL: Home boxes = GST Outstanding (GST customers ledger dues) + BOS Outstanding (Non-GST customers ledger dues) = To Collect. Boxes open Customers tab ?tab=gst|non_gst|all. Removed ToCollectSheet, /bos-sales, getHomeSales.
 - Customers tab: summary dues card removed; compact 36px segmented tabs with count badges; GST Pending/Follow-up chips only when relevant (under search).
 - My Profile UI: grouped ACCOUNT/SECURITY/BUSINESS/PLAN labels, sticky Save bar only when dirty, lighter typography.
+- GST flow (Jun 2026): Record Payment in tax invoice menu; GST customer split row (Invoiced due / Overdue / Not invoiced); single New GST Invoice entry (sheet: from trips / blank); status labels DRAFT / PARTIALLY PAID. Pending medium: sent-invoice edit warning, overdue WhatsApp reminder, payment receipt PDF; low: ageing, activity history.

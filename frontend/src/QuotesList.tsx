@@ -671,7 +671,13 @@ export function QuotesList({
           onPress: run((r) => router.push(`/eway-bill?invoiceId=${r.id}` as any)) }]
       : [];
     if (paid) return [preview, ...ledger, ...manual, ...ewbA, ...cnA, print, att, ...voidA, del];
-    return [preview, ...ledger, ...manual, ...ewbA, ...cnA, print, att, edit, ...voidA, del];
+    // Sent / Unpaid / Partially Paid / Overdue → pay this invoice directly.
+    const invDue = ps ? ps.due : Number(rec.total) || 0;
+    const payInvA = rec.customerId && invDue > 0.5
+      ? [{ key: "pay", label: "Record Payment", ionicon: "cash-outline", tone: "success" as const, testID: `qh-pay-${rec.id}`,
+          onPress: run((r) => router.push(`/add-payment?customerId=${r.customerId}&amount=${Math.round(invDue * 100) / 100}&note=${encodeURIComponent(`Invoice ${r.number}`)}&invoiceId=${r.id}` as any)) }]
+      : [];
+    return [...payInvA, preview, ...ledger, ...manual, ...ewbA, ...cnA, print, att, edit, ...voidA, del];
   };
 
   const title =
@@ -1122,7 +1128,7 @@ export function QuotesList({
                         />
                         )}
                         <Text style={[styles.statusText, { color: statusColors.fg }]} numberOfLines={1}>
-                          {rec.voided ? "VOID" : isDraft ? (winW < 400 || !open ? "DRAFT" : "DRAFT · NOT SENT") : ps ? (!open && ps.tone === "partial" ? "PARTIAL" : ps.label) : statusLabel}
+                          {rec.voided ? "VOID" : isDraft ? "DRAFT" : ps ? (!open && ps.tone === "partial" && winW < 400 ? "PARTIAL" : ps.label) : statusLabel}
                         </Text>
                         {rec.voided ? (
                           <Ionicons name="information-circle-outline" size={13} color={statusColors.fg} testID={`qh-void-info-${rec.id}`} />

@@ -1473,6 +1473,38 @@ export default function CustomerLedgerScreen() {
             </Text>
           </View>
 
+          {/* GST customer — Zoho-style split of the balance: billed dues,
+              how much of it is overdue, and trips not yet invoiced. */}
+          {isGstCust ? (() => {
+            const invIds = new Set(invoices.map((q) => q.id));
+            let billed = 0;
+            let overdue = 0;
+            tripStatus.forEach((st, id) => {
+              // Overdue = every overdue row (invoices AND trips not yet invoiced).
+              if (st.tone === "overdue") overdue += st.due;
+              if (invIds.has(id)) billed += st.due;
+            });
+            const unbilled = uninvoicedTrips.reduce((a, t) => a + (Number(t.amount) || 0), 0);
+            return (
+              <View style={styles.gstSplitRow} testID="ledger-gst-split">
+                <View style={styles.gstSplitItem}>
+                  <Text style={styles.gstSplitLbl}>Invoiced due</Text>
+                  <Text style={styles.gstSplitVal} numberOfLines={1} testID="ledger-gst-billed-due">{formatCurrency(billed)}</Text>
+                </View>
+                <View style={styles.vDiv} />
+                <View style={styles.gstSplitItem}>
+                  <Text style={styles.gstSplitLbl}>Overdue</Text>
+                  <Text style={[styles.gstSplitVal, overdue > 0.5 && { color: colors.error }]} numberOfLines={1} testID="ledger-gst-overdue">{formatCurrency(overdue)}</Text>
+                </View>
+                <View style={styles.vDiv} />
+                <View style={styles.gstSplitItem}>
+                  <Text style={styles.gstSplitLbl}>Not invoiced</Text>
+                  <Text style={[styles.gstSplitVal, unbilled > 0.5 && { color: "#B45309" }]} numberOfLines={1} testID="ledger-gst-unbilled">{formatCurrency(unbilled)}</Text>
+                </View>
+              </View>
+            );
+          })() : null}
+
           <View style={styles.metricsRow}>
             <Metric
               label="Debit"
@@ -1558,25 +1590,24 @@ export default function CustomerLedgerScreen() {
             />
           ) : null}
 
-          {/* Convert Trips → GST Invoice — shown only for GST-typed
-              customers with at least one uninvoiced trip. Keeps the
-              ledger balances honest. */}
-          {!isSupervisor && isGstCust && uninvoicedTrips.length > 0 ? (
+          {/* One entry for GST billing (Zoho-style "New Invoice"): the sheet
+              offers From pending trips or a blank invoice. */}
+          {!isSupervisor && isGstCust ? (
             <Pressable
               testID="ledger-convert-gst-btn"
-              onPress={() => openConvertModal()}
+              onPress={() => (uninvoicedTrips.length > 0 ? setNewInvOpen(true) : customer && router.push(`/quote?type=invoice&customerId=${customer.id}` as any))}
               style={[
                 styles.shareCta,
                 { backgroundColor: "#DBEAFE", borderColor: "#93C5FD", marginTop: spacing.sm, paddingVertical: 10 },
               ]}
             >
               <Ionicons
-                name="receipt-outline"
+                name="add-circle-outline"
                 size={17}
                 color={colors.info}
               />
               <Text style={[styles.shareCtaText, { color: colors.info, fontSize: 13 }]} numberOfLines={1}>
-                Convert Trips to GST Invoice ({uninvoicedTrips.length})
+                New GST Invoice{uninvoicedTrips.length > 0 ? ` · ${uninvoicedTrips.length} trip${uninvoicedTrips.length === 1 ? "" : "s"} pending` : ""}
               </Text>
             </Pressable>
           ) : null}
@@ -2567,7 +2598,7 @@ export default function CustomerLedgerScreen() {
         testID="ledger-new-invoice-sheet"
         visible={newInvOpen}
         onClose={() => setNewInvOpen(false)}
-        title={`Create Invoice for ${customer?.name || ""}`}
+        title={`New GST Invoice for ${customer?.name || ""}`}
         actions={[
           {
             key: "trips",
@@ -3557,6 +3588,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: spacing.md,
   },
+  gstSplitRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: 8,
+    marginBottom: spacing.sm,
+  },
+  gstSplitItem: { flex: 1, alignItems: "center", minWidth: 0, paddingHorizontal: 4 },
+  gstSplitLbl: { fontSize: 11, color: colors.onSurfaceSecondary, fontWeight: "500" },
+  gstSplitVal: { fontSize: 13, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
   netHeroCard: {
     backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.md,

@@ -1053,7 +1053,7 @@ export default function QuoteScreen() {
             <View style={styles.unbilledNote} testID="quote-unbilled-note">
               <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
               <Text style={styles.unbilledText}>
-                This customer has {unbilledTrips} unbilled trip{unbilledTrips === 1 ? "" : "s"}. To bill those loads, use “Convert to GST Invoice” on the customer page — otherwise they are counted twice.
+                This customer has {unbilledTrips} unbilled trip{unbilledTrips === 1 ? "" : "s"}. To bill those loads, use “New GST Invoice → From pending trips” on the customer page — otherwise they are counted twice.
               </Text>
               <Pressable
                 testID="quote-unbilled-open"
