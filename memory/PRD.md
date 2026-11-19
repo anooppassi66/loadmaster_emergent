@@ -4752,3 +4752,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - All Trips tab: removed header back, segmented All/GST/Non-GST tabs (default All) + summary line, icon-only Drafts with badge, centered empty state without duplicate Add button.
 - Trips section header: date never truncates (flexShrink 0), count pill shrinks; Drafts view pill shows "N drafts" (not "0 loads · N pending").
 - Customers empty state: removed duplicate + New Customer button (FAB only), added people icon, compact padding.
+- Icon inputs (ui.tsx Field/SelectRow with icon): left padding 16, icon→text gap 8; multiline icon aligns with first text line.

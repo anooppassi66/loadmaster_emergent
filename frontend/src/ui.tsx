@@ -125,7 +125,7 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
         ]}
       >
         {icon ? (
-          <Ionicons name={icon as any} size={18} color={colors.onSurface} style={s.proIcon} />
+          <Ionicons name={icon as any} size={18} color={colors.onSurface} style={[s.proIcon, rest.multiline ? s.proIconTop : null]} />
         ) : null}
         {prefix ? <Text style={[s.fieldInput, s.fieldPrefix]}>{prefix}</Text> : null}
         <TextInput
@@ -360,8 +360,12 @@ const s = StyleSheet.create({
   proInputWrap: {
     borderColor: colors.border,
     borderRadius: 14,
+    // Icon sits a little in from the edge and close to the text start.
+    paddingLeft: spacing.lg,
   },
   proIcon: { marginRight: spacing.sm },
+  // Multiline inputs: icon lines up with the FIRST text line, not the middle.
+  proIconTop: { alignSelf: "flex-start", marginTop: 15 },
   fieldInputWrapFocused: {
     borderColor: colors.brandPrimary,
     borderWidth: 1.5,
