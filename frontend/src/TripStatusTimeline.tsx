@@ -13,11 +13,20 @@
  *                stay clean)
  */
 
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   StyleSheet,
   View,
 } from "react-native";
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { AppText as Text } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, spacing } from "./theme";
@@ -65,22 +74,27 @@ export function TripStatusTimeline({
             ? 4
             : 3; // completed | draft
     return (
-      <View style={styles.wrap} testID={testID}>
+      <View style={[styles.wrap, styles.wrapDriver]} testID={testID}>
         {DRIVER_STEPS.map((s, i) => {
           const done = i < doneCount;
           const active = i === doneCount;
           return (
             <Fragment key={s.key}>
               {i > 0 ? (
-                <View
-                  style={[
-                    styles.connector,
-                    i <= doneCount && styles.connectorDone,
-                  ]}
-                />
+                st === "loading" && i === doneCount ? (
+                  <TruckConnector testID={testID ? `${testID}-truck` : undefined} />
+                ) : (
+                  <View
+                    style={[
+                      styles.connector,
+                      styles.connectorDriver,
+                      i < doneCount && styles.connectorDone,
+                    ]}
+                  />
+                )
               ) : null}
               <View
-                style={styles.step}
+                style={styles.stepDriver}
                 testID={testID ? `${testID}-${s.key}` : undefined}
               >
                 <View
@@ -97,8 +111,10 @@ export function TripStatusTimeline({
                   ) : null}
                 </View>
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.stepLabel,
+                    styles.stepLabelDriver,
                     done && styles.stepLabelDone,
                     active && styles.stepLabelActive,
                   ]}
@@ -165,7 +181,70 @@ export function TripStatusTimeline({
   );
 }
 
+const TRUCK = 16;
+
+/** Loading → Delivered track with a small truck easing along it — the
+ *  only motion on the card. Runs on the UI thread (Reanimated), loops
+ *  every 2.6s, and stops (truck parked mid-way) under Reduce Motion. */
+function TruckConnector({ testID }: { testID?: string }) {
+  const reduce = useReducedMotion();
+  const [w, setW] = useState(0);
+  const p = useSharedValue(reduce ? 0.5 : 0);
+  useEffect(() => {
+    if (reduce || w === 0) return;
+    p.value = 0;
+    p.value = withRepeat(
+      withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.cubic) }),
+      -1,
+      false,
+    );
+    return () => cancelAnimation(p);
+  }, [reduce, w, p]);
+  const fill = useAnimatedStyle(() => ({ width: p.value * w }));
+  const truck = useAnimatedStyle(() => ({
+    transform: [{ translateX: p.value * Math.max(0, w - TRUCK) }],
+  }));
+  return (
+    <View
+      testID={testID}
+      style={[styles.connector, styles.connectorDriver, styles.truckTrack]}
+      onLayout={(e) => setW(e.nativeEvent.layout.width)}
+    >
+      <Animated.View style={[styles.truckFill, fill]} />
+      <Animated.View style={[styles.truck, truck]}>
+        <Ionicons name="bus" size={11} color={colors.brand} />
+      </Animated.View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  wrapDriver: { alignItems: "flex-start", marginTop: spacing.xs },
+  stepDriver: { width: 56, alignItems: "center", gap: 4 },
+  stepLabelDriver: { fontSize: 10.5, textAlign: "center" },
+  connectorDriver: { marginHorizontal: -14, marginTop: 6 },
+  truckTrack: { overflow: "visible", justifyContent: "center" },
+  truckFill: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    borderRadius: 1,
+    backgroundColor: colors.brand,
+  },
+  truck: {
+    position: "absolute",
+    left: 0,
+    top: -7,
+    width: TRUCK,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   wrap: {
     flexDirection: "row",
     alignItems: "center",
