@@ -54,7 +54,7 @@ import { Button, Card, Field } from "../../src/ui";
 import { useAuth } from "../../src/auth";
 import { useToast } from "../../src/Toast";
 import { usePoll, useSyncedLoader } from "../../src/sync";
-import { BhattaDueSummary } from "../../src/BhattaDueSummary";
+import { MonthChips } from "../../src/MonthChips";
 import {
   buildSalarySlipHTML,
   buildSalarySlipSummary,
@@ -119,6 +119,7 @@ export default function DriverDetailsScreen() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   });
   const [bhattaBusy, setBhattaBusy] = useState(false);
+  const [bhattaFormOpen, setBhattaFormOpen] = useState(false);
   useLoadingPopup(bhattaBusy, "Saving...");
   const [menuOpen, setMenuOpen] = useState(false);
   /** Which detail section is open in the bottom sheet (null = none). */
@@ -207,6 +208,8 @@ export default function DriverDetailsScreen() {
     return { revenue, expenses: exp, tripPurchases, directExpenses: direct, profit: revenue - exp, tripCount: trips.length };
   }, [trips, expenses]);
 
+  const rs = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+
   // ── Daily Bhatta ────────────────────────────────────────────────────
   const bhattaThisMonth = useMemo(
     () => bhattas.filter((b) => (b.date || "").startsWith(salaryMonth)),
@@ -252,25 +255,28 @@ export default function DriverDetailsScreen() {
     };
   }, [pendingBhattas]);
   const paidBhattas = useMemo(
-    () => bhattas.filter((b) => b.status === "paid"),
-    [bhattas],
+    () => bhattaThisMonth.filter((b) => b.status === "paid"),
+    [bhattaThisMonth],
   );
-  // Selected entry-date stats (Daily Total / Pending / Paid) so the card
-  // answers "how much bhatta is due on this exact date" at a glance.
-  // The LOADS counter only counts trip-linked bhattas — manual entries
-  // are standalone allowances, not deliveries, so they must never be
-  // reported as "N loads/trips".
-  const bhattaDayStats = useMemo(() => {
-    const dayRows = bhattas.filter((b) => b.date === bhattaDate);
-    let pending = 0;
-    let paid = 0;
-    for (const b of dayRows) {
-      if (b.status === "paid") paid += Number(b.amount) || 0;
-      else pending += Number(b.amount) || 0;
-    }
-    const tripLoads = dayRows.filter((b) => !!b.tripId).length;
-    return { pending, paid, total: pending + paid, count: tripLoads };
-  }, [bhattas, bhattaDate]);
+  // Expenses section — selected month only.
+  const monthExpenses = useMemo(
+    () => expenses.filter((e) => (e.date || "").startsWith(salaryMonth)),
+    [expenses, salaryMonth],
+  );
+  const monthDriverExp = monthExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const monthTripMaterial = useMemo(
+    () =>
+      trips
+        .filter((t) => (t.date || "").startsWith(salaryMonth))
+        .reduce((s, t) => {
+          if (t.purchaseQuantity != null && t.purchaseRate != null)
+            return s + Number(t.purchaseQuantity) * Number(t.purchaseRate);
+          if (t.costPerUnit != null && t.quantity != null)
+            return s + Number(t.costPerUnit) * Number(t.quantity);
+          return s;
+        }, 0),
+    [trips, salaryMonth],
+  );
   const pendingBhattaDays = useMemo(
     () => groupBhattasByDate(pendingBhattas),
     [pendingBhattas],
@@ -281,21 +287,21 @@ export default function DriverDetailsScreen() {
   );
 
   const onAddBhatta = useCallback(async () => {
-    if (!id) return;
+    if (!id) return false;
     const amt = Number(bhattaAmount);
     if (!bhattaAmount || isNaN(amt) || amt <= 0) {
       toast.error("Enter the bhatta amount.");
-      return;
+      return false;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(bhattaDate)) {
       toast.error("Pick a valid date.");
-      return;
+      return false;
     }
     // Note is required on every manual bhatta entry so admins keep a
     // clear reason for each allowance (extra load, waiting charge, etc.).
     if (!bhattaNote.trim()) {
       toast.error("Note is required.");
-      return;
+      return false;
     }
     setBhattaBusy(true);
     try {
@@ -308,8 +314,10 @@ export default function DriverDetailsScreen() {
       toast.success(`Bhatta saved for ${formatDate(bhattaDate + "T00:00:00")}.`);
       setBhattaNote("");
       await load();
+      return true;
     } catch (e: any) {
       toast.error(e?.message || "Could not save bhatta.");
+      return false;
     } finally {
       setBhattaBusy(false);
     }
@@ -511,7 +519,6 @@ export default function DriverDetailsScreen() {
   // Balance from every month except the selected one — explains why the
   // Pay button (lifetime due) can differ from this month's balance.
   const otherMonthsDue = netOwedToDriver - monthBalance;
-  const rs = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
   const slipFile = () =>
     `Salary-Slip-${(driver?.name || "").replace(/\s+/g, "_")}-${salaryMonth}.pdf`;
   const slipArgs = () =>
@@ -625,7 +632,7 @@ export default function DriverDetailsScreen() {
                   driver?.driverType === "rent"
                     ? `₹${driver?.dailyRent || 0}/day`
                     : driver?.monthlySalary
-                      ? `${formatCurrency(driver.monthlySalary)}/mo`
+                      ? `${rs(driver.monthlySalary)}/mo`
                       : "",
                 ]
                   .filter(Boolean)
@@ -647,14 +654,14 @@ export default function DriverDetailsScreen() {
               <View style={styles.statsGrid}>
                 <StatCell
                   label="Revenue"
-                  value={formatCurrency(stats.revenue)}
+                  value={rs(stats.revenue)}
                   tint={colors.success}
                   testID="driver-revenue"
                 />
                 <View style={styles.vDiv} />
                 <StatCell
-                  label="Expenses"
-                  value={formatCurrency(stats.expenses)}
+                  label="Costs"
+                  value={rs(stats.expenses)}
                   tint={colors.error}
                   testID="driver-expenses"
                 />
@@ -688,7 +695,7 @@ export default function DriverDetailsScreen() {
                     },
                   ]}
                 >
-                  {formatCurrency(Math.abs(stats.profit))}
+                  {rs(Math.abs(stats.profit))}
                 </Text>
               </View>
             </>
@@ -732,7 +739,7 @@ export default function DriverDetailsScreen() {
                 label: "Salary Details",
                 sub:
                   dailyRate > 0
-                    ? `Earned ${formatCurrency(earnedThisMonth)} · Due ${formatCurrency(monthBalance)}`
+                    ? `Earned ${rs(earnedThisMonth)} · Payable ${rs(netPayableNow)}`
                     : "No salary / rent set",
               },
               {
@@ -747,19 +754,19 @@ export default function DriverDetailsScreen() {
                       key: "bhatta" as const,
                       icon: "fast-food-outline",
                       label: "Allowances / Bhatta Details",
-                      sub: `Pending ${formatCurrency(bhattaTotals.pending)} · This month ${formatCurrency(bhattaTotals.total)}`,
+                      sub: `Pending ${rs(bhattaSummary.totalDue)} · This month ${rs(bhattaTotals.total)}`,
                     },
                     {
                       key: "trips" as const,
                       icon: "cube-outline",
                       label: "Trip Details",
-                      sub: `${trips.length} trip${trips.length === 1 ? "" : "s"} · ${formatCurrency(stats.revenue)}`,
+                      sub: `${trips.length} trip${trips.length === 1 ? "" : "s"} · ${rs(stats.revenue)}`,
                     },
                     {
                       key: "expenses" as const,
                       icon: "receipt-outline",
                       label: "Expenses Details",
-                      sub: `Material ${formatCurrency(stats.tripPurchases)} · Other ${formatCurrency(stats.directExpenses)}`,
+                      sub: `Trip material ${rs(stats.tripPurchases)} · Driver ${rs(stats.directExpenses)}`,
                     },
                   ]
                 : []),
@@ -852,39 +859,7 @@ export default function DriverDetailsScreen() {
             )}
           </View>
 
-          {/* Month chips */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.monthChipsRow}
-          >
-            {monthOptions.map((m) => {
-              const active = m.key === salaryMonth;
-              return (
-                <Pressable
-                  key={m.key}
-                  testID={`driver-salary-month-${m.key}`}
-                  onPress={() => setSalaryMonth(m.key)}
-                  style={[
-                    styles.monthChip,
-                    active && {
-                      backgroundColor: colors.brand,
-                      borderColor: colors.brand,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.monthChipText,
-                      active && { color: colors.onBrand },
-                    ]}
-                  >
-                    {m.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <MonthChips value={salaryMonth} onChange={setSalaryMonth} testIDPrefix="driver-salary-month" />
 
           <View style={styles.breakdownCard}>
             {[
@@ -1011,58 +986,45 @@ export default function DriverDetailsScreen() {
             </Pressable>
           </View>
 
-          {/* Recent history */}
+          {/* Recent history — tap a month to load it above. */}
           <View style={styles.historyWrap}>
             <Text style={styles.historyTitle}>Last 6 months</Text>
             {salaryHistory.map((h) => {
-              const hasTarget = h.earned > 0;
-              const status = hasTarget
-                ? h.paid >= h.earned
-                  ? "paid"
-                  : h.paid > 0
-                    ? "partial"
-                    : "due"
-                : h.paid > 0
-                  ? "paid"
-                  : "due";
-              const dotColor =
-                status === "paid"
-                  ? colors.success
-                  : status === "partial"
-                    ? colors.warning || "#f59e0b"
-                    : colors.divider;
+              const status =
+                h.earned <= 0
+                  ? h.paid > 0 ? "paid" : "none"
+                  : h.paid >= h.earned ? "paid" : h.paid > 0 ? "partial" : "due";
+              const badge = {
+                paid: { label: "Paid", bg: colors.successBg, fg: colors.success },
+                partial: { label: "Partial", bg: colors.warningBg, fg: colors.warningStrong },
+                due: { label: "Due", bg: colors.errorBg, fg: colors.error },
+                none: { label: "No work", bg: colors.surfaceTertiary, fg: colors.muted },
+              }[status];
+              const active = h.key === salaryMonth;
               return (
-                <View
+                <Pressable
                   key={h.key}
-                  style={styles.historyRow}
+                  onPress={() => setSalaryMonth(h.key)}
+                  style={({ pressed }) => [
+                    styles.historyRow,
+                    active && { backgroundColor: colors.brandTertiary },
+                    pressed && { opacity: 0.8 },
+                  ]}
                   testID={`driver-salary-history-${h.key}`}
                 >
-                  <View
-                    style={[styles.statusDot, { backgroundColor: dotColor }]}
-                  />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.historyMonth}>{h.label}</Text>
-                    {hasTarget ? (
-                      <Text style={styles.historySub}>
-                        {Number.isInteger(h.presentDays)
-                          ? h.presentDays
-                          : h.presentDays.toFixed(1)}
-                        d payable  earned {formatCurrency(h.earned)}
-                      </Text>
-                    ) : null}
+                    <Text style={styles.historySub}>
+                      {h.earned > 0
+                        ? `${Number.isInteger(h.presentDays) ? h.presentDays : h.presentDays.toFixed(1)} day${h.presentDays === 1 ? "" : "s"} · earned ${rs(h.earned)}`
+                        : "No attendance"}
+                      {h.paid > 0 ? ` · paid ${rs(h.paid)}` : ""}
+                    </Text>
                   </View>
-                  <Text
-                    style={[
-                      styles.historyAmt,
-                      {
-                        color:
-                          h.paid > 0 ? colors.onSurface : colors.muted,
-                      },
-                    ]}
-                  >
-                    {h.paid > 0 ? formatCurrency(h.paid) : "—"}
-                  </Text>
-                </View>
+                  <View style={[styles.historyBadge, { backgroundColor: badge.bg }]}>
+                    <Text style={[styles.historyBadgeText, { color: badge.fg }]}>{badge.label}</Text>
+                  </View>
+                </Pressable>
               );
             })}
           </View>
@@ -1081,6 +1043,9 @@ export default function DriverDetailsScreen() {
             attendance={attendance}
             onChange={load}
             plain
+            month={salaryMonth}
+            onMonthChange={setSalaryMonth}
+            dailyRate={dailyRate}
           />
         ) : null}
         </SectionSheet>
@@ -1095,71 +1060,87 @@ export default function DriverDetailsScreen() {
           onClose={() => setSectionOpen(null)}
         >
         <Card style={styles.plainSheetCard}>
-          <BhattaDueSummary
-            tripCount={bhattaSummary.tripCount}
-            tripAmount={bhattaSummary.tripAmount}
-            expenseAmount={bhattaSummary.expenseAmount}
-            totalDue={bhattaSummary.totalDue}
-            dayLabel={formatDate(bhattaDate + "T00:00:00")}
-            day={bhattaDayStats}
-          />
-
-          {/* Entry row — amount + date + save. Amount is prefilled from
-              the last entry so daily logging is one tap. */}
-          <View style={styles.bhattaEntryRow}>
-            <View style={{ flex: 1 }}>
-              <Field
-                testID="driver-bhatta-amount"
-                label="Amount (₹)"
-                placeholder="Enter Amount"
-                value={bhattaAmount}
-                onChangeText={(v) => setBhattaAmount(v.replace(/[^\d.]/g, ""))}
-                keyboardType="decimal-pad"
-                mono
-              />
-            </View>
-            <View style={{ width: spacing.sm }} />
-            <View style={{ flex: 1 }}>
-              <DateField
-                testID="driver-bhatta-date"
-                label="Date"
-                value={(() => {
-                  // DateField works in DD-MM-YYYY; bhattaDate is YYYY-MM-DD.
-                  const m = bhattaDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-                  return m ? `${m[3]}-${m[2]}-${m[1]}` : bhattaDate;
-                })()}
-                onChange={(dmy) => {
-                  const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-                  if (m) {
-                    setBhattaDate(
-                      `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`,
-                    );
-                  }
-                }}
-              />
-            </View>
+          <MonthChips value={salaryMonth} onChange={setSalaryMonth} testIDPrefix="driver-bhatta-month" />
+          <View style={styles.neutralSummary} testID="bhatta-summary">
+            <SummaryCell label="Pending (all)" value={rs(bhattaSummary.totalDue)} strong={bhattaSummary.totalDue > 0} />
+            <View style={styles.vDiv} />
+            <SummaryCell label="Given this month" value={rs(bhattaTotals.total)} />
+            <View style={styles.vDiv} />
+            <SummaryCell label="Paid this month" value={rs(bhattaTotals.paid)} />
           </View>
-          <Field
-            testID="driver-bhatta-note"
-            label="Note"
-            placeholder="Note write"
-            value={bhattaNote}
-            onChangeText={setBhattaNote}
-          />
-          <Pressable
-            testID="driver-bhatta-save"
-            onPress={onAddBhatta}
-            disabled={bhattaBusy}
-            style={({ pressed }) => [
-              styles.bhattaSaveBtn,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="add-circle" size={16} color="#FFFFFF" />
-            <Text style={styles.bhattaSaveText}>
-              {"Save Expenses"}
-            </Text>
-          </Pressable>
+
+          {bhattaFormOpen ? (
+            <View style={styles.bhattaForm} testID="bhatta-form">
+              <View style={styles.bhattaEntryRow}>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    testID="driver-bhatta-amount"
+                    label="Amount (₹)"
+                    placeholder="Enter amount"
+                    value={bhattaAmount}
+                    onChangeText={(v) => setBhattaAmount(v.replace(/[^\d.]/g, ""))}
+                    keyboardType="decimal-pad"
+                    mono
+                  />
+                </View>
+                <View style={{ width: spacing.sm }} />
+                <View style={{ flex: 1 }}>
+                  <DateField
+                    testID="driver-bhatta-date"
+                    label="Date"
+                    value={(() => {
+                      // DateField works in DD-MM-YYYY; bhattaDate is YYYY-MM-DD.
+                      const m = bhattaDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                      return m ? `${m[3]}-${m[2]}-${m[1]}` : bhattaDate;
+                    })()}
+                    onChange={(dmy) => {
+                      const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+                      if (m) {
+                        setBhattaDate(`${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`);
+                      }
+                    }}
+                  />
+                </View>
+              </View>
+              <Field
+                testID="driver-bhatta-note"
+                label="Note"
+                placeholder="Reason, e.g. extra load"
+                value={bhattaNote}
+                onChangeText={setBhattaNote}
+              />
+              <View style={styles.bhattaFormBtns}>
+                <Pressable
+                  testID="driver-bhatta-cancel"
+                  onPress={() => setBhattaFormOpen(false)}
+                  style={({ pressed }) => [styles.bhattaCancelBtn, pressed && { opacity: 0.8 }]}
+                >
+                  <Text style={styles.bhattaCancelText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  testID="driver-bhatta-save"
+                  onPress={async () => {
+                    const ok = await onAddBhatta();
+                    if (ok) setBhattaFormOpen(false);
+                  }}
+                  disabled={bhattaBusy}
+                  style={({ pressed }) => [styles.bhattaSaveBtn, pressed && { opacity: 0.85 }]}
+                >
+                  <Ionicons name="checkmark" size={18} color="#FFFFFF" />
+                  <Text style={styles.bhattaSaveText}>Save Bhatta</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              testID="driver-bhatta-add-btn"
+              onPress={() => setBhattaFormOpen(true)}
+              style={({ pressed }) => [styles.dashedAddBtn, pressed && { opacity: 0.8 }]}
+            >
+              <Ionicons name="add" size={18} color={colors.brandPrimary} />
+              <Text style={styles.dashedAddText}>Add Bhatta</Text>
+            </Pressable>
+          )}
 
           {/* Pending — grouped by date, every load stays a separate row */}
           {pendingBhattas.length > 0 ? (
@@ -1178,7 +1159,7 @@ export default function DriverDetailsScreen() {
                       : ""}
                   </Text>
                   <Text style={styles.bhattaDayTotal}>
-                    Total amount {formatCurrency(day.total)}
+                    Total amount {rs(day.total)}
                   </Text>
                 </View>
                 <Pressable
@@ -1207,7 +1188,7 @@ export default function DriverDetailsScreen() {
                   <View style={styles.bhattaRowTop}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.bhattaAmt}>
-                        {formatCurrency(b.amount)}
+                        {rs(Number(b.amount) || 0)}
                       </Text>
                       {b.note ? (
                         <Text style={styles.bhattaNote} numberOfLines={2}>
@@ -1251,7 +1232,7 @@ export default function DriverDetailsScreen() {
           {/* Paid — date-wise history with paid timestamp, load rows kept */}
           {paidBhattas.length > 0 ? (
             <Text style={[styles.bhattaGroup, { color: colors.success }]}>
-              PAID / CLEARED BHATTA ({paidBhattas.length})
+              PAID THIS MONTH ({paidBhattas.length})
             </Text>
           ) : null}
           {paidBhattaDays.map((day) => (
@@ -1265,7 +1246,7 @@ export default function DriverDetailsScreen() {
                       : ""}
                   </Text>
                   <Text style={styles.bhattaDayTotal}>
-                    Total amount {formatCurrency(day.total)}
+                    Total amount {rs(day.total)}
                   </Text>
                 </View>
               </View>
@@ -1282,7 +1263,7 @@ export default function DriverDetailsScreen() {
                   <View style={styles.bhattaRowTop}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.bhattaAmt}>
-                      {formatCurrency(b.amount)}
+                      {rs(Number(b.amount) || 0)}
                     </Text>
                     {b.note ? (
                       <Text style={styles.bhattaNote} numberOfLines={1}>
@@ -1316,10 +1297,10 @@ export default function DriverDetailsScreen() {
             </View>
           ))}
 
-          {bhattas.length === 0 ? (
+          {pendingBhattas.length === 0 && paidBhattas.length === 0 ? (
             <Text style={styles.bhattaEmpty}>
-              No bhatta entries yet. Add an allowance above or from Add Trip —
-              every load is saved as its own record.
+              No bhatta yet. Tap Add Bhatta, or it is added automatically
+              from each trip.
             </Text>
           ) : null}
         </Card>
@@ -1414,43 +1395,44 @@ export default function DriverDetailsScreen() {
           title="Expenses Details"
           onClose={() => setSectionOpen(null)}
         >
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
-                Expenses ({expenses.length})
-              </Text>
+            <MonthChips value={salaryMonth} onChange={setSalaryMonth} testIDPrefix="driver-exp-month" />
+            <View style={styles.neutralSummary} testID="driver-expenses-breakdown">
+              <SummaryCell label="Trip material" value={rs(monthTripMaterial)} />
+              <View style={styles.vDiv} />
+              <SummaryCell label="Driver expenses" value={rs(monthDriverExp)} strong />
             </View>
-            {stats.tripPurchases > 0 ? (
-              <Text
-                style={[styles.secSub, { marginBottom: spacing.sm }]}
-                testID="driver-expenses-breakdown"
-              >
-                Trip purchases {formatCurrency(stats.tripPurchases)}  Other
-                expenses {formatCurrency(stats.directExpenses)}  Total{" "}
-                {formatCurrency(stats.expenses)}
-              </Text>
-            ) : null}
-            {expenses.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyText}>
-                  No expenses logged for this driver.
-                </Text>
+            {monthExpenses.length === 0 ? (
+              <View style={styles.expEmpty}>
+                <Ionicons name="receipt-outline" size={28} color={colors.muted} />
+                <Text style={styles.emptyText}>No driver expenses this month.</Text>
               </View>
             ) : (
-              expenses.map((e) => (
-                <View key={e.id} style={styles.tripCard}>
-                  <View style={styles.tripTop}>
-                    <Text style={styles.tripCust}>{e.category || "Expense"}</Text>
-                    <Text style={[styles.tripAmt, { color: colors.error }]}>
-                      {formatCurrency(e.amount)}
+              monthExpenses.map((e) => (
+                <View key={e.id} style={styles.expRow} testID={`driver-exp-${e.id}`}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.expCat} numberOfLines={1}>{e.category || "Expense"}</Text>
+                    <Text style={styles.expMeta} numberOfLines={1}>
+                      {formatDate(e.date)}
+                      {e.note ? ` · ${e.note}` : ""}
                     </Text>
                   </View>
-                  <Text style={styles.tripMeta}>
-                    {formatDate(e.date)}
-                    {e.note ? `  ${e.note}` : ""}
-                  </Text>
+                  <Text style={styles.expAmt}>{rs(Number(e.amount) || 0)}</Text>
                 </View>
               ))
             )}
+            {!isSupervisor ? (
+              <Pressable
+                testID="driver-exp-add-btn"
+                onPress={() => {
+                  setSectionOpen(null);
+                  router.push(`/add-expense?driverId=${id}`);
+                }}
+                style={({ pressed }) => [styles.dashedAddBtn, pressed && { opacity: 0.8 }]}
+              >
+                <Ionicons name="add" size={18} color={colors.brandPrimary} />
+                <Text style={styles.dashedAddText}>Add Expense</Text>
+              </Pressable>
+            ) : null}
         </SectionSheet>
       </KeyboardAwareScrollView>
 
@@ -1911,21 +1893,78 @@ const styles = StyleSheet.create({
     marginTop: 4,
     textAlign: "center",
   },
+  // ── Shared section summary (Bhatta / Expenses) ──
+  neutralSummary: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  summaryCell: { flex: 1, alignItems: "center", paddingHorizontal: 4 },
+  summaryLabel: { fontSize: 11, fontWeight: "600", color: colors.muted, textAlign: "center" },
+  summaryValue: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
+  dashedAddBtn: {
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  dashedAddText: { fontSize: 14, fontWeight: "700", color: colors.brandPrimary },
+  expEmpty: { alignItems: "center", gap: 6, paddingVertical: spacing.lg },
+  expRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+  expCat: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  expMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  expAmt: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface },
   // ── Daily Bhatta ──────────────────────────────────────────────────
+  bhattaForm: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  bhattaFormBtns: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
+  bhattaCancelBtn: {
+    flex: 1,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
+  },
+  bhattaCancelText: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   bhattaEntryRow: {
     flexDirection: "row",
   },
   bhattaSaveBtn: {
+    flex: 2,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     backgroundColor: colors.brandPrimary,
     borderRadius: radius.md,
-    minHeight: 48,
-    paddingVertical: 12,
-    marginTop: spacing.md,
-    marginBottom: spacing.lg,
+    height: 48,
   },
   bhattaSaveText: {
     color: "#FFFFFF",
@@ -2355,22 +2394,21 @@ const styles = StyleSheet.create({
   historyRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 6,
+    gap: spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
   },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 10,
-  },
+  historyBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
+  historyBadgeText: { fontSize: 11, fontWeight: "700" },
   historyMonth: {
     fontSize: 13,
     fontWeight: "700",
     color: colors.onSurface,
   },
   historySub: {
-    fontSize: 10,
-    fontWeight: "700",
+    fontSize: 12,
+    fontWeight: "500",
     color: colors.muted,
     marginTop: 1,
   },
@@ -2483,3 +2521,14 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 });
+
+function SummaryCell({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={styles.summaryCell}>
+      <Text style={styles.summaryLabel} numberOfLines={1}>{label}</Text>
+      <Text style={[styles.summaryValue, strong && { color: colors.brandPrimary }]} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
+  );
+}

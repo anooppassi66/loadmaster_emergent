@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react";
-import { fmtDate, formatMonthYear } from "./dateFormat";
+import { fmtDate } from "./dateFormat";
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
-import { setAttendance } from "./store";
+import { formatCurrency, setAttendance } from "./store";
+import { MonthChips } from "./MonthChips";
 import type { Attendance, AttendanceStatus } from "./types";
 
 type Props = {
@@ -21,38 +21,39 @@ type Props = {
   /** Read-only calendar (driver dashboard). Taps do nothing, "Mark
    *  today" button is hidden, but month navigation + legend stay. */
   readOnly?: boolean;
+  /** Controlled month (YYYY-MM) — shared with the other driver sections. */
+  month?: string;
+  onMonthChange?: (key: string) => void;
+  /** Per-day pay — shows "N days × rate = earned" under the stats. */
+  dailyRate?: number;
 };
 
-export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly }: Props) {
-  const now = new Date();
-  const [attMonth, setAttMonth] = useState(
-    () => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
-  );
+/** Local-timezone YYYY-MM-DD for "today". NEVER use
+ *  `toISOString().slice(0,10)` here — that's UTC, so for IST users
+ *  after ~6:30 PM the calendar flips to tomorrow early and greys out
+ *  the entire visible month. */
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+
+export function AttendanceCard({
+  driverId,
+  attendance,
+  onChange,
+  plain,
+  readOnly,
+  month,
+  onMonthChange,
+  dailyRate = 0,
+}: Props) {
+  const [ownMonth, setOwnMonth] = useState(() => todayIso().slice(0, 7));
+  const attMonth = month ?? ownMonth;
+  const setAttMonth = onMonthChange ?? setOwnMonth;
   // Inline reason note — explains WHY a date tap did nothing (e.g.
   // future dates can't be marked). Cleared on any successful mark.
   const [notice, setNotice] = useState<string | null>(null);
-
-  /** Local-timezone YYYY-MM-DD for "today". NEVER use
-   *  `toISOString().slice(0,10)` here — that's UTC, so for IST users
-   *  after ~6:30 PM the calendar flips to tomorrow early and greys out
-   *  the entire visible month. */
-  const todayIso = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  };
-
-  // Build last 6 months
-  const monthOptions = useMemo(() => {
-    const arr: { key: string; label: string }[] = [];
-    for (let i = 0; i < 6; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      const label = formatMonthYear(d);
-      arr.push({ key, label });
-    }
-    return arr;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const attByDate = useMemo(() => {
     const map = new Map<string, AttendanceStatus>();
@@ -103,7 +104,17 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
     // Half days earn 50% of the per-day rate — payable days count them
     // at half weight.
     const payableDays = present + half * 0.5;
-    return { present, half, absent, payableDays };
+    // Past/today dates with no mark — shown so "Absent 0" never misleads.
+    const today = todayIso();
+    const [y, m] = attMonth.split("-").map(Number);
+    const dim = new Date(y, m, 0).getDate();
+    let elapsed = 0;
+    for (let d = 1; d <= dim; d++) {
+      const iso = `${attMonth}-${String(d).padStart(2, "0")}`;
+      if (iso <= today) elapsed++;
+    }
+    const notMarked = Math.max(0, elapsed - present - half - absent);
+    return { present, half, absent, payableDays, notMarked };
   }, [attendance, attMonth]);
 
   const cycle = async (date: string) => {
@@ -141,59 +152,20 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
           here just the how-to hint + Mark Today. */}
       <View style={styles.salaryHeader}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.salarySubtitle}>
-            {readOnly ? "Your monthly attendance" : "Tap a date: Present → Half → Absent"}
-          </Text>
+          <MonthChips value={attMonth} onChange={(k) => { setAttMonth(k); setNotice(null); }} testIDPrefix="driver-att-month" />
         </View>
-        {readOnly ? null : (
-          <Pressable
-            testID="driver-mark-today-btn"
-            onPress={markToday}
-            style={styles.markTodayBtn}
-            hitSlop={6}
-          >
-            <Ionicons name="checkmark" size={14} color={colors.onBrand} />
-            <Text style={styles.markTodayText}>Mark Today</Text>
-          </Pressable>
-        )}
       </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.monthScroll}
-        contentContainerStyle={styles.monthChipsRow}
-      >
-        {monthOptions.map((m) => {
-          const active = m.key === attMonth;
-          return (
-            <Pressable
-              key={m.key}
-              testID={`driver-att-month-${m.key}`}
-              onPress={() => {
-                setAttMonth(m.key);
-                setNotice(null);
-              }}
-              style={[
-                styles.monthChip,
-                active && {
-                  backgroundColor: colors.brand,
-                  borderColor: colors.brand,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.monthChipText,
-                  active && { color: colors.onBrand },
-                ]}
-              >
-                {m.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      {readOnly ? null : (
+        <Pressable
+          testID="driver-mark-today-btn"
+          onPress={markToday}
+          style={({ pressed }) => [styles.markTodayBtn, pressed && { opacity: 0.85 }]}
+          hitSlop={6}
+        >
+          <Ionicons name="checkmark-circle-outline" size={18} color={colors.onBrand} />
+          <Text style={styles.markTodayText}>Mark Today Present</Text>
+        </Pressable>
+      )}
 
       <View style={styles.attStatsRow}>
         <Stat
@@ -205,7 +177,7 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
         <Stat
           label="HALF"
           value={String(attStats.half)}
-          color="#B45309"
+          color={colors.warningStrong}
           testID="driver-att-half"
         />
         <Stat
@@ -215,7 +187,7 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
           testID="driver-att-absent"
         />
         <Stat
-          label="DAYS"
+          label="PAYABLE"
           value={
             attStats.payableDays % 1 === 0
               ? attStats.payableDays.toString()
@@ -225,6 +197,16 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
           testID="driver-att-days"
         />
       </View>
+
+      {attStats.notMarked > 0 || dailyRate > 0 ? (
+        <Text style={styles.attInfo} testID="driver-att-info">
+          {dailyRate > 0
+            ? `${attStats.payableDays % 1 === 0 ? attStats.payableDays : attStats.payableDays.toFixed(1)} days × ${formatCurrency(dailyRate)} = ₹${Math.round(attStats.payableDays * dailyRate).toLocaleString("en-IN")} earned`
+            : ""}
+          {attStats.notMarked > 0 && dailyRate > 0 ? "  ·  " : ""}
+          {attStats.notMarked > 0 ? `${attStats.notMarked} day${attStats.notMarked === 1 ? "" : "s"} not marked` : ""}
+        </Text>
+      ) : null}
 
       <View style={styles.calWeekdays}>
         {["S", "M", "T", "W", "T", "F", "S"].map((w, i) => (
@@ -241,15 +223,19 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
           }
           const bg =
             cell.status === "present"
-              ? colors.success
+              ? colors.successBg
               : cell.status === "half"
-                ? "#F59E0B"
+                ? colors.warningBg
                 : cell.status === "absent"
-                  ? colors.error
+                  ? colors.errorBg
                   : "transparent";
-          const fg = cell.status
-            ? colors.onBrand
-            : cell.isFuture
+          const fg = cell.status === "present"
+            ? colors.success
+            : cell.status === "half"
+              ? colors.warningStrong
+              : cell.status === "absent"
+                ? colors.error
+                : cell.isFuture
               ? colors.muted
               : colors.onSurface;
           return (
@@ -278,6 +264,7 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
                   style={[
                     styles.calDayText,
                     { color: fg },
+                    !!cell.status && { fontWeight: "800" },
                     cell.isFuture && { opacity: 0.4 },
                   ]}
                 >
@@ -307,6 +294,9 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
         <Legend color="#F59E0B" label="Half Day (½ pay)" />
         <Legend color={colors.error} label="Absent" />
       </View>
+      {readOnly ? null : (
+        <Text style={styles.attHint}>Tap a date to change: Present → Half → Absent → Clear</Text>
+      )}
     </View>
   );
 }
@@ -363,53 +353,34 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    marginBottom: spacing.lg,
   },
-  salarySubtitle: {
-    fontSize: 13,
-    color: colors.muted,
+  attInfo: {
+    fontSize: 12,
     fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    marginBottom: spacing.md,
   },
+  attHint: { fontSize: 11, color: colors.muted, textAlign: "center", marginTop: spacing.sm },
   markTodayBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 14,
-    minHeight: 44,
-    borderRadius: radius.pill,
+    justifyContent: "center",
+    gap: 6,
+    height: 44,
+    marginBottom: spacing.md,
+    borderRadius: 12,
     backgroundColor: colors.brand,
   },
   markTodayText: {
     color: colors.onBrand,
     fontWeight: "800",
-    fontSize: 12,
-  },
-  monthChipsRow: {
-    gap: spacing.sm,
-    paddingRight: spacing.xs,
-  },
-  monthScroll: { flexGrow: 0, marginBottom: spacing.lg },
-  monthChip: {
-    minWidth: 84,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceSecondary,
-  },
-  monthChipText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.onSurface,
+    fontSize: 14,
   },
   attStatsRow: {
     flexDirection: "row",
     alignItems: "stretch",
     gap: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.sm,
   },
   attStatCell: {
     // Soft grey cell inside the bordered container card.

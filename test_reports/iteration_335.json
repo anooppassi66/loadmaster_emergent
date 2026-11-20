@@ -1,0 +1,47 @@
+{
+  "summary": "Frontend-only test of the polished Driver details page (driver Ravi, id mvrxd7mu-wm6l2mh, admin 6363636363) at a 390x844 viewport, device date 20 Nov 2026. Every requested flow worked. (1) Main page: Revenue ₹3,30,000, Costs ₹2,75,000 and Profit ₹55,000 show no .00. The Salary row reads 'Earned ₹X · Payable ₹Y', and Y matched both driver-salary-total-payable and the Pay button in every run (₹4,686 and ₹3,901). (2) Salary sheet: there are 6 month chips (2026-11 to 2026-06) and switching between them works. History rows show Due or No work badges, and tapping a history row selects that month (chip and row highlight both update). Other months is shown when non-zero. Balance plus Other months equals Total payable: Nov 3,926 + 760 = 4,686; Oct 760 + 3,926 = 4,686; Sep 0 + 4,686 = 4,686. (3) Shared month: after picking Oct 2026 in Salary, the Oct chip was active in Attendance, Bhatta and Expenses. (4) Attendance: PRESENT/HALF/ABSENT/PAYABLE stats and the 'N days x ₹rate = ₹X earned · M days not marked' line are shown. Tapping a past date cycles present → half (payable 4.5) → absent → clear, and the stats update each time. Mark Today works, and the main page and Salary sheet update to match. A future date shows the notice. (5) Bhatta: the form is hidden by default. Add Bhatta opens it and Cancel closes it. An empty note gives the toast 'Note is required.' A save with amount and note closes the form and adds the entry under PENDING BHATTA, with Pending going from ₹200 to ₹350. Clear moves it to PAID THIS MONTH, and delete with confirm removes it. (6) Expenses: Trip material and Driver expenses tiles filter by month, the list is filtered by month, and the empty state shows. Add Expense opens /add-expense?driverId=... with Ravi preselected. A TEST_ expense of ₹55 showed up as a row, in the Driver tile and in Costs, and was deleted afterwards. AttendanceCard in its uncontrolled mode still renders month chips and the calendar, and switching months works, on /attendance/[id] (admin) and in the driver-dashboard Attendance sheet (driver Sand, read-only). Issues left: several .00 decimals on the same page, labels that still say 'this month', an inconsistent Expenses summary on the main page, and small touch targets. No deprecated Expo packages and no SafeAreaView issues were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Driver page .00 leaks", "issue": "formatCurrency (store.ts:2480) always prints 2 decimals, and it is still used on the driver page. Trip Details row shows '₹3,30,000.00' ([id].tsx:1367). The Bhatta delete confirm shows '₹200.00 will be removed.' ([id].tsx:1316). The daily rate shows paise ('₹785.17/day', '5 days x ₹785.17', '1 days x ₹759.84') at [id].tsx:833, 836, 869 and AttendanceCard.tsx:204. A whole-number rate (for example a rent driver at ₹800) would show '₹800.00/day'.", "testID": "driver-trip-*, bhatta-confirm-delete, driver-att-info", "priority": "MEDIUM"},
+      {"component": "Main page section subs vs shared month", "issue": "The main page subs follow the shared month but still say 'this month'. After picking Oct in Salary and closing, the main page showed '1 payable day this month' and 'This month ₹0'. The Expenses sub uses lifetime stats ([id].tsx:769, stats.tripPurchases/directExpenses): it showed Trip material ₹2,75,000 while the sheet for Oct showed ₹0. The Bhatta labels 'Given this month'/'Paid this month' and the empty text 'No driver expenses this month.' also say 'this month' for past months.", "testID": "driver-sec-attendance, driver-sec-bhatta, driver-sec-expenses", "priority": "LOW"},
+      {"component": "Salary history badge vs balance", "issue": "The history badge status uses only 'Driver Salary' payments ([id].tsx:993-996, 495). The month balance also subtracts 'Driver Advance' ([id].tsx:478). So a month fully covered by an advance shows Due or Partial in history while the balance says 'All settled'.", "testID": "driver-salary-history-YYYY-MM", "priority": "LOW"},
+      {"component": "Salary totals when overpaid", "issue": "netPayableNow = max(0, netOwed) ([id].tsx:471), but balance + other months = netOwed. When the driver has been overpaid, the rows no longer add up to 'Total payable now ₹0'. Add a 'carried forward' line or clamp consistently.", "testID": "driver-salary-total-payable", "priority": "LOW"},
+      {"component": "Attendance info pluralization", "issue": "'1 days x ₹759.84 = ₹760 earned' should say '1 day' (AttendanceCard.tsx:204).", "testID": "driver-att-info", "priority": "LOW"},
+      {"component": "Salary balance hint for no-work month", "issue": "Sep 2026 has no attendance, but the hint says 'All settled for this month' with ₹0. 'No work this month' would be clearer ([id].tsx:899-905).", "testID": "driver-salary-balance", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Driver details sheets", "issues": [
+        "Touch targets under 44px: month chips 84x32 (MonthChips.tsx:60), section-sheet-close 34x34, bhatta-del-* 36x29, bhatta-paid-* (Clear) 68x26, bhatta-day-paid-* (Clear Day) 92x26.",
+        "Tapping a 'Last 6 months' row changes the month, but the sheet does not scroll back up, so the updated Earned/Balance rows stay off-screen.",
+        "'Mark Today Present' still shows when a past month is selected and silently marks today.",
+        "Bhatta Cancel does not reset amount or date, and the amount stays filled after saving.",
+        "Manual bhatta rows are labelled 'Expenses entry', which is confusing for a manually added allowance."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_335.json"],
+  "action_items": [
+    "Replace formatCurrency with the no-decimal rs() helper on the driver page: Trip Details amount (line 1367), Bhatta delete confirm (line 1316), and daily rate (lines 833, 836, 869 and AttendanceCard.tsx:204).",
+    "Make the main page subs and sheet labels respect the shared month: use the selected month label instead of 'this month', and month-filter the Expenses sub (monthTripMaterial/monthDriverExp). Or reset salaryMonth to the current month when a sheet closes.",
+    "Include Driver Advance in the salary history badge status so it matches the month balance.",
+    "Fix '1 days' pluralization in the AttendanceCard info line.",
+    "Raise touch targets to at least 44px: month chips, sheet close, bhatta delete, Clear and Clear Day.",
+    "Add try/catch with an error toast around setAttendance in AttendanceCard cycle() and markToday()."
+  ],
+  "critical_code_review_comments": [
+    "AttendanceCard.tsx:120-137 cycle()/markToday() have no error handling, so a failed setAttendance gives an unhandled rejection and no feedback.",
+    "app/driver/[id].tsx is 2535 lines. Split the Salary, Bhatta and Expenses sheets into their own components.",
+    "monthOptions in [id].tsx:481 duplicates useLastMonths in MonthChips.tsx (DRY).",
+    "No deprecated Expo packages (expo-av, expo-barcode-scanner, expo-background-fetch) and no react-native SafeAreaView imports were found."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "95% - all requested flows pass; remaining issues are cosmetic or consistency"},
+  "seed_data_creation": "Created and then deleted: TEST bhatta 'TEST_bhatta e2e' ₹150 on 18 Nov 2026 (id mwov3vsu-qfxohsk, marked paid, then deleted) and a TEST expense Toll ₹55 'TEST_exp_e2e' (id mwov625e-2wiaarj, deleted). Attendance: 2026-11-03 was cycled back to unmarked. 2026-11-20 was marked by Mark Today and then cycled back to unmarked, which is the state it was in when the attendance test started. NOTE: Ravi's Nov present days went from 5 to 4 (20 Nov unmarked) between my first two runs, before I touched attendance, so another session changed it. The user bhatta 'Sjhs' ₹200 (mwouw509-edl3lkj) was not changed (its delete confirm was opened and dismissed).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Device date is 20 Nov 2026, so the chips are 2026-11 to 2026-06. Ravi id is mvrxd7mu-wm6l2mh (salaried ₹23,555/mo, 1 trip 18 Nov with trip material ₹2,75,000, Oct has 1 present day on 31 Oct). The sheet close testID is section-sheet-close. The Bhatta date field is a web <input type=date> with data-testid driver-bhatta-date (fill 'YYYY-MM-DD'). Bhatta delete confirm: bhatta-confirm-delete-btn. Expenses are offline-first. Delete test expenses via /add-expense → expense-row-{id} → expense-delete → expense-confirm-delete-btn. On driver-dashboard (Sand 9000000017/9017) the attendance is behind the 'Attendance' tile (text click).",
+  "rca_of_issue": ".00 leaks come from store.ts formatCurrency (minimumFractionDigits: 2), which is still used in a few places on the driver page instead of the rs() helper ([id].tsx:211)."
+}
