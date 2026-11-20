@@ -1,3 +1,4 @@
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { useLoadingPopup } from "./globalLoading";
 import { BillPhotoPreview } from "./BillPhotoPreview";
 import * as ImagePicker from "expo-image-picker";
@@ -367,7 +368,7 @@ export function BillPhotoField({
               pressed && { opacity: 0.85 },
             ]}
           >
-            <Text style={s.btnIcon}>📷</Text>
+            <Ionicons name="camera-outline" size={20} color={colors.brand} />
             <Text
               style={[
                 s.cameraPrimaryText,

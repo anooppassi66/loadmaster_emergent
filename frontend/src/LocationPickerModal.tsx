@@ -13,7 +13,7 @@ import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import { WebView } from "react-native-webview";
-import { getCurrentCoords } from "./geo";
+import { getCurrentCoords, isCoordsText, reverseGeocodeCoords } from "./geo";
 import { suspendAppLockRelock, resumeAppLockRelock } from "./AppLock";
 import { colors, monoFont, radius, spacing } from "./theme";
 
@@ -247,12 +247,23 @@ export function LocationPickerModal({
     // Google Geocoding API: pin → friendly address.
     function reverseGeocode(lat, lng) {
       $('pickedText').textContent = 'Looking up address…';
+      const pickAt = currentPick;
+      const apply = (name) => {
+        if (currentPick !== pickAt) return; // a newer pin won
+        $('pickedText').textContent = name || 'Selected location';
+        if (currentPick) currentPick.address = name || '';
+      };
       geocoder.geocode({ location: { lat: lat, lng: lng } }, (results, status) => {
-        const ok = status === 'OK' && results && results.length > 0;
-        const name = ok ? results[0].formatted_address : (fmtCoord(lat) + ', ' + fmtCoord(lng));
-        // No address found → a friendly label instead of the coords twice.
-        $('pickedText').textContent = ok ? name : 'Selected location';
-        if (currentPick) currentPick.address = name;
+        if (status === 'OK' && results && results.length > 0) { apply(results[0].formatted_address); return; }
+        // Google geocoding off (billing) → key-free BigDataCloud fallback.
+        fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lng + '&localityLanguage=en')
+          .then((r) => r.json())
+          .then((j) => {
+            const parts = [j.locality, j.city, j.principalSubdivision].filter((p) => p && String(p).trim());
+            const uniq = parts.filter((p, i) => i === 0 || p !== parts[i - 1]);
+            apply(uniq.join(', '));
+          })
+          .catch(() => apply(''));
       });
     }
 
@@ -576,6 +587,14 @@ export function LocationPickerModal({
   // Fresh iframe/webview each open so the search box starts empty.
   const webKey = `${visible ? "on" : "off"}-${seedCoords?.lat}-${seedCoords?.lng}`;
 
+  // Never save raw coordinates as the "address" — resolve a place
+  // name first (Google → BigDataCloud → OSM chain in geo.ts).
+  const confirmPick = async (p: { address?: string; lat: number; lng: number }) => {
+    let address = p.address || "";
+    if (isCoordsText(address)) address = (await reverseGeocodeCoords(p.lat, p.lng)) || "";
+    onConfirm({ address, lat: p.lat, lng: p.lng });
+  };
+
   return (
     <Modal
         statusBarTranslucent
@@ -617,11 +636,7 @@ export function LocationPickerModal({
                 html={html}
                 onMessage={(data) => {
                   if (data.type === "save" && data.payload) {
-                    onConfirm({
-                      address: data.payload.address || "",
-                      lat: data.payload.lat,
-                      lng: data.payload.lng,
-                    });
+                    void confirmPick(data.payload);
                     onClose();
                   } else if (data.type === "ready") {
                     setReady(true);
@@ -641,11 +656,7 @@ export function LocationPickerModal({
                   try {
                     const data = JSON.parse(evt.nativeEvent.data);
                     if (data.type === "save" && data.payload) {
-                      onConfirm({
-                        address: data.payload.address || "",
-                        lat: data.payload.lat,
-                        lng: data.payload.lng,
-                      });
+                      void confirmPick(data.payload);
                       onClose();
                     } else if (data.type === "ready") {
                       setReady(true);

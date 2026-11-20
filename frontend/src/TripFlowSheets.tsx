@@ -64,7 +64,7 @@ import {
   listVehicles,
   updateTrip,
 } from "./store";
-import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel, haversineKm } from "./geo";
+import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel, haversineKm, isCoordsText, splitPlace } from "./geo";
 import { apiAssignTripDc } from "./api";
 import type { Driver, LoadingPoint, Trip, Vehicle } from "./types";
 import { useToast } from "./Toast";
@@ -735,9 +735,9 @@ export function StartTripSheet({
           ]}
         >
           {(
-            <Ionicons name="locate" size={14} color={colors.success} />
+            <Ionicons name="locate-outline" size={14} color={colors.brand} />
           )}
-          <Text style={styles.useLocText}>
+          <Text style={[styles.useLocText, { color: colors.brand }]}>
             {"Use current location"}
           </Text>
         </Pressable>
@@ -960,6 +960,19 @@ export function EndTripSheet({
     setBusy(false);
   }, [visible, trip]);
 
+  // Older trips saved "17.48936, 78.39773" as the address — look the
+  // place name up once so the field reads like a real place.
+  useEffect(() => {
+    if (!visible || lat == null || lng == null || !isCoordsText(address)) return;
+    let alive = true;
+    reverseGeocodeCoords(lat, lng).then((a) => {
+      if (alive && a) setAddress(a);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [visible, lat, lng, address]);
+
   const onMapSave = useCallback((r: LocationPickerResult) => {
     setLat(r.lat);
     setLng(r.lng);
@@ -1087,29 +1100,48 @@ export function EndTripSheet({
           onPress={() => setShowMap(true)}
           style={({ pressed }) => [
             styles.gpsPicker,
+            lat != null && lng != null && styles.gpsPickerDone,
             locError ? styles.gpsPickerError : null,
             pressed && { opacity: 0.85 },
           ]}
         >
           <Ionicons
-            name={lat != null && lng != null ? "location" : "map"}
+            name={lat != null && lng != null ? "location" : "map-outline"}
             size={16}
             color={lat != null && lng != null ? colors.success : colors.brand}
           />
-          <Text
-            style={[
-              styles.gpsPickerText,
-              lat == null && styles.gpsPickerPlaceholder,
-            ]}
-            numberOfLines={1}
-          >
-            {address
-              ? address.split(",").slice(0, 2).join(",")
-              : lat != null && lng != null
-                ? `${lat.toFixed(4)}, ${lng.toFixed(4)}`
-                : "Tap to pick on map"}
-          </Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {lat != null && lng != null && !isCoordsText(address) ? (
+              <>
+                <Text style={styles.gpsPickerText} numberOfLines={1} testID="end-trip-site-title">
+                  {splitPlace(address).title}
+                </Text>
+                {splitPlace(address).sub ? (
+                  <Text style={styles.gpsPickerSub} numberOfLines={1}>
+                    {splitPlace(address).sub}
+                  </Text>
+                ) : null}
+              </>
+            ) : lat != null && lng != null ? (
+              <>
+                <Text style={styles.gpsPickerText} numberOfLines={1}>
+                  {coordsLabel(lat, lng)}
+                </Text>
+                <Text style={styles.gpsPickerSub} numberOfLines={1}>
+                  Finding place name… (updates when online)
+                </Text>
+              </>
+            ) : (
+              <Text style={[styles.gpsPickerText, styles.gpsPickerPlaceholder]} numberOfLines={1}>
+                Tap to pick on map
+              </Text>
+            )}
+          </View>
+          {lat != null && lng != null ? (
+            <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+          ) : (
+            <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+          )}
         </Pressable>
         {/* "Use current location" — one-tap GPS select, same option the
             Loading sheet offers. */}
@@ -1124,9 +1156,9 @@ export function EndTripSheet({
           ]}
         >
           {(
-            <Ionicons name="locate" size={14} color={colors.success} />
+            <Ionicons name="locate-outline" size={14} color={colors.brand} />
           )}
-          <Text style={styles.useLocText}>
+          <Text style={[styles.useLocText, { color: colors.brand }]}>
             {"Use current location"}
           </Text>
         </Pressable>
@@ -1150,10 +1182,10 @@ export function EndTripSheet({
           if (km == null) return null;
           return (
             <View style={styles.distanceRow} testID="end-trip-distance">
-              <Ionicons name="speedometer-outline" size={14} color={colors.brand} />
+              <Ionicons name="git-commit-outline" size={14} color={colors.brand} />
               <Text style={styles.distanceText}>
-                Route: {km.toFixed(1)} km{" "}
-                <Text style={styles.distanceApprox}>(approx)</Text>
+                {km.toFixed(1)} km{" "}
+                <Text style={styles.distanceApprox}>from loading point (approx)</Text>
               </Text>
             </View>
           );
@@ -1196,7 +1228,7 @@ export function EndTripSheet({
           <>
             <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
             <Text style={styles.primaryBtnText}>
-              {mode === "edit" ? "Save Changes" : "Trip End"}
+              {mode === "edit" ? "Save Changes" : "End Trip"}
             </Text>
           </>
         )}
@@ -1298,6 +1330,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surface,
   },
+  gpsPickerDone: { borderColor: colors.success },
+  gpsPickerSub: { fontSize: 11.5, color: colors.muted, marginTop: 1 },
   gpsPickerText: {
     flex: 1,
     fontSize: 13,
@@ -1423,7 +1457,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: colors.brand,
     borderRadius: radius.md,
     paddingVertical: 12,
     marginTop: spacing.md,

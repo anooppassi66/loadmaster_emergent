@@ -147,6 +147,22 @@ export function coordsLabel(lat: number, lng: number): string {
   return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 }
 
+/** True when a saved "address" is really just "17.48936, 78.39773". */
+export function isCoordsText(s?: string | null): boolean {
+  return !s || /^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/.test(s);
+}
+
+/** "Kukatpally Housing Board Colony, Hyderabad, Telangana 500072, India"
+ *  → title "Kukatpally Housing Board Colony", sub "Hyderabad, Telangana". */
+export function splitPlace(addr: string): { title: string; sub: string } {
+  const parts = addr
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p && p.toLowerCase() !== "india" && !/^\d{6}$/.test(p));
+  const clean = parts.map((p) => p.replace(/\s+\d{6}$/, ""));
+  return { title: clean[0] || addr, sub: clean.slice(1, 3).join(", ") };
+}
+
 /** Race a fetch against a timeout — geocoding must fail fast when the
  *  device is offline so the caller can fall back to coordinates. */
 async function fetchWithTimeout(
