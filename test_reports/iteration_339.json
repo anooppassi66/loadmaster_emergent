@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the P&L Custom Date Range feature as admin Ravi (9666505054) on web preview at 390x844. Browser date is 20 Nov 2026. Initially found 1 HIGH bug: re-applying a new custom range while already on Custom updated the chip and hero labels, but the Daily Breakdown, totals and Filtered PDF kept the OLD range. The cause was missing `custom` deps in useMemo/useCallback. T1 fixed it with a 3-line dependency change and retested: all 7 requested items now pass. (1) The pnl-range-custom chip shows the calendar icon with the label 'Custom'. (2) The sheet opens with defaults 01-11-2026 → 20-11-2026, Apply works, and sheet-close closes it. (3) From after To shows the toast 'From date must be before To date' and the sheet stays open. (4) Applying 18-10 → 23-10 makes the chip active with the label '18 Oct 2026 – 23 Oct 2026'. The hero card shows the same label. The days are only 23/20/19/18 Oct, and the totals equal the sum of the day cards (Net 11,885.90, Rev 86,018). (5) Filtered PDF with Customer: Twins has the header 'Custom range | 24 Oct 2026 – 26 Oct 2026 | Customer: Twins' and 9 trips, all dated 24/25 Oct. Revenue 1,46,632 and Gross 46,436 match the screen. With 18–23 the PDF has 2 trips (18 Oct and 23 Oct) totalling 29,735, which matches the screen. (6) Switching to This Month, Last Month or All works, and the chip goes back to 'Custom'. Re-opening Custom pre-fills the last applied dates. (7) Regression: pnl-report-pdf → picker-pnl-month → October 2026 builds the monthly PDF (Net 52,312.75, same as Last Month on screen).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "P&L custom range (FIXED by T1)", "issue": "Re-applying a different Custom range while already on Custom left the Daily Breakdown, totals, credit notes and Filtered PDF on the previous range. Only the labels updated. Cause: `custom` was missing from the deps of openFilteredPdf (useCallback), filtered (useMemo) and rangeCredit (useMemo). Repro before the fix: apply 18-10→23-10, then 24-10→26-10. The screen still showed days 18–23 and the PDF header still read '18 Oct 2026 – 25 Oct 2026'.", "testID": "pnl-custom-apply", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "P&L range chips", "issues": ["After Apply, the active custom chip (about 190px wide with the date label) sits partly off-screen in the horizontal chip ScrollView because it does not scroll the active chip into view. Consider scrollToEnd after Apply.", "A custom range with no data shows the 'No activity yet – Log a trip…' empty state. Copy like 'No activity in this range' would be clearer."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Review T1's fix in app/(tabs)/pnl.tsx: `custom` added to the deps of openFilteredPdf, filtered and rangeCredit.",
+    "Optional: auto-scroll the range chips ScrollView to the Custom chip after Apply.",
+    "Optional: give the empty state range-specific copy when a custom range has no data."
+  ],
+  "critical_code_review_comments": [
+    "pnl.tsx is 1600+ lines and should be split (range chips, custom sheet, filter sheets, day card).",
+    "Custom range has no max-span or future-date guard. That is acceptable, but To > today just returns empty days."
+  ],
+  "updated_files": ["/app/frontend/app/(tabs)/pnl.tsx"],
+  "success_rate": {"backend": "N/A", "frontend": "100% after fix (6/7 before the fix; the re-apply staleness failed)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Browser date is 20 Nov 2026. Ravi has P&L data only on 18, 19, 20, 23, 24, 25 and 26 Oct 2026. Use ranges like 18-10→23-10 and 24-10→26-10. Twins customer id mvlxy911-bn785vg. To capture PDFs, stub window.open in add_init_script to return a non-null object, push the URL to window.__opened, then fetch the blob. Login: go to /login directly, because the root URL may show User Registration.",
+  "rca_of_issue": "React hooks stale closure. rangeWindow(range, custom) reads `custom`, but the hooks only listed `range`. On the first Apply, range changes (mtd→custom), so the hooks recompute. On later Applies range stays 'custom', so the memoised values and the callback keep the old dates. Fixed by adding `custom` to the three dependency arrays, verified live."
+}

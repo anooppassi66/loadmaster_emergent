@@ -4820,3 +4820,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Supervisor bottom nav: Home | Trips | Add Trip | Add Customer (in BottomTabBar, no Create Bill for supervisors); old Home supBar removed.
 - P&L / Monthly Business Report PDF redesigned: Business Profile name/address/phone/GSTIN header, accounting-style statement (Revenue → Gross → Net, double underline), KPI strip, compact tables with totals, Direct Invoices separate, no emojis/LoadMaster branding.
 - P&L: month picker (24 months) for monthly PDF; filtered P&L PDF uses same accounting layout (shared REPORT_CSS/reportHeader), date span, driver bhatta & credit notes included.
+- P&L: Custom date range chip (From/To sheet) drives screen + Filtered PDF.

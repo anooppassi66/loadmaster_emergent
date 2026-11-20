@@ -2,7 +2,7 @@ import { useLoadingPopup } from "../../src/globalLoading";
 import { fmtDate } from "../../src/dateFormat";
 import { customerBadge } from "../../src/gstin";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -47,6 +47,7 @@ import type {
   Vehicle,
 } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
+import { DateField } from "../../src/DateField";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import {
   buildBusinessReportHTML,
@@ -90,11 +91,13 @@ function pastMonthOptions(): { id: string; label: string }[] {
   });
 }
 
-type Range = "today" | "yesterday" | "mtd" | "prevMonth" | "all";
+type Range = "today" | "yesterday" | "mtd" | "prevMonth" | "all" | "custom";
+type Custom = { from: Date; to: Date } | null;
 
 /** Inclusive [start, end) local-time window for a range chip. */
 function rangeWindow(
   r: Range,
+  custom: Custom = null,
   now = new Date(),
 ): { start: Date | null; end: Date | null } {
   const y = now.getFullYear();
@@ -111,6 +114,10 @@ function rangeWindow(
       return { start: new Date(y, m - 1, 1), end: new Date(y, m, 1) };
     case "all":
       return { start: null, end: null };
+    case "custom":
+      return custom
+        ? { start: custom.from, end: new Date(custom.to.getFullYear(), custom.to.getMonth(), custom.to.getDate() + 1) }
+        : { start: null, end: null };
   }
 }
 
@@ -131,6 +138,32 @@ export default function PnLScreen() {
   const [range, setRange] = useState<Range>("mtd");
   const [busyReport, setBusyReport] = useState(false);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  // Custom date range (DD-MM-YYYY strings while editing in the sheet).
+  const [custom, setCustom] = useState<Custom>(null);
+  const [customOpen, setCustomOpen] = useState(false);
+  const segRef = useRef<ScrollView>(null);
+  const [draftFrom, setDraftFrom] = useState("");
+  const [draftTo, setDraftTo] = useState("");
+  const openCustom = () => {
+    const now = new Date();
+    const f = custom?.from || new Date(now.getFullYear(), now.getMonth(), 1);
+    const t = custom?.to || now;
+    setDraftFrom(ddmmyyyy(f));
+    setDraftTo(ddmmyyyy(t));
+    setCustomOpen(true);
+  };
+  const applyCustom = () => {
+    const f = parseDdmmyyyy(draftFrom);
+    const t = parseDdmmyyyy(draftTo);
+    if (!f || !t) return toast.show("Pick both From and To dates", "error");
+    if (f > t) return toast.show("From date must be before To date", "error");
+    setCustom({ from: f, to: t });
+    setRange("custom");
+    setCustomOpen(false);
+    setTimeout(() => segRef.current?.scrollToEnd({ animated: true }), 80);
+  };
+  const labelFor = (r: Range) =>
+    r === "custom" && custom ? `${fmtDate(custom.from)} – ${fmtDate(custom.to)}` : rangeChipLabel(r);
   const monthOptions = useMemo(() => pastMonthOptions(), []);
   useLoadingPopup(busyReport, "Generating PDF...");
   // Raw source data for on-the-fly Filter By re-aggregation.
@@ -272,7 +305,7 @@ export default function PnLScreen() {
     try {
       // Reuse the same date-window logic used for on-screen filtered
       // days so the PDF matches exactly what the user is looking at.
-      const { start, end } = rangeWindow(range);
+      const { start, end } = rangeWindow(range, custom);
       const scoped = rawTrips.filter((t) => {
         if (filterCustomerId && t.customerId !== filterCustomerId) return false;
         if (filterMaterialId && t.materialId !== filterMaterialId) return false;
@@ -320,7 +353,7 @@ export default function PnLScreen() {
         period: start && end ? reportPeriod(start, new Date(end.getTime() - 86400000)) : undefined,
         creditNotes,
         expenses,
-        rangeLabel: rangeLabel(range),
+        rangeLabel: range === "custom" ? "Custom range" : rangeLabel(range),
         filters: {
           customer:
             (filterCustomerId &&
@@ -363,6 +396,7 @@ export default function PnLScreen() {
     }
   }, [
     range,
+    custom,
     rawTrips,
     directInv,
     pnlCns,
@@ -478,18 +512,18 @@ export default function PnLScreen() {
   ]);
 
   const filtered = useMemo(() => {
-    const { start, end } = rangeWindow(range);
+    const { start, end } = rangeWindow(range, custom);
     if (!start || !end) return daysScoped;
     return daysScoped.filter((d) => {
       const t = new Date(d.date + "T00:00:00");
       return t >= start && t < end;
     });
-  }, [daysScoped, range]);
+  }, [daysScoped, range, custom]);
 
   /** Credit notes inside the range (scoped like direct invoices). */
   const rangeCredit = useMemo(() => {
     if (filterMaterialId || filterVehicleId || filterDriverId) return 0;
-    const { start, end } = rangeWindow(range);
+    const { start, end } = rangeWindow(range, custom);
     return pnlCns
       .filter((c) => !filterCustomerId || c.customerId === filterCustomerId)
       .filter((c) => {
@@ -498,7 +532,7 @@ export default function PnLScreen() {
         return t >= start && t < end;
       })
       .reduce((s, c) => s + (Number(c.subTotal) || 0), 0);
-  }, [pnlCns, range, filterCustomerId, filterMaterialId, filterVehicleId, filterDriverId]);
+  }, [pnlCns, range, custom, filterCustomerId, filterMaterialId, filterVehicleId, filterDriverId]);
 
   const rangeTotals = useMemo(() => {
     return filtered.reduce(
@@ -556,20 +590,29 @@ export default function PnLScreen() {
         {/* Period selector — top of page so changing it updates the
             numbers right below (no scroll back up). */}
         <ScrollView
+          ref={segRef}
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.segScroll}
           contentContainerStyle={styles.segWrap}
         >
-          {(["today", "yesterday", "mtd", "prevMonth", "all"] as Range[]).map((r) => (
+          {(["today", "yesterday", "mtd", "prevMonth", "all", "custom"] as Range[]).map((r) => (
             <Pressable
               key={r}
               testID={`pnl-range-${r}`}
-              onPress={() => setRange(r)}
+              onPress={() => (r === "custom" ? openCustom() : setRange(r))}
               style={[styles.seg, range === r && styles.segOn]}
             >
+              {r === "custom" ? (
+                <Ionicons
+                  name="calendar-outline"
+                  size={13}
+                  color={range === r ? colors.onBrandPrimary : colors.onSurfaceSecondary}
+                  style={{ marginRight: 4 }}
+                />
+              ) : null}
               <Text style={[styles.segText, range === r && styles.segTextOn]} numberOfLines={1}>
-                {rangeChipLabel(r)}
+                {r === "custom" && range !== "custom" ? "Custom" : labelFor(r)}
               </Text>
             </Pressable>
           ))}
@@ -587,7 +630,7 @@ export default function PnLScreen() {
           style={styles.hero}
         >
           <Text style={styles.heroLabel}>
-            Net {isPositive ? "Profit" : "Loss"} · {rangeChipLabel(range)}
+            Net {isPositive ? "Profit" : "Loss"} · {labelFor(range)}
           </Text>
           <View style={styles.heroValueRow}>
             <Text testID="pnl-net-profit" style={styles.heroValue}>
@@ -764,7 +807,7 @@ export default function PnLScreen() {
             <ListSkeleton rows={3} />
           ) : filtered.length === 0 ? (
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>No activity yet</Text>
+              <Text style={styles.emptyTitle}>{range === "all" ? "No activity yet" : "No activity in this range"}</Text>
               <Text style={styles.emptyText}>
                 Log a trip with a cost, or record an expense to see your daily P&L.
               </Text>
@@ -871,6 +914,32 @@ export default function PnLScreen() {
         ]}
       />
 
+      <ActionSheet
+        visible={customOpen}
+        onClose={() => setCustomOpen(false)}
+        title="Custom date range"
+        subtitle="P&L and the Filtered PDF will use these dates"
+        testID="pnl-custom-sheet"
+        closeIcon
+        horizontal
+        actions={[]}
+      >
+        <View style={styles.customRow}>
+          <View style={{ flex: 1 }}>
+            <DateField label="From" value={draftFrom} onChange={setDraftFrom} testID="pnl-custom-from" compact />
+          </View>
+          <View style={{ flex: 1 }}>
+            <DateField label="To" value={draftTo} onChange={setDraftTo} testID="pnl-custom-to" compact />
+          </View>
+        </View>
+        <Pressable
+          testID="pnl-custom-apply"
+          onPress={applyCustom}
+          style={({ pressed }) => [styles.customApply, pressed && { opacity: 0.85 }]}
+        >
+          <Text style={styles.customApplyText}>Apply</Text>
+        </Pressable>
+      </ActionSheet>
       <PickerModal
         visible={monthPickerOpen}
         onClose={() => setMonthPickerOpen(false)}
@@ -1044,6 +1113,14 @@ function BarRow({
   );
 }
 
+function ddmmyyyy(d: Date): string {
+  return `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+}
+function parseDdmmyyyy(v: string): Date | null {
+  const m = v.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+}
+
 function rangeLabel(r: Range): string {
   if (r === "today") return "Today";
   if (r === "yesterday") return "Yesterday";
@@ -1061,6 +1138,16 @@ function rangeChipLabel(r: Range): string {
 }
 
 const styles = StyleSheet.create({
+  customRow: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: spacing.lg, marginTop: spacing.sm },
+  customApply: {
+    marginHorizontal: spacing.lg,
+    minHeight: 48,
+    borderRadius: 12,
+    backgroundColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  customApplyText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
   headerCta: {
     paddingHorizontal: spacing.md,
     paddingVertical: 8,
@@ -1101,6 +1188,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   seg: {
+    flexDirection: "row",
     height: 36,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
