@@ -51,8 +51,11 @@ export function TripStatusTimeline({
   status,
   testID,
   variant = "default",
+  assigned = true,
 }: {
   status?: Trip["status"];
+  /** Driver variant: false = no driver yet → "Assigned" not ticked. */
+  assigned?: boolean;
   testID?: string;
   /** "driver" renders Assigned → Loading → Delivered → Approved and keeps
    *  the full green bar on approved (published) trips. Default is the
@@ -67,7 +70,9 @@ export function TripStatusTimeline({
     // done (waiting on admin); published=everything done.
     const doneCount =
       st === "new"
-        ? 1
+        ? assigned
+          ? 1
+          : 0
         : st === "loading"
           ? 2
           : st === "published"

@@ -4807,3 +4807,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-06 Draft cards
 - Trips tab drafts: white card + amber left accent, status chip, labelled Add Sale Details/Approve buttons, Qty × Rate = Total (Purchase/Sale) line, coords shown as "Pinned location", totals without .00.
+
+## 2026-06 Trip Overview cards
+- Admin Trip Overview: driver-style timeline labels, ⋯ More → Cancel Trip, no status/TODAY pills (pill only for cancelled), DC subtitle, Material·Vehicle / route·km / Qty line, muted driver, Start Loading, Move to Draft in row, 40px segmented tabs, no header subtitle.
+
+- Trip Overview fixes: equal tri buttons, Assigned tick only with driver (TripStatusTimeline assigned prop), 44px assign; Loading Point row shows saved name even without coords.

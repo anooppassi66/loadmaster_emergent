@@ -1,0 +1,27 @@
+{
+  "summary": "Retested the iteration_332 fixes on admin Trip Overview at 390x844 as Ravi (9666505054/2288, device e2e-test-device-1). Test data was 5 TEST trips from iter332_overview_setup.py, deleted by id afterwards. Fix1 PASS: the delivered card buttons Edit Loading (108.7px), Edit Delivery (108.7px) and Move to Draft (106.7px) share one 44px row equally. They have no icons and all labels are fully visible at 12px (text scrollWidth == clientWidth, no ellipsis). Page scrollWidth is 390. Fix2 PASS: a new trip without a driver shows 'Assigned' as the active step (white dot, blue border, no check). A new trip with a driver shows 'Assigned' ticked (green dot with checkmark). Fix3 PASS: Assign Driver and Change Driver are 44px, the same as Start Loading. Regression PASS: Edit Loading on a delivered trip shows the 'Edit loading details?' warning, then Continue opens the Edit Loading sheet with qty 12.5, rate 850 and Save Changes. Edit Delivery opens its sheet with Save Changes. Move to Draft shows the 'Trip saved & moved to Draft.' toast, the card leaves New (4→3) and the API status is 'draft'. More (⋯) → Trip options → Cancel Trip → 'Cancel trip?' (Keep / Cancel Trip) → 'Trip cancelled.' toast, New 3→2, Cancelled 1→2, and the API status is 'cancelled'.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Edit Loading sheet (observation, not in scope)", "issues": ["On a trip with loadingPointName 'Loading Point 1', the Loading Point field shows the empty 'Tap to pick on map' instead of being prefilled. This is the same kind of problem as the Site Location prefill noted in iteration_332. Low priority."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter332_overview_setup.py"],
+  "action_items": [
+    "Optional (low): prefill the Loading Point in the Edit Loading sheet and the Site Location in the Edit Delivery sheet from loadingPointName/siteLandmark when coordinates are missing."
+  ],
+  "critical_code_review_comments": [
+    "trip-overview.tsx is still over 1100 lines. Consider extracting TripCard into its own module.",
+    "The completed trip created with dcNo 'TEST-DC-77' was shown and stored as dcNo '1068'. The backend seems to auto-assign DC numbers now, so the test may have used up one number in Ravi's DC sequence. Please confirm this is intended."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (3/3 fixes + 4/4 regression flows)"},
+  "seed_data_creation": "5 TEST trips (siteLandmark TEST_Ov*) were created and deleted by id, and the deletes were confirmed. No seed or user data was modified. A server-assigned DC number (1068) may have been used up.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Same setup as iteration_332: export EXPO_BACKEND_URL=https://customer-trips.preview.emergentagent.com; python /app/backend/tests/iter332_overview_setup.py create|show|delete <ids>. For the 'Cancel Trip' popup, click get_by_text('Cancel Trip').last twice: once in Trip options, once in the confirm.",
+  "rca_of_issue": ""
+}

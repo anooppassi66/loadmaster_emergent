@@ -4,6 +4,7 @@ import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../src/u
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -36,7 +37,7 @@ import { PickerModal } from "../src/Picker";
 import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
 import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import { TripPaidBadge } from "../src/TripPaidBadge";
-import { TripDistanceRow } from "../src/TripDistanceRow";
+import { tripRouteKm } from "../src/TripDistanceRow";
 import type { Driver, LoadingPoint, Trip } from "../src/types";
 import { hasAccess, useAuth } from "../src/auth";
 import { useIsSupplier } from "../src/useIsSupplier";
@@ -91,27 +92,6 @@ function tripDateISO(t: Trip): string {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
-}
-
-/** Whole days from today (local midnight) to the trip date:
-    0 = today, 1 = tomorrow, 2 = day after, negative = past. */
-function tripDayDiff(t: Trip): number {
-  const d = new Date(`${tripDateISO(t)}T00:00:00`);
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((d.getTime() - today.getTime()) / 86400000);
-}
-
-/** Dynamic date label shown next to the status badge on every trip card:
-    TODAY / TOMORROW / N DAYS MORE / YESTERDAY. Older past dates show
-    nothing (the group header already carries the date). */
-function tripDateLabel(t: Trip): string | null {
-  const diff = tripDayDiff(t);
-  if (diff === 0) return "TODAY";
-  if (diff === 1) return "TOMORROW";
-  if (diff === -1) return "YESTERDAY";
-  if (diff > 1) return `${diff} DAYS MORE`;
-  return null;
 }
 
 /** Group-header label for a date bucket. */
@@ -434,15 +414,10 @@ export default function TripOverviewScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title="Trip Overview"
-        subtitle="New · Pending · Cancelled"
         onBack={() => router.back()}
       />
       <View style={styles.tabsRow}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabsInner}
-        >
+        <View style={styles.tabsInner}>
           {TABS.map((t) => {
             const isActive = active === t.key;
             return (
@@ -452,16 +427,17 @@ export default function TripOverviewScreen() {
                 onPress={() => setActive(t.key)}
                 style={[
                   styles.tab,
-                  isActive && { backgroundColor: t.color, borderColor: t.color },
+                  isActive && styles.tabActive,
+                  Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null,
                 ]}
               >
-                <Text style={[styles.tabLabel, isActive && { color: "#FFFFFF" }]}>
+                <Text style={[styles.tabLabel, isActive && { color: colors.brand }]} numberOfLines={1}>
                   {t.label} ({counts[t.key]})
                 </Text>
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       </View>
 
       <ScrollView
@@ -483,7 +459,7 @@ export default function TripOverviewScreen() {
             </Text>
             <Text style={styles.emptyHint}>
               {active === "new"
-                ? "Create a trip from the Create New Trip button on Home."
+                ? "Tap Create New Trip below to add one."
                 : active === "pending"
                   ? "Trips whose date is in the past and haven't been loaded yet show up here."
                   : "Trips you cancel appear here — Reload re-opens them for Loading, Delete removes them forever."}
@@ -665,105 +641,102 @@ function TripCard({
           {trip.customerName || "-"}
         </Text>
         <View style={styles.badgeRow}>
-          {(() => {
-            const lbl = tripDateLabel(trip);
-            return lbl ? (
-              <View
-                style={styles.datePill}
-                testID={`trip-date-label-${trip.id}`}
-              >
-                <Text style={styles.datePillText}>{lbl}</Text>
-              </View>
-            ) : null;
-          })()}
-          <View style={[styles.statusPill, { backgroundColor: statusColor }]}>
-            <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
-          </View>
-          {/* Compact ✕ cancel icon — sits immediately right of the
-              status badge and runs the exact same cancel flow the old
-              full-width Cancel button used (confirm dialog included). */}
+          {/* Stage is shown by the timeline; the pill stays only for
+              cancelled trips (no timeline there). */}
+          {trip.status === "cancelled" ? (
+            <View style={[styles.statusPill, { backgroundColor: statusColor }]}>
+              <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
+            </View>
+          ) : null}
+          {/* ⋯ More → Cancel Trip (same confirm flow as before). */}
           {onCancel ? (
             <Pressable
               testID={`trip-cancel-${trip.id}`}
+              accessibilityLabel="More options"
               onPress={(e) => {
                 e.stopPropagation();
-                onCancel();
+                appAlert("Trip options", trip.customerName || undefined, [
+                  { text: "Cancel Trip", style: "destructive", onPress: () => onCancel() },
+                  { text: "Close", style: "cancel" },
+                ]);
               }}
-              hitSlop={10}
-              style={({ pressed }) => [
-                styles.cancelIconBtn,
-                pressed && { opacity: 0.7 },
-              ]}
+              hitSlop={6}
+              style={({ pressed }) => [styles.moreBtn, pressed && { opacity: 0.7 }]}
             >
-              <Ionicons name="close" size={13} color="#B91C1C" />
+              <Ionicons name="ellipsis-horizontal" size={18} color={colors.muted} />
             </Pressable>
           ) : null}
         </View>
       </View>
-      {/* Loading → Completed → Draft progress — glanceable status of the
-          in-flight trip. Renders nothing for cancelled trips. */}
+      {trip.dcNo ? (
+        <Text style={styles.cardSub} numberOfLines={1}>{`DC ${trip.dcNo}`}</Text>
+      ) : null}
       <TripStatusTimeline
         status={trip.status}
+        variant="driver"
+        assigned={!!trip.driverId}
         testID={`trip-timeline-${trip.id}`}
       />
       {/* "Supplier Paid ✓  payee  date" — appears only once the
           Pay Now QR flow has marked this trip's purchase paid. */}
       <TripPaidBadge trip={trip} testID={`trip-paid-badge-${trip.id}`} />
-      {/* Loading-pin → End-pin great-circle distance, hidden until
-          both pins exist. */}
-      <TripDistanceRow
-        trip={trip}
-        loadingPoints={loadingPoints}
-        testID={`trip-distance-${trip.id}`}
-      />
+      {/* Compact body — same layout as the driver card. */}
       <View style={styles.rowLine}>
         <Ionicons name="cube-outline" size={14} color={colors.muted} />
-        <Text style={styles.rowText}>{trip.materialName || "-"}</Text>
-      </View>
-      <View style={styles.rowLine}>
-        <Ionicons name="business-outline" size={14} color={colors.muted} />
-        <Text style={styles.rowText} numberOfLines={2}>
-          {trip.siteLocation || trip.siteLandmark || trip.deliveryAddress || "—"}
+        <Text style={styles.rowText} numberOfLines={1}>
+          {trip.materialName || "-"}
+          {trip.vehicleNumber ? (
+            <Text style={styles.rowMuted}>{`  ·  ${trip.vehicleNumber}`}</Text>
+          ) : null}
         </Text>
       </View>
       {(() => {
-        // If we already showed a landmark/site above, also surface the
-        // saved GPS delivery address on its own line (so ops see the
-        // exact map-picked address, not just the free-text landmark).
-        const primary = (
+        const site =
+          trip.deliveryPlaceName ||
           trip.siteLocation ||
           trip.siteLandmark ||
-          trip.deliveryAddress ||
-          ""
-        )
-          .trim()
-          .toLowerCase();
-        const addr = (trip.deliveryAddress || "").trim();
-        if (!addr) return null;
-        if (addr.toLowerCase() === primary) return null;
+          (trip.deliveryAddress || "").split(",")[0] ||
+          "";
+        const from = trip.loadingPointName || "";
+        const km = tripRouteKm(trip, loadingPoints);
+        if (!from && !site) return null;
         return (
-          <View style={styles.rowLine}>
-            <Ionicons name="home-outline" size={14} color={colors.muted} />
+          <View style={styles.rowLine} testID={`trip-distance-${trip.id}`}>
+            <Ionicons name="location-outline" size={14} color={colors.muted} />
             <Text style={styles.rowText} numberOfLines={2}>
-              {addr}
+              {from ? from : <Text style={styles.rowMuted}>Loading point</Text>}
+              <Text style={styles.rowMuted}>{"  →  "}</Text>
+              {site ? site : <Text style={styles.rowMuted}>Site pending</Text>}
             </Text>
+            {km != null ? (
+              <Text style={[styles.rowMuted, { fontSize: 12.5 }]}>{`${km.toFixed(1)} km`}</Text>
+            ) : null}
           </View>
         );
       })()}
-      <View style={styles.rowLine}>
-        <Ionicons name="calendar-outline" size={14} color={colors.muted} />
-        <Text style={styles.rowText}>
-          Trip Date: {formatDate(tripDateISO(trip))}
-          {trip.cancelledAt
-            ? `    Cancelled: ${formatDate(trip.cancelledAt)}`
-            : ""}
-        </Text>
-      </View>
-      {/* Assigned driver row — shown once a driver has been picked. */}
+      {trip.purchaseQuantity != null && trip.purchaseRate != null ? (
+        <View style={styles.rowLine} testID={`trip-qty-line-${trip.id}`}>
+          <Ionicons name="scale-outline" size={14} color={colors.muted} />
+          <Text style={styles.rowText} numberOfLines={1}>
+            <Text style={styles.rowMuted}>
+              {`Qty ${+Number(trip.purchaseQuantity).toFixed(3)} × ${formatCurrency(Number(trip.purchaseRate)).replace(/\.00$/, "")} = `}
+            </Text>
+            <Text style={{ fontWeight: "800" }}>
+              {formatCurrency(Number(trip.purchaseQuantity) * Number(trip.purchaseRate)).replace(/\.00$/, "")}
+            </Text>
+          </Text>
+        </View>
+      ) : null}
+      {trip.cancelledAt ? (
+        <View style={styles.rowLine}>
+          <Ionicons name="close-circle-outline" size={14} color={colors.muted} />
+          <Text style={styles.rowMuted}>{`Cancelled ${formatDate(trip.cancelledAt)}`}</Text>
+        </View>
+      ) : null}
       {trip.driverId && trip.driverName ? (
         <View style={styles.rowLine} testID={`trip-driver-${trip.id}`}>
-          <Ionicons name="person-circle-outline" size={14} color={colors.brandPrimary} />
-          <Text style={styles.driverRowText}>Driver: {trip.driverName}</Text>
+          <Ionicons name="person-circle-outline" size={14} color={colors.muted} />
+          <Text style={styles.driverRowText}>{trip.driverName}</Text>
         </View>
       ) : null}
       {/* Action row — Assign/Change Driver + Loading → End Trip flow.
@@ -829,7 +802,7 @@ function TripCard({
               ]}
             >
               <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
-              <Text style={styles.smallPrimaryText}>{isSupplier ? "Fill Details" : "Loading"}</Text>
+              <Text style={styles.smallPrimaryText}>{isSupplier ? "Fill Details" : "Start Loading"}</Text>
             </Pressable>
           ) : null}
           {trip.status === "loading" ? (
@@ -885,11 +858,11 @@ function TripCard({
                   }}
                   style={({ pressed }) => [
                     styles.smallOutline,
+                    styles.triBtn,
                     pressed && { opacity: 0.85 },
                   ]}
                 >
-                  <Ionicons name="create-outline" size={13} color={colors.brand} />
-                  <Text style={styles.smallOutlineText}>Edit Loading</Text>
+                  <Text style={styles.smallOutlineText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Edit Loading</Text>
                 </Pressable>
               ) : null}
               {onEditDelivery ? (
@@ -901,11 +874,11 @@ function TripCard({
                   }}
                   style={({ pressed }) => [
                     styles.smallOutline,
+                    styles.triBtn,
                     pressed && { opacity: 0.85 },
                   ]}
                 >
-                  <Ionicons name="create-outline" size={13} color={colors.brand} />
-                  <Text style={styles.smallOutlineText}>{isSupplier ? "Edit" : "Edit Delivery"}</Text>
+                  <Text style={styles.smallOutlineText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{isSupplier ? "Edit" : "Edit Delivery"}</Text>
                 </Pressable>
               ) : null}
               <Pressable
@@ -916,12 +889,12 @@ function TripCard({
                 }}
                 style={({ pressed }) => [
                   styles.smallPrimary,
-                  { flexGrow: 1, flexBasis: "100%", backgroundColor: "#16A34A" },
+                  styles.triBtn,
+                  { backgroundColor: "#16A34A" },
                   pressed && { opacity: 0.85 },
                 ]}
               >
-                <Ionicons name="checkmark-done" size={14} color="#FFFFFF" />
-                <Text style={styles.smallPrimaryText}>Save & Move to Draft</Text>
+                <Text style={styles.smallPrimaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Move to Draft</Text>
               </Pressable>
             </>
           ) : null}
@@ -972,17 +945,44 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  tabsInner: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: 8 },
-  tab: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    marginRight: 8,
+  // 40px segmented control (same as the driver Assigned Loads tabs).
+  tabsInner: {
+    flexDirection: "row",
+    gap: 2,
+    padding: 3,
+    margin: spacing.md,
+    marginBottom: spacing.sm,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceTertiary,
   },
-  tabLabel: { fontSize: 13, fontWeight: "700", color: colors.onSurface },
+  tab: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  tabActive: {
+    backgroundColor: colors.surface,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  tabLabel: { fontSize: 12.5, fontWeight: "700", color: colors.muted },
+  cardSub: { fontSize: 12, color: colors.muted, fontWeight: "500", marginTop: -4 },
+  rowMuted: { color: colors.muted, fontWeight: "500", fontSize: 13 },
+  // Delivered row: three equal-width 44px buttons.
+  triBtn: { flex: 1, flexBasis: 0, paddingHorizontal: 6, minWidth: 0 },
+  moreBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   emptyCard: { marginTop: spacing.xl, alignItems: "center", padding: spacing.lg },
   emptyTitle: { fontSize: 15, fontWeight: "700", color: colors.onSurface, marginTop: 8 },
   emptyHint: { fontSize: 13, color: colors.muted, textAlign: "center", marginTop: 4 },
@@ -1058,17 +1058,6 @@ const styles = StyleSheet.create({
   rowText: { fontSize: 13, color: colors.onSurface, flex: 1 },
   // Compact ✕ cancel icon that sits immediately right of the status
   // badge in the card header — same cancel flow, much less visual noise.
-  cancelIconBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FEF2F2",
-    borderWidth: 1,
-    borderColor: "#FECACA",
-    marginLeft: 2,
-  },
   // "Assign Driver" — blue outline when unassigned, green tint once a
   // driver is on the trip (button flips to "Change Driver").
   smallAssign: {
@@ -1079,15 +1068,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#BFDBFE",
     backgroundColor: "#EFF6FF",
-    height: 36,
+    height: 44,
     paddingHorizontal: 12,
     borderRadius: 8,
   },
   smallAssignText: { color: "#1D4ED8", fontSize: 12, fontWeight: "700" },
   driverRowText: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.brandPrimary,
+    fontSize: 12.5,
+    fontWeight: "500",
+    color: colors.muted,
   },
   smallDelete: {
     flexDirection: "row",

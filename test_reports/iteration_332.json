@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the redesigned admin Trip Overview screen (app/trip-overview.tsx and TripStatusTimeline driver variant) at 390x844 as Ravi (9666505054/2288). Test data was 5 TEST trips made with the new helper iter332_overview_setup.py: new without a driver, new with a driver, loading, completed with purchaseQuantity 12.5 and rate 850 plus a DC number, and cancelled. All of them were deleted by id afterwards. A passes: the More button (trip-cancel-<id>, 32x32 with hitSlop 6) opens 'Trip options' with Cancel Trip and Close. Close dismisses it. Cancel Trip shows the existing 'Cancel trip?' confirm, and confirming moves the trip to Cancelled (New 4→3, Cancelled 1→2). B passes: the card shows 'M.Sand · TS31TA0524', then 'Loading Point 1 → TEST_OvLoad' with '14.3 km' when distanceKm is set (trip-distance-<id>), then 'Qty 12.5 × ₹850 = ₹10,625' (trip-qty-line-<id>). The old Date, Address and Route rows are gone. C passes: no status pill on active cards, an UPPERCASE CANCELLED pill on cancelled cards only, no TODAY pill on cards, and a 'DC TEST-DC-77' subtitle. D partly fails: 'Start Loading' is correct and the 3 delivered buttons share one 44px row, but at 390px 'Move to Draft' is cut off to 'Mov…' (button is 85.5px wide, text overflows). E passes: the driver row is a muted 'Sand' (rgb 100,116,139, 12.5px) with no 'Driver:' label, the tabs are a 40px segmented control, there is no header subtitle, and the empty state reads 'Tap Create New Trip below to add one.' F passes: Assigned → Loading → Delivered → Pending (amber) on completed trips, a truck connector on loading trips, and no timeline on cancelled trips. Flows that still work: Assign Driver (picker → 'Driver already booked' → Assign Anyway → Change Driver plus driver row), Start Loading sheet, Edit Loading sheet on loading trips, End Trip sheet, Edit Loading on delivered trips (warning popup → Continue → sheet), Edit Delivery sheet ('Save Changes'), Move to Draft (status is draft in the API), Delete (confirm → Undo toast → removed from the DB), Reload (→ /add-trip?editId, status new), tapping a card (→ add-trip), and the Pending bucket for a trip dated yesterday. No horizontal overflow (scrollWidth is 390).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Delivered card 'Move to Draft' button", "issue": "At 390px the label is cut off to 'Mov…'. Edit Loading (118.6px) and Edit Delivery (119.9px) take their full width, so Move to Draft (flex:1, numberOfLines=1) only gets 85.5px and its text overflows (scrollWidth > clientWidth). The row needs about 370px but only 340px is available. Reference: app/trip-overview.tsx:844-897, styles smallOutline/smallPrimary paddingHorizontal 12/14 and letterSpacing 0.3", "testID": "trip-move-draft-<id>", "priority": "HIGH"},
+      {"component": "TripStatusTimeline driver variant on an unassigned 'new' trip", "issue": "A new trip with no driver still shows 'Assigned' with a green check, because status 'new' always gives doneCount=1. This is misleading on the admin overview, where unassigned trips (with the 'Assign Driver' button) are common. Reference: src/TripStatusTimeline.tsx:68-75", "testID": "trip-timeline-<id>-assigned", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trip Overview card actions", "issues": [
+        "The Assign/Change Driver button (smallAssign) is 36px tall while Start Loading next to it is 44px. The heights don't match and it is below the 44px touch target (app/trip-overview.tsx styles.smallAssign height:36).",
+        "The 'Trip options' popup from the More button shows the red trash/delete icon, which suggests a destructive confirm rather than an options menu. A neutral icon would fit better (appAlert default icon).",
+        "Leftover unused style cancelIconBtn and outdated comments about the '✕ icon' (app/trip-overview.tsx ~line 741-747) should be removed."
+      ]},
+      {"screen": "Edit Delivery sheet (observed, outside this redesign)", "issues": ["On a completed trip that has only siteLandmark (no deliveryPlaceName or coordinates), Site Location shows the empty 'Tap to pick on map' instead of prefilling it. It is probably only prefilled from coordinates or deliveryPlaceName. Low priority."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter332_overview_setup.py"],
+  "action_items": [
+    "Make the 3 delivered buttons fit at 390px without cutting off text. Options: give all three flex:1 with minWidth 0, reduce paddingHorizontal to 8, drop letterSpacing, and/or remove the create-outline icons from the outline buttons. Or shorten the labels (e.g. 'Loading' / 'Delivery' / 'To Draft'). Check that the full 'Move to Draft' label is visible.",
+    "TripStatusTimeline driver variant: when status is 'new' and there is no driverId, show 'Assigned' as the active (not done) step. Pass a hasDriver prop from trip-overview.",
+    "Raise smallAssign to 44px so the Assign Driver and Start Loading row is consistent.",
+    "Optional: use a neutral icon for the 'Trip options' appAlert and remove the dead cancelIconBtn style and the stale comments."
+  ],
+  "critical_code_review_comments": [
+    "trip-overview.tsx is 1145 lines (over 700). Consider extracting TripCard and its styles into src/TripOverviewCard.tsx.",
+    "The 'Edit Loading' outline button block is duplicated for the loading and completed stages (~20 lines). Extract it into a small component."
+  ],
+  "updated_files": ["/app/backend/tests/iter332_overview_setup.py (new test helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "92% (all flows work; 1 cut-off label + 1 timeline semantics issue)"},
+  "seed_data_creation": "5 TEST trips (siteLandmark TEST_Ov*) were created and deleted by id. No bhattas were created. No seed or user data was modified.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: export EXPO_BACKEND_URL=https://customer-trips.preview.emergentagent.com; python /app/backend/tests/iter332_overview_setup.py create|show|delete <ids>. 'create' makes new_unassigned/new_driver/loading/completed(dcNo)/cancelled trips for Ravi. Log in at /login with localStorage gsm:device_id=e2e-test-device-1, then go to /trip-overview. The appAlert popup buttons have no testIDs, so use get_by_text('Cancel Trip'/'Close'/'Assign Anyway'/'Continue'/'Delete').last. Patch distanceKm on a trip to see the 'X km' text. Patch the date to yesterday to see the Pending bucket.",
+  "rca_of_issue": "Move to Draft cut-off: each outline button is sized by its content (icon 13 + gap 4 + text ~88 + padding 24 + border 2 ≈ 119px). Two of them plus 2×8px gaps leave about 85px of the 340px row for the flex:1 green button, which needs about 125px, so numberOfLines=1 cuts it off."
+}

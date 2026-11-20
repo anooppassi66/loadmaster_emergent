@@ -712,7 +712,7 @@ export function StartTripSheet({
         <LocationSelectRow
           testID="start-trip-loading-point"
           locTestID="start-trip-use-current-location"
-          selected={lpLat != null && lpLng != null}
+          selected={(lpLat != null && lpLng != null) || !!lpName}
           error={!!errors.loadingPoint}
           title={
             lpName ||
