@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only RETEST of the fixes in the Convert to GST Invoice sheet (app/customer/[id].tsx), done as Admin Ravi at 390x844. All 4 requested checks PASS. ROUNDING: for the 5.5 × 801 (₹4,405.50) trip, the sheet shows CGST + SGST equal to the GST row at every rate. At 5% it shows 110.14 + 110.14 = 220.28, Total ₹4,625.78. At 18%: 396.50 + 396.50 = 793.00, Total ₹5,198.50. At 12.5%: 275.34 + 275.34 = 550.68, Total ₹4,956.18. With two trips (₹14,405.50) the figures are also consistent: 5% gives 360.14 x2 = 720.28 / 15,125.78; 18% gives 1,296.49 x2 = 2,592.98 / 16,998.48; 12.5% gives 900.34 x2 = 1,800.68 / 16,206.18. Saved invoices match the sheet exactly: INV-078 is a draft at 5% (110.14 / 110.14 / total 4625.78), INV-079 was sent at 18% (396.5 / 396.5 / 5198.5) and INV-080 is a draft at 12.5% (275.34 / 275.34 / 4956.18). For each one, subTotal + cgst + sgst equals total, and that equals the sheet's Invoice Total. The items have the correct cgstPct and sgstPct (2.5, 9, 6.25). BILL OF SUPPLY: the labels read 'Convert to Bill of Supply', 'Bill No', 'Bill Date' and 'Total'. None of 'Invoice No', 'Invoice Date', 'Invoice Total', GST Rate, CGST or SGST appear. The number is BOS-006 and Total = Sub Total. Create & Send saved a sent BOS-006 with billOfSupply=true, total 4405.5 and 0 GST. INVALID RATE: an empty rate, 0, 28.5, 29 or 100 sets aria-disabled=true on both buttons; 28 and 0.5 leave them enabled. Tapping the disabled buttons does nothing (the sheet stays open and nothing is saved). REGRESSION: Save Draft creates drafts that keep pendingTripIds and show in the DRAFT INVOICES section. Create & Send creates sent invoices. The sheet closes after saving, and the invoice number moves on to the next one (INV-078, then 079, then 080).",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "PATCH /api/business-settings", "issue": "The bosCounter field is silently ignored (the BusinessSettingsPatch model has no bosCounter, and /counters uses $max). The call returns 200 but the BOS counter cannot be lowered or reset through the API. Only a test-cleanup problem: I reset Ravi's bosCounter from 6 back to 5 with a direct, filtered Mongo update."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Convert sheet", "issues": [
+        "When the GST rate is invalid (empty, 0 or >28), the buttons grey out with no hint as to why. Consider a short helper text such as 'Enter GST rate 0.01–28%'. With a rate above 28 the sheet still shows the computed totals (for example ₹28,811 at 100%).",
+        "Edge case: convertGstHalf = toFixed(pct/2, 2) is used for the saved item's cgstPct, but the sheet uses the exact pct/200. For rates with 3-decimal halves (e.g. 12.25 → 6.125, saved as 6.13), the saved amounts would differ slightly from the sheet. This is unlikely with real GST slabs.",
+        "Floating-point half-up: 14,405.50 × 9% = 1296.495 is rounded to 1296.49 by Math.round(x*100), while strict half-up would give 1296.50. The sheet and the saved invoice agree, so this is cosmetic only. Using Number(Math.round(Number(x+'e2'))+'e-2') or an epsilon would give true half-up."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter345_convert_helper.py"],
+  "action_items": [
+    "Optional: add BusinessSettingsPatch.bosCounter (or allow /counters to lower the value for admins) so the BOS counter can be reset.",
+    "Optional: show an inline hint when the GST rate is invalid, and use an epsilon-safe round2 for true half-up."
+  ],
+  "critical_code_review_comments": [
+    "The sheet (line ~3068) and onConvertTripsToInvoice (lines ~1076-1080) now use equivalent maths, but it is still duplicated. Extract a shared computeConvertTotals(sub, pct) helper.",
+    "customer/[id].tsx is still about 4,292 lines, well above the 700-line guideline."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend only)", "frontend": "100% - 4 of 4 requested checks pass"},
+  "seed_data_creation": "Created the TEST_ConvertGST customer (test-cv-203561955) with 6 trips and the TEST_ConvertNonGST customer (test-cv-203563315) with 2 trips. Invoices created: INV-078 (inv-mwpdwfpx), INV-079 (inv-mwpdwl6c), INV-080 (inv-mwpdwqmy) and BOS-006 (inv-mwpdxeck). ALL deleted by id (200). invoiceCounter was reset from 80 to 77 through the API. bosCounter (6) could not be reset through the API, so it was reset to 5 with a filtered Mongo update on Ravi's business_settings doc (_id 3ae13683-...). Final state: invoiceCounter 77, bosCounter 5, and no TEST_ customers left.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Same helper as iteration 345: set EXPO_BACKEND_URL to the value of EXPO_PUBLIC_BACKEND_URL from frontend/.env, which has no EXPO_BACKEND_URL key. 'setcounter bosCounter N' returns 200 but has NO effect, so reset bosCounter directly in Mongo, filtered by _id. The convert sheet opens with all trips selected; tap convert-select-all to clear the selection, then tap convert-trip-<id>."
+}

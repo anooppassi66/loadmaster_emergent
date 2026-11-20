@@ -4825,3 +4825,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - ALL date inputs typeable DD/MM/YYYY (DateField default, DateTextInput used in create-bill, supervisor-advances, customer convert-to-invoice sheet); display stays DD Mon YYYY.
 - Payment rows: shared src/paymentMeta.ts → '20 Nov 2026 • Google Pay • INV-107' (no duplicate method/Invoice word) on Home Recent Payments, customer ledger payment cards, Received Payments.
 - DateField typography = Field input (16px/500, Inter-Medium, centered); Add Trip DC/No weight normalized to 500.
+- Convert to GST Invoice sheet redesigned (Zoho style): Select all + count, neutral trip amounts, Invoice No/Date side-by-side 44px, summary with divider + bold Invoice Total, 2 equal buttons (Cancel removed), single brand color.
