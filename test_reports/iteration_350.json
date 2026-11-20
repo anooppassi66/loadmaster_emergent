@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the Add Payment 'Oldest first' auto-apply preview (app/add-payment.tsx, src/autoApply.ts). Tested as Admin Ravi at 390x844. Test customer: TEST_AutoApply GST with opening balance 1000, an un-invoiced trip DC T78017 (12 Nov, 3000), INV-905 (14 Nov, 5000) and INV-906 (19 Nov, 2509.50). All 7 requested scenarios PASS. (1) Oldest first is selected by default and the amount starts empty; with 500 the preview shows only 'Opening Balance ₹500.00 of ₹1,000.00 Partial'. (2) 2000 gives Opening Paid + 'DC T78017 · 12 Nov 2026 ₹1,000.00 of ₹3,000.00 Partial'. 6000 gives Opening Paid, Trip Paid and 'INV-905 · 14 Nov 2026 ₹2,000.00 of ₹5,000.00 Partial'. The INV 905 chip turns dashed with the brand colour (rgb 37,99,235) and INV 906 stays solid grey. (3) 15000 shows all 4 items Paid plus 'Extra → Advance ₹3,490.50', and both invoice chips are dashed. (4) Empty amount + tapping Oldest first fills 1000, the opening due. (5) Tapping INV 906 fills 2509.50 and hides the preview; switching back to Oldest first shows the preview again for 2509.50 (Opening Paid + Trip ₹1,509.50 of ₹3,000). (6) A 6000 save in Oldest first mode returned to the ledger, which shows the trip PAID, INV 905 PARTIALLY PAID and INV 906 DUE IN 15 DAYS, with net balance ₹5,509.50. This matches the preview. (7) Edit ?editId= keeps 6000 and the preview is the same as before the save, so there is no double count; at 12000 the advance is 490.50, which is correct. One real inconsistency was found on the NEW-payment screen after an Oldest-first save. The invoice chips (pendingInv from getCustomerAllocations) and the stored invoice status use an invoice-only FIFO that ignores the opening balance and un-invoiced trips. As a result the INV 905 chip disappears and the DB stores status 'paid' for it, while the preview and the ledger both say ₹3,000 due. The INV 906 chip shows '₹1,509.50 due' while the preview row on the same screen says due ₹2,509.50.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AddPayment invoice chips (pendingInv)", "issue": "Chip dues come from getCustomerAllocations (store.ts:1109), an invoice-only FIFO that skips the opening balance and un-invoiced trips. After an unlinked 6000 payment, the next Add Payment hides the INV 905 chip as fully paid, but the preview and ledger say ₹3,000 due. The INV 906 chip shows '₹1,509.50 due' while the preview row shows 'of ₹2,509.50'. The user cannot pick INV 905 directly, and the two numbers on screen contradict each other.", "testID": "add-payment-invoice-<invoiceId>", "priority": "HIGH"},
+      {"component": "settleInvoicesForCustomer", "issue": "Uses the same invoice-only allocation (store.ts:1178), so after the Oldest-first save the stored INV-905 status became 'paid' in the DB while the ledger and preview show PARTIALLY PAID with ₹3,000 due. QuotesList prefers computeDebitStatus so its list display is fine, but anything that reads the stored status (PDF/share stamp, fallback paths) is wrong.", "testID": "add-payment-save", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Payment preview card", "issues": ["Partial invoice rows truncate the label at 390px, e.g. 'INV-905 · 14 Nov ...', because of numberOfLines=1 next to '₹2,000.00 of ₹5,000.00'. Consider stacking the amount under the label or shortening the date.", "Invoice numbers are formatted differently on the same screen: chips say 'INV 905' and preview rows say 'INV-905'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter350_auto_apply_helper.py"],
+  "action_items": [
+    "HIGH: Compute the chip dues in add-payment.tsx (pendingInv) from computeDebitStatus (ledger.c/trips/pays/inv, which already exclude the edited payment) instead of getCustomerAllocations, so chips, preview and ledger agree after unlinked payments that went to the opening balance or trips.",
+    "MEDIUM: Align settleInvoicesForCustomer / getCustomerAllocations with ledgerStatus (opening balance + un-invoiced trips first) so the stored invoice status matches the ledger.",
+    "LOW: Fix the preview row label truncation at 390px and use one invoice-number format for chips and preview rows."
+  ],
+  "critical_code_review_comments": [
+    "autoApply.ts diffs computeDebitStatus before and after the payment, which is correct and matched the ledger exactly in every tested case. Opening due = opening - general pool, which matches the ledger's pool logic.",
+    "add-payment.tsx:174 excludes the edited payment from ledger.pays, so edit has no double count (verified).",
+    "add-payment.tsx:485: tapping Oldest first refills only when the amount is empty. After switching back from a specific invoice, the invoice's amount is kept. This matches the spec."
+  ],
+  "updated_files": ["/app/backend/tests/iter350_auto_apply_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested scenarios (7/7); 1 HIGH consistency bug found in adjacent chip dues"},
+  "seed_data_creation": "Created customer TEST_AutoApply test-aa-207078017 (opening 1000), trip trip-testaa7078017 (dcNo T78017, given directly so no DC counter was used) and invoices inv-testaa70780170/71 (INV-905/906, numbers given directly). Made 1 UI payment, mwpfze9m-ks1jq21 (#047). All were deleted by id (200). Reset payser counter 47→46 with a filtered update and deleted payment_serials :47 filtered by paymentId. next-serial is #047, next-dc 1083, invoiceCounter 77 and bosCounter 5 did not change. Ravi has no active TEST_ customers left.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Helper: EXPO_BACKEND_URL=<EXPO_PUBLIC_BACKEND_URL> python3 /app/backend/tests/iter350_auto_apply_helper.py setup|settings|payments <cid>|cleanup <cid> <tid> <iid,iid> <pid,..>. Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1. Open Add Payment through /customer/<cid> → ledger-add-payment. Testids: add-payment-auto-plan, add-payment-plan-__opening__ / -<tripId> / -<invId> / -advance, ledger trip-status-<id> and invoice-status-<id>. To retest the HIGH bug: save an unlinked payment that covers opening + trip + part of an invoice, then open a new Add Payment and compare the chip dues with the preview rows. Reset the payser counter after deleting payments."
+}

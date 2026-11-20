@@ -17,15 +17,13 @@ const DEFAULT_CREDIT_DAYS = 0; // due on the trip's created day
  *    un-invoiced trips / invoices oldest-first (FIFO).
  * Unpaid rows past the customer's credit days are OVERDUE.
  */
-export function computeDebitStatus(
+/** Invoice-linked payments settle that invoice; everything else (plus the
+ *  customer's advance) forms the general FIFO pool. */
+export function generalPool(
   customer: Customer,
-  trips: Trip[],
   payments: Payment[],
   invoices: QuoteRecord[],
-  todayKey: string,
-): Map<string, DebitStatus> {
-  const map = new Map<string, DebitStatus>();
-  const credit = customer.creditDays ?? DEFAULT_CREDIT_DAYS;
+): { linkedPaid: Map<string, number>; general: number } {
   const linkedPaid = new Map<string, number>();
   let general = Number(customer.advancePayment || 0);
   for (const p of payments) {
@@ -39,6 +37,19 @@ export function computeDebitStatus(
       general += p.amount;
     }
   }
+  return { linkedPaid, general };
+}
+
+export function computeDebitStatus(
+  customer: Customer,
+  trips: Trip[],
+  payments: Payment[],
+  invoices: QuoteRecord[],
+  todayKey: string,
+): Map<string, DebitStatus> {
+  const map = new Map<string, DebitStatus>();
+  const credit = customer.creditDays ?? DEFAULT_CREDIT_DAYS;
+  const { linkedPaid, general } = generalPool(customer, payments, invoices);
   let pool = general - Number(customer.openingBalance || 0);
   if (pool < 0) pool = 0;
   const debits = [

@@ -4828,3 +4828,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Convert to GST Invoice sheet redesigned (Zoho style): Select all + count, neutral trip amounts, Invoice No/Date side-by-side 44px, summary with divider + bold Invoice Total, 2 equal buttons (Cancel removed), single brand color.
 - DateTextInput: leading calendar icon suppressed (trailing calendar button only) to avoid duplicate icons.
 - Add Payment: invoice chip tap auto-fills that invoice's due (editable); safe back navigation after save.
+- Add Payment 'Oldest first' (was Auto): live 'Applied to' preview using ledger engine (opening → trips/invoices oldest-first, extra → advance); invoices receiving money get dashed highlight; empty amount fills oldest pending due. src/autoApply.ts.

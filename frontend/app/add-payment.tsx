@@ -2,7 +2,7 @@ import { useLoadingPopup } from "../src/globalLoading";
 import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -17,18 +17,27 @@ import {
   addPayment,
   formatCurrency,
   getAllCustomerBalances,
-  getCustomerAllocations,
   getMyAdminScope,
+  getCustomer,
+  listTripsForCustomer,
+  listPaymentsForCustomer,
+  listCreditNotes,
+  creditNotesAsPayments,
+  isDraftInvoice,
   listQuotes,
   getPayment,
   listCustomers,
   listPayments,
   settleInvoicesForCustomer,
   updatePayment,
+  formatInvNo,
 } from "../src/store";
 import { apiPeekPaymentSerial } from "../src/api";
 import { consumeLastAdded } from "../src/pickerHints";
 import { PAYMENT_METHODS } from "../src/types";
+import { previewAutoApply } from "../src/autoApply";
+import { computeDebitStatus } from "../src/ledgerStatus";
+import type { Payment, QuoteRecord, Trip } from "../src/types";
 import type { Customer, PaymentMethod } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
@@ -92,7 +101,6 @@ export default function AddPaymentScreen() {
       alive = false;
     };
   }, [customerId]);
-  const [pendingInv, setPendingInv] = useState<{ id: string; label: string; due: number; bos?: boolean }[]>([]);
 
   // Preserve the in-progress payment across App Lock / process death
   // (client request, Oct 2026). Create mode only — editing reloads from
@@ -144,45 +152,73 @@ export default function AddPaymentScreen() {
     })();
   }, [params.editId]);
 
-  // GST invoices of the chosen customer that still have a balance due.
+  // Customer ledger snapshot for the "Oldest first" preview.
+  const [ledger, setLedger] = useState<{ c: Customer; trips: Trip[]; pays: Payment[]; inv: QuoteRecord[] } | null>(null);
   useEffect(() => {
     if (!customerId) {
-      setPendingInv([]);
+      setLedger(null);
       return;
     }
     let off = false;
     (async () => {
-      const [qs, alloc] = await Promise.all([listQuotes(), getCustomerAllocations(customerId)]);
-      if (off) return;
-      // When editing, this payment's own share is still "available" to it.
-      const own = params.editId ? alloc.paymentAllocations[params.editId] || [] : [];
-      const list = qs
-        .filter((q) => q.documentType === "invoice" && q.customerId === customerId)
-        .map((q) => {
-          const back = own.filter((a) => a.invoiceId === q.id).reduce((x, a) => x + a.amount, 0);
-          const due = (Number(q.total) || 0) - (alloc.invoicePaid[q.id] || 0) + back;
-          const digits = (q.number || "").replace(/[^0-9]/g, "");
-          // Bill of Supply → "BOS 005", GST tax invoice → "INV 003".
-          const isBos = !!q.billOfSupply || (q.number || "").toUpperCase().startsWith("BOS");
-          const pre = isBos ? "BOS" : "INV";
-          return {
-            id: q.id,
-            label: digits ? `${pre} ${String(parseInt(digits, 10)).padStart(3, "0")}` : q.number,
-            bos: isBos,
-            num: digits ? parseInt(digits, 10) : 0,
-            due: +due.toFixed(2),
-            date: q.date || "",
-          };
-        })
-        .filter((x) => x.due > 0.004 || x.id === invoiceId)
-        .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.num - b.num));
-      setPendingInv(list);
+      const [c, t, p, q, cns] = await Promise.all([
+        getCustomer(customerId),
+        listTripsForCustomer(customerId),
+        listPaymentsForCustomer(customerId),
+        listQuotes(),
+        listCreditNotes(),
+      ]);
+      if (off || !c) return;
+      const inv = q.filter((x) => x.documentType === "invoice" && x.customerId === customerId && !x.voided && !isDraftInvoice(x));
+      // Editing: leave this payment out so its amount is re-applied fresh.
+      const pays = p.filter((x) => x.id !== params.editId);
+      setLedger({
+        c,
+        trips: t,
+        pays: [...pays, ...creditNotesAsPayments(cns.filter((x) => x.customerId === customerId), inv)],
+        inv,
+      });
     })();
     return () => {
       off = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customerId, params.editId]);
+  const todayKey = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }, []);
+  const amtNum = parseFloat(amount) || 0;
+  const autoPlan = useMemo(
+    () => (ledger && !invoiceId && amtNum > 0 ? previewAutoApply(ledger.c, ledger.trips, ledger.pays, ledger.inv, amtNum, todayKey) : null),
+    [ledger, invoiceId, amtNum, todayKey],
+  );
+  const appliedIds = new Set((autoPlan?.rows || []).filter((r) => r.applied > 0.004).map((r) => r.id));
+  const oldestPending = useMemo(
+    () => (ledger ? previewAutoApply(ledger.c, ledger.trips, ledger.pays, ledger.inv, 1e12, todayKey).rows[0] : undefined),
+    [ledger, todayKey],
+  );
+  const fmtAmt = (n: number) => {
+    const v = Math.round(n * 100) / 100;
+    return Number.isInteger(v) ? String(v) : v.toFixed(2);
+  };
+
+  // GST invoices with a balance due — from the SAME ledger engine as the
+  // preview and the customer ledger (opening + trips + invoices FIFO).
+  const pendingInv = useMemo(() => {
+    if (!ledger) return [] as { id: string; label: string; due: number; bos?: boolean }[];
+    const st = computeDebitStatus(ledger.c, ledger.trips, ledger.pays, ledger.inv, todayKey);
+    return ledger.inv
+      .map((q) => ({
+        id: q.id,
+        label: formatInvNo(q.number),
+        bos: !!q.billOfSupply || (q.number || "").toUpperCase().startsWith("BOS"),
+        due: +(st.get(q.id)?.due ?? 0).toFixed(2),
+        date: q.date || "",
+        at: q.createdAt || "",
+      }))
+      .filter((x) => x.due > 0.004 || x.id === invoiceId)
+      .sort((x, y) => (x.date === y.date ? x.at.localeCompare(y.at) : x.date.localeCompare(y.date)));
+  }, [ledger, todayKey, invoiceId]);
 
   // Auto-generate the next receipt serial for the chosen customer (count of
   // their payments + 1). Runs only for new payments and stays out of the way
@@ -406,46 +442,73 @@ export default function AddPaymentScreen() {
 
           {pendingInv.length ? (
             <>
-              <Text style={styles.groupLabel}>
-                {pendingInv.some((x) => x.bos)
-                  ? pendingInv.some((x) => !x.bos)
-                    ? "AGAINST INVOICE / BILL OF SUPPLY"
-                    : "AGAINST BILL OF SUPPLY"
-                  : "AGAINST INVOICE"}
-              </Text>
+              <Text style={styles.groupLabel}>APPLY PAYMENT TO</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.invRow}
                 keyboardShouldPersistTaps="handled"
               >
-                {[{ id: "", label: "Auto", due: -1 }, ...pendingInv].map((inv) => {
+                {[{ id: "", label: "Oldest first", due: -1 }, ...pendingInv].map((inv) => {
                   const active = (invoiceId || "") === inv.id;
+                  // In "Oldest first" mode, invoices receiving money are highlighted too.
+                  const autoHit = !invoiceId && !!inv.id && appliedIds.has(inv.id);
                   return (
                     <Pressable
                       key={inv.id || "auto"}
                       testID={`add-payment-invoice-${inv.id || "auto"}`}
                       onPress={() => {
                         setInvoiceId(inv.id || null);
+                        // Oldest first: empty amount → oldest pending item's due.
+                        if (!inv.id && !amount.trim() && oldestPending) setAmount(fmtAmt(oldestPending.due));
                         // Auto-fill that invoice's due (still editable).
                         if (inv.id && inv.due > 0) {
                           const v = Math.round(inv.due * 100) / 100;
                           setAmount(Number.isInteger(v) ? String(v) : v.toFixed(2));
                         }
                       }}
-                      style={[styles.invChip, active && styles.invChipOn]}
+                      style={[styles.invChip, active && styles.invChipOn, autoHit && styles.invChipAuto]}
                     >
-                      <Text style={[styles.invChipTitle, active && { color: colors.brandPrimary }]}>
+                      <Text style={[styles.invChipTitle, (active || autoHit) && { color: colors.brandPrimary }]}>
                         {inv.label}
                       </Text>
                       <Text style={styles.invChipSub}>
-                        {inv.id ? `₹${inv.due.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(Math.round(inv.due * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 })} due` : "Oldest first"}
+                        {inv.id ? `₹${inv.due.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(Math.round(inv.due * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 })} due` : "Auto-adjust"}
                       </Text>
                     </Pressable>
                   );
                 })}
               </ScrollView>
             </>
+          ) : null}
+          {autoPlan && (autoPlan.rows.some((r) => r.applied > 0.004) || autoPlan.advance > 0.004) ? (
+            <View style={styles.planCard} testID="add-payment-auto-plan">
+              <Text style={styles.planTitle}>Applied to (oldest first)</Text>
+              {autoPlan.rows
+                .filter((r) => r.applied > 0.004)
+                .map((r) => {
+                  const full = r.applied + 0.005 >= r.due;
+                  return (
+                    <View key={r.id} style={styles.planRow} testID={`add-payment-plan-${r.id}`}>
+                      <Text style={styles.planLabel} numberOfLines={1}>{r.label}</Text>
+                      <Text style={styles.planAmt}>
+                        {formatCurrency(r.applied)}
+                        {full ? "" : ` of ${formatCurrency(r.due)}`}
+                      </Text>
+                      <Text style={[styles.planTag, full ? styles.planTagPaid : styles.planTagPart]}>
+                        {full ? "Paid" : "Partial"}
+                      </Text>
+                    </View>
+                  );
+                })}
+              {autoPlan.advance > 0.004 ? (
+                <View style={styles.planRow} testID="add-payment-plan-advance">
+                  <Text style={styles.planLabel}>Extra → Advance</Text>
+                  <Text style={styles.planAmt}>{formatCurrency(autoPlan.advance)}</Text>
+                  <Text style={[styles.planTag, styles.planTagPart]}>Advance</Text>
+                </View>
+              ) : null}
+            </View>
           ) : null}
 
           <Text style={[styles.groupLabel, { marginTop: spacing.md }]}>PAYMENT METHOD</Text>
@@ -562,6 +625,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   invChipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
+  invChipAuto: { borderColor: colors.brandPrimary, borderStyle: "dashed" },
+  planCard: {
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 6,
+  },
+  planTitle: { fontSize: 12, fontWeight: "600", color: colors.muted, marginBottom: 2 },
+  planRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 28 },
+  planLabel: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "600", color: colors.onSurface },
+  planAmt: { flexShrink: 0, fontSize: 12.5, fontWeight: "500", color: colors.onSurface },
+  planTag: { fontSize: 11, fontWeight: "700", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
+  planTagPaid: { color: colors.success, backgroundColor: colors.successBg },
+  planTagPart: { color: colors.onSurfaceSecondary, backgroundColor: colors.surfaceTertiary },
   invChipTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
   invChipSub: { fontSize: 11.5, fontWeight: "600", color: colors.muted, marginTop: 2 },
   methodGrid: {

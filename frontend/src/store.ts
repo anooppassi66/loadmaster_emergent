@@ -5,6 +5,7 @@ import { emitSync, purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySyn
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
 import { apiGetBusinessSettings, setApiSession } from "./api";
 import { setSessionToken } from "./sessionToken";
+import { computeDebitStatus } from "./ledgerStatus";
 
 const K = {
   customers: "gsm:customers",
@@ -1178,16 +1179,24 @@ export async function getCustomerAllocations(
 export async function settleInvoicesForCustomer(
   customerId: string,
 ): Promise<void> {
-  const [quotes, alloc] = await Promise.all([
+  // Same engine as the customer ledger: opening balance first, then
+  // un-invoiced trips / invoices oldest-first (invoice-linked payments
+  // settle their own invoice first).
+  const [quotes, customer, trips, pays] = await Promise.all([
     listQuotes(),
-    getCustomerAllocations(customerId, { withCredits: false }),
+    getCustomer(customerId),
+    listTripsForCustomer(customerId),
+    listPaymentsForCustomer(customerId),
   ]);
+  if (!customer) return;
   const invoices = quotes.filter(
-    (q) => q.documentType === "invoice" && q.customerId === customerId,
+    (q) => q.documentType === "invoice" && q.customerId === customerId && !q.voided && !isDraftInvoice(q),
   );
+  const d = new Date();
+  const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const st = computeDebitStatus(customer, trips, pays, invoices, todayKey);
   for (const inv of invoices) {
-    const total = Number(inv.total) || 0;
-    const paid = (alloc.invoicePaid[inv.id] || 0) + 0.005 >= total;
+    const paid = (st.get(inv.id)?.due ?? 1) < 0.5;
     if (paid && inv.status !== "paid") {
       await saveQuote({ ...inv, status: "paid" });
     } else if (!paid && inv.status === "paid") {
