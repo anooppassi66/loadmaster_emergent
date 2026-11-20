@@ -28,6 +28,8 @@ export type SheetAction = {
   icon?: string;
   /** Ionicons glyph name — rendered at a uniform size before the label. */
   ionicon?: string;
+  /** Horizontal mode: take the whole first row (primary action). */
+  fullWidth?: boolean;
   /** Short grey line under the label explaining the action. */
   hint?: string;
   /** Group heading — shown above the first row of each new section. */
@@ -118,7 +120,7 @@ export function ActionSheet({
                     onClose();
                     setTimeout(a.onPress, 60);
                   }}
-                  style={({ pressed }) => [styles.hAction, { backgroundColor: palette.bg, borderColor: palette.border }, pressed && { opacity: 0.85 }]}
+                  style={({ pressed }) => [styles.hAction, a.fullWidth && styles.hActionFull, { backgroundColor: palette.bg, borderColor: palette.border }, pressed && { opacity: 0.85 }]}
                   accessibilityRole="button"
                 >
                   {a.ionicon ? <Ionicons name={a.ionicon as any} size={18} color={palette.fg} /> : null}
@@ -257,6 +259,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16,
+    lineHeight: 22,
+    paddingTop: 2,
     fontWeight: "800",
     color: colors.onSurface,
     textAlign: "center",
@@ -302,11 +306,12 @@ const styles = StyleSheet.create({
   rowHint: { fontSize: 12, color: colors.muted, marginTop: 1 },
   actionIcon: { fontSize: 16, fontWeight: "800", width: 20, textAlign: "center" },
   actionLabel: { fontSize: 15, fontWeight: "600" },
-  hRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
+  hRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.sm },
+  hActionFull: { flexBasis: "100%" },
   hAction: {
     flex: 1,
     minWidth: 0,
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only retest of the Draft page duplicate-action removal (Trips tab, 390x844 and 320x640, Playwright). Draft cards have no buttons: the chip still shows ('Needs sale details' / 'Ready to approve'; supervisors see 'Pending approval') and tapping a card opens the row sheet. Admin draft sheet: the top row is a full-width primary button, 358x44 at 390 wide ('Add Sale Details' when there is no sale qty/rate, 'Approve' when there is). Both are testID trip-approve and go to /add-trip?editId=<id>. Below it, Edit (trip-edit, goes to /add-trip?editId=<id>&mode=edit) and Delete (trip-delete) sit side by side at 175x44 each. No label is cut off, even at 320 wide. Delete shows the 'Delete this draft?' confirm, and the trip was really removed in the backend. The 'Draft Trip' title is fully visible (24px box, scrollHeight equals clientHeight). The purchase line reads 'Qty 23.6 × ₹550' and 'Qty 29.3 × ₹550', and the Purchase total shows without .00 (₹12,980). The Expenses row is hidden when expenses are 0. 'Created by' uses fontStyle normal (not italic). On web there is no focus ring on the tapped card (outline none, even though it keeps focus after the sheet closes). The sheet for a non-draft trip shows View Ledger and Edit side by side at 44px with no Delete or Approve, and View Ledger goes to /customer/<id>. A supervisor opening their own draft gets Edit and Delete with no approve button; admin-owned drafts do not appear for the supervisor. The trips row sheet is the only ActionSheet in the app that uses `horizontal`, so the hRow flexWrap change cannot affect other screens. The vertical customer ledger row sheet was checked and still renders correctly.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips row sheet", "issues": [
+        "When the trip has no creator name (for example a trip created through the API without createdByUserId), the line reads 'Created by 20 Nov 2026, 7:46 AM'. It should drop 'by' when `who` is empty (trips.tsx:851).",
+        "Non-draft sheet title (formatCurrency(trip.amount) → '₹10,000.00') and the Net Profit/Loss banner ('−₹2,980.00') still show .00, while the Purchase/Sale totals use money() with no decimals. The formatting is inconsistent (trips.tsx:1542, 843).",
+        "Admin draft that already has a sale qty/rate: the card shows 'Qty 20 × ₹900 = ₹18,000 (Sale)', but the sheet shows only the Purchase row. The Sale row is hidden for drafts (trips.tsx:809), so the amount on the card doesn't appear anywhere in the sheet."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter331_draft_setup.py", "/app/backend/tests/iter334_supervisor_setup.py"],
+  "action_items": [
+    "Optional: in createdInfo/the sheet, render 'Created <date>' when there is no creator name.",
+    "Optional: use money() (no .00) for the non-draft sheet title and the profit banner so they match the Purchase/Sale totals.",
+    "Optional: show the Sale row in the admin draft sheet when sale qty/rate exist, so it matches the card."
+  ],
+  "critical_code_review_comments": [
+    "trips.tsx is 2814 lines and should be split (the row sheet/renderTripDetails and the card renderer can move into their own components).",
+    "ActionSheet horizontal mode: hAction uses flex:1 with minWidth:0 and hActionFull uses flexBasis:100%. This works on web; also check on native that a full-width item followed by 2 flex items wraps correctly (RN gap + flexWrap is supported on RN 0.71+)."
+  ],
+  "updated_files": ["/app/backend/tests/iter334_supervisor_setup.py (new helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created 4 TEST trips (via iter331_draft_setup.py), 1 TEST_Sup supervisor and 1 supervisor draft. All were deleted by id (the coord draft was deleted through the UI Delete flow).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /login directly (the root URL shows the registration screen when logged out). Create a supervisor and its draft with iter334_supervisor_setup.py create, and clean up with: delete <userId> <tripId>."
+}

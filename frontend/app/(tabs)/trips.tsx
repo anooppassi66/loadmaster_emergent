@@ -10,6 +10,7 @@ import {
   SectionList,
   StyleSheet,
   View,
+  Platform,
 } from "react-native";
 import { Modal } from "../../src/AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
@@ -775,11 +776,11 @@ export default function TripsScreen() {
           <Ionicons name="cart-outline" size={17} color={sale ? colors.success : colors.muted} />
           <Text style={[styles.detLabel, { flex: 1 }, sale && { color: colors.success }]}>{label}</Text>
           <Text style={[styles.detValue, { flexShrink: 0 }, sale && { color: colors.success }]}>
-            {formatCurrency(total)}
+            {money(total)}
           </Text>
         </View>
         <Text style={styles.amtCalc} testID={`sheet-${key}-calc`}>
-          {`QTY: ${(+qty || 0).toFixed(2)} × ${formatCurrency(rate)}`}
+          {`Qty ${+(+qty || 0).toFixed(3)} × ${money(rate)}`}
         </Text>
       </View>
     );
@@ -805,15 +806,19 @@ export default function TripsScreen() {
           {t.purchaseQuantity != null || t.purchaseRate != null
             ? amtLine("pur", "Purchase", t.purchaseQuantity ?? 0, t.purchaseRate ?? 0, pAmt)
             : null}
-          {!isSupervisor && t.status !== "draft"
+          {!isSupervisor &&
+          (t.status !== "draft" || (Number(t.quantity) > 0 && Number(t.rate) > 0))
             ? amtLine("sale", "Sale", t.quantity, t.rate, t.amount, true)
             : null}
-          {detLine(
-            "exp",
-            "wallet-outline",
-            "Expenses",
-            sheetExp ? `${formatCurrency(expTotal)}${sheetExp.count ? ` · ${sheetExp.count}` : ""}` : "…",
-          )}
+          {/* Expenses: hidden once loaded and zero. */}
+          {sheetExp && !expTotal
+            ? null
+            : detLine(
+                "exp",
+                "wallet-outline",
+                "Expenses",
+                sheetExp ? `${money(expTotal)}${sheetExp.count ? ` · ${sheetExp.count}` : ""}` : "…",
+              )}
           {km != null && km > 0
             ? detLine("km", "trail-sign-outline", "Distance", pill(`${km} km  ›`, "brand"), {
                 testID: `trip-route-${t.id}`,
@@ -836,7 +841,7 @@ export default function TripsScreen() {
             </Text>
             <Text style={[styles.profitValue, { color: profit < 0 ? colors.error : colors.success }]}>
               {profit < 0 ? "−" : ""}
-              {formatCurrency(Math.abs(profit))}
+              {money(Math.abs(profit))}
             </Text>
           </View>
         ) : null}
@@ -844,7 +849,7 @@ export default function TripsScreen() {
           <View style={styles.detCreatedRow}>
             <Ionicons name="calendar-outline" size={13} color={colors.muted} />
             <Text style={styles.detCreated} testID="trip-sheet-created">
-              Created by: {createdInfo(t)}
+              {/^\d/.test(createdInfo(t)) ? `Created ${createdInfo(t)}` : `Created by ${createdInfo(t)}`}
             </Text>
           </View>
         ) : null}
@@ -871,10 +876,13 @@ export default function TripsScreen() {
     }
 
     if (isDraft && !isSupervisor) {
-      // Admin/Super: Approve & Publish
+      // Admin/Super: Approve & Publish — the ONE primary action, full
+      // width (labelled "Add Sale Details" until sale qty/rate exist).
+      const hasSale = Number(trip.quantity) > 0 && Number(trip.rate) > 0;
       actions.push({
         key: "approve",
-        label: "Approve",
+        label: hasSale ? "Approve" : "Add Sale Details",
+        fullWidth: true,
         ionicon: "checkmark-circle-outline",
         tone: "primary",
         testID: "trip-approve",
@@ -1320,6 +1328,7 @@ export default function TripsScreen() {
               style={({ pressed }) => [
                 styles.card,
                 isDraft && styles.cardDraft,
+                Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null,
                 pressed && { opacity: 0.85 },
               ]}
             >
@@ -1502,31 +1511,6 @@ export default function TripsScreen() {
                       ) : null}
                     </View>
                   </View>
-                  {/* Admin draft actions — labelled, not icon-only. */}
-                  {isDraft && !isSupervisor ? (
-                    <View style={styles.draftActions}>
-                      <Pressable
-                        testID={`trip-draft-edit-${item.id}`}
-                        onPress={() => router.push(`/add-trip?editId=${item.id}&mode=edit` as any)}
-                        style={({ pressed }) => [styles.draftActBtn, styles.draftActOutline, pressed && { opacity: 0.85 }]}
-                      >
-                        <Ionicons name="create-outline" size={15} color={colors.brand} />
-                        <Text style={[styles.draftActText, { color: colors.brand }]} numberOfLines={1}>
-                          {draftHasSale ? "Edit" : "Add Sale Details"}
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        testID={`trip-draft-approve-${item.id}`}
-                        onPress={() => router.push(`/add-trip?editId=${item.id}` as any)}
-                        style={({ pressed }) => [styles.draftActBtn, styles.draftActPrimary, pressed && { opacity: 0.85 }]}
-                      >
-                        <Ionicons name="checkmark-circle-outline" size={15} color="#FFFFFF" />
-                        <Text style={[styles.draftActText, { color: "#FFFFFF" }]} numberOfLines={1}>
-                          Approve
-                        </Text>
-                      </Pressable>
-                    </View>
-                  ) : null}
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.muted} style={{ alignSelf: "center" }} />
               </View>
@@ -1556,7 +1540,7 @@ export default function TripsScreen() {
           rowSheet.trip
             ? rowSheet.trip.status === "draft"
               ? "Draft Trip"
-              : formatCurrency(rowSheet.trip.amount)
+              : money(rowSheet.trip.amount)
             : "Trip"
         }
         subtitle={
@@ -2473,20 +2457,6 @@ const styles = StyleSheet.create({
   draftChipDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.warning },
   draftChipText: { fontSize: 11.5, fontWeight: "700", color: colors.warningStrong },
   qtyTotal: { fontSize: 12.5, fontWeight: "800", color: colors.onSurface },
-  draftActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
-  draftActBtn: {
-    flex: 1,
-    flexBasis: 0,
-    height: 44,
-    borderRadius: radius.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  draftActOutline: { borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface },
-  draftActPrimary: { backgroundColor: colors.brandPrimary },
-  draftActText: { fontSize: 13, fontWeight: "700" },
   draftPillRow: {
     marginBottom: 6,
     flexDirection: "row",
@@ -2576,7 +2546,7 @@ const styles = StyleSheet.create({
   profitLabel: { flex: 1, fontSize: 15, fontWeight: "800" },
   profitValue: { fontFamily: monoFont, fontSize: 18, fontWeight: "900" },
   detCreatedRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm },
-  detCreated: { flex: 1, fontSize: 11, fontStyle: "italic", color: colors.muted },
+  detCreated: { flex: 1, fontSize: 12, color: colors.muted },
   metaPillMuted: {
     backgroundColor: "#FEF3C7",
     color: "#92400E",

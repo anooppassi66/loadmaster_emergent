@@ -4812,3 +4812,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Admin Trip Overview: driver-style timeline labels, ⋯ More → Cancel Trip, no status/TODAY pills (pill only for cancelled), DC subtitle, Material·Vehicle / route·km / Qty line, muted driver, Start Loading, Move to Draft in row, 40px segmented tabs, no header subtitle.
 
 - Trip Overview fixes: equal tri buttons, Assigned tick only with driver (TripStatusTimeline assigned prop), 44px assign; Loading Point row shows saved name even without coords.
+
+## 2026-06 Draft actions single place
+- Draft cards have no buttons; row sheet = full-width Approve/Add Sale Details + Edit/Delete row (ActionSheet fullWidth). Sheet money without .00, Expenses hidden at 0, Sale row for drafts with sale.
