@@ -46,6 +46,7 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
 import { HomeSmartBanner } from "../../src/HomeSmartBanner";
+import { Gstr1Reminder } from "../../src/Gstr1Reminder";
 import { WelcomeCard } from "../../src/WelcomeCard";
 import { TenantSwitchSheet } from "../../src/TenantSwitchSheet";
 import { ActionSheet } from "../../src/ActionSheet";
@@ -669,7 +670,10 @@ export default function HomeScreen() {
         ) : null}
 
         {me?.role === "admin" || (isSuperAdmin && activeTenant) ? (
-          <HomeSmartBanner trips={allTripsList} me={me} />
+          <>
+            <Gstr1Reminder />
+            <HomeSmartBanner trips={allTripsList} me={me} />
+          </>
         ) : null}
 
         {/* Search bar removed per user request (Sep 2026) — Home stays

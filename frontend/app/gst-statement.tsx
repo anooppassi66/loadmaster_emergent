@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { formatDate as fmtDateStd } from "../src/dateFormat";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -31,6 +31,7 @@ import { useAuth } from "../src/auth";
 import { apiGetBusinessSettings, apiSetGstLock } from "../src/api";
 import { ownerBrandName } from "../src/bizDetails";
 import { ActionSheet } from "../src/ActionSheet";
+import { buildGstr1, missingHsnCount } from "../src/gstr1";
 import {
   buildQuoteHTML,
   buildQuoteSummary,
@@ -118,7 +119,11 @@ export default function GstStatementScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const [items, setItems] = useState<QuoteRecord[]>([]);
-  const [period, setPeriod] = useState<Period>({ kind: "month", key: nowMonthKey() });
+  const params = useLocalSearchParams<{ month?: string }>();
+  const [period, setPeriod] = useState<Period>({
+    kind: "month",
+    key: /^\d{4}-\d{2}$/.test(params.month || "") ? params.month! : nowMonthKey(),
+  });
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<QuoteRecord | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -486,6 +491,63 @@ export default function GstStatementScreen() {
     }
   };
 
+  // ---------- GSTR-1 JSON (GST portal upload) ----------
+  const exportGstr1 = async () => {
+    if (period.kind !== "month") {
+      toast.show("GSTR-1 is filed month-wise. Pick a single month first.", "error");
+      return;
+    }
+    if (!/^[0-9]{2}[0-9A-Z]{13}$/.test((biz.gstin || "").trim().toUpperCase())) {
+      toast.show("Add your business GSTIN in Settings to create GSTR-1.", "error");
+      return;
+    }
+    setExporting(true);
+    try {
+      const monthInv = items.filter(
+        (it) => it.documentType === "invoice" && (it.date || "").slice(0, 10) >= range.start && (it.date || "").slice(0, 10) <= range.end,
+      );
+      const taxInv = monthInv.filter((it) => !it.billOfSupply);
+      const json = buildGstr1({
+        gstin: biz.gstin,
+        month: period.key,
+        invoices: taxInv,
+        billsOfSupply: monthInv.filter((it) => it.billOfSupply),
+        creditNotes: creditNotes,
+      });
+      const text = JSON.stringify(json);
+      const [y, m] = period.key.split("-");
+      const filename = `GSTR1_${biz.gstin.trim().toUpperCase()}_${m}${y}.json`;
+      if (Platform.OS === "web") {
+        const blob = new Blob([text], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } else {
+        const FileSystem = await import("expo-file-system/legacy");
+        const Sharing = await import("expo-sharing");
+        const uri = `${FileSystem.cacheDirectory}${filename}`;
+        await FileSystem.writeAsStringAsync(uri, text, { encoding: FileSystem.EncodingType.UTF8 });
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(uri, { mimeType: "application/json", dialogTitle: filename });
+        }
+      }
+      const noHsn = missingHsnCount(taxInv);
+      toast.show(
+        noHsn
+          ? `GSTR-1 file ready. ${noHsn} invoice${noHsn === 1 ? " has" : "s have"} items without HSN — fix before upload.`
+          : "GSTR-1 file ready — upload it on the GST portal.",
+        noHsn ? "error" : "success",
+      );
+    } catch (e: any) {
+      toast.show(e?.message || "Could not create GSTR-1 file", "error");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   // ---------- Single-invoice detail ----------
 
   const buildInvoiceInput = (rec: QuoteRecord) => ({
@@ -830,6 +892,7 @@ export default function GstStatementScreen() {
           { key: "pdf", label: "Download PDF", ionicon: "document-outline", testID: "gst-export-pdf", onPress: () => { setExportSheet(false); exportPdf(); } },
           { key: "share", label: "Share PDF", ionicon: "share-social-outline", testID: "gst-export-share", onPress: () => { setExportSheet(false); shareStatement(); } },
           { key: "csv", label: "Download Excel", ionicon: "grid-outline", testID: "gst-export-csv", onPress: () => { setExportSheet(false); exportCsv(); } },
+          { key: "gstr1", label: "GSTR-1 JSON (GST portal)", ionicon: "cloud-upload-outline", tone: "brand", testID: "gst-export-gstr1", onPress: () => { setExportSheet(false); exportGstr1(); } },
         ]}
       />
       <ActionSheet
