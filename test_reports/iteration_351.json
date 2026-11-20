@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend-only test of the Home 'Today' strip and the construction-illustration empty states (src/HomeToday.tsx, app/(tabs)/index.tsx). Tested as Admin Ravi at 390x844 and 340px. Empty states and the Today values were checked by changing /api/sync responses in the browser, so the DB was not touched. A TEST_ supervisor was created for the supervisor check and then deleted. PASS: (1) The Today card (home-today-strip) sits under Top Dues with Trips, Quantity and Collected cells. Real data shows 0 / 0 / ₹0, which matches the DB (no trips or payments today). (2) With mocked data in IST timezone the values follow the code rules: 4 trips (new, loading and draft counted; cancelled and yesterday excluded), quantity 15.5 (excludes 'new'), collected ₹1,12,345.50 (today only, yesterday excluded). (3) Tapping the strip opens /trips. (4) There is no decorative image on Home when dues exist. (5) With no dues the card shows the illustration and 'No pending dues'. With no customers it shows the illustration, 'No customers yet' and '+ Add'; '+ Add' goes to /add-customer. (6) No horizontal overflow at 390 or 340 (docW equals viewport). (7) Supervisor home renders the wallet and Quick Actions with no Today strip and no crash. FAIL: (a) The Collected value is cut off with an ellipsis ('₹1,12,34…') at both 390 and 340px once it reaches ₹1 lakh. adjustsFontSizeToFit does nothing on react-native-web: the font stays 17px and scrollWidth is 107 against clientWidth 77. (b) Top Dues can wrongly say 'No pending dues' when customers owe money. The list is sorted by |net| and cut to 6 before positive dues are filtered. With 6 customers holding large advances, Twins (₹2,21,367 due) and Avanthika (₹1,32,700 due) were hidden and the card claimed 'Every customer is fully paid'. (c) '+ Add' is left-aligned, not centered as requested.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "HomeToday Collected cell", "issue": "Values of ₹1 lakh or more are truncated with an ellipsis ('₹1,12,34…') at 390px and 340px. adjustsFontSizeToFit/minimumFontScale are not supported on react-native-web (font stays 17px; scrollWidth 107 > clientWidth 77). Each cell is only ~94px (390) or ~77px (340) wide with 16px horizontal padding.", "testID": "home-today-collected", "priority": "HIGH"},
+      {"component": "Top Dues empty state", "issue": "False 'No pending dues'. setCustomers(c.sort(by |net|).slice(0,6)) at app/(tabs)/index.tsx:280-282 keeps the 6 largest balances by absolute value, including advances. The card then filters net>0 (line 1022) and shows EmptyScene when every customer in that slice has net<=0 (line 1046). When 6 or more customers have advances larger than the biggest due, real dues are hidden and the card says 'Every customer is fully paid'. Reproduced with 6 mocked customers each holding a ₹10,00,000 advance; Twins ₹2,21,367 and Avanthika ₹1,32,700 disappeared.", "testID": "home-empty-scene", "priority": "HIGH"},
+      {"component": "No customers yet '+ Add'", "issue": "'+ Add' is left-aligned, not centered. styles.emptyRowLink ({minHeight:44, justifyContent:'center'}, index.tsx:1808) stretches the Pressable to the full card width and the text is start-aligned (text left 33 = card left 33).", "testID": "home-empty-add-customer", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home 340px", "issues": ["The 'Payment' label in the Quick Create grid truncates to 'Paym…' at 340px (existing issue, not part of this change)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter351_home_today_helper.py", "/app/backend/tests/iter351_sup_helper.py"],
+  "action_items": [
+    "HomeToday Collected: make lakh-sized amounts fit. adjustsFontSizeToFit does not work on web. Options: a compact format such as ₹1.12L/₹12.3K when the value is >= 1e5; giving the Collected cell more width (flex 1.4); or scaling the font by string length (e.g. 17 → 14 → 12).",
+    "Top Dues: filter net > 0.004 BEFORE slicing (e.g. keep a separate topDues = c.filter(x=>x.net>0.004).sort((a,b)=>b.net-a.net).slice(0,5)). Show 'No pending dues' only when no customer at all has net>0, not only the top 6 by |net|.",
+    "Center '+ Add' in the No customers yet empty state: add alignSelf:'center' (or alignItems:'center') to that Pressable. emptyRowLink is also used by home-empty-add-payment at line 944, so check that one too.",
+    "Optional: decide whether 'draft' trips should count in Today Trips/Quantity. Right now only cancelled trips are excluded, and 'new' trips are excluded from quantity only."
+  ],
+  "critical_code_review_comments": [
+    "index.tsx is 2302 lines (>700). Consider extracting the Top Dues section along with HomeToday.",
+    "In HomeToday.isToday, date-only strings are parsed as local midnight and ISO strings are converted to device-local time. Verified correct in IST: '2026-11-20T18:30:00.000Z' counts as 21 Nov.",
+    "EmptyScene uses a fixed height of 120 with width 100% and resizeMode contain. It renders fine on web (921x360 webp, about 21KB)."
+  ],
+  "updated_files": ["/app/backend/tests/iter351_home_today_helper.py", "/app/backend/tests/iter351_sup_helper.py"],
+  "success_rate": {"backend": "N/A", "frontend": "75% (9/12 checks pass)"},
+  "seed_data_creation": "Created a TEST_HomeSup supervisor (id 94717303-ecd1-4707-8929-635677268fd4, phone 7795208748) under Ravi and deleted it afterwards (200 ok). No other DB writes; all other states were mocked through Playwright route interception of /api/sync.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Mock the empty and Today states in the browser with page.route('**/api/sync**'): fetch the real response, modify the JSON, then fulfill. Ravi adminId is 3ae13683-0cc5-44f7-bd6e-45fb36e642ac and Twins is a Ravi customer. To force IST: cdp = await page.context.new_cdp_session(page); await cdp.send('Emulation.setTimezoneOverride', {'timezoneId':'Asia/Kolkata'}). For a fresh login, clear localStorage, set gsm:device_id=e2e-test-device-1, then reload /login. Repro for the false 'No pending dues': append 6 customers plus a ₹10,00,000 payment each to the sync response. Truncation repro: a Collected value >= ₹1,00,000 today. Expected Today values: python3 tests/iter351_home_today_helper.py v. Supervisor helper: python3 tests/iter351_sup_helper.py create|delete <id>.",
+  "rca_of_issue": "Truncation: RN-web ignores adjustsFontSizeToFit, so numberOfLines={1} only ellipsizes. False empty state: the list is cut to 6 by |net| before positive dues are filtered (index.tsx:280-282 vs 1022/1046)."
+}

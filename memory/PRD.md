@@ -4829,3 +4829,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - DateTextInput: leading calendar icon suppressed (trailing calendar button only) to avoid duplicate icons.
 - Add Payment: invoice chip tap auto-fills that invoice's due (editable); safe back navigation after save.
 - Add Payment 'Oldest first' (was Auto): live 'Applied to' preview using ledger engine (opening → trips/invoices oldest-first, extra → advance); invoices receiving money get dashed highlight; empty amount fills oldest pending due. src/autoApply.ts.
+- Home: 'Today' strip (trips, quantity, collected) under Top Dues; construction illustration (assets/images/construction-scene.webp) only in empty states (No pending dues / No customers yet). src/HomeToday.tsx.

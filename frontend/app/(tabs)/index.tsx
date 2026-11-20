@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { fmtDate } from "../../src/dateFormat";
 import { paymentMetaLine } from "../../src/paymentMeta";
+import { EmptyScene, HomeToday } from "../../src/HomeToday";
 import { setStatusBarStyle } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -277,7 +278,11 @@ export default function HomeScreen() {
       setSupAdvance({ total: 0, remaining: 0 });
     }
     setCustomers(
-      c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
+      // Dues first so an advance-heavy customer never hides a real due;
+      // only when nobody owes do we fall back (→ "No pending dues").
+      (c.some((x) => x.net > 0.004) ? c.filter((x) => x.net > 0.004) : c)
+        .sort((a, b) => b.net - a.net)
+        .slice(0, 6),
     );
     // NOTE: firstLoadDone is set by the focus-effect chain (after
     // fullResync + load), NOT here — the auth-hydration load() alone
@@ -1005,8 +1010,8 @@ export default function HomeScreen() {
           {!firstLoadDone && customers.length === 0 ? (
             <ListSkeleton rows={2} />
           ) : customers.length === 0 ? (
-            <View style={styles.emptyRow}>
-              <Text style={styles.emptyRowText}>No customers yet</Text>
+            <View style={styles.listCard}>
+              <EmptyScene title="No customers yet" hint="Add your first customer to start tracking trips and dues" />
               <Pressable
                 testID="home-empty-add-customer"
                 onPress={() => router.push("/add-customer")}
@@ -1043,13 +1048,20 @@ export default function HomeScreen() {
                 </Pressable>
               ))}
               {customers.every((c) => c.net <= 0.004) ? (
-                <View style={styles.listRow}>
-                  <Ionicons name="checkmark-circle-outline" size={18} color={colors.success} />
-                  <Text style={[styles.tripMeta, { marginTop: 0, fontSize: 13 }]}>No pending dues</Text>
-                </View>
+                <EmptyScene title="No pending dues" hint="Every customer is fully paid" />
               ) : null}
             </View>
           )}
+        </View>
+
+        {/* Today at a glance — trips, quantity, collection. */}
+        <View style={[styles.section, styles.sectionGap]}>
+          <Text style={styles.sectionTitle}>Today</Text>
+          <HomeToday
+            trips={allTripsList}
+            payments={allPayments}
+            onOpenTrips={() => router.push("/(tabs)/trips")}
+          />
         </View>
 
         {/* Manage rows moved to /manage screen (Quick Actions → Manage) */}
@@ -1797,7 +1809,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   emptyRowText: { flex: 1, fontSize: 14, color: colors.onSurfaceSecondary },
-  emptyRowLink: { minHeight: 44, justifyContent: "center" },
+  emptyRowLink: { minHeight: 44, justifyContent: "center", alignSelf: "center" },
   sectionTitle: {
     color: colors.onSurface,
     fontSize: 15,

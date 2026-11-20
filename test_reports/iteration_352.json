@@ -1,0 +1,28 @@
+{
+  "summary": "RETEST of the iteration_351 fixes (frontend only). Tested as Admin Ravi at 390x844 and 340px with the browser timezone set to IST. All states were mocked by intercepting /api/sync in the browser, so nothing was written to the DB for those checks. Every fix passed. (1) Collected now uses a compact format: ₹1,12,345.50 shows as '₹1.12L', 85400 as '₹85,400' and 25000000 as '₹2.5Cr'. There is no truncation at 390px (scrollWidth 94 = clientWidth 94) or at 340px (77 = 77), and no horizontal page overflow (docW equals the viewport). (2) Top Dues: with 6 mocked customers each holding a ₹10,00,000 advance, the real dues still show: Twins ₹2,21,367, Avanthika ₹1,32,700.80 and TEST_DueB ₹30,000. 'No pending dues' appears only when every customer has net<=0. (3) Draft and cancelled trips are no longer counted. Today trips were new, loading, draft, cancelled, delivered (10.5) plus one from yesterday. The strip showed Trips=3 and Quantity=15.5 (loading 5 + 10.5; 'new' left out). (4) '+ Add' in the 'No customers yet' state is centered (center x 195 = card center 195, 37x44) and opens /add-customer. (5) Regression: tapping the Today strip opens /trips. A TEST_ supervisor's home shows the wallet and Quick Actions, has no Today strip and no page errors; this supervisor was created and then deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home 340px", "issues": ["The 'Payment' label in the Quick Create grid is still cut to 'Paym…' at 340px. This was already there before and is outside the scope of this change."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter351_home_today_helper.py", "/app/backend/tests/iter351_sup_helper.py", "/app/backend/tests/iter352_sync_shape_helper.py"],
+  "action_items": [
+    "Optional: the Today strip counts 'new' and 'loading' trips, while the ledgers and Top Dues (isPublishedTrip) count only completed or published trips. Confirm this difference is intended."
+  ],
+  "critical_code_review_comments": [
+    "compactInr: a value such as 99,99,999.6 rounds to '₹100L' instead of '₹1Cr'. This is a minor edge case.",
+    "Top Dues: the setCustomers fallback ('c' when nobody owes) still keeps advance-only customers in state, which the empty-state check needs. The render filter (net>0.004) and the every() check are consistent with each other.",
+    "index.tsx is still 2306 lines (>700)."
+  ],
+  "updated_files": ["/app/backend/tests/iter352_sync_shape_helper.py"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all 5 retest items pass)"},
+  "seed_data_creation": "Created a TEST_HomeSup supervisor (id a0f43687-3d8e-443a-a3e7-9080cce9a9ab, phone 7795209017) and deleted it afterwards (200 ok). All other data was mocked in the browser through page.route('**/api/sync**').",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Same /api/sync mocking approach as iteration_351. Inject advance-heavy customers through customer.advancePayment. A mocked trip adds to a customer's dues only when its status is 'completed' or 'published' (isPublishedTrip). Delta syncs can return empty lists, so guard any data[...][0] template lookups.",
+  "rca_of_issue": ""
+}
