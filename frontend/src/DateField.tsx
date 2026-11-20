@@ -106,7 +106,7 @@ export function DateTextInput({
         onLayout={(e) => setNarrow(e.nativeEvent.layout.width < 190)}
         style={[s.box, style, narrow ? s.boxNarrow : null, hasError || bad ? s.boxError : null]}
       >
-        {icon && !narrow ? <Ionicons name={icon as any} size={18} color={colors.onSurface} style={{ marginRight: spacing.sm }} /> : null}
+        {icon && !narrow && !icon.startsWith("calendar") ? <Ionicons name={icon as any} size={18} color={colors.onSurface} style={{ marginRight: spacing.sm }} /> : null}
         <TextInput
           testID={testID}
           value={text}

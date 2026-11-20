@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only, read-only retest of the duplicate calendar icon fix in src/DateField.tsx (DateTextInput skips any leading icon whose name starts with 'calendar'), done as Admin Ravi. Each check counts the Ionicons glyphs (by codepoint) inside the date box. CREATE NEW TRIP: new-trip-date has exactly 1 glyph (calendar-outline, trailing) at both 390 and 430. Text and icon are vertically centred (offset 0). The value shows as DD/MM/YYYY (20/11/2026). Typing 15082026 gives 15/08/2026. The calendar button is 44x44, and the hidden date input sits on top of it; setting 2026-09-03 through it gives 03/09/2026. PASS. ADD TRIP DC Date at 390: the GST customer (Raky) gets a full-width 358px box, and the non-GST customers (Twins) and the no-customer default get a half-width 175px box. All show 1 calendar-outline. PASS. NEW INVOICE: Invoice Date has 1 calendar icon at 390 (162px box) and 430 (182px box). PASS. Due Date also has only the trailing calendar at 390 and 430; the leading time-outline icon does NOT show. This is not a regression: the existing `narrow` rule (box width < 190 hides every leading icon) was already there before this change. At 768 Due Date shows time-outline + calendar-outline as intended. Quote/Expiry dates behave the same way. OTHER FIELDS: add-expense-date, add-payment-date, pb-invoice-date and convert-inv-date (Twins Bill of Supply sheet, 390 and 430) all show exactly 1 calendar icon. PASS. Supervisor Advances (give-advance-date, settle-date) and Create Bill (bill3-date) were checked by code review only: they pass no icon prop, so only the trailing calendar can render. They were not tested in the browser: Ravi has no supervisors, and /bills and /create-bill redirect to Home for Ravi.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "New Invoice / Quote (app/quote.tsx)", "issues": [
+        "Due Date / Expiry Date never show the leading 'time-outline' icon on phones. The boxes are 162px wide at 390 and 182px at 430, below the 190px `narrow` threshold in DateField.tsx:106/109. The icon only shows from tablet width. Before this fix it was the same, so the review request's expectation ('Due Date keeps leading time icon') is not met at 390/430.",
+        "At tablet width (768) the side-by-side dates are misaligned. Invoice Date text starts at 17px (its calendar icon is now skipped) while Due Date text starts at 43px (time icon shown)."
+      ]},
+      {"screen": "Create New Trip / Add Trip", "issues": [
+        "Minor: the date text now starts at the box padding (17px). Neighbouring fields with a leading icon (Customer, Site Location) start their text at about 43px, so the left edges of the text in this column no longer line up. This is a cosmetic consequence of removing the leading icon."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/date_icon_check.py"],
+  "action_items": [
+    "Decide on the Due/Expiry Date leading time icon at phone widths. If it must show at 390/430, the `narrow` rule (width < 190, DateField.tsx:106) needs to stop hiding non-calendar icons, or the threshold needs lowering (the 162px box still has to fit DD/MM/YYYY). Otherwise update the expectation.",
+    "Optional: align the date text with the other fields' text, e.g. keep an empty leading slot or a consistent paddingLeft."
+  ],
+  "critical_code_review_comments": [
+    "DateField.tsx:109 applies the fix only in DateTextInput. In the locked DateField branch (line 204) a calendar-* leading icon still renders next to lock-closed-outline. That is not a duplicate calendar, but it is inconsistent.",
+    "In narrow mode calBtnNarrow is 32px wide (below 44). hitSlop (left 4 / right 8) brings the effective target to about 44."
+  ],
+  "updated_files": ["/app/tests/date_icon_check.py (new helper, test-only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% for duplicate-calendar checks (10/10 fields verified in the browser); Due Date leading time icon at 390/430 is not shown (pre-existing narrow rule)"},
+  "seed_data_creation": "None. Read-only; nothing saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, tap ra-open-login if present, then enter phone/PIN. /tests/date_icon_check.py holds the JS (extract via split('r\"\"\"')); call it with a list of testIDs to get the Ionicons codepoints in each box (61910=calendar-outline, 62942=time-outline). /quote?type=invoice opens New Invoice. /customer/<id>?convert=1 opens the convert sheet (Twins mvlxy911-bn785vg has uninvoiced trips). Raky is the GST customer. /bills and /create-bill redirect to Home for Ravi."
+}
