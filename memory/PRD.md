@@ -4789,3 +4789,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-06 Date format standard
 - All displays use src/dateFormat.ts: formatDate "20 Nov 2026", formatDateTime "20 Nov 2026, 3:45 PM", formatMonthYear "Nov 2026". store.formatDate re-exports it (PDFs, app). DateField shows "20 Nov 2026" (value stays DD-MM-YYYY).
+
+## 2026-06 Loading sheet polish
+- StartTripSheet: subtitle (Customer · Material), sticky footer (Total Cost + Start Trip), section cards, compact 46px fields (ui Field/SelectRow `compact`, SelectRow `showLock`), ⊙ GPS icon button, ₹ bhatta prefix, segmented Payment Type, icon warning banners. PurchaseQuantityCard `variant="section"` (Add Trip unchanged).

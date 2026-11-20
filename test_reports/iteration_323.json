@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only test of the Loading sheet (StartTripSheet) UI polish at 390x844, as admin Ravi (Trip Overview) and driver Sand (driver dashboard). Everything requested works: subtitle 'Twins · M.Sand'; muted section cards 'Vehicle & Driver' / 'Loading Point *' / 'Purchase'; no PURCHASE QUANTITY pill in the sheet; Title Case 'Purchase Photos (Optional)'; ₹ prefix on Trip Bhatta; vehicle/driver/loading point/qty/rate rows are 46px; the ⊙ GPS button is 46x46. The sticky footer stays fixed at y=788 after scrolling to the bottom. Total Cost updates live (12.5x800 = ₹10,000.00; 10x99999 = ₹9,99,990.00, no overflow). Pressing Start Trip with empty fields shows all 5 inline required errors plus the toast. A full Start Trip worked: the sheet closed and the card moved to Loading with Edit Loading / End Trip. Edit Loading shows the title 'Edit Loading', loads the saved values (12.5 / 800 / bhatta 500 / Nampally) and the footer reads 'Save Changes'; saving a changed rate closed the sheet. GPS granted filled 'Nampally, Hyderabad'; GPS denied showed the inline error, with no crash. Driver login: the driver row is locked with a lock icon and a grey background, and tapping it does not open the picker. Driver and Bhatta fit side by side with no horizontal overflow (scrollWidth 390). The Add Trip purchase card is unchanged: yellow PURCHASE QUANTITY badge, UPPERCASE photo label, yellow Total Cost pill (₹500.00). Payment Type segmented control and the insufficient-balance banner were NOT exercised: they only show when the driver's advance balance is above 0, and Sand's is 0. Only minor visual nits were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Loading sheet (StartTripSheet)", "issues": [
+        "Trip Date field (DateField, not compact) is ~50-52px tall while every other row is 46px, so heights are uneven in the 'Vehicle & Driver' card. TripFlowSheets.tsx:683",
+        "Trip Bhatta box (Field compact + prefix) is ~48-49px tall and the Select Driver box is 46px. Their bottom edges are 2-3px out of line side by side, probably from TextInput padding or the prefix Text line-height overriding minHeight 46. ui.tsx compactInputWrap / compactInput",
+        "Large gap (~32px) between Trip Date and the Vehicle Number label: DateField's own margin plus the extra spacer <View height=spacing.sm>. TripFlowSheets.tsx:694"
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter323_trips_peek.py", "/app/backend/tests/iter323_cleanup.py"],
+  "action_items": [
+    "Optional polish: make DateField compact (46px) in the Loading sheet, or drop the extra spacer, so the field heights match",
+    "Optional polish: make the compact Field with a prefix exactly 46px (it measures 48-49) so Trip Bhatta lines up with Select Driver",
+    "Pre-existing, outside this change: each tap of 'Use current location' runs addLoadingPoint, creating a new duplicate Loading Point (e.g. 3 'Nampally, Hyderabad' rows existed after testing). Consider reusing a nearby or same-name point.",
+    "Fix the inaccurate doc comment on PurchaseQuantityCard.showPayNow: it says 'shown only on the Loading sheet, never on Add Trip' but the default is true. Note: Add Trip passes showPayNow={false}, and already did before this change, so the review request's 'Add Trip ... + Pay Now' does not match the code. Pay Now is shown only in the Loading sheet."
+  ],
+  "critical_code_review_comments": [
+    "Changes are additive and opt-in (compact, showLock, variant='section', titleCase), so Add Trip and other Field/SelectRow users are unaffected. Confirmed in the UI.",
+    "Field order and validation logic unchanged; onStart payload unchanged.",
+    "No deprecated Expo packages (expo-av / barcode-scanner / background-fetch) in package.json."
+  ],
+  "updated_files": ["/app/backend/tests/iter323_trips_peek.py", "/app/backend/tests/iter323_cleanup.py"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all requested checks passed except Payment Type, not exercised: needs advance balance > 0)"},
+  "seed_data_creation": "Created 2 trips under Ravi (customer Twins, material M.Sand, site Hyderabad): mwoi2axc-jgmojrj (started, then edited) and mwoi6o63-c6ed1i6 (assigned to Sand). Both were cancelled and deleted through the UI; the trip-linked bhatta was removed with the trip (verified: none remain). GPS also created 2 'Nampally, Hyderabad' loading points (mwoi423v-n90bdip, mwoi53pw-tsn5i3k); both were deleted by id. The pre-existing mwocrdyf-jm6i36x was left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi has no planned trips by default. Create one at /create-new-trip (customer picker → first option, material → first option, site → 'Hyderabad'), then go to /trip-overview → New tab → trip-loading-<id>. To get the driver view, assign the trip to Sand (trip-assign-<id>) and log in as 9000000017/9017; use driver-trip-loading-<id>. Use page.context.grant_permissions(['geolocation']) + set_geolocation to exercise the GPS button. Sand's advance balance is 0, so Payment Type is hidden."
+}

@@ -28,6 +28,7 @@ export function MultiPhotoField({
   titlePrefix = "Photo",
   testID,
   showTags = true,
+  titleCase = false,
 }: {
   label: string;
   items: PodItem[];
@@ -37,6 +38,8 @@ export function MultiPhotoField({
   testID?: string;
   /** Front / Back / Other tag pill on each tile (POD only). */
   showTags?: boolean;
+  /** Title Case label instead of the default ALL CAPS caption. */
+  titleCase?: boolean;
 }) {
   const [viewAt, setViewAt] = useState<number | null>(null);
   const values = items.map((x) => x.uri);
@@ -65,7 +68,7 @@ export function MultiPhotoField({
   return (
     <View>
       <View style={s.head}>
-        <Text style={s.label} numberOfLines={1}>
+        <Text style={[s.label, titleCase ? s.labelTitle : null]} numberOfLines={1}>
           {label}
         </Text>
         <Text style={s.count} testID={testID ? `${testID}-count` : undefined}>
@@ -155,6 +158,7 @@ const s = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.3,
   },
+  labelTitle: { textTransform: "none", fontSize: 12.5, fontWeight: "500", letterSpacing: 0 },
   count: { fontSize: 12, fontWeight: "800", color: colors.muted },
   grid: {
     flexDirection: "row",

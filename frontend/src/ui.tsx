@@ -109,25 +109,28 @@ type FieldProps = TextInputProps & {
   icon?: string;
   /** Fixed text before the input (e.g. "+91" country code). */
   prefix?: string;
+  /** Dense 46px variant for bottom-sheet forms. */
+  compact?: boolean;
 };
 
-export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, icon, prefix, ...rest }: FieldProps) {
+export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, icon, prefix, compact, ...rest }: FieldProps) {
   // Focus ring (design review, Oct 2026): a 1.5px brand-blue border while
   // the field is active so the user can tell which box they're typing in,
   // even outdoors in glare. Error state still wins over the focus ring.
   const [focused, setFocused] = useState(false);
   return (
-    <View style={[s.fieldWrap, icon ? s.proWrap : null]}>
+    <View style={[s.fieldWrap, icon ? s.proWrap : null, compact ? s.compactWrap : null]}>
       {/* Empty label renders nothing — an empty Text still occupied a
           full line-height and double-spaced forms that draw their own
           label row (e.g. Add Driver → Monthly Salary). */}
       {label ? (
-        <Text style={[s.fieldLabel, icon ? s.proLabel : null, labelStyle]}>{label}</Text>
+        <Text style={[s.fieldLabel, icon ? s.proLabel : null, compact ? s.compactLabel : null, labelStyle]}>{label}</Text>
       ) : null}
       <View
         style={[
           s.fieldInputWrap,
           icon ? s.proInputWrap : null,
+          compact ? s.compactInputWrap : null,
           inputWrapStyle,
           focused && !error ? s.fieldInputWrapFocused : null,
           error
@@ -138,7 +141,7 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
         {icon ? (
           <Ionicons name={icon as any} size={18} color={colors.onSurface} style={[s.proIcon, rest.multiline ? s.proIconTop : null]} />
         ) : null}
-        {prefix ? <Text style={[s.fieldInput, s.fieldPrefix]}>{prefix}</Text> : null}
+        {prefix ? <Text style={[s.fieldInput, s.fieldPrefix, compact ? s.compactInput : null]}>{prefix}</Text> : null}
         <TextInput
           testID={testID}
           placeholderTextColor={colors.muted}
@@ -156,6 +159,7 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
             // Lets the input shrink inside narrow (side-by-side) fields so
             // focusing it never widens the row and scrolls the form sideways.
             { minWidth: 0 },
+            compact ? s.compactInput : null,
             style as any,
           ]}
           {...rest}
@@ -182,18 +186,24 @@ type SelectRowProps = {
   locked?: boolean;
   /** Leading Ionicons name — registration-style row (see Field.icon). */
   icon?: string;
+  /** Dense 46px variant for bottom-sheet forms. */
+  compact?: boolean;
+  /** Show a lock icon on locked rows (opt-in; default shows none). */
+  showLock?: boolean;
 };
 
-export function SelectRow({ label, value, placeholder, onPress, testID, error, locked, icon }: SelectRowProps) {
+export function SelectRow({ label, value, placeholder, onPress, testID, error, locked, icon, compact, showLock }: SelectRowProps) {
   return (
-    <View style={[s.fieldWrap, icon ? s.proWrap : null]}>
-      <Text style={[s.fieldLabel, icon ? s.proLabel : null]}>{label}</Text>
+    <View style={[s.fieldWrap, icon ? s.proWrap : null, compact ? s.compactWrap : null]}>
+      <Text style={[s.fieldLabel, icon ? s.proLabel : null, compact ? s.compactLabel : null]}>{label}</Text>
       <Pressable
         testID={testID}
         onPress={locked ? undefined : onPress}
         style={({ pressed }) => [
           s.fieldInputWrap,
           icon ? s.proInputWrap : null,
+          compact ? s.compactInputWrap : null,
+          locked && showLock ? { backgroundColor: colors.surfaceSecondary } : null,
           {
             opacity: pressed && !locked ? 0.85 : 1,
           },
@@ -206,10 +216,12 @@ export function SelectRow({ label, value, placeholder, onPress, testID, error, l
           <Ionicons name={icon as any} size={18} color={colors.onSurface} style={s.proIcon} />
         ) : null}
         <Text
-          numberOfLines={icon ? 1 : undefined}
+          numberOfLines={icon || compact ? 1 : undefined}
           style={[
             s.fieldInput,
+            compact ? s.compactInput : null,
             { paddingVertical: 0, color: value ? colors.onSurface : colors.muted },
+            compact && value ? { fontWeight: "600" } : null,
           ]}
         >
           {value || placeholder || "Select"}
@@ -217,7 +229,9 @@ export function SelectRow({ label, value, placeholder, onPress, testID, error, l
         {/* Locked rows show NO trailing icon at all — just the plain
             non-editable value (client rule, Oct 2026: no lock icon, no
             green background). */}
-        {!locked && icon ? (
+        {locked && showLock ? (
+          <Ionicons name="lock-closed-outline" size={15} color={colors.muted} style={{ marginLeft: spacing.xs }} />
+        ) : !locked && icon ? (
           <Ionicons name="chevron-down" size={18} color={colors.muted} style={{ marginLeft: spacing.sm }} />
         ) : !locked ? (
           <Text style={{ color: colors.muted, fontSize: 18, marginRight: spacing.sm }}>
@@ -364,6 +378,11 @@ const s = StyleSheet.create({
   },
   // Registration-style variant (opt-in via the `icon` prop).
   proWrap: { marginBottom: spacing.md },
+  // Dense bottom-sheet variant (opt-in via `compact`).
+  compactWrap: { marginBottom: spacing.md },
+  compactLabel: { fontSize: 12.5, marginBottom: 6 },
+  compactInputWrap: { minHeight: 46, height: 46, paddingHorizontal: spacing.md - 2 },
+  compactInput: { fontSize: 15 },
   fieldPrefix: { flex: 0, flexGrow: 0, marginRight: spacing.sm, fontWeight: "700" },
   proLabel: {
     fontWeight: "800",

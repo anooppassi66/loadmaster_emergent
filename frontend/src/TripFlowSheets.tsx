@@ -28,6 +28,7 @@ import { useLoadingPopup } from "./globalLoading";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  ActivityIndicator,
   AppState,
   Platform,
   Pressable,
@@ -77,12 +78,18 @@ function SheetShell({
   onClose,
   testID,
   children,
+  subtitle,
+  footer,
 }: {
   visible: boolean;
   title: string;
   onClose: () => void;
   testID: string;
   children: ReactNode;
+  /** Small muted context line under the title. */
+  subtitle?: string;
+  /** Sticky action bar pinned under the scroll area. */
+  footer?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -110,7 +117,14 @@ function SheetShell({
         >
           <View style={styles.grabber} />
           <View style={styles.head}>
-            <Text style={styles.title}>{title}</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.title}>{title}</Text>
+              {subtitle ? (
+                <Text style={styles.subtitle} numberOfLines={1} testID={`${testID}-subtitle`}>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
             <Pressable
               testID={`${testID}-close`}
               onPress={onClose}
@@ -134,6 +148,7 @@ function SheetShell({
           >
             {children}
           </KeyboardAwareScrollView>
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>
       </View>
     </Modal>
@@ -618,129 +633,172 @@ export function StartTripSheet({
     <SheetShell
       visible={visible}
       title={mode === "edit" ? "Edit Loading" : "Loading"}
+      subtitle={[trip?.customerName, trip?.materialName].filter(Boolean).join(" · ") || undefined}
       onClose={() => {
         // User-initiated close = discard the camera-survival draft.
         clearDraft();
         onClose();
       }}
       testID="start-trip-sheet"
+      footer={
+        <View style={styles.footerRow}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.footerLabel}>Total Cost</Text>
+            <Text
+              testID="start-trip-total"
+              style={styles.footerValue}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {formatCurrency(purchaseAmount)}
+            </Text>
+          </View>
+          <Pressable
+            testID="start-trip-submit"
+            onPress={onStart}
+            disabled={busy}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              styles.footerBtn,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Text style={styles.primaryBtnText}>
+              {mode === "edit" ? "Save Changes" : "Start Trip"}
+            </Text>
+            <Ionicons
+              name={mode === "edit" ? "checkmark" : "arrow-forward"}
+              size={16}
+              color="#FFFFFF"
+            />
+          </Pressable>
+        </View>
+      }
     >
       {/* Field order is fixed by the client: Trip Date → Vehicle Number
-          → Select Driver → Driver Bhatta → Loading Point → the shared
-          Add Trip PURCHASE QUANTITY card → Start Trip. */}
-      <DateField
-        testID="start-trip-date"
-        label="Trip Date *"
-        value={keyToDmy(dateKey)}
-        onChange={(dmy) => {
-          const k = dmyToKey(dmy);
-          if (k) setDateKey(k);
-          setErrors((e) => ({ ...e, date: undefined }));
-        }}
-        error={errors.date}
-      />
-      <View style={{ height: spacing.sm }} />
-      <SelectRow
-        testID="start-trip-vehicle"
-        label="Vehicle Number *"
-        value={vehicleLabel}
-        placeholder="Select Vehicle Number"
-        onPress={() => setShowVeh(true)}
-        error={errors.vehicle}
-      />
-      <View style={{ height: spacing.sm }} />
-      {/* Driver + Bhatta sit side-by-side (2 columns, 50% width each)
-          — client request, Oct 2026. Both keep their existing border,
-          height, font and spacing; only the wrapping row changed. */}
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
-        <View style={{ flex: 1 }}>
-          <SelectRow
-            testID="start-trip-driver"
-            label="Select Driver *"
-            value={driverName}
-            placeholder="Select Driver"
-            locked={!!lockDriver}
-            onPress={() => (lockDriver ? null : setShowDriverPicker(true))}
-            error={errors.driver}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Field
-            testID="start-trip-bhatta"
-            label="Trip Bhatta"
-            placeholder="Enter Amount"
-            value={bhattaAmt}
-            onChangeText={(v) => setBhattaAmt(v.replace(/[^\d.]/g, ""))}
-            keyboardType="decimal-pad"
-            mono
-          />
-        </View>
-      </View>
-      {/* Edit Loading — changing the driver mid-trip moves the
-          trip-linked bhatta & advance to the new driver. Warn so it
-          never happens by accident. */}
-      {mode === "edit" &&
-      !lockDriver &&
-      driverId &&
-      trip?.driverId &&
-      driverId !== trip.driverId ? (
-        <Text style={styles.paymentSourceWarn}>
-          ⚠️ Driver change — this trip&apos;s bhatta &amp; advance records
-          will move to the newly selected driver.
-        </Text>
-      ) : null}
-      <View style={{ height: spacing.sm }} />
+          → Select Driver → Driver Bhatta → Loading Point → Purchase →
+          Start Trip (sticky footer with the Total Cost). */}
       <View style={styles.groupCard}>
-        <Text style={styles.gpsLabel}>Loading Point *</Text>
-        <Pressable
-          testID="start-trip-loading-point"
-          onPress={() => setShowMap(true)}
-          style={({ pressed }) => [
-            styles.gpsPicker,
-            errors.loadingPoint ? styles.gpsPickerError : null,
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Ionicons
-            name={lpLat != null && lpLng != null ? "location" : "map"}
-            size={16}
-            color={
-              lpLat != null && lpLng != null ? colors.success : colors.brand
-            }
-          />
-          <Text
-            style={[
-              styles.gpsPickerText,
-              lpLat == null && styles.gpsPickerPlaceholder,
+        <Text style={styles.sectionHead}>Vehicle &amp; Driver</Text>
+        <DateField
+          testID="start-trip-date"
+          label="Trip Date *"
+          value={keyToDmy(dateKey)}
+          onChange={(dmy) => {
+            const k = dmyToKey(dmy);
+            if (k) setDateKey(k);
+            setErrors((e) => ({ ...e, date: undefined }));
+          }}
+          error={errors.date}
+        />
+        <SelectRow
+          compact
+          testID="start-trip-vehicle"
+          label="Vehicle Number *"
+          value={vehicleLabel}
+          placeholder="Select Vehicle Number"
+          onPress={() => setShowVeh(true)}
+          error={errors.vehicle}
+        />
+        {/* Driver + Bhatta side-by-side (2 columns, client request). */}
+        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <SelectRow
+              compact
+              showLock
+              testID="start-trip-driver"
+              label="Select Driver *"
+              value={driverName}
+              placeholder="Select Driver"
+              locked={!!lockDriver}
+              onPress={() => (lockDriver ? null : setShowDriverPicker(true))}
+              error={errors.driver}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Field
+              compact
+              testID="start-trip-bhatta"
+              label="Trip Bhatta"
+              prefix="₹"
+              placeholder="0"
+              value={bhattaAmt}
+              onChangeText={(v) => setBhattaAmt(v.replace(/[^\d.]/g, ""))}
+              keyboardType="decimal-pad"
+              mono
+            />
+          </View>
+        </View>
+        {/* Edit Loading — changing the driver mid-trip moves the
+            trip-linked bhatta & advance to the new driver. */}
+        {mode === "edit" &&
+        !lockDriver &&
+        driverId &&
+        trip?.driverId &&
+        driverId !== trip.driverId ? (
+          <View style={styles.warnBanner}>
+            <Ionicons name="alert-circle-outline" size={16} color={colors.warningStrong} />
+            <Text style={styles.warnBannerText}>
+              Driver change — this trip&apos;s bhatta &amp; advance records
+              will move to the newly selected driver.
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.groupCard}>
+        <Text style={styles.sectionHead}>Loading Point *</Text>
+        <View style={styles.lpRow}>
+          <Pressable
+            testID="start-trip-loading-point"
+            onPress={() => setShowMap(true)}
+            style={({ pressed }) => [
+              styles.gpsPicker,
+              { flex: 1, height: 46 },
+              errors.loadingPoint ? styles.gpsPickerError : null,
+              pressed && { opacity: 0.85 },
             ]}
-            numberOfLines={1}
           >
-            {lpName ||
-              (lpLat != null && lpLng != null
-                ? `${lpLat.toFixed(4)}, ${lpLng.toFixed(4)}`
-                : "Tap to pick on map")}
-          </Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.muted} />
-        </Pressable>
-        {/* "Use current location" — one-tap GPS select, same option the
-            Add Trip page's loading-point picker offers. */}
-        <Pressable
-          testID="start-trip-use-current-location"
-          onPress={onUseCurrentLocation}
-          disabled={capturingGps}
-          hitSlop={6}
-          style={({ pressed }) => [
-            styles.useLocRow,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          {(
-            <Ionicons name="locate-outline" size={14} color={colors.brand} />
-          )}
-          <Text style={[styles.useLocText, { color: colors.brand }]}>
-            {"Use current location"}
-          </Text>
-        </Pressable>
+            <Ionicons
+              name={lpLat != null && lpLng != null ? "location" : "map-outline"}
+              size={16}
+              color={
+                lpLat != null && lpLng != null ? colors.success : colors.muted
+              }
+            />
+            <Text
+              style={[
+                styles.gpsPickerText,
+                styles.lpText,
+                lpLat == null && styles.gpsPickerPlaceholder,
+              ]}
+              numberOfLines={1}
+            >
+              {lpName ||
+                (lpLat != null && lpLng != null
+                  ? `${lpLat.toFixed(4)}, ${lpLng.toFixed(4)}`
+                  : "Tap to pick on map")}
+            </Text>
+            <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+          </Pressable>
+          {/* One-tap GPS select — icon button beside the picker. */}
+          <Pressable
+            testID="start-trip-use-current-location"
+            onPress={onUseCurrentLocation}
+            disabled={capturingGps}
+            accessibilityRole="button"
+            accessibilityLabel="Use current location"
+            style={({ pressed }) => [
+              styles.locBtn,
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            {capturingGps ? (
+              <ActivityIndicator size="small" color={colors.brandPrimary} />
+            ) : (
+              <Ionicons name="locate-outline" size={20} color={colors.brandPrimary} />
+            )}
+          </Pressable>
+        </View>
         {errors.loadingPoint ? (
           <Text
             style={styles.errorText}
@@ -750,12 +808,10 @@ export function StartTripSheet({
           </Text>
         ) : null}
       </View>
-      {/* Purchase section — the exact PURCHASE QUANTITY card from the
-          Add Trip page (shared component, no re-created inputs): ⓘ info
-          icon, M.Ton/KG unit toggle, Weigh Slip + Royalty / E-Way Bill
-          photos, quantity & rate fields, Total Cost pill. */}
+      {/* Purchase section — shared PURCHASE card in its "section" look. */}
       <PurchaseQuantityCard
         required
+        variant="section"
         purchaseQty={purchaseQty}
         purchaseRate={purchaseRate}
         onChangePurchaseQty={(v) => {
@@ -772,10 +828,7 @@ export function StartTripSheet({
         rateError={errors.purchaseRate}
         tripId={trip?.id}
       >
-        {/* Payment Type — rendered INSIDE the purchase card exactly
-            like the Add Trip page (children slot under the Total Cost
-            pill). Follows the SELECTED driver's advance wallet and
-            shows for every role — admin, supervisor and driver. */}
+        {/* Payment Type — follows the SELECTED driver's advance wallet. */}
         {showPaymentType ? (
           <View style={styles.paymentSourceWrap} testID="payment-source">
             <View style={styles.paymentHeaderRow}>
@@ -784,57 +837,45 @@ export function StartTripSheet({
                 Balance: {formatCurrency(paymentTypeBalance ?? 0)}
               </Text>
             </View>
-            <View style={styles.paymentSourceRow}>
-              <Pressable
-                testID="payment-source-advance"
-                onPress={() => setPaymentSource("advance")}
-                style={[
-                  styles.paymentSourceBtn,
-                  paymentSource === "advance" &&
-                    styles.paymentSourceBtnActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.paymentSourceText,
-                    paymentSource === "advance" &&
-                      styles.paymentSourceTextActive,
-                  ]}
-                >
-                  Advance Payment
-                </Text>
-              </Pressable>
-              <Pressable
-                testID="payment-source-admin"
-                onPress={() => setPaymentSource("admin_paid")}
-                style={[
-                  styles.paymentSourceBtn,
-                  paymentSource === "admin_paid" &&
-                    styles.paymentSourceBtnActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.paymentSourceText,
-                    paymentSource === "admin_paid" &&
-                      styles.paymentSourceTextActive,
-                  ]}
-                >
-                  Company Payment
-                </Text>
-              </Pressable>
+            <View style={styles.segment}>
+              {(
+                [
+                  ["advance", "Advance Payment", "payment-source-advance"],
+                  ["admin_paid", "Company Payment", "payment-source-admin"],
+                ] as const
+              ).map(([key, label, tid]) => {
+                const on = paymentSource === key;
+                return (
+                  <Pressable
+                    key={key}
+                    testID={tid}
+                    onPress={() => setPaymentSource(key)}
+                    style={[styles.segmentBtn, on && styles.segmentBtnActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.paymentSourceText,
+                        on && styles.paymentSourceTextActive,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
             {paymentSource === "advance" &&
             paymentTypeBalance !== null &&
             purchaseAmount > paymentTypeBalance ? (
-              <Text style={styles.paymentSourceWarn}>
-                ⚠️ Insufficient Advance Balance{"\n"}
-                {driverName || "The selected driver"} has only{" "}
-                {formatCurrency(paymentTypeBalance)} available.{"\n"}
-                Add a fresh advance of{" "}
-                {formatCurrency(purchaseAmount - paymentTypeBalance)} or
-                switch to Company Payment.
-              </Text>
+              <View style={[styles.warnBanner, styles.errBanner]}>
+                <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+                <Text style={[styles.warnBannerText, { color: colors.danger }]}>
+                  Insufficient advance balance. {driverName || "The selected driver"} has only{" "}
+                  {formatCurrency(paymentTypeBalance)}. Add a fresh advance of{" "}
+                  {formatCurrency(purchaseAmount - paymentTypeBalance)} or
+                  switch to Company Payment.
+                </Text>
+              </View>
             ) : (
               <Text style={styles.paymentSourceHint}>
                 {paymentSource === "advance"
@@ -845,29 +886,6 @@ export function StartTripSheet({
           </View>
         ) : null}
       </PurchaseQuantityCard>
-
-      <Pressable
-        testID="start-trip-submit"
-        onPress={onStart}
-        disabled={busy}
-        style={({ pressed }) => [
-          styles.primaryBtn,
-          pressed && { opacity: 0.85 },
-        ]}
-      >
-        {(
-          <>
-            <Ionicons
-              name={mode === "edit" ? "checkmark" : "arrow-forward"}
-              size={16}
-              color="#FFFFFF"
-            />
-            <Text style={styles.primaryBtnText}>
-              {mode === "edit" ? "Save Changes" : "Start Trip"}
-            </Text>
-          </>
-        )}
-      </Pressable>
 
       <PickerModal
         visible={showVeh}
@@ -1477,4 +1495,78 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontSize: 14,
   },
+  subtitle: { fontSize: 12, color: colors.muted, fontWeight: "500", marginTop: 1 },
+  sectionHead: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+    letterSpacing: 0.2,
+    marginBottom: spacing.sm,
+  },
+  lpRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  lpText: { fontFamily: undefined as any, fontSize: 14, fontWeight: "600" },
+  locBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  segment: {
+    flexDirection: "row",
+    backgroundColor: colors.surfaceTertiary,
+    borderRadius: 10,
+    padding: 3,
+  },
+  segmentBtn: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  segmentBtnActive: {
+    backgroundColor: colors.surface,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  warnBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+    backgroundColor: colors.warningBg,
+    borderRadius: 8,
+    padding: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  errBanner: { backgroundColor: colors.dangerBg },
+  warnBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 17,
+    color: colors.warningStrong,
+  },
+  footer: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    backgroundColor: colors.surface,
+  },
+  footerRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  footerLabel: { fontSize: 11.5, color: colors.muted, fontWeight: "600" },
+  footerValue: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: colors.onSurface,
+    fontFamily: monoFont,
+  },
+  footerBtn: { marginTop: 0, minHeight: 48, paddingHorizontal: spacing.xl },
 });

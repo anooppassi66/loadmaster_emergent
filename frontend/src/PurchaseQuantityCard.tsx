@@ -46,10 +46,14 @@ export function PurchaseQuantityCard({purchaseQty,
   withIcons,
   showPayNow = true,
   required = false,
+  variant = "badge",
 }: {
+  /** "section": plain section header, Title Case labels, no Total Cost
+   *  pill (the host shows the total in its sticky footer). */
+  variant?: "badge" | "section";
   /** Start Trip sheet: Quantity & Rate are mandatory (shows the * marks). */
   required?: boolean;
-  /** Pay Now button — shown only on the Loading sheet, never on Add Trip. */
+  /** Pay Now button — Add Trip passes false; the Loading sheet shows it. */
   showPayNow?: boolean;
   /** Registration-style inputs with leading icons (Add Trip page). */
   withIcons?: boolean;
@@ -97,9 +101,12 @@ export function PurchaseQuantityCard({purchaseQty,
   };
 
   return (
-    <View style={styles.groupCard}>
+    <View style={[styles.groupCard, variant === "section" && styles.sectionCard]}>
       <View style={styles.unitRow}>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
+          {variant === "section" ? (
+            <Text style={styles.sectionHead}>Purchase</Text>
+          ) : (
           <View
             style={[
               styles.groupBadge,
@@ -111,6 +118,7 @@ export function PurchaseQuantityCard({purchaseQty,
           >
             <Text style={styles.groupBadgeText}>PURCHASE QUANTITY</Text>
           </View>
+          )}
           {/* ⓘ — moved OUT of the badge so it sits clearly beside the
               title, exactly like the SALE QUANTITY header (same 18px
               outline icon, same colour, same spacing). Tap toggles the
@@ -148,6 +156,7 @@ export function PurchaseQuantityCard({purchaseQty,
             label="Purchase Photos (Optional)"
             titlePrefix="Purchase Photo"
             showTags={false}
+            titleCase={variant === "section"}
             items={purchasePhotos.map((uri) => ({ uri, label: "Other" as const }))}
             onChange={(next) => onChangePurchasePhotos(next.map((x) => x.uri))}
           />
@@ -165,6 +174,7 @@ export function PurchaseQuantityCard({purchaseQty,
             onChangeText={onChangePurchaseQty}
             keyboardType="decimal-pad"
             mono
+            compact={variant === "section"}
             error={qtyError}
           />
         </View>
@@ -179,10 +189,12 @@ export function PurchaseQuantityCard({purchaseQty,
             onChangeText={onChangePurchaseRate}
             keyboardType="decimal-pad"
             mono
+            compact={variant === "section"}
             error={rateError}
           />
         </View>
       </View>
+      {variant === "section" ? null : (
       <View style={[styles.totalPill, { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" }]}>
         <Text style={[styles.totalPillLabel, { color: "#92400E" }]}>
           Total Cost
@@ -196,6 +208,7 @@ export function PurchaseQuantityCard({purchaseQty,
           {formatCurrency(purchaseAmount)}
         </Text>
       </View>
+      )}
       {/* Pay Now — full-width green button BELOW the Total Cost box
           (client request, Oct 2026: moved out of the pill so the pill
           shows only the label + amount). Same payment flow, unchanged.
@@ -238,6 +251,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.md,
     marginBottom: spacing.lg,
+  },
+  sectionCard: { marginBottom: spacing.sm },
+  sectionHead: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+    letterSpacing: 0.2,
   },
   unitRow: {
     flexDirection: "row",
