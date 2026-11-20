@@ -1,5 +1,5 @@
 import { appAlert } from "./ActionPopup";
-import { formatDateTime, formatMonthYear } from "./dateFormat";
+import { formatDateTime } from "./dateFormat";
 import { PrimaryFab, useFabCollapse } from "./PrimaryFab";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -122,6 +122,7 @@ export function QuotesList({
   const fab = useFabCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("created_desc");
   const [bizGst, setBizGst] = useState(true);
   const [menuRec, setMenuRec] = useState<QuoteRecord | null>(null);
@@ -380,30 +381,6 @@ export function QuotesList({
     }
     return d;
   }, [items, payStatus]);
-
-  // This month on the Invoices page: billed / received / due.
-  const monthSummary = useMemo(() => {
-    const ym = todayKey().slice(0, 7);
-    let billed = 0;
-    let received = 0;
-    let due = 0;
-    for (const it of items) {
-      if (it.documentType !== "invoice" || it.voided || isDraftInvoice(it) || !(it.date || "").startsWith(ym)) continue;
-      // Follow the active kind tab (Bills of Supply / Tax Invoice).
-      if (kindFilter === "bos" && !it.billOfSupply) continue;
-      if (kindFilter === "tax" && it.billOfSupply) continue;
-      const total = Number(it.total) || 0;
-      const ps = payStatus.get(it.id);
-      const manualPaid = !ps && it.status === "paid";
-      billed += total;
-      // Credit notes settle the due but aren't money received.
-      const paid = ps ? ps.paid : manualPaid ? total : 0;
-      const cnApplied = Math.min(paid, (creditList.get(it.id) || []).reduce((s, c) => s + c.amount, 0));
-      received += paid - cnApplied;
-      due += ps ? ps.due : manualPaid ? 0 : total;
-    }
-    return { billed, received, due };
-  }, [items, payStatus, creditList, kindFilter]);
 
   const buildInput = (rec: QuoteRecord) => ({
     documentType: rec.documentType,
@@ -716,12 +693,28 @@ export function QuotesList({
               ? `${filtered.length} of ${typeCount} records`
               : fixedType === "invoice"
                 ? typeCount > 0
-                  ? `${typeCount} invoice${typeCount === 1 ? "" : "s"}${totalDue > 0.5 ? ` · ₹${Math.round(totalDue).toLocaleString("en-IN")} due` : ""}`
+                  ? totalDue > 0.5
+                    ? `₹${Math.round(totalDue).toLocaleString("en-IN")} due`
+                    : `${typeCount} invoice${typeCount === 1 ? "" : "s"}`
                   : undefined
                 : `${typeCount} saved records`
         }
         right={
           <View style={styles.headerBtnRow}>
+            {fixedType === "invoice" ? (
+              <Pressable
+                testID="qh-search-toggle"
+                onPress={() => {
+                  if (searchOpen) setQuery("");
+                  setSearchOpen(!searchOpen);
+                }}
+                hitSlop={8}
+                style={styles.headerIconBtn}
+                accessibilityLabel={searchOpen ? "Close search" : "Search invoices"}
+              >
+                <Ionicons name={searchOpen ? "close" : "search"} size={20} color="#fff" />
+              </Pressable>
+            ) : null}
             {fixedType !== "quote" && fixedType !== "invoice" ? (
               <Pressable
                 testID="qh-new-invoice"
@@ -736,8 +729,9 @@ export function QuotesList({
           </View>
         }
       />
-      <View style={styles.filters}>
-        <View style={styles.searchRow}>
+      <View style={[styles.filters, fixedType === "invoice" && styles.filtersInv]}>
+        {fixedType === "invoice" && !searchOpen ? null : (
+        <View style={[styles.searchRow, fixedType === "invoice" && { marginTop: spacing.sm }]}>
           <Ionicons name="search" size={16} color={colors.muted} />
           <TextInput
             testID="qh-search"
@@ -748,6 +742,7 @@ export function QuotesList({
             style={styles.searchInput}
             autoCorrect={false}
             autoCapitalize="none"
+            autoFocus={fixedType === "invoice"}
           />
           {query ? (
             <Pressable
@@ -759,6 +754,7 @@ export function QuotesList({
             </Pressable>
           ) : null}
         </View>
+        )}
         {fixedType ? null : (
           <View style={styles.tabsRow}>
             {(["all", "quote", "invoice"] as Tab[]).map((t) => (
@@ -783,31 +779,35 @@ export function QuotesList({
         )}
         {fixedType === "invoice" ? (
           <View style={styles.invTabsBar}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={styles.invTabs}>
-              {(["all", "unpaid", "overdue", "paid"] as const).map((t) => {
-                const on = kindFilter === "all" && payFilter === t;
-                return (
-                  <Pressable
-                    key={t}
-                    testID={`qh-inv-tab-${t}`}
-                    onPress={() => {
-                      setKindFilter("all");
-                      setPayFilter(t);
-                    }}
-                    style={[styles.invTab, on && styles.invTabOn]}
-                  >
-                    <Text style={[styles.invTabText, on && styles.invTabTextOn]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-                      {t === "all" ? "All" : t === "unpaid" ? "Unpaid" : t === "overdue" ? "Overdue" : "Paid"}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            <View style={styles.invTabSep} />
-            <Pressable testID="qh-inv-more" onPress={() => setMoreOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="More filters">
-              <Ionicons name="funnel-outline" size={17} color={colors.onSurface} />
-              {kindFilter !== "all" || ["partial", "ewb", "void", "draft", "cn"].includes(payFilter) ? <View style={styles.invDot} /> : null}
+            <Pressable
+              testID="qh-inv-more"
+              onPress={() => setMoreOpen(true)}
+              hitSlop={6}
+              style={styles.invDropdown}
+              accessibilityLabel="Choose which invoices to show"
+            >
+              <Text style={styles.invDropdownText} numberOfLines={1}>
+                {kindFilter === "bos"
+                  ? "Bills of Supply"
+                  : kindFilter === "tax"
+                    ? "Tax Invoices"
+                    : (
+                        {
+                          all: "All Invoices",
+                          unpaid: "Unpaid",
+                          overdue: "Overdue",
+                          partial: "Partially Paid",
+                          paid: "Paid",
+                          draft: "Drafts",
+                          void: "Void",
+                          ewb: "E-Way Bill Pending",
+                          cn: "Credit Notes",
+                        } as Record<PayFilter, string>
+                      )[payFilter]}
+              </Text>
+              <Ionicons name="chevron-down" size={16} color={colors.onSurface} />
             </Pressable>
+            <View style={{ flex: 1 }} />
             <Pressable testID="qh-inv-sort" onPress={() => setSortOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="Sort">
               <Ionicons name="swap-vertical" size={18} color={colors.onSurface} />
               {sortKey !== "created_desc" ? <View style={styles.invDot} /> : null}
@@ -870,31 +870,6 @@ export function QuotesList({
             >
               <Text style={styles.bizBannerBtnText}>Add Now</Text>
             </Pressable>
-          </View>
-        ) : null}
-        {fixedType === "invoice" && payFilter !== "cn" && monthSummary.billed > 0 ? (
-          <View style={styles.monthCard} testID="qh-month-summary">
-            <Text style={styles.monthCaption}>{formatMonthYear(new Date())}</Text>
-            <View style={styles.monthCols}>
-              {[
-                { k: "billed", label: "Billed", v: monthSummary.billed, color: colors.onSurface },
-                { k: "received", label: "Received", v: monthSummary.received, color: colors.success },
-                { k: "due", label: "Due", v: monthSummary.due, color: monthSummary.due > 0 ? colors.error : colors.onSurface },
-              ].map((c, i) => (
-                <View key={c.k} style={[styles.monthCol, i > 0 && styles.monthColDiv]}>
-                  <Text style={styles.monthColLabel}>{c.label}</Text>
-                  <Text
-                    style={[styles.monthColVal, { color: c.color }]}
-                    testID={`qh-month-${c.k}`}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.7}
-                  >
-                    {`₹${Math.round(c.v).toLocaleString("en-IN")}`}
-                  </Text>
-                </View>
-              ))}
-            </View>
           </View>
         ) : null}
         {fixedType === "invoice" && payFilter !== "cn" && (draftCount > 0 || payFilter === "draft") ? (
@@ -976,16 +951,12 @@ export function QuotesList({
           {fixedType === "invoice" ? (
             <View style={styles.invList}>
               {filtered.map((rec) => {
-                const es = ewbStatus(rec);
                 return (
                   <NewTripHighlight key={rec.id} active={rec.id === flashId} removing={rec.id === fadingId}>
                     <InvoiceListRow
                       rec={rec}
                       ps={!rec.voided ? payStatus.get(rec.id) : undefined}
-                      ewbColor={es && es.key !== "not_required" ? es.color : null}
-                      creditAmt={credited.get(rec.id) || 0}
-                      onCreditPress={() => setCnRec(rec)}
-                      onLongPress={() => setMenuRec(rec)}
+                      onMore={() => setMenuRec(rec)}
                       onPress={() =>
                         rec.customerId
                           ? router.push(`/customer/${rec.customerId}?highlight=${rec.id}&summary=${rec.id}` as any)
@@ -1440,17 +1411,21 @@ export function QuotesList({
         testID="qh-more-sheet"
         visible={moreOpen}
         onClose={() => setMoreOpen(false)}
-        title="Filter invoices"
+        title="Show invoices"
         actions={([
+          { k: "all", label: "All Invoices" },
+          { k: "unpaid", label: "Unpaid" },
+          { k: "overdue", label: "Overdue" },
+          { k: "partial", label: "Partially Paid" },
+          { k: "paid", label: "Paid" },
           { k: "tax", label: "Tax Invoices" },
           { k: "bos", label: "Bills of Supply" },
-          { k: "partial", label: "Partially Paid" },
           { k: "ewb", label: "E-Way Bill Pending" },
           { k: "draft", label: "Drafts" },
           { k: "void", label: "Void" },
           { k: "cn", label: "Credit Notes" },
         ] as const).map((o) => {
-          const on = o.k === "tax" || o.k === "bos" ? kindFilter === o.k : payFilter === o.k;
+          const on = o.k === "tax" || o.k === "bos" ? kindFilter === o.k : kindFilter === "all" && payFilter === o.k;
           return {
             key: o.k,
             label: o.label,
@@ -1464,7 +1439,7 @@ export function QuotesList({
                 setPayFilter("all");
               } else {
                 setKindFilter("all");
-                setPayFilter(on ? "all" : o.k);
+                setPayFilter(o.k);
               }
             },
           };
@@ -1670,13 +1645,18 @@ const styles = StyleSheet.create({
   attChipText: { color: colors.brand, fontWeight: "800", fontSize: 13 },
   ewbChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 10, minHeight: 40, borderRadius: radius.pill ?? 999 },
   ewbChipText: { fontWeight: "900", fontSize: 10.5, letterSpacing: 0.3 },
-  invTabsBar: { flexDirection: "row", alignItems: "center", marginBottom: -spacing.sm, minHeight: 44 },
-  invTabs: { flexDirection: "row", gap: spacing.sm, flexGrow: 1 },
-  invTab: { minHeight: 44, minWidth: 36, alignItems: "center", justifyContent: "center", borderBottomWidth: 2.5, borderBottomColor: "transparent", paddingHorizontal: 4, flexShrink: 0 },
-  invTabOn: { borderBottomColor: colors.brandPrimary },
-  invTabText: { fontSize: 13.5, fontWeight: "600", color: colors.onSurfaceSecondary },
-  invTabTextOn: { color: colors.brandPrimary, fontWeight: "800" },
-  invTabSep: { width: 1, height: 24, backgroundColor: colors.border, marginHorizontal: 6 },
+  invTabsBar: { flexDirection: "row", alignItems: "center", minHeight: 44 },
+  invDropdown: { flexDirection: "row", alignItems: "center", gap: 4, height: 44, paddingRight: spacing.sm },
+  invDropdownText: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
+  filtersInv: { paddingTop: 0, paddingBottom: 0 },
+  headerIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
   invIconBtn: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
   invDot: { position: "absolute", top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.brandPrimary },
   invList: { marginHorizontal: -spacing.lg, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -1908,21 +1888,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surfaceTertiary,
   },
-  monthCard: {
-    marginVertical: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  monthCaption: { fontSize: 11, fontWeight: "600", color: colors.muted, paddingHorizontal: spacing.md, marginBottom: 6 },
-  monthCols: { flexDirection: "row" },
-  monthCol: { flex: 1, paddingHorizontal: spacing.md },
-  monthColDiv: { borderLeftWidth: 1, borderLeftColor: colors.divider },
-  monthColLabel: { fontSize: 12, fontWeight: "500", color: colors.muted },
-  monthColVal: { fontFamily: monoFont, fontSize: 16, fontWeight: "800", marginTop: 2 },
   itemsBlock: {
     marginTop: 12,
     borderTopWidth: 1,
