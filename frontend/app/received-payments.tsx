@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import { formatCurrency, formatDate, formatInvNo, listCustomers, listPayments, listQuotes } from "../src/store";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import type { Payment } from "../src/types";
+import { paymentMethodNote, shortInvoiceRef } from "../src/paymentMeta";
 
 type Row = Payment & { customerName: string; invoiceLabel: string | null };
 
@@ -133,17 +134,18 @@ export default function ReceivedPaymentsScreen() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.name} numberOfLines={1}>{r.customerName}</Text>
                 <Text style={styles.meta} numberOfLines={1}>
-                  {formatDate((r.date || "").length <= 10 ? r.date + "T00:00:00" : r.date)} · {r.method || "Payment"}
-                  {r.receiptNo ? ` · ${String(r.receiptNo).startsWith("#") ? r.receiptNo : `#${r.receiptNo}`}` : ""}
+                  {formatDate((r.date || "").length <= 10 ? r.date + "T00:00:00" : r.date)} • {r.method || "Payment"}
+                  {r.receiptNo ? ` • ${String(r.receiptNo).startsWith("#") ? r.receiptNo : `#${r.receiptNo}`}` : ""}
                 </Text>
                 {(() => {
-                  // Skip a note that only repeats the payment method.
-                  const note = r.note && r.note.trim() !== (r.method || "") ? r.note.trim() : "";
-                  return r.invoiceLabel || note ? (
+                  // Note without the method echo / duplicate invoice ref.
+                  const inv = r.invoiceLabel ? shortInvoiceRef(String(r.invoiceLabel)) : "";
+                  const rest = paymentMethodNote(r.method, r.note);
+                  let note = r.method && rest.startsWith(r.method) ? rest.slice(r.method.length).replace(/^\s*•\s*/, "") : rest;
+                  if (inv && note.toLowerCase() === inv.toLowerCase()) note = "";
+                  return inv || note ? (
                     <Text style={styles.ref} numberOfLines={1}>
-                      {r.invoiceLabel ? `Against ${r.invoiceLabel}` : ""}
-                      {r.invoiceLabel && note ? " · " : ""}
-                      {note}
+                      {[inv, note].filter(Boolean).join(" • ")}
                     </Text>
                   ) : null;
                 })()}

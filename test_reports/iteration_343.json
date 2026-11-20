@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only, read-only check of the shared payment meta-line helper (src/paymentMeta.ts) at 390x844 as Admin Ravi. Ravi has only 1 real payment in scope (Twins, method and note both 'Account Transfer'). To exercise invoice and free-text cases without writing to the DB, 4 TEST_ payments and 2 TEST_ invoices (INV-000107, INV-000108) were INJECTED CLIENT-SIDE ONLY through Playwright route interception of /api/sync and /api/quotes. ALL 4 requested checks PASS. (1) Home Recent Payments shows '19 Nov 2026 • Google Pay • INV-107', '18 Nov 2026 • PhonePe' (note 'PhonePe' is not repeated), '17 Nov 2026 • Cash • Paid by brother', '16 Nov 2026 • Google Pay • INV-108 part' (from the note 'Google Pay · Invoice INV-000108 part') and '24 Oct 2026 • Account Transfer'. No 'Invoice INV' text appears anywhere on the page. (2) The Customer ledger cards show 'Google Pay • INV-107', 'PhonePe', 'Cash • Paid by brother' and 'Account Transfer'. (3) Received Payments line 1 reads '19 Nov 2026 • Google Pay • #901' and line 2 reads 'INV-107'. There is no 'Against' or 'Invoice INV' text, so the duplication is gone. (4) Free-text notes are kept after the method. A node unit run of the helper (23 cases) passed every main case: leading zeros, lower-case 'invoice', 'GST Invoice', 'Invoice: INV-0107', 'Invoice #INV-0107', a note that echoes the method, an empty note and an empty method. It found 2 minor edge-case quirks, listed below.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "paymentMethodNote prefix strip", "issue": "The helper checks whether the note starts with the method without checking for a word boundary. Method 'Cash' with note 'Cashback' gives 'Cash • back'. Method 'Cash' with note 'Cash advance for Dec' gives 'Cash • advance for Dec', which is acceptable. Reference: /app/frontend/src/paymentMeta.ts:21", "testID": "home-recent-payment-*", "priority": "LOW"},
+      {"component": "paymentMethodNote substring drop", "issue": "The check mL.includes(nL) drops any note that is a substring of the method. Method 'Google Pay' with note 'Pay' loses the note. It should use equality only, or a whole-word match. Reference: /app/frontend/src/paymentMeta.ts:20", "testID": "home-recent-payment-*", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Received Payments (390px)", "issues": ["A long method name pushes the receipt number off screen. Line 1 shows '24 Oct 2026 • Account Transfer …' and '#018' is hidden because the line uses numberOfLines=1. Consider moving the receipt number to line 2, or using a shorter method label."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter343_paymeta_helper.py", "/tmp/pmtest.ts (node --experimental-strip-types unit check of paymentMeta.ts)"],
+  "action_items": [
+    "LOW: paymentMeta.ts:21. Only strip the method prefix when the next character is a space or separator (for example a regex like ^method(?=[\\s•·,:-]|$)), so that 'Cashback' is not shown as 'Cash • back'.",
+    "LOW: paymentMeta.ts:20. Replace mL.includes(nL) with an equality check, so short notes that are substrings of the method are not silently dropped.",
+    "LOW: received-payments.tsx line 1. Make sure the #receipt number stays visible when the method name is long, such as 'Account Transfer'."
+  ],
+  "critical_code_review_comments": [
+    "received-payments.tsx:144 strips the method prefix a second time (rest.startsWith(r.method)), which repeats work the helper already does. A helper option that returns only the note would be cleaner.",
+    "If the invoiceLabel and the note refer to the same invoice but the note has extra text (for example 'INV-107 balance'), line 2 becomes 'INV-107 • INV-107 balance'. This is an edge case and was not seen in real data."
+  ],
+  "updated_files": ["/app/backend/tests/iter343_paymeta_helper.py (new, read-only helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of the requested checks (4/4); helper unit cases 18/18 for the main cases, with 2 minor edge quirks"},
+  "seed_data_creation": "None. The TEST_ payments and invoices were injected client-side only through Playwright route interception and were never written to the DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi (9666505054/2288, deviceId e2e-test-device-1) has only 1 in-scope payment (Twins mvlxy911-bn785vg, #018, Account Transfer) and no invoices. To test display without writing data, intercept GET **/api/sync* and append payments that carry adminId 3ae13683-0cc5-44f7-bd6e-45fb36e642ac (listPayments filters by admin scope), and intercept **/api/quotes* to add invoices for the invoiceLabel. Relevant testIDs: home-recent-payment-<id> and received-payment-<id>."
+}

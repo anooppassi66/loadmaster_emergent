@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { fmtDate } from "../../src/dateFormat";
+import { paymentMetaLine } from "../../src/paymentMeta";
 import { setStatusBarStyle } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -979,13 +980,7 @@ export default function HomeScreen() {
                       </Text>
                     </View>
                     <Text style={styles.tripMeta} numberOfLines={1}>
-                      {formatDate(p.date)}
-                      {p.method ? `  ${p.method}` : ""}
-                      {p.note &&
-                      p.note.trim().toLowerCase() !==
-                        (p.method || "").trim().toLowerCase()
-                        ? `  ${p.note}`
-                        : ""}
+                      {paymentMetaLine(formatDate(p.date), p.method, p.note)}
                     </Text>
                   </View>
                 </Pressable>

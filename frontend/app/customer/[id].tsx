@@ -1,5 +1,6 @@
 import { useLoadingPopup } from "../../src/globalLoading";
 import { toDate, fmtTime } from "../../src/dateFormat";
+import { paymentMethodNote } from "../../src/paymentMeta";
 import { appAlert, ConfirmPopup } from "../../src/ActionPopup";
 import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
@@ -692,17 +693,6 @@ export default function CustomerLedgerScreen() {
     const sign = n > 0 ? "" : n < 0 ? "" : "";
     return `${sign}${formatCurrency(Math.abs(n))}`;
   };
-
-  /**
-   * Shorten invoice references inside payment notes (client request,
-   * Oct 2026): "Invoice INV-000023" → "INV-023". Applied to the
-   * payment card's method/note line only.
-   */
-  const shortInvoiceRef = (line: string): string =>
-    line.replace(
-      /(?:invoice\s*)?INV[-\s]?0*(\d+)/gi,
-      (_m, d) => `INV-${String(parseInt(d, 10)).padStart(3, "0")}`,
-    );
 
   /**
    * Builds the ledger HTML that both the preview and the WhatsApp share
@@ -1824,20 +1814,8 @@ export default function CustomerLedgerScreen() {
                                 // (e.g. method "PhonePe" + auto-note
                                 // "PhonePe") — never print it twice
                                 // (client report, Oct 2026).
-                                const method = (row.method || "").trim();
-                                const note = (row.note || "").trim();
-                                const mL = method.toLowerCase();
-                                const nL = note.toLowerCase();
-                                let line = method || note;
-                                if (method && note && mL !== nL) {
-                                  line = nL.includes(mL)
-                                    ? note
-                                    : mL.includes(nL)
-                                      ? method
-                                      : `${method}  ${note}`;
-                                }
-                                // "Invoice INV-000023" → "INV-023"
-                                line = shortInvoiceRef(line);
+                                // "Google Pay • INV-107" (shared helper)
+                                const line = paymentMethodNote(row.method, row.note);
                                 return line ? (
                                   <Text style={styles.cardSub} numberOfLines={2}>
                                     {line}
