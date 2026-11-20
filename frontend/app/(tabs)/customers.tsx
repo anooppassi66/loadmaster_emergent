@@ -447,11 +447,8 @@ export default function CustomersScreen() {
             gstin={isGstCustomer(item.customer) ? item.customer.gstin || "GST" : undefined}
             // GST / Non-GST tabs already say the type — tag only on All.
             hideGstTag={tab !== "all"}
-            tripCount={item.tripCount}
-            invoiceCount={item.invoiceCount}
             pendingGstCount={item.pendingGstCount}
             net={item.net}
-            lastActivity={item.lastActivity}
             onPress={() => router.push(`/customer/${item.customer.id}`)}
             onMore={() => setSheet({ open: true, row: item })}
           />
