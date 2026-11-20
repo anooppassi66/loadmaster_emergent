@@ -1,0 +1,30 @@
+{
+  "summary": "RETEST of the iteration_337 P&L PDF fixes. Frontend only, admin Ravi (9666505054), web preview at 390x844. window.open was stubbed and the blob HTML fetched, as in iteration 337. All 6 fixes and the regression pass. (1) Driver-only filter (Driver: Sand, Last Month): screen shows Revenue 1,44,010 / Material 1,03,450 / Expenses 402 / Net 40,158. The PDF statement is Revenue 1,44,010.00 / Less: Cost of Goods (1,03,450.00) / Gross Profit 40,560.00 / Less: Expenses (402.00) / Net Profit 40,158.00, plus an Expenses (3) table of Driver Bhatta rows with a Total of 402. Driver Sand with the All range matches as well (40,158). (2) Credit notes: Ravi and Task have none in P&L scope (pnl-cn-note absent). No 'Credit Notes' rows appear in any PDF and there are no regressions. The code subtracts credit notes in both builders the same way the screen does. The CN rows themselves could not be checked live. (3) Filtered PDF header meta reads 'Previous month | 01 Oct 2026 – 31 Oct 2026 | Driver: Sand'. For the All range the date span is left out ('All | Driver: Sand'). (4) Filtered HTML at 390px: the .scroll wrapper has overflow-x:auto, the Trips grid is 600px wide inside a 366px container, 0 td.num cells overflow, and scrolling shows Revenue/Cost/Profit cleanly. The document has no page-level horizontal overflow. A4 width still shows 0 overflows. (5) The note reads \"Only this driver's bhatta counted as expense\" with the driver-only filter and 'Expenses excluded while filtering' with Driver+Customer. hitSlop=12 is set on Reset filters and Filtered PDF, and hitSlop=14 on the chip close. Reset filters hides the applied row. (6) The September 2026 monthly PDF shows '01 Sep 2026 – 30 Sep 2026' and no PDF contains 'Sept'. Regression: monthly October 2026 via the month picker gives Revenue 3,09,067.80 / COGS (2,41,153.05) / Gross 67,914.75 / Expenses (15,602.00) / Net Profit 52,312.75, matching the screen. Tables: Trips 19, Payments 1, Expenses 9. No 'LoadMaster' text and no JS page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "P&L applied-filters row", "issues": ["The visible boxes are still small: Filtered PDF is 103x24, Reset filters 81x22 and the chip X 11x12. hitSlop (12/14) brings them to about 44px or more on native. react-native-web may not apply hitSlop, so on web the targets stay small. Low priority."]},
+      {"screen": "Filtered P&L PDF at phone width", "issues": ["At 390px only Date/Customer/Vehicle/Qty show at first, and nothing signals that Revenue/Cost/Profit are off to the right. Consider a subtle 'scroll →' hint or a fade on the edge. Optional."]},
+      {"screen": "Monthly P&L PDF", "issues": ["The monthly bhatta note is still joined with two spaces (pnl.tsx:225 bits.join(\"  \")), which HTML collapses ('Driver DC 4 Avanthika Paid' style). The filtered PDF uses ' · '. Cosmetic inconsistency."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/r338_monthly_oct.html", "/tmp/r338_monthly_sep.html", "/tmp/r338_driver.html", "/tmp/r338_driver_all.html", "/tmp/r338_drv_cust.html", "/app/.screenshots/r338_driver_filter.jpeg", "/app/.screenshots/r338_filtered_390.jpeg", "/app/.screenshots/r338_filtered_390_scrolled.jpeg"],
+  "action_items": [
+    "Optional: in the monthly report bhatta note, use ' · ' instead of two spaces (pnl.tsx:225) to match the filtered PDF.",
+    "Optional: add a horizontal-scroll hint for the filtered Trips table at widths of 480px or less.",
+    "Optional: set minHeight 44 on the applied-filter buttons, since web may ignore hitSlop."
+  ],
+  "critical_code_review_comments": [
+    "openFilteredPdf still duplicates the trip, credit-note and bhatta scoping predicates from daysScoped/rangeCredit (pnl.tsx:270-317 vs 438-501). They match today. Extracting a shared helper would stop them drifting apart again.",
+    "pnl.tsx (1518 lines) and pdf.ts (2587 lines) are well over the 700-line guideline."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only testing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Browser date is Nov 20 2026, so Last Month = October. Ravi: Sand id mv25g46y-dbcc6lx, Twins id mvlxy911-bn785vg. To capture PDFs on web, stub window.open in add_init_script to RETURN A NON-NULL object (returning null makes sharePdf fall back to location.href and navigates away), push the URL into window.__opened, then fetch() the blob. Neither Ravi nor Task has credit notes in P&L scope, so the CN rows in the PDFs are untested live. A TEST_ credit note would be needed to verify them."
+}

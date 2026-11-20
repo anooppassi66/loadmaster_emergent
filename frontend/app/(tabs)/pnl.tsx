@@ -52,6 +52,7 @@ import {
   buildBusinessReportHTML,
   buildFilteredPnLHTML,
   docFileName,
+  reportPeriod,
   sharePdf,
 } from "../../src/pdf";
 import { useToast } from "../../src/Toast";
@@ -60,6 +61,34 @@ import { useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
 import { ActionSheet } from "../../src/ActionSheet";
 import { PickerModal } from "../../src/Picker";
+
+/** Business Profile → PDF header (best-effort; offline falls back to the
+ *  signed-in user's business name). */
+async function loadReportBiz(): Promise<{ name: string; address?: string; phone?: string; gstin?: string }> {
+  try {
+    const s: any = await apiGetBusinessSettings(await getMyAdminScope());
+    return {
+      name: await ownerBrandName(s?.businessName),
+      address: s?.address || "",
+      phone: s?.phone || "",
+      gstin: s?.gstin || "",
+    };
+  } catch {
+    return { name: await ownerBrandName() };
+  }
+}
+
+/** Last 24 months, newest first, as month-picker options. */
+function pastMonthOptions(): { id: string; label: string }[] {
+  const now = new Date();
+  return Array.from({ length: 24 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    return {
+      id: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+      label: d.toLocaleDateString("en-IN", { month: "long", year: "numeric" }) + (i === 0 ? " (this month)" : ""),
+    };
+  });
+}
 
 type Range = "today" | "yesterday" | "mtd" | "prevMonth" | "all";
 
@@ -101,6 +130,8 @@ export default function PnLScreen() {
   const [days, setDays] = useState<DayPnL[]>([]);
   const [range, setRange] = useState<Range>("mtd");
   const [busyReport, setBusyReport] = useState(false);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  const monthOptions = useMemo(() => pastMonthOptions(), []);
   useLoadingPopup(busyReport, "Generating PDF...");
   // Raw source data for on-the-fly Filter By re-aggregation.
   const [rawTrips, setRawTrips] = useState<Trip[]>([]);
@@ -162,17 +193,7 @@ export default function PnLScreen() {
   // (a payment on Device 2 must immediately update P&L on Device 1).
   useSyncedLoader(load);
 
-  const currentMonthKey = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  }, []);
-
-  const currentMonthLabel = useMemo(() => {
-    const d = new Date();
-    return d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-  }, []);
-
-  const buildReportInputs = useCallback(async () => {
+  const buildReportInputs = useCallback(async (monthKey: string) => {
     const [trips, payments, expenses, customers, materials, vehicles, drivers, bhattas, quotes] =
       await Promise.all([
         listPublishedTrips(),
@@ -201,31 +222,19 @@ export default function PnLScreen() {
         date: b.date,
         category: "Driver Bhatta",
         amount: Number(b.amount) || 0,
-        note: bits.join("  "),
+        note: bits.join(" · "),
         driverId: b.driverId,
         paymentSource: "admin_paid",
         createdAt: b.createdAt || new Date().toISOString(),
       };
     });
-    // Business Profile → PDF header (best-effort; offline falls back to
-    // the signed-in user's business name).
-    let business: { name: string; address?: string; phone?: string; gstin?: string } = {
-      name: await ownerBrandName(),
-    };
-    try {
-      const s: any = await apiGetBusinessSettings(await getMyAdminScope());
-      business = {
-        name: await ownerBrandName(s?.businessName),
-        address: s?.address || "",
-        phone: s?.phone || "",
-        gstin: s?.gstin || "",
-      };
-    } catch {
-      /* keep fallback */
-    }
+    const creditNotes = creditNotesForPnL(await listCreditNotes(), quotes)
+      .filter((c) => (c.date || "").startsWith(monthKey))
+      .reduce((sum, c) => sum + (Number(c.subTotal) || 0), 0);
     return {
-      business,
-      monthKey: currentMonthKey,
+      business: await loadReportBiz(),
+      creditNotes,
+      monthKey,
       // Direct GST invoices ride along as rows so the PDF matches the screen.
       trips: [...trips, ...directInvoices(quotes, trips).map(invoiceAsPnlRow)],
       payments,
@@ -235,20 +244,20 @@ export default function PnLScreen() {
       vehicles,
       drivers,
     };
-  }, [currentMonthKey]);
+  }, []);
 
-  const openReportPdf = useCallback(async () => {
+  const openReportPdf = useCallback(async (monthKey: string) => {
     setBusyReport(true);
     try {
-      const inputs = await buildReportInputs();
+      const inputs = await buildReportInputs(monthKey);
       const html = buildBusinessReportHTML(inputs);
-      await sharePdf(html, docFileName(bizName, "Business-Report", currentMonthKey));
+      await sharePdf(html, docFileName(bizName, "Business-Report", monthKey));
     } catch (e: any) {
       toast.show(e?.message || "Failed to open report", "error");
     } finally {
       setBusyReport(false);
     }
-  }, [buildReportInputs, currentMonthKey, toast, bizName]);
+  }, [buildReportInputs, toast, bizName]);
 
   /**
    * Build a PDF that mirrors the on-screen P&L filters — same trip
@@ -285,8 +294,32 @@ export default function PnLScreen() {
           scoped.push(row);
         }
       }
+      const inWin = (iso: string) => {
+        const td = new Date(iso);
+        return !start || !end || (td >= start && td < end);
+      };
+      const tripOnly = !filterMaterialId && !filterVehicleId && !filterDriverId;
+      const creditNotes = tripOnly
+        ? pnlCns
+            .filter((c) => (!filterCustomerId || c.customerId === filterCustomerId) && inWin(`${c.date.slice(0, 10)}T00:00:00`))
+            .reduce((sum, c) => sum + (Number(c.subTotal) || 0), 0)
+        : 0;
+      const onlyDriver = !!filterDriverId && !filterCustomerId && !filterMaterialId && !filterVehicleId;
+      const expenses = onlyDriver
+        ? rawBhattas
+            .filter((b) => b.driverId === filterDriverId && inWin(`${b.date}T00:00:00`))
+            .map((b) => ({
+              date: `${b.date}T00:00:00`,
+              category: "Driver Bhatta",
+              note: [b.tripLabel, b.note, b.status === "paid" ? "Paid" : "Pending"].filter(Boolean).join(" · "),
+              amount: Number(b.amount) || 0,
+            }))
+        : [];
       const html = buildFilteredPnLHTML({
-        brandName: bizName,
+        business: await loadReportBiz(),
+        period: start && end ? reportPeriod(start, new Date(end.getTime() - 86400000)) : undefined,
+        creditNotes,
+        expenses,
         rangeLabel: rangeLabel(range),
         filters: {
           customer:
@@ -332,6 +365,8 @@ export default function PnLScreen() {
     range,
     rawTrips,
     directInv,
+    pnlCns,
+    rawBhattas,
     filterCustomerId,
     filterMaterialId,
     filterVehicleId,
@@ -598,13 +633,13 @@ export default function PnLScreen() {
             <Ionicons name="document-text-outline" size={18} color={colors.brand} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.reportTitle} numberOfLines={1}>{currentMonthLabel} Report</Text>
-            <Text style={styles.reportHint} numberOfLines={1}>Trips, payments & profit</Text>
+            <Text style={styles.reportTitle} numberOfLines={1}>Monthly P&L Report</Text>
+            <Text style={styles.reportHint} numberOfLines={1}>Pick any month · trips, payments & profit</Text>
           </View>
           <View style={styles.reportBtnCol}>
             <Pressable
               testID="pnl-report-pdf"
-              onPress={openReportPdf}
+              onPress={() => setMonthPickerOpen(true)}
               disabled={busyReport}
               style={({ pressed }) => [
                 styles.reportBtn,
@@ -662,6 +697,7 @@ export default function PnLScreen() {
             <Pressable
               testID="pnl-reset-filters"
               onPress={resetFilters}
+              hitSlop={12}
               style={({ pressed }) => [
                 styles.resetAllBtn,
                 pressed && { opacity: 0.85 },
@@ -672,6 +708,7 @@ export default function PnLScreen() {
             <Pressable
               testID="pnl-filtered-pdf"
               onPress={openFilteredPdf}
+              hitSlop={12}
               disabled={busyReport}
               style={({ pressed }) => [
                 styles.filteredPdfBtn,
@@ -684,7 +721,9 @@ export default function PnLScreen() {
               </Text>
             </Pressable>
             <Text style={styles.appliedNote}>
-              Expenses excluded while filtering
+              {filterDriverId && !filterCustomerId && !filterMaterialId && !filterVehicleId
+                ? "Only this driver's bhatta counted as expense"
+                : "Expenses excluded while filtering"}
             </Text>
           </View>
         ) : null}
@@ -833,6 +872,17 @@ export default function PnLScreen() {
       />
 
       <PickerModal
+        visible={monthPickerOpen}
+        onClose={() => setMonthPickerOpen(false)}
+        title="Select month for P&L PDF"
+        options={monthOptions}
+        onSelect={(id) => {
+          setMonthPickerOpen(false);
+          openReportPdf(id);
+        }}
+        testID="picker-pnl-month"
+      />
+      <PickerModal
         visible={filterPicker === "customer"}
         onClose={() => setFilterPicker(null)}
         title="Filter by Customer"
@@ -895,7 +945,7 @@ function AppliedChip({
       <Text style={styles.appliedChipText} numberOfLines={1}>
         {label}
       </Text>
-      <Pressable testID={testID} onPress={onClear} hitSlop={8}>
+      <Pressable testID={testID} onPress={onClear} hitSlop={14}>
         <Ionicons name="close" size={11} color={colors.brand} />
       </Pressable>
     </View>
@@ -1155,6 +1205,8 @@ const styles = StyleSheet.create({
   resetAllBtn: {
     paddingHorizontal: 8,
     paddingVertical: 4,
+    minHeight: 36,
+    justifyContent: "center",
   },
   resetAllText: {
     fontSize: 11,
@@ -1163,6 +1215,7 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
   filteredPdfBtn: {
+    minHeight: 36,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,

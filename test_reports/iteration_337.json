@@ -1,0 +1,39 @@
+{
+  "summary": "Frontend-only test of the P&L PDFs as admin Ravi (9666505054), web preview at 390x844. window.open was stubbed so the blob HTML could be fetched and checked. (1) The P&L tab report card reads 'Monthly P&L Report'. Tapping pnl-report-pdf opens picker-pnl-month with 24 months, newest first; the first is 'November 2026 (this month)' (browser clock is Nov 2026) and the last is December 2024. picker-close works. (2) Choosing October 2026 produced an HTML document titled 'Profit & Loss — October 2026'. Header shows 'Prasara Aggregates', 'Profit & Loss Statement', 'October 2026' and '01 Oct 2026 – 31 Oct 2026'. Statement rows are Revenue 3,09,067.80 / Less: Cost of Goods (2,41,153.05) / Gross Profit 67,914.75 / Less: Expenses (15,602.00) / Net Profit 52,312.75. These match the on-screen Last Month totals exactly. Trips (19), Payments (1) and Expenses (9) tables each have a Total row. September 2026 also generated, showing Net Loss 2,300 and an empty-state Trips row. (3) Filtered PDF (Last Month + Customer: Twins): same header, meta 'Previous month' / 'Customer: Twins', statement Revenue / Less: Cost of Goods / Gross Profit 51,816.00, KPI strip (Trips 11, Total Qty 290.78, Margin 29.4%). One Trips table with the columns Date/DC, Customer/Material, Vehicle/Driver, Qty, Revenue, Cost, Profit and a Total row. All values match the screen. No 'LoadMaster' and no emojis in any generated HTML. (4) No JS page errors on the P&L screen during any flow. Layout is clean at A4 print width.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Filtered P&L PDF on web at phone width", "issue": "In a 390px browser tab (sharePdf on web opens the HTML directly) the 7-column Trips table overflows. 21 td.num cells have scrollWidth > clientWidth, the Revenue/Cost/Profit values run into each other, and the Profit column is cut off at the right edge. The Total row looks like '₹1,76,367.0₹1,24,551.0₹51,816.00'. Cause: table-layout:fixed with 13% columns plus white-space:nowrap on td.num. A4 print width is fine (0 overflows). Reference: /app/frontend/src/pdf.ts:1357, 1716", "testID": "pnl-filtered-pdf", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Filtered PDF with only a driver filter", "issue": "With Driver: Sand + Last Month, the screen shows Expenses ₹402 (driver bhatta) and Net ₹40,158. The PDF has no expenses line and ends at Gross Profit ₹40,560, so the PDF figure differs from the screen. openFilteredPdf never passes the bhatta that daysScoped includes when only the driver filter is on. Reference: /app/frontend/app/(tabs)/pnl.tsx:265-318 vs 422-430", "affected_testIDs": ["pnl-filtered-pdf", "pnl-expenses", "pnl-net-profit"]},
+      {"flow": "Credit notes in the PDFs", "issue": "The screen subtracts credit notes from revenue (pnlCns in daysScoped and getDailyPnL). Neither buildBusinessReportHTML nor buildFilteredPnLHTML gets credit notes, so for tenants with credit notes the PDF revenue will be higher than the screen. Could not reproduce with Ravi, who has no CNs. Reference: /app/frontend/app/(tabs)/pnl.tsx:195-242, 413-417", "affected_testIDs": ["pnl-report-pdf", "pnl-filtered-pdf"]}
+    ],
+    "design_issues": [
+      {"screen": "P&L applied-filters row", "issues": ["Tap targets below 44px: the 'Filtered PDF' button is 103x24, 'Reset filters' is about 24px tall, and the chip close X is 11px (hitSlop 8).", "The note 'Expenses excluded while filtering' is wrong when only a driver filter is on, because the screen then shows driver bhatta under Expenses (₹402)."]},
+      {"screen": "Monthly P&L PDF", "issues": ["The period uses the en-IN short month 'Sept' ('01 Sept 2026 – 30 Sept 2026') instead of 'Sep'.", "Bhatta note parts are joined with two spaces, which HTML collapses to one ('Sand DC 9776 Avanthika Pending'). A separator such as ' · ' would read better. Reference: pnl.tsx:224"]},
+      {"screen": "Filtered P&L PDF", "issues": ["The header meta shows only the relative label 'Previous month' / 'Month till date' with no actual date range, unlike the monthly report's '01 Oct 2026 – 31 Oct 2026'. A PDF shared later is ambiguous."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/monthly_oct.html", "/tmp/monthly_sep.html", "/tmp/filtered.html", "/app/.screenshots/monthly_pdf.jpeg", "/app/.screenshots/filtered_pdf.jpeg", "/app/.screenshots/filtered_a4.jpeg"],
+  "action_items": [
+    "Filtered PDF: when only a driver filter is active, include that driver's bhatta as 'Less: Expenses' and show Net Profit, so the PDF matches the on-screen ₹40,158 (currently Gross ₹40,560).",
+    "Pass credit notes (pnlCns) into both PDF builders and subtract them from Revenue, e.g. a 'Less: Credit Notes' row, so PDF revenue matches the screen.",
+    "Filtered PDF: add the actual date span (e.g. '01 Oct 2026 – 31 Oct 2026') to the header meta next to the range label.",
+    "Optional: make the filtered Trips table readable at phone width (smaller font or allow wrapping in td.num under @media max-width:480px).",
+    "Optional: enlarge the hit areas of pnl-filtered-pdf, pnl-reset-filters and the chip close buttons (minHeight 44 or hitSlop)."
+  ],
+  "critical_code_review_comments": [
+    "openFilteredPdf duplicates the trip-filter predicate from daysScoped. Extract a shared helper so the PDF and the screen cannot drift (the bhatta mismatch is a result of this).",
+    "pnl.tsx is about 1480 lines and pdf.ts about 2550 lines, well over the 700-line guideline. pnl.tsx also carries unused styles (driverCard, linkCard, topBadge and others).",
+    "buildBusinessReportSummary still counts 'inv:' rows inside trips without excluding them from COGS. Harmless, but it is inconsistent with the HTML builder."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "92%"},
+  "seed_data_creation": "None. Read-only testing; no data created or modified.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi has data only in Oct 2026 (19 trips, 9 expenses incl. bhatta) and Sep 2026 (bhatta only). Browser date is Nov 2026, so the 'Last Month' range is October. To inspect PDFs on web, stub window.open in add_init_script to push the URL into window.__opened, then fetch() the blob URL. Customer Twins id mvlxy911-bn785vg; driver Sand id mv25g46y-dbcc6lx.",
+  "rca_of_issue": "Driver-filter mismatch: daysScoped (pnl.tsx:422-430) adds rawBhattas to expenses when only a driver filter is on, but openFilteredPdf builds its input from scoped trips only, and buildFilteredPnLHTML has no expenses input."
+}

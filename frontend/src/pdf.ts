@@ -1320,6 +1320,82 @@ export function buildSalarySlipSummary(input: SalarySlipInput): string {
 
 // ---------------- Monthly Business Report ----------------
 
+const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "19 Nov" — fixed 3-letter months (en-IN gives "Sept"). */
+function dayMon(d: string | Date): string {
+  const x = d instanceof Date ? d : new Date(d);
+  return isNaN(x.getTime()) ? esc(String(d)) : `${String(x.getDate()).padStart(2, "0")} ${MON3[x.getMonth()]}`;
+}
+/** "01 Nov 2026 – 30 Nov 2026" for an inclusive date span. */
+export function reportPeriod(start: Date, endInclusive: Date): string {
+  return `${dayMon(start)} ${start.getFullYear()} – ${dayMon(endInclusive)} ${endInclusive.getFullYear()}`;
+}
+
+type ReportBiz = { name: string; address?: string; phone?: string; gstin?: string };
+
+/** Shared accounting-report styles (P&L monthly + filtered P&L). */
+const REPORT_CSS = `  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { margin: 0; color: #0F172A; background: #fff; font-size: 11px; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { max-width: 760px; margin: 0 auto; padding: 16px; }
+  .toolbar { text-align: right; margin-bottom: 10px; }
+  .save-btn { background: #1A365D; color: #fff; border: 0; padding: 8px 14px; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: pointer; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 10px; border-bottom: 1.5px solid #0F172A; }
+  .biz-name { font-size: 16px; font-weight: 800; }
+  .biz-meta { color: #475569; font-size: 10px; margin-top: 2px; }
+  .doc { text-align: right; }
+  .doc-title { font-size: 14px; font-weight: 800; letter-spacing: 0.3px; }
+  .doc-meta { color: #475569; font-size: 10px; margin-top: 2px; }
+  .num, .tnum { font-variant-numeric: tabular-nums; }
+  .stmt { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  .stmt td { padding: 5px 0; border-bottom: 1px solid #F1F5F9; font-size: 11.5px; }
+  .stmt td.num { text-align: right; white-space: nowrap; }
+  .stmt tr.sub td { font-weight: 700; border-bottom: 1px solid #CBD5E1; }
+  .stmt tr.net td { font-weight: 800; font-size: 13px; border-bottom: 3px double #0F172A; padding-top: 7px; }
+  .stmt .ind { padding-left: 12px; color: #334155; }
+  .loss { color: #B91C1C; }
+  .kpis { display: flex; margin-top: 10px; border: 1px solid #E2E8F0; border-radius: 6px; }
+  .kpi { flex: 1; padding: 6px 10px; border-right: 1px solid #E2E8F0; }
+  .kpi:last-child { border-right: 0; }
+  .kpi .k { color: #64748B; font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+  .kpi .v { font-size: 12px; font-weight: 700; margin-top: 1px; }
+  h2 { font-size: 11.5px; margin: 14px 0 4px; text-transform: uppercase; letter-spacing: 0.5px; color: #1A365D; }
+  table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.grid thead { display: table-header-group; }
+  table.grid tr { page-break-inside: avoid; break-inside: avoid; }
+  table.grid th { background: #F1F5F9; color: #334155; text-align: left; padding: 5px 6px; font-size: 9px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #CBD5E1; }
+  table.grid td { padding: 5px 6px; border-bottom: 1px solid #EEF2F6; vertical-align: top; word-wrap: break-word; }
+  table.grid th.r, table.grid td.num { text-align: right; white-space: nowrap; }
+  table.grid td.dt { white-space: nowrap; color: #334155; }
+  table.grid .sub { color: #64748B; font-size: 10px; }
+  table.grid .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  table.grid tr.total td { font-weight: 800; border-top: 1px solid #0F172A; border-bottom: 0; background: #F8FAFC; }
+  table.grid td.empty { text-align: center; color: #94A3B8; padding: 10px; }
+  .footer { margin-top: 16px; padding-top: 6px; border-top: 1px solid #E2E8F0; display: flex; justify-content: space-between; color: #94A3B8; font-size: 9px; }
+  .scroll { width: 100%; }
+  @media (max-width: 480px) { .scroll { overflow-x: auto; } .scroll table.grid { min-width: 600px; } .page { padding: 12px; } table.grid { font-size: 9.5px; } table.grid th, table.grid td { padding: 4px 3px; } table.grid th { font-size: 8px; } table.grid .sub { font-size: 9px; } }
+  @media print { .toolbar { display: none; } .page { padding: 0; max-width: none; } }
+`;
+
+/** Toolbar + business header (left) and document title/meta (right). */
+function reportHeader(biz: ReportBiz, title: string, meta: string[]): string {
+  const lines = [biz.address, biz.phone ? `Ph: ${biz.phone}` : "", biz.gstin ? `GSTIN: ${biz.gstin}` : ""]
+    .filter(Boolean)
+    .map((l) => `<div>${esc(l).replace(/\n/g, ", ")}</div>`)
+    .join("");
+  return `<div class="toolbar"><button class="save-btn" onclick="window.print()">Save as PDF</button></div>
+  <div class="head">
+    <div>
+      <div class="biz-name">${esc(biz.name)}</div>
+      <div class="biz-meta">${lines}</div>
+    </div>
+    <div class="doc">
+      <div class="doc-title">${title}</div>
+      ${meta.filter(Boolean).map((m) => `<div class="doc-meta">${esc(m)}</div>`).join("")}
+    </div>
+  </div>`;
+}
+
 export type BusinessReportInput = {
   monthKey: string; // "YYYY-MM"
   trips: Trip[]; // published trips only, in that month (+ direct invoices as "inv:" rows)
@@ -1329,7 +1405,9 @@ export type BusinessReportInput = {
   materials: Material[];
   vehicles: Vehicle[];
   drivers: Driver[];
-  business?: { name: string; address?: string; phone?: string; gstin?: string };
+  business?: ReportBiz;
+  /** Credit-note taxable value issued in the month (reduces revenue). */
+  creditNotes?: number;
 };
 
 export function buildBusinessReportHTML(input: BusinessReportInput): string {
@@ -1344,7 +1422,8 @@ export function buildBusinessReportHTML(input: BusinessReportInput): string {
   const expenses = input.expenses.filter((e) => inMonth(e.date)).sort(byDate);
 
   const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((s, x) => s + (Number(f(x)) || 0), 0);
-  const revenue = sum(all, (t) => t.amount);
+  const creditNotes = Number(input.creditNotes) || 0;
+  const revenue = sum(all, (t) => t.amount) - creditNotes;
   const cogs = sum(trips, (t) =>
     t.purchaseQuantity != null && t.purchaseRate != null
       ? Number(t.purchaseQuantity) * Number(t.purchaseRate)
@@ -1359,9 +1438,7 @@ export function buildBusinessReportHTML(input: BusinessReportInput): string {
   const margin = revenue > 0 ? Math.round((netProfit / revenue) * 1000) / 10 : 0;
 
   const [yy, mm] = input.monthKey.split("-").map(Number);
-  const lastDay = new Date(yy, mm, 0).getDate();
-  const mon = new Date(yy, mm - 1, 1).toLocaleDateString("en-IN", { month: "short" });
-  const period = `01 ${mon} ${yy} – ${String(lastDay).padStart(2, "0")} ${mon} ${yy}`;
+  const period = reportPeriod(new Date(yy, mm - 1, 1), new Date(yy, mm, 0));
 
   const custName = (t: { customerId?: string; customerName?: string }) =>
     (t.customerId && input.customers.find((c) => c.id === t.customerId)?.name) || t.customerName || "—";
@@ -1369,10 +1446,7 @@ export function buildBusinessReportHTML(input: BusinessReportInput): string {
     (t.materialId && input.materials.find((m) => m.id === t.materialId)?.name) || t.materialName || "—";
   const vehNum = (id?: string | null) => (id && input.vehicles.find((v) => v.id === id)?.number) || "";
   const drvName = (id?: string | null) => (id && input.drivers.find((d) => d.id === id)?.name) || "";
-  const shortDate = (d: string) => {
-    const x = new Date(d);
-    return isNaN(x.getTime()) ? esc(d) : x.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
-  };
+  const shortDate = dayMon;
   const money = (n: number) => esc(formatCurrency(n));
   const qtyFmt = (n: number) => String(Math.round((Number(n) || 0) * 100) / 100);
   const empty = (cols: number, msg: string) => `<tr><td colspan="${cols}" class="empty">${msg}</td></tr>`;
@@ -1431,11 +1505,6 @@ export function buildBusinessReportHTML(input: BusinessReportInput): string {
         .join("")
     : empty(4, "No expenses this month");
 
-  const bizLines = [biz.address, biz.phone ? `Ph: ${biz.phone}` : "", biz.gstin ? `GSTIN: ${biz.gstin}` : ""]
-    .filter(Boolean)
-    .map((l) => `<div>${esc(l).replace(/\n/g, ", ")}</div>`)
-    .join("");
-
   return `<!doctype html>
 <html>
 <head>
@@ -1443,65 +1512,16 @@ export function buildBusinessReportHTML(input: BusinessReportInput): string {
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Profit &amp; Loss — ${esc(label)}</title>
 <style>
-  @page { size: A4; margin: 14mm; }
-  * { box-sizing: border-box; font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-  body { margin: 0; color: #0F172A; background: #fff; font-size: 11px; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .page { max-width: 760px; margin: 0 auto; padding: 16px; }
-  .toolbar { text-align: right; margin-bottom: 10px; }
-  .save-btn { background: #1A365D; color: #fff; border: 0; padding: 8px 14px; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: pointer; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 10px; border-bottom: 1.5px solid #0F172A; }
-  .biz-name { font-size: 16px; font-weight: 800; }
-  .biz-meta { color: #475569; font-size: 10px; margin-top: 2px; }
-  .doc { text-align: right; }
-  .doc-title { font-size: 14px; font-weight: 800; letter-spacing: 0.3px; }
-  .doc-meta { color: #475569; font-size: 10px; margin-top: 2px; }
-  .num, .tnum { font-variant-numeric: tabular-nums; }
-  .stmt { width: 100%; border-collapse: collapse; margin-top: 12px; }
-  .stmt td { padding: 5px 0; border-bottom: 1px solid #F1F5F9; font-size: 11.5px; }
-  .stmt td.num { text-align: right; white-space: nowrap; }
-  .stmt tr.sub td { font-weight: 700; border-bottom: 1px solid #CBD5E1; }
-  .stmt tr.net td { font-weight: 800; font-size: 13px; border-bottom: 3px double #0F172A; padding-top: 7px; }
-  .stmt .ind { padding-left: 12px; color: #334155; }
-  .loss { color: #B91C1C; }
-  .kpis { display: flex; margin-top: 10px; border: 1px solid #E2E8F0; border-radius: 6px; }
-  .kpi { flex: 1; padding: 6px 10px; border-right: 1px solid #E2E8F0; }
-  .kpi:last-child { border-right: 0; }
-  .kpi .k { color: #64748B; font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
-  .kpi .v { font-size: 12px; font-weight: 700; margin-top: 1px; }
-  h2 { font-size: 11.5px; margin: 14px 0 4px; text-transform: uppercase; letter-spacing: 0.5px; color: #1A365D; }
-  table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  table.grid thead { display: table-header-group; }
-  table.grid tr { page-break-inside: avoid; break-inside: avoid; }
-  table.grid th { background: #F1F5F9; color: #334155; text-align: left; padding: 5px 6px; font-size: 9px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #CBD5E1; }
-  table.grid td { padding: 5px 6px; border-bottom: 1px solid #EEF2F6; vertical-align: top; word-wrap: break-word; }
-  table.grid th.r, table.grid td.num { text-align: right; white-space: nowrap; }
-  table.grid td.dt { white-space: nowrap; color: #334155; }
-  table.grid .sub { color: #64748B; font-size: 10px; }
-  table.grid .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  table.grid tr.total td { font-weight: 800; border-top: 1px solid #0F172A; border-bottom: 0; background: #F8FAFC; }
-  table.grid td.empty { text-align: center; color: #94A3B8; padding: 10px; }
-  .footer { margin-top: 16px; padding-top: 6px; border-top: 1px solid #E2E8F0; display: flex; justify-content: space-between; color: #94A3B8; font-size: 9px; }
-  @media (max-width: 480px) { .page { padding: 12px; } table.grid { font-size: 9.5px; } table.grid th, table.grid td { padding: 4px 3px; } table.grid th { font-size: 8px; } table.grid .sub { font-size: 9px; } }
-  @media print { .toolbar { display: none; } .page { padding: 0; max-width: none; } }
-</style>
+${REPORT_CSS}</style>
 </head>
 <body>
 <div class="page">
-  <div class="toolbar"><button class="save-btn" onclick="window.print()">Save as PDF</button></div>
-  <div class="head">
-    <div>
-      <div class="biz-name">${esc(biz.name)}</div>
-      <div class="biz-meta">${bizLines}</div>
-    </div>
-    <div class="doc">
-      <div class="doc-title">Profit &amp; Loss Statement</div>
-      <div class="doc-meta">${esc(label)}</div>
-      <div class="doc-meta">${esc(period)}</div>
-    </div>
-  </div>
+${reportHeader(biz, "Profit &amp; Loss Statement", [label, period])}
 
   <table class="stmt">
-    <tr><td>Revenue</td><td class="num">${money(revenue)}</td></tr>
+    ${creditNotes ? `<tr><td>Sales</td><td class="num">${money(revenue + creditNotes)}</td></tr>
+    <tr><td class="ind">Less: Credit Notes</td><td class="num">(${money(creditNotes)})</td></tr>` : ""}
+    <tr><td>${creditNotes ? "Net Revenue" : "Revenue"}</td><td class="num">${money(revenue)}</td></tr>
     <tr><td class="ind">Less: Cost of Goods</td><td class="num">(${money(cogs)})</td></tr>
     <tr class="sub"><td>Gross Profit</td><td class="num${grossProfit < 0 ? " loss" : ""}">${money(grossProfit)}</td></tr>
     <tr><td class="ind">Less: Expenses</td><td class="num">(${money(totalExp)})</td></tr>
@@ -1619,138 +1639,121 @@ export type FilteredPnLInput = {
   materials: Material[];
   vehicles: Vehicle[];
   drivers: Driver[];
-  brandName?: string;
+  business?: ReportBiz;
+  /** "01 Nov 2026 – 20 Nov 2026"; omitted for All time. */
+  period?: string;
+  /** Credit-note taxable value in scope (reduces revenue). */
+  creditNotes?: number;
+  /** Expenses attributable to the filter (driver bhatta on driver-only filter). */
+  expenses?: { date: string; category: string; note: string; amount: number }[];
 };
 
 export function buildFilteredPnLHTML(input: FilteredPnLInput): string {
-  const brand = input.brandName || "LoadMaster";
+  const biz = input.business || { name: "" };
   const trips = [...input.trips].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const money = (n: number) => esc(formatCurrency(n));
+  const qtyFmt = (n: number) => String(Math.round((Number(n) || 0) * 100) / 100);
+  const shortDate = dayMon;
+  const custName = (t: Trip) =>
+    (t.customerId && input.customers.find((c) => c.id === t.customerId)?.name) || t.customerName || "—";
+  const matName = (t: Trip) =>
+    (t.materialId && input.materials.find((m) => m.id === t.materialId)?.name) || t.materialName || "—";
+  const vehNum = (id?: string | null) => (id && input.vehicles.find((v) => v.id === id)?.number) || "";
+  const drvName = (id?: string | null) => (id && input.drivers.find((d) => d.id === id)?.name) || "";
+  const tripCost = (t: Trip) =>
+    t.purchaseQuantity != null && t.purchaseRate != null
+      ? Number(t.purchaseQuantity) * Number(t.purchaseRate)
+      : t.costPerUnit != null && t.quantity != null
+        ? Number(t.costPerUnit) * Number(t.quantity)
+        : 0;
 
-  const custName = (id: string) =>
-    input.customers.find((c) => c.id === id)?.name || "—";
-  const matName = (id: string) =>
-    input.materials.find((m) => m.id === id)?.name || "—";
-  const vehNum = (id?: string | null) =>
-    id ? input.vehicles.find((v) => v.id === id)?.number || "" : "";
-  const drvName = (id?: string | null) =>
-    id ? input.drivers.find((d) => d.id === id)?.name || "" : "";
-
-  const tripCost = (t: Trip) => {
-    if (t.purchaseQuantity != null && t.purchaseRate != null) {
-      return Number(t.purchaseQuantity) * Number(t.purchaseRate);
-    }
-    if (t.costPerUnit != null && t.quantity != null) {
-      return Number(t.costPerUnit) * Number(t.quantity);
-    }
-    return 0;
-  };
-
-  const revenue = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const creditNotes = Number(input.creditNotes) || 0;
+  const sales = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const revenue = sales - creditNotes;
   const cogs = trips.reduce((s, t) => s + tripCost(t), 0);
-  const netProfit = revenue - cogs;
+  const gross = revenue - cogs;
+  const expenses = [...(input.expenses || [])].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const totalExp = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const profit = gross - totalExp;
+  const qtyTotal = trips.reduce((s, t) => s + (Number(t.quantity) || 0), 0);
+  const margin = revenue > 0 ? Math.round((profit / revenue) * 1000) / 10 : 0;
 
-  const filterBits: string[] = [];
-  if (input.filters.customer) filterBits.push(`👤 ${input.filters.customer}`);
-  if (input.filters.material) filterBits.push(`📦 ${input.filters.material}`);
-  if (input.filters.vehicle) filterBits.push(`🚚 ${input.filters.vehicle}`);
-  if (input.filters.driver) filterBits.push(`🧑‍✈️ ${input.filters.driver}`);
-  const filterLine =
-    filterBits.length > 0 ? filterBits.join("    ") : "All trips";
+  const f = input.filters;
+  const filterBits = [
+    f.customer && `Customer: ${f.customer}`,
+    f.material && `Material: ${f.material}`,
+    f.vehicle && `Vehicle: ${f.vehicle}`,
+    f.driver && `Driver: ${f.driver}`,
+  ].filter(Boolean) as string[];
 
-  const rows =
-    trips.length === 0
-      ? `<tr><td colspan="8" style="text-align:center;color:#94A3B8;padding:16px;">No matching trips for this filter</td></tr>`
-      : trips
-          .map((t) => {
-            const cost = tripCost(t);
-            const profit = (Number(t.amount) || 0) - cost;
-            const pTone = profit >= 0 ? "credit" : "debit";
-            return `<tr>
-              <td>${esc(formatDate(t.date))}</td>
-              <td>${esc(formatDcNo(t.dcNo))}</td>
-              <td>${esc(t.customerId ? custName(t.customerId) : t.customerName || "—")}</td>
-              <td>${esc(t.materialId ? matName(t.materialId) : t.materialName || "—")}</td>
-              <td>${esc(vehNum(t.vehicleId) + (drvName(t.driverId) ? "  " + drvName(t.driverId) : ""))}</td>
-              <td class="num">${t.quantity}</td>
-              <td class="num">${esc(formatCurrency(Number(t.amount) || 0))}</td>
-              <td class="num">${esc(formatCurrency(cost))}</td>
-              <td class="num ${pTone}">${esc(formatCurrency(profit))}</td>
-            </tr>`;
-          })
-          .join("");
+  const rows = trips.length
+    ? trips
+        .map((t) => {
+          const cost = tripCost(t);
+          const p = (Number(t.amount) || 0) - cost;
+          const v = vehNum(t.vehicleId);
+          const d = drvName(t.driverId);
+          return `<tr>
+          <td class="dt">${shortDate(t.date)}${t.dcNo ? `<div class="sub">${esc(formatDcNo(t.dcNo))}</div>` : ""}</td>
+          <td><div class="clamp">${esc(custName(t))}</div><div class="sub">${esc(matName(t))}</div></td>
+          <td>${v ? `<div>${esc(v)}</div>` : ""}${d ? `<div class="sub">${esc(d)}</div>` : ""}${!v && !d ? "—" : ""}</td>
+          <td class="num">${qtyFmt(t.quantity)}</td>
+          <td class="num">${money(Number(t.amount) || 0)}</td>
+          <td class="num">${money(cost)}</td>
+          <td class="num${p < 0 ? " loss" : ""}">${money(p)}</td>
+        </tr>`;
+        })
+        .join("")
+    : `<tr><td colspan="7" class="empty">No matching trips for this filter</td></tr>`;
 
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Filtered P&amp;L — ${esc(filterLine)}</title>
+<title>Profit &amp; Loss — ${esc(input.rangeLabel)}</title>
 <style>
-  * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
-  body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .brand-bar { background: #1A365D; color: #fff; text-align: center; padding: 12px; font-weight: 800; letter-spacing: 0.5px; font-size: 16px; }
-  .container { padding: 20px 24px; }
-  h1 { text-align: center; font-size: 20px; margin: 0 0 4px; }
-  .sub { text-align: center; color: #475569; font-size: 12px; margin-bottom: 4px; }
-  .filters { text-align: center; color: #1A365D; font-weight: 800; font-size: 13px; margin-bottom: 14px; }
-  .hero { display: table; width: 100%; border-radius: 10px; margin-bottom: 18px; background: ${netProfit >= 0 ? "#F0FDF4" : "#FEF2F2"}; border: 1px solid ${netProfit >= 0 ? "#BBF7D0" : "#FECACA"}; }
-  .hero .cell { display: table-cell; padding: 14px 8px; text-align: center; vertical-align: middle; border-right: 1px solid rgba(255,255,255,0.4); }
-  .hero .cell:last-child { border-right: 0; }
-  .hero .label { font-size: 10px; color: #475569; letter-spacing: 0.6px; text-transform: uppercase; font-weight: 700; }
-  .hero .val { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 15px; font-weight: 800; margin-top: 4px; }
-  .val.revenue { color: #16A34A; }
-  .val.cogs { color: #B45309; }
-  .val.net { color: ${netProfit >= 0 ? "#16A34A" : "#DC2626"}; font-size: 18px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 11px; }
-  th { background: #F1F5F9; color: #334155; text-align: left; padding: 7px 6px; font-size: 9.5px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
-  td { padding: 7px 6px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
-  td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; white-space: nowrap; font-weight: 700; }
-  td.debit { color: #DC2626; }
-  td.credit { color: #16A34A; }
-  .footer { margin-top: 24px; text-align: center; color: #94A3B8; font-size: 11px; }
-  .save-btn { position: fixed; top: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-  @media print { .save-btn { display: none; } }
-</style>
+${REPORT_CSS}</style>
 </head>
 <body>
-  <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
-  <div class="brand-bar">🏗 ${esc(brand)}</div>
-  <div class="container">
-    <h1>Filtered P&amp;L Statement</h1>
-    <div class="sub">${esc(input.rangeLabel)}  ${trips.length} trip${trips.length === 1 ? "" : "s"}</div>
-    <div class="filters">${esc(filterLine)}</div>
+<div class="page">
+  ${reportHeader(biz, "Profit &amp; Loss Statement", [input.rangeLabel, input.period || "", filterBits.length ? filterBits.join(" • ") : "All trips"])}
 
-    <div class="hero">
-      <div class="cell"><div class="label">Revenue</div><div class="val revenue">${esc(formatCurrency(revenue))}</div></div>
-      <div class="cell"><div class="label">Cost of Goods</div><div class="val cogs">${esc(formatCurrency(cogs))}</div></div>
-      <div class="cell"><div class="label">${netProfit >= 0 ? "Net Profit" : "Net Loss"}</div><div class="val net">${esc(formatCurrency(Math.abs(netProfit)))}</div></div>
-    </div>
+  <table class="stmt">
+    ${creditNotes ? `<tr><td>Sales</td><td class="num">${money(sales)}</td></tr>
+    <tr><td class="ind">Less: Credit Notes</td><td class="num">(${money(creditNotes)})</td></tr>` : ""}
+    <tr><td>${creditNotes ? "Net Revenue" : "Revenue"}</td><td class="num">${money(revenue)}</td></tr>
+    <tr><td class="ind">Less: Cost of Goods</td><td class="num">(${money(cogs)})</td></tr>
+    ${expenses.length ? `<tr class="sub"><td>Gross Profit</td><td class="num${gross < 0 ? " loss" : ""}">${money(gross)}</td></tr>
+    <tr><td class="ind">Less: Expenses</td><td class="num">(${money(totalExp)})</td></tr>` : ""}
+    <tr class="net"><td>${expenses.length ? (profit >= 0 ? "Net Profit" : "Net Loss") : profit >= 0 ? "Gross Profit" : "Gross Loss"}</td><td class="num${profit < 0 ? " loss" : ""}">${money(Math.abs(profit))}</td></tr>
+  </table>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>DC</th>
-          <th>Customer</th>
-          <th>Material</th>
-          <th>Vehicle / Driver</th>
-          <th style="text-align:right">Qty</th>
-          <th style="text-align:right">Revenue</th>
-          <th style="text-align:right">Cost</th>
-          <th style="text-align:right">Profit</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-
-    <div class="footer">PDF generated by ${esc(brand)}  ${esc(formatDate(new Date().toISOString()))}</div>
+  <div class="kpis">
+    <div class="kpi"><div class="k">Trips</div><div class="v tnum">${trips.length}</div></div>
+    <div class="kpi"><div class="k">Total Qty</div><div class="v tnum">${qtyFmt(qtyTotal)}</div></div>
+    <div class="kpi"><div class="k">Margin</div><div class="v tnum${profit < 0 ? " loss" : ""}">${margin}%</div></div>
   </div>
+
+  <h2>Trips (${trips.length})</h2>
+  <div class="scroll"><table class="grid">
+    <colgroup><col style="width:11%"/><col style="width:25%"/><col style="width:17%"/><col style="width:8%"/><col style="width:13%"/><col style="width:13%"/><col style="width:13%"/></colgroup>
+    <thead><tr><th>Date / DC</th><th>Customer / Material</th><th>Vehicle / Driver</th><th class="r">Qty</th><th class="r">Revenue</th><th class="r">Cost</th><th class="r">Profit</th></tr></thead>
+    <tbody>${rows}${trips.length ? `<tr class="total"><td colspan="3">Total</td><td class="num">${qtyFmt(qtyTotal)}</td><td class="num">${money(sales)}</td><td class="num">${money(cogs)}</td><td class="num${sales - cogs < 0 ? " loss" : ""}">${money(sales - cogs)}</td></tr>` : ""}</tbody>
+  </table></div>
+${expenses.length ? `
+  <h2>Expenses (${expenses.length})</h2>
+  <table class="grid">
+    <colgroup><col style="width:11%"/><col style="width:22%"/><col style="width:50%"/><col style="width:17%"/></colgroup>
+    <thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="r">Amount</th></tr></thead>
+    <tbody>${expenses.map((e) => `<tr><td class="dt">${dayMon(e.date)}</td><td>${esc(e.category)}</td><td><div class="clamp">${esc(e.note)}</div></td><td class="num">${money(e.amount)}</td></tr>`).join("")}<tr class="total"><td colspan="3">Total</td><td class="num">${money(totalExp)}</td></tr></tbody>
+  </table>` : ""}
+
+  <div class="footer"><span>${esc(biz.name)}</span><span>Generated on ${esc(formatDate(new Date().toISOString()))}</span></div>
+</div>
 </body>
 </html>`;
 }
-
-
-
 
 // ---------------- GST Quote ----------------
 
