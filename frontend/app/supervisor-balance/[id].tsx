@@ -1,3 +1,4 @@
+import { fmtDate } from "../../src/dateFormat";
 import { useLoadingPopup } from "../../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
@@ -1799,11 +1800,11 @@ function SummaryCell({ label, value }: { label: string; value: string }) {
   );
 }
 
-// "2026-10-01" → "01-10-2026" for the Advance Payment section headings.
+// "2026-10-01" → "01 Oct 2026" for the Advance Payment section headings.
 function formatSecDate(dayKey: string): string {
   const m = (dayKey || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return dayKey;
-  return `${m[3]}-${m[2]}-${m[1]}`;
+  return fmtDate(new Date(+m[1], +m[2] - 1, +m[3]));
 }
 
 // ISO timestamp → "10:25 AM" (local) for payment / deduction subtitles.

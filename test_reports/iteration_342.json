@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only RETEST of the iteration_341 fixes on the web preview. Fix 1 is PARTIAL. PASS: New Invoice quote-inv-date / quote-due-date at 390px (box 162, input sw=cw=118) and at 340px (box 137, sw=cw=93) show the full '20/11/2026' in narrow mode (font 14, letter-spacing normal, padL 10, no leading icon, 32px calendar button). The calendar is still hittable (elementFromPoint gives *-cal-input) and there is no horizontal overflow. Create Bill bill2-gross-d / bill2-tare-d (Sandeep, not saved) show the full date at 340 (box 135, sw=cw=91) and at 390 (box 160). Add Trip add-trip-date is fine at 375 and 360. FAIL: the Add Trip DC Date next to DC/No (non-GST customer 'Twins', or no customer) at 390px is STILL CLIPPED. Its box is 175px wide, which is above the 170px narrow threshold, so it stays in wide mode (icon + font 16 + letter-spacing 0.5 + 44px calendar button). Input scrollWidth 91 > clientWidth 87, so the screen shows '20/11/202' with the last '6' cut. Fix 2 PASS: the supervisor-balance advsec header shows '18 Nov 2026', and '18-11-2026' does not appear anywhere. Fix 3 MOSTLY PASS: the Create Bill Date and Time boxes now share border #E2E8F0 1px, radius 12 and the same visual white background. Height still differs: Date 48px vs Time 45px. Regression PASS: typing 20112026 gives 20/11/2026 everywhere. Full-width Add Expense date (no icon configured) looks normal at font 16 with a 44px calendar button. Full-width Add Trip date for a GST customer (Raky) shows the leading icon. 31022026 shows 'Enter a valid date (DD/MM/YYYY)' and reverts on blur.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DateTextInput narrow threshold (src/DateField.tsx:107)", "issue": "The narrow switch is `width < 170`. The Add Trip DC Date column at a 390px viewport is 175px, so it renders in wide mode. Wide mode needs about padL 12 + icon 26 + text 91 + calBtn 44 + padR 4 + border 2 = 179px, so the year's last digit is clipped (input sw 91 vs cw 87, screen shows '20/11/202'). Raise the threshold to about 190 (or 200 for safety). Alternatively, compute it: narrow if width < 180 + (icon ? 26 : 0). Note the quote boxes are 162px, so they are already narrow. The full-width boxes are 358px.", "testID": "add-trip-date", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Bill (gross/tare Date + Time row)", "issues": ["The Date box is 48px tall but the Time box is 45px (pickerStyles.inputWrap: paddingVertical 12, no minHeight), so there is a 3px mismatch side by side. Give inputWrap minHeight 48, or the date style the same height. The typography also still differs (Date Inter-Medium 14 vs Time Inter-Bold 15). That is minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "MEDIUM: src/DateField.tsx:107 raise the narrow threshold from 170 to ~190, so the Add Trip DC Date (175px at 390 viewport) drops the icon and fits '20/11/2026'. Re-check input.scrollWidth <= clientWidth for add-trip-date at 390/414.",
+    "LOW: create-bill.tsx pickerStyles.inputWrap: add minHeight 48 so the Time box matches the Date box height (currently 45 vs 48).",
+    "LOW (code hygiene): create-bill.tsx uses colors.background (Date style + pickerStyles.inputWrap), but theme.ts has no 'background' key, so the value is undefined. It looks fine only because the card is white. Use colors.surface."
+  ],
+  "critical_code_review_comments": [
+    "DateField.tsx: the onLayout-driven narrow state is a fixed px cut-off and ignores whether an icon is present. A threshold that depends on the icon (or measuring text) would be more robust.",
+    "supervisor-balance/[id].tsx formatSecDate now uses fmtDate → 'DD Mon YYYY' (correct). The same helper also feeds the settlement line and the delete confirmation text, so those are now consistent too.",
+    "theme.ts has no colors.background, but create-bill.tsx references it."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~85% (Fix 2 and the regression pass; Fix 1 passes on quote and create-bill but fails on add-trip at 390; Fix 3 has a 3px height gap)"},
+  "seed_data_creation": "Created one supervisor_ledger advance test342-adv01 (₹1, Gopi mvqhp4a5-dq5zcby, note TEST_Adv342, date 2026-11-18) to render the advsec header. It was deleted by id (200) and verified absent. Nothing was saved in Create Bill, Quote, Add Trip or Expense.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, Ravi 9666505054/2288, Sandeep 9666888937/1111 (only Sandeep can open /create-bill). New Invoice: /quote?type=invoice. Add Trip: /add-trip; the customer sheet lists Twins (NON-GST), Avanthika (NON-GST) and Raky (GST, which hides DC/No and makes the date full width). Gopi has no ledger rows by default. To see the advsec header, POST /api/supervisor_ledger with adminId 3ae13683-0cc5-44f7-bd6e-45fb36e642ac and supervisorId mvqhp4a5-dq5zcby, then DELETE it by id. Clip check: input.scrollWidth > clientWidth; the box is input.parentElement."
+}

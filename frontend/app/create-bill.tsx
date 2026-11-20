@@ -18,6 +18,7 @@ import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
+import { DateTextInput } from "../src/DateField";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, digitalFont, radius, spacing } from "../src/theme";
 import { Field } from "../src/ui";
@@ -1398,6 +1399,22 @@ function PickerField({
 }) {
   const [open, setOpen] = useState(false);
 
+  if (mode === "date") {
+    // Dates are typed as DD/MM/YYYY (auto slashes) or picked via the icon.
+    return (
+      <View style={pickerStyles.wrap}>
+        <Text style={pickerStyles.label}>{label}</Text>
+        <DateTextInput
+          testID={testID}
+          value={value.replace(/\//g, "-")}
+          onChange={(v) => onChange(v.replace(/-/g, "/"))}
+          fontSize={15}
+          style={{ minHeight: 48, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }}
+        />
+      </View>
+    );
+  }
+
   if (Platform.OS === "web") {
     const inputValue = mode === "date" ? toIsoDate(value) : value;
     // The transparent native input overlays the whole row and opens the
@@ -1524,6 +1541,7 @@ const pickerStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    minHeight: 48,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,

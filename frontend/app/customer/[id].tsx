@@ -68,7 +68,7 @@ import { CustomerDetailsCard, isGstCustomer } from "../../src/CustomerDetailsCar
 import { computeDebitStatus, type DebitStatus } from "../../src/ledgerStatus";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
-import { DateField } from "../../src/DateField";
+import { DateField, DateTextInput } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
 import { apiGetBusinessSettings, apiNextInvoiceNumber } from "../../src/api";
 import { useToast } from "../../src/Toast";
@@ -3249,66 +3249,15 @@ export default function CustomerLedgerScreen() {
                     >
                       Invoice Date
                     </Text>
-                    {Platform.OS === "web" ? (
-                      <View style={styles.sheetDatePill}>
-                        <Text style={styles.sheetDatePillText}>
-                          {convertInvDate
-                            ? formatDate(convertInvDate)
-                            : "Select date"}
-                        </Text>
-                        <Ionicons
-                          name="calendar-outline"
-                          size={13}
-                          color={colors.muted}
-                        />
-                        {/* @ts-ignore React Native Web accepts native input */}
-                        <input
-                          data-testid="convert-inv-date"
-                          type="date"
-                          value={isoFromDdMmYyyy(convertInvDate)}
-                          onChange={(e: any) => {
-                            const m = String(e.target.value).match(
-                              /^(\d{4})-(\d{2})-(\d{2})$/,
-                            );
-                            if (m) setConvertInvDate(`${m[3]}-${m[2]}-${m[1]}`);
-                          }}
-                          style={{
-                            position: "absolute",
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            width: "100%",
-                            height: "100%",
-                            opacity: 0,
-                            cursor: "pointer",
-                            border: "none",
-                            padding: 0,
-                            margin: 0,
-                          }}
-                        />
-                      </View>
-                    ) : (
-                      <Pressable
+                    <View style={{ width: 168 }}>
+                      <DateTextInput
                         testID="convert-inv-date"
-                        onPress={() => setConvertDatePickerOpen(true)}
-                        style={({ pressed }) => [
-                          styles.sheetDatePill,
-                          pressed && { opacity: 0.7 },
-                        ]}
-                      >
-                        <Text style={styles.sheetDatePillText}>
-                          {convertInvDate
-                            ? formatDate(convertInvDate)
-                            : "Select date"}
-                        </Text>
-                        <Ionicons
-                          name="calendar-outline"
-                          size={13}
-                          color={colors.muted}
-                        />
-                      </Pressable>
-                    )}
+                        value={convertInvDate}
+                        onChange={setConvertInvDate}
+                        fontSize={13}
+                        style={{ minHeight: 40, borderRadius: 10 }}
+                      />
+                    </View>
                   </View>
                   <SumRow label={`${picked.length} trip${picked.length === 1 ? "" : "s"} selected`} value="" />
                   <SumRow label="Sub Total" value={formatCurrency(sub)} testID="convert-sub-total" />

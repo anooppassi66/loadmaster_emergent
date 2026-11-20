@@ -30,6 +30,7 @@ import {
   listSupervisorBalanceCards,
 } from "../src/store";
 import type { DriverAdvanceCard } from "../src/store";
+import { DateTextInput } from "../src/DateField";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { ADVANCE_METHODS as PAYMENT_METHODS, AdvanceMethodChips, advanceMethodIcon, normalizeAdvanceMethod } from "../src/AdvanceMethodChips";
@@ -627,79 +628,18 @@ function DateInput({
   onChange: (v: string) => void;
   testID?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const current = parseIso(value);
-
-  if (Platform.OS === "web") {
-    // The transparent native input overlays the row and opens the
-    // browser calendar on tap; the visible text always shows DD/MM/YYYY.
-    return (
-      <View style={modalStyles.dateWrap}>
-        <Text style={modalStyles.dateText}>{toDisplay(value)}</Text>
-        <Ionicons name="calendar-outline" size={18} color={colors.muted} />
-        {/* @ts-ignore React Native Web accepts native <input> */}
-        <input
-          data-testid={testID}
-          type="date"
-          value={value}
-          onChange={(e: any) => {
-            if (e?.target?.value) onChange(e.target.value);
-          }}
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            width: "100%",
-            height: "100%",
-            opacity: 0,
-            cursor: "pointer",
-            border: "none",
-            padding: 0,
-            margin: 0,
-          }}
-        />
-      </View>
-    );
-  }
-
-  const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
-    if (Platform.OS === "android") setOpen(false);
-    if (event.type === "dismissed") {
-      if (Platform.OS === "ios") setOpen(false);
-      return;
-    }
-    if (selected) onChange(toIso(selected));
-  };
-
+  // YYYY-MM-DD in/out; typed as DD/MM/YYYY.
+  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return (
-    <View>
-      <Pressable
-        testID={testID}
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [
-          modalStyles.dateWrap,
-          pressed && { opacity: 0.85 },
-        ]}
-      >
-        <Text style={modalStyles.dateText}>{toDisplay(value)}</Text>
-        <Ionicons name="calendar-outline" size={18} color={colors.muted} />
-      </Pressable>
-      {open ? (
-        <DateTimePicker
-          value={current}
-          mode="date"
-          display={Platform.OS === "ios" ? "spinner" : "default"}
-          onChange={handleChange}
-        />
-      ) : null}
-      {Platform.OS === "ios" && open ? (
-        <Pressable onPress={() => setOpen(false)} style={modalStyles.iosDone}>
-          <Text style={modalStyles.iosDoneText}>Done</Text>
-        </Pressable>
-      ) : null}
-    </View>
+    <DateTextInput
+      testID={testID}
+      value={m ? `${m[3]}-${m[2]}-${m[1]}` : ""}
+      onChange={(v) => {
+        const d = v.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (d) onChange(`${d[3]}-${d[2]}-${d[1]}`);
+      }}
+      style={{ borderColor: colors.border, borderRadius: 14 }}
+    />
   );
 }
 

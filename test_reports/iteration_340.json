@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test of the typeable DD/MM/YYYY DateField, run as admin Ravi on web preview at 390x844 (browser date 20 Nov 2026), using a TEST_DateCust customer with 15 credit days. Working: default shows 20/11/2026. Typing 15112026 or 20112026 auto-masks and is accepted. Invalid dates (31/02, 00/13, 31/04) show 'Enter a valid date (DD/MM/YYYY)'. Leap day 29/02/2028 is accepted. Letters are stripped. Partial input followed by blur restores the previous value. The hidden calendar input sets DD/MM/YYYY. The due date auto-suggests invDate+15 until touched, and a typed due date sticks. A due date earlier than the invoice date shows 'Before invoice date'. A saved invoice stores date 2026-11-18 and dueDate 2026-12-03. The customer draft row, the invoice list, the summary sheet ('18 Nov 2026 · Due 03 Dec 2026') and the PDF preview ('Invoice Date : 18 Nov 2026', 'Due Date : 03 Dec 2026') show no slash dates. Purchase bill: same behaviour; saved invoiceDate is 14-11-2026 and the list shows '14 Nov 2026'. Regression: add-trip-date and the quote-date (quote mode) are unchanged (hidden date input, 'DD Mon YYYY' display). Failures: (1) HIGH, the calendar icon on the New Invoice form is invisible and cannot be tapped at mobile widths. (2) The typed date renders in a serif fallback font. (3) A full-length invalid date stays on screen after blur while the form keeps and saves the old date.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DateField typeable (quote.tsx Invoice/Due Date row)", "issue": "On RN-web the TextInput has an intrinsic width of about 192px (the <input> default size), so flex:1 does not shrink it inside the half-width column. The input overflows its box (box 29..191px, input 42..234px). The calendar Pressable is pushed to x=234..274, which is under the neighbouring Due Date field. elementFromPoint at the icon centre returns quote-due-date, so the calendar icon is not visible and cannot be tapped on the New Invoice form at 390px and at 340px (compact). The same happens for the Due Date icon, which falls off the card and causes horizontal shift when focused. Purchase bill (full width) is fine. Fix: add minWidth: 0 (and/or width: 0 / flexBasis: 0) to s.typeInput.", "testID": "quote-inv-date-cal / quote-due-date-cal", "priority": "HIGH"},
+      {"component": "DateField typeable font", "issue": "The typed TextInput computes fontFamily 'Inter'. Only 'Inter-Regular/Medium/SemiBold/Bold' are loaded, so the browser falls back to a serif (Times-like) font. The date text looks different from every other field (see INV-076 / PO fields). Applies to quote-inv-date, quote-due-date and pb-invoice-date. Set an explicit loaded family (e.g. Inter-Medium) on typeInput instead of proValue fontFamily: undefined.", "testID": "quote-inv-date, quote-due-date, pb-invoice-date", "priority": "MEDIUM"},
+      {"component": "DateField typeable invalid state", "issue": "After typing a full but invalid date (e.g. 31/02/2026) and blurring, the field keeps showing 31/02/2026 with the red error, but the parent value is still the previous valid date. The parent does not know about typedErr, so Save proceeds silently with the old date (15/11/2026 here; the due date also stays based on the old date). Either revert to the last valid value on blur or expose the error to the parent so it can block save.", "testID": "quote-inv-date, pb-invoice-date", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice (390px)", "issues": ["The typeable branch ignores the `icon` prop, so the leading calendar/time icons shown before are gone. This is inconsistent with the Invoice No / PO fields that keep their leading icons."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "HIGH: In src/DateField.tsx, add minWidth: 0 (or width: 0 + flex: 1) to s.typeInput so the TextInput shrinks and the calendar icon stays inside the half-width Invoice/Due Date boxes on the quote.tsx invoice form. Verify that elementFromPoint at quote-inv-date-cal returns the icon itself.",
+    "Set an explicit loaded fontFamily (e.g. 'Inter-Medium') for the typeable TextInput. 'Inter' is not a registered family, so a serif fallback is used.",
+    "On blur with 8 digits and an invalid date, either restore toSlash(value) and clear the error, or surface the error to the parent and block Save, so what the user sees equals what gets saved.",
+    "Optional: keep the leading `icon` in typeable mode for visual parity with the other pro fields."
+  ],
+  "critical_code_review_comments": [
+    "DateField.tsx:125 TextInput has no minWidth: 0, which breaks flex shrink on RN-web inside narrow rows.",
+    "DateField.tsx:368 proValue sets fontFamily: undefined, so the TextInput falls back to a non-loaded 'Inter' family.",
+    "DateField.tsx:115-120 onBlur only resets when fewer than 8 digits; with a full-length invalid date the UI and the state go out of sync.",
+    "add-purchase-bill.tsx:377 has bad indentation on the `typeable` prop (cosmetic)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "86% (6/7 requested items pass; the calendar icon item passes only via the hidden input on the invoice form, because the visible icon is covered there)"},
+  "seed_data_creation": "Created customer TEST_DateCust (test340c-dt01, creditDays 15), invoice INV-076 (mwpbewdx-c3rp5vl, marked sent) and purchase bill TEST_DateSeller/TEST-PB-340 (mwpbmf39-sgtf3q2) under Ravi. All three were deleted by id (DELETE 200).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Browser date is 20 Nov 2026. Login: go to /login, set localStorage gsm:device_id=e2e-test-device-1 and sign in as Ravi 9666505054/2288. API signin is POST /api/signin, which returns sessionToken. Ravi's customers have no creditDays, so create a TEST_ customer with creditDays to test due-date auto-suggest. New invoice: /quote?type=invoice&customerId=<id>. Item name field is quote-line-0-mat. Saving shows a 'Business details missing' dialog; click 'Save Anyway'. Invoice PDF preview: /invoices → qh-more-btn-<id> → qh-menu-preview-<id>, which renders in an iframe srcdoc. Typing into the masked input: click, Control+a, Backspace, keyboard.type(digits). Cal test: locator('[data-testid=X-cal-input]').fill('YYYY-MM-DD'). To check the overlap: elementFromPoint at the -cal center.",
+  "rca_of_issue": "Calendar icon hidden: RN-web renders TextInput as <input> with an intrinsic min-content width (about 20ch). In a flex row, flex:1 items default to min-width:auto, so the input will not shrink below that width. In the 162px column it pushes the 40px calendar button out of the box and under the Due Date field, which sits later in the DOM and is painted on top. Mitigation: minWidth: 0 on the input style."
+}
