@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useRouter } from "expo-router";
+import { Linking } from "react-native";
 import { ActionSheet } from "./ActionSheet";
 import { ConfirmPopup } from "./ActionPopup";
 import { deleteCustomer, updateCustomer } from "./store";
@@ -43,6 +44,18 @@ export function CustomerRowMenu({
             testID: `${p}-open-ledger`,
             onPress: () => row && router.push(`/customer/${row.customer.id}`),
           },
+          ...(row?.customer.phone
+            ? [
+                {
+                  key: "call",
+                  label: "Call Customer",
+                  ionicon: "call-outline",
+                  tone: "success" as const,
+                  testID: `${p}-call`,
+                  onPress: () => Linking.openURL(`tel:${row.customer.phone}`).catch(() => {}),
+                },
+              ]
+            : []),
           {
             key: "followup",
             label: row?.customer.followUp ? "Clear Follow-up Flag" : "Mark for Follow-up",

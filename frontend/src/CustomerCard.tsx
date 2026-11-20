@@ -1,13 +1,11 @@
 import React from "react";
 import {
-  Linking,
   Pressable,
   StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
-import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
 
 const AVATAR_PALETTE: { bg: string; fg: string }[] = [
@@ -125,20 +123,6 @@ export function CustomerCard({
         </Text>
       </View>
 
-      {phone ? (
-        <Pressable
-          testID={testID ? `${testID}-call` : undefined}
-          onPress={(e) => {
-            e.stopPropagation?.();
-            Linking.openURL(`tel:${phone}`).catch(() => {});
-          }}
-          hitSlop={8}
-          style={({ pressed }) => [styles.callBtn, pressed && { opacity: 0.7 }]}
-          accessibilityLabel={`Call ${name}`}
-        >
-          <Ionicons name="call-outline" size={16} color={colors.success} />
-        </Pressable>
-      ) : null}
     </Pressable>
   );
 }
@@ -190,12 +174,4 @@ const styles = StyleSheet.create({
   right: { alignItems: "flex-end", flexShrink: 0, maxWidth: "38%" },
   amount: { fontSize: 15, fontWeight: "800", fontFamily: monoFont },
   amountLabel: { fontSize: 11, fontWeight: "600", marginTop: 2, opacity: 0.85 },
-  callBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.successBg,
-  },
 });

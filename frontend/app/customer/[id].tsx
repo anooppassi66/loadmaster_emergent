@@ -1384,21 +1384,15 @@ export default function CustomerLedgerScreen() {
         right={
           <View style={styles.headerActions}>
             {customer?.phone ? (
-              <>
-                <Pressable
-                  testID="ledger-whatsapp-btn"
-                  onPress={() => {
-                    const digits = (customer.phone || "").replace(/\D/g, "");
-                    if (!digits) return;
-                    const withCc = digits.length === 10 ? `91${digits}` : digits;
-                    Linking.openURL(`https://wa.me/${withCc}`);
-                  }}
-                  style={[styles.menuBtn, styles.waBtn]}
-                  hitSlop={8}
-                >
-                  <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
-                </Pressable>
-              </>
+              <Pressable
+                testID="ledger-call-btn"
+                onPress={() => Linking.openURL(`tel:${customer.phone}`).catch(() => {})}
+                style={[styles.menuBtn, styles.callBtn]}
+                hitSlop={8}
+                accessibilityLabel={`Call ${customer.name}`}
+              >
+                <Ionicons name="call" size={18} color="#FFFFFF" />
+              </Pressable>
             ) : null}
             <Pressable
               testID="ledger-menu-btn"
@@ -2682,6 +2676,23 @@ export default function CustomerLedgerScreen() {
             testID: "menu-share-pdf",
             onPress: onOpenPreview,
           },
+          ...(customer?.phone
+            ? [
+                {
+                  key: "whatsapp",
+                  label: "WhatsApp Chat",
+                  ionicon: "logo-whatsapp",
+                  tone: "success" as const,
+                  testID: "menu-whatsapp-chat",
+                  onPress: () => {
+                    const digits = (customer.phone || "").replace(/\D/g, "");
+                    if (!digits) return;
+                    const withCc = digits.length === 10 ? `91${digits}` : digits;
+                    Linking.openURL(`https://wa.me/${withCc}`);
+                  },
+                },
+              ]
+            : []),
           {
             key: "followup",
             label: customer?.followUp
@@ -4041,8 +4052,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.08)",
   },
-  waBtn: {
-    backgroundColor: "#25D366",
+  callBtn: {
+    backgroundColor: colors.success,
   },
   headerActions: {
     flexDirection: "row",
