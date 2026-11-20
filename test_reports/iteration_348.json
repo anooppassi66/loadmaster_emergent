@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend-only test of the Invoice Summary sheet PAYMENTS date fix (src/InvoiceSummarySheet.tsx payWhen() and the src/dateFormat.ts toDate() rule that drops a doubled 'T00:00:00'). Tested as Admin Ravi at 390x844 in two browser timezones, UTC and Asia/Kolkata (set through CDP). Test data: the TEST_InvSummary GST customer, the sent invoice INV-991 (total 10,500) and 2 linked payments. P1 has date '2026-11-19T18:30:00.000Z' (the bug case), createdAt 13:00Z, method Google Pay, 3,000. P2 has date '2026-11-21' (plain), Cash, 2,000. ALL PASS. SHEET (IST): the PAYMENTS rows show '20 Nov 2026 · 6:30 PM · Google Pay ₹3,000.00' and '21 Nov 2026 · 9:45 AM · Cash ₹2,000.00'. The sheet has no ISO text, no 'T00' and no '.000Z'. The rows do not overflow (scrollWidth equals clientWidth). In UTC the same rows read '19 Nov 2026 · 1:00 PM' and '21 Nov 2026 · 4:15 AM', which is correct for that timezone. AMOUNTS: Invoice Amount ₹10,500.00, Received ₹5,000.00, Balance Due ₹5,500.00, status PARTIALLY PAID, no general-payments row. All are correct, so there is no regression. The header shows '20 Nov 2026 · Due 05 Dec 2026'. Close (inv-summary-close) works. OTHER SCREENS: each was scanned for ISO, 'T00', 'Invalid', 'NaN' and 'undefined' text. On the invoices list (/invoices), the row shows '20 Nov 2026 • INV-991 | PARTIALLY PAID'; tapping it opens the customer ledger with the summary sheet. In the customer ledger, the invoice card shows '20 Nov 2026, 3:30 PM' and the payment cards show '20 Nov 2026, 6:30 PM' and '21 Nov 2026, 9:45 AM'. The credit note screen (/credit-note?invoiceId=) shows '20 Nov 2026' in cn-invoice-summary. The driver detail Bhatta sheet (Sand) shows the day group '26 Oct 2026 3 loads'. All of these are clean. The one 'undefined' on the credit note screen ('#1 undefined') came from my test invoice item having no 'name' field, which the app always sets. It is a test-data artifact, not an app bug. A Node unit check of dateFormat.ts in IST and UTC also passed: full ISO, full ISO + 'T00:00:00', 'YYYY-MM-DDT00:00:00T00:00:00', YYYY-MM-DD, DD-MM-YYYY and DD/MM/YYYY all format correctly.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter348_inv_summary_helper.py"],
+  "action_items": [
+    "Optional hardening: formatDate(x + 'T00:00:00') still shows raw text when x is undefined ('undefinedT00:00:00') or DD-MM-YYYY ('20-11-2026T00:00:00'). toDate() could strip a trailing 'T00:00:00' after any non-ISO value, or callers could stop appending it. None of the screens tested hit this."
+  ],
+  "critical_code_review_comments": [
+    "The toDate() regex /(T\\d{2}:\\d{2}[^T]*)T00:00:00$/ only fixes formatDate/formatDateTime. The call sites that use new Date(x + 'T00:00:00') directly are not protected. These are ledgerStatus.ts:57, pnl.tsx:518, ewayBill.ts:111, quote.tsx:94, trip-overview.tsx:219/224 and others. They appear to receive only YYYY-MM-DD keys today.",
+    "payWhen() uses p.createdAt (when the payment was recorded) for the time and p.date for the day, so a back-dated payment shows the payment day next to the time it was recorded. This matches the intended spec."
+  ],
+  "updated_files": ["/app/backend/tests/iter348_inv_summary_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created the TEST_InvSummary customer (test-is-204576143), the invoice INV-991 (inv-test4576143, number set directly, no counter used) and payments c3440472-... (#047) and 433c8f2a-... (#048). ALL deleted by id (200). invoiceCounter 77 and bosCounter 5 were never changed. Ravi's payment serial counter (payser) had moved from 46 to 48. I reset it to 46 with a filtered Mongo update and removed the payment_serials reservations :47 and :48, filtered by my payment ids. GET /api/payments/next-serial now returns #047. No TEST_ customers or quotes are left. Ravi's real data was not changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Helper: EXPO_BACKEND_URL=<EXPO_PUBLIC_BACKEND_URL> python3 /app/backend/tests/iter348_inv_summary_helper.py setup|cleanup|settings. Quote 'number' must be a string such as 'INV-991'. Invoice items need a 'name' field. Opening /customer/<cid>?summary=<invId> opens the Invoice Summary sheet. To emulate IST, use cdp = await page.context.new_cdp_session(page); cdp.send('Emulation.setTimezoneOverride', {'timezoneId': 'Asia/Kolkata'}). Deleting payments does NOT free receipt serials: reset db.counters payser:<adminId> and delete the db.payment_serials '<adminId>:<n>' docs, filtered by paymentId. Ravi adminId is 3ae13683-0cc5-44f7-bd6e-45fb36e642ac."
+}

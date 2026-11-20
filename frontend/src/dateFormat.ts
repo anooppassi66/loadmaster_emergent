@@ -21,7 +21,9 @@ export function toDate(v?: string | number | Date | null): Date | null {
     const d = new Date(v);
     return isNaN(d.getTime()) ? null : d;
   }
-  const raw = v.trim();
+  // Callers often append "T00:00:00" to a plain date; if the value was
+  // already a full ISO timestamp that doubles the time part — drop it.
+  const raw = v.trim().replace(/(T\d{2}:\d{2}[^T]*)T00:00:00$/, "$1");
   const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
   if (dmy) return new Date(+dmy[3], +dmy[2] - 1, +dmy[1]);
   const ymd = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);

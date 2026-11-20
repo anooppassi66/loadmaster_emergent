@@ -3,6 +3,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import type { DebitStatus } from "./ledgerStatus";
+import { fmtTime, toDate } from "./dateFormat";
 import { useSafeAreaInsets } from "./safeArea";
 import { formatCurrency, formatDate, formatInvNo, isDraftInvoice } from "./store";
 import type { Payment, QuoteRecord } from "./types";
@@ -16,6 +17,13 @@ type Props = {
   onRecordPayment: () => void;
   onEdit: () => void;
 };
+
+/** "19 Nov 2026 · 6:30 PM" — payment day + time it was recorded. */
+function payWhen(p: Payment): string {
+  const day = formatDate(p.date);
+  const t = toDate(p.createdAt);
+  return t ? `${day} · ${fmtTime(t)}` : day;
+}
 
 const toneColor = (t?: DebitStatus["tone"]) =>
   t === "paid" ? colors.success : t === "overdue" ? colors.error : t === "partial" ? colors.brandPrimary : colors.warningStrong;
@@ -66,7 +74,7 @@ export function InvoiceSummarySheet({ inv, status, payments, onClose, onRecordPa
             payments.map((p) => (
               <View key={p.id} style={styles.payRow}>
                 <Text style={styles.payText} numberOfLines={1}>
-                  {formatDate(p.date + "T00:00:00")} · {p.method ? String(p.method).toUpperCase() : p.note || "Payment"}
+                  {payWhen(p)} · {p.method || "Payment"}
                 </Text>
                 <Text style={styles.payAmt}>{formatCurrency(Number(p.amount) || 0)}</Text>
               </View>
