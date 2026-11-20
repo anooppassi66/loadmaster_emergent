@@ -22,6 +22,7 @@ import {
   formatCurrency,
   formatDate,
   listAttendance,
+  setAttendance,
   listBhattas,
   listCustomers,
   listDrivers,
@@ -285,6 +286,22 @@ export default function DriverDetailsScreen() {
     () => groupBhattasByDate(paidBhattas),
     [paidBhattas],
   );
+
+  const todayKey = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  const markedToday = attendance.find((a) => a.date === todayKey)?.status;
+  const onMarkTodayPresent = async () => {
+    if (!id) return;
+    try {
+      await setAttendance(id, todayKey, "present");
+      toast.success("Marked present for today.");
+      await load();
+    } catch (e: any) {
+      toast.error(e?.message || "Could not mark attendance.");
+    }
+  };
 
   const onAddBhatta = useCallback(async () => {
     if (!id) return false;
@@ -612,25 +629,14 @@ export default function DriverDetailsScreen() {
                 {(driver?.name || "?").charAt(0).toUpperCase()}
               </Text>
             </View>
-            <View style={{ flex: 1 }}>
-              <View style={styles.nameRowWrap}>
-                <Text style={styles.name}>{driver?.name || "Driver"}</Text>
-                {driver?.disabled ? (
-                  <View
-                    style={styles.disabledPill}
-                    testID="driver-disabled-badge"
-                  >
-                    <Text style={styles.disabledPillText}>Disabled</Text>
-                  </View>
-                ) : null}
-              </View>
-              {/* Phone already sits in the header — the card shows the
-                  driver's shift and pay instead (no duplicate). */}
-              <Text style={styles.phoneMuted} testID="driver-pay-text" numberOfLines={1}>
+            {/* Name + phone already sit in the header — the card shows
+                the driver's duty, pay and status only (no duplicates). */}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.dutyText} testID="driver-pay-text" numberOfLines={1}>
                 {[
                   driver?.dutyType === "24h" ? "24h duty" : driver?.dutyType === "night" ? "Night shift" : driver?.dutyType ? "Day shift" : "",
                   driver?.driverType === "rent"
-                    ? `₹${driver?.dailyRent || 0}/day`
+                    ? `${rs(driver?.dailyRent || 0)}/day`
                     : driver?.monthlySalary
                       ? `${rs(driver.monthlySalary)}/mo`
                       : "",
@@ -638,78 +644,63 @@ export default function DriverDetailsScreen() {
                   .filter(Boolean)
                   .join(" · ") || "No pay set"}
               </Text>
-            </View>
-            {/* Trips badge beside the driver name — Revenue & Expenses stay
-                together in the stats row below. */}
-            <View style={styles.tripCountBadge} testID="driver-trips-badge">
-              <Text style={styles.tripCountValue}>{stats.tripCount}</Text>
-              <Text style={styles.tripCountLabel}>
-                {stats.tripCount === 1 ? "trip" : "trips"}
-              </Text>
+              <View style={styles.nameRowWrap}>
+                {driver?.disabled ? (
+                  <View style={styles.disabledPill} testID="driver-disabled-badge">
+                    <Text style={styles.disabledPillText}>Disabled</Text>
+                  </View>
+                ) : (
+                  <View style={styles.activePill} testID="driver-active-badge">
+                    <View style={styles.activeDot} />
+                    <Text style={styles.activePillText}>Active</Text>
+                  </View>
+                )}
+              </View>
             </View>
           </View>
 
           {!isSupervisor ? (
-            <>
+            <View style={styles.statsBox}>
+              <Text style={styles.statsCaption} testID="driver-trips-badge">
+                All time · {stats.tripCount} {stats.tripCount === 1 ? "trip" : "trips"}
+              </Text>
               <View style={styles.statsGrid}>
-                <StatCell
-                  label="Revenue"
-                  value={rs(stats.revenue)}
-                  tint={colors.success}
-                  testID="driver-revenue"
-                />
+                <StatCell label="Revenue" value={rs(stats.revenue)} testID="driver-revenue" />
+                <View style={styles.vDiv} />
+                <StatCell label="Costs" value={rs(stats.expenses)} testID="driver-expenses" />
                 <View style={styles.vDiv} />
                 <StatCell
-                  label="Costs"
-                  value={rs(stats.expenses)}
-                  tint={colors.error}
-                  testID="driver-expenses"
+                  label={stats.profit >= 0 ? "Profit" : "Loss"}
+                  value={rs(Math.abs(stats.profit))}
+                  testID="driver-profit"
+                  strong
+                  tone={stats.profit >= 0 ? "default" : "error"}
+                  hint={stats.revenue > 0 ? `${Math.round((stats.profit / stats.revenue) * 100)}% margin` : undefined}
                 />
               </View>
-
-              <View
-                style={[
-                  styles.profitPill,
-                  {
-                    backgroundColor:
-                      stats.profit >= 0 ? colors.successBg : colors.errorBg,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.profitLabel,
-                    {
-                      color: stats.profit >= 0 ? colors.success : colors.error,
-                    },
-                  ]}
-                >
-                  {stats.profit >= 0 ? "PROFIT" : "LOSS"}
-                </Text>
-                <Text
-                  testID="driver-profit"
-                  style={[
-                    styles.profitValue,
-                    {
-                      color: stats.profit >= 0 ? colors.success : colors.error,
-                    },
-                  ]}
-                >
-                  {rs(Math.abs(stats.profit))}
-                </Text>
-              </View>
-            </>
+            </View>
           ) : null}
 
           {/* Quick actions — the two most common jobs, one tap each. */}
           <View style={styles.quickRow}>
             <Pressable
               testID="driver-quick-attendance"
-              onPress={() => router.push("/attendance")}
-              style={({ pressed }) => [styles.quickBtn, pressed && { opacity: 0.85 }]}
+              onPress={onMarkTodayPresent}
+              disabled={markedToday === "present"}
+              style={({ pressed }) => [
+                styles.quickBtn,
+                markedToday === "present" && styles.quickBtnDone,
+                pressed && { opacity: 0.85 },
+              ]}
             >
-              <Ionicons name="checkmark-done-outline" size={16} color={colors.brand} />
-              <Text style={styles.quickText}>Mark Attendance</Text>
+              <Ionicons
+                name={markedToday === "present" ? "checkmark-circle" : "checkmark-done-outline"}
+                size={18}
+                color={markedToday === "present" ? colors.success : colors.brandPrimary}
+              />
+              <Text style={[styles.quickText, markedToday === "present" && { color: colors.success }]}>
+                {markedToday === "present" ? "Present Today" : "Mark Today Present"}
+              </Text>
             </Pressable>
             {!isSupervisor ? (
               <Pressable
@@ -721,7 +712,7 @@ export default function DriverDetailsScreen() {
                 }
                 style={({ pressed }) => [styles.quickBtn, pressed && { opacity: 0.85 }]}
               >
-                <Ionicons name="wallet-outline" size={16} color={colors.brand} />
+                <Ionicons name="wallet-outline" size={18} color={colors.brandPrimary} />
                 <Text style={styles.quickText}>Give Advance</Text>
               </Pressable>
             ) : null}
@@ -736,48 +727,48 @@ export default function DriverDetailsScreen() {
               {
                 key: "salary" as const,
                 icon: "cash-outline",
-                label: "Salary Details",
-                sub:
-                  dailyRate > 0
-                    ? `Earned ${rs(earnedThisMonth)} · Payable ${rs(netPayableNow)}`
-                    : "No salary / rent set",
+                label: "Salary",
+                sub: dailyRate > 0 ? `Earned ${rs(earnedThisMonth)}` : "No salary / rent set",
+                highlight: dailyRate > 0 && netPayableNow > 0 ? { text: `Payable now ${rs(netPayableNow)}`, tone: "brand" as const } : undefined,
               },
               {
                 key: "attendance" as const,
                 icon: "calendar-outline",
-                label: "Attendance Details",
-                sub: `${Number.isInteger(presentDaysThisMonth) ? presentDaysThisMonth : presentDaysThisMonth.toFixed(1)} payable day${presentDaysThisMonth === 1 ? "" : "s"} this month`,
+                label: "Attendance",
+                sub: `${Number.isInteger(presentDaysThisMonth) ? presentDaysThisMonth : presentDaysThisMonth.toFixed(1)} payable day${presentDaysThisMonth === 1 ? "" : "s"} · ${formatMonthYear(new Date(Number(salaryMonth.slice(0, 4)), Number(salaryMonth.slice(5, 7)) - 1, 1))}`,
               },
               ...(!isSupervisor
                 ? [
                     {
                       key: "bhatta" as const,
                       icon: "fast-food-outline",
-                      label: "Allowances / Bhatta Details",
-                      sub: `Pending ${rs(bhattaSummary.totalDue)} · This month ${rs(bhattaTotals.total)}`,
+                      label: "Bhatta (Allowances)",
+                      sub: `This month ${rs(bhattaTotals.total)}`,
+                      highlight: bhattaSummary.totalDue > 0 ? { text: `Pending ${rs(bhattaSummary.totalDue)}`, tone: "warning" as const } : undefined,
                     },
                     {
                       key: "trips" as const,
                       icon: "cube-outline",
-                      label: "Trip Details",
+                      label: "Trips",
                       sub: `${trips.length} trip${trips.length === 1 ? "" : "s"} · ${rs(stats.revenue)}`,
                     },
                     {
                       key: "expenses" as const,
                       icon: "receipt-outline",
-                      label: "Expenses Details",
+                      label: "Expenses",
                       sub: `Trip material ${rs(stats.tripPurchases)} · Driver ${rs(stats.directExpenses)}`,
                     },
                   ]
                 : []),
-            ]
-          ).map((s) => (
+            ] as { key: "salary" | "attendance" | "bhatta" | "trips" | "expenses"; icon: string; label: string; sub: string; highlight?: { text: string; tone: "brand" | "warning" } }[]
+          ).map((s, i) => (
             <Pressable
               key={s.key}
               testID={`driver-sec-${s.key}`}
               onPress={() => setSectionOpen(s.key)}
               style={({ pressed }) => [
                 styles.secRow,
+                i > 0 && styles.secRowDivider,
                 pressed && { backgroundColor: colors.surfaceSecondary },
               ]}
             >
@@ -786,9 +777,21 @@ export default function DriverDetailsScreen() {
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.secLabel}>{s.label}</Text>
-                <Text style={styles.secSub} numberOfLines={2}>
-                  {s.sub}
-                </Text>
+                <View style={styles.secSubRow}>
+                  {s.highlight ? (
+                    <View
+                      style={[styles.secHi, { backgroundColor: s.highlight.tone === "brand" ? colors.brandTertiary : colors.warningBg }]}
+                      testID={`driver-sec-${s.key}-highlight`}
+                    >
+                      <Text style={[styles.secHiText, { color: s.highlight.tone === "brand" ? colors.brandPrimary : colors.warningStrong }]}>
+                        {s.highlight.text}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <Text style={styles.secSub} numberOfLines={1}>
+                    {s.sub}
+                  </Text>
+                </View>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.muted} />
             </Pressable>
@@ -1644,20 +1647,34 @@ function SectionSheet({
 function StatCell({
   label,
   value,
-  tint,
   testID,
+  strong,
+  tone = "default",
+  hint,
 }: {
   label: string;
   value: string;
-  tint: string;
   testID?: string;
+  strong?: boolean;
+  tone?: "default" | "error";
+  hint?: string;
 }) {
   return (
     <View style={{ flex: 1, alignItems: "center" }}>
       <Text style={styles.statLabel}>{label}</Text>
-      <Text testID={testID} style={[styles.statValue, { color: tint }]}>
+      <Text
+        testID={testID}
+        style={[
+          styles.statValue,
+          strong && { fontSize: 16, fontWeight: "800" },
+          tone === "error" && { color: colors.error },
+        ]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
         {value}
       </Text>
+      {hint ? <Text style={styles.statHint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -1673,23 +1690,29 @@ const styles = StyleSheet.create({
   },
   secCard: {
     marginHorizontal: spacing.lg,
-    gap: spacing.sm,
-  },
-  secRow: {
-    // Same card style as the Manage page rows (design reference).
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
+    overflow: "hidden",
   },
+  secRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: 64,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+  },
+  secRowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  secSubRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
+  secHi: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm },
+  secHiText: { fontSize: 12, fontWeight: "700" },
   quickRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  quickBtnDone: { borderColor: colors.successBg, backgroundColor: colors.successBg },
   quickBtn: {
     flex: 1,
-    height: 40,
+    height: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1699,7 +1722,7 @@ const styles = StyleSheet.create({
     borderColor: colors.brandSecondary,
     backgroundColor: colors.brandTertiary,
   },
-  quickText: { fontSize: 13, fontWeight: "700", color: colors.brand },
+  quickText: { fontSize: 14, fontWeight: "700", color: colors.brandPrimary },
   secIcon: {
     width: 32,
     height: 32,
@@ -1710,14 +1733,14 @@ const styles = StyleSheet.create({
   },
   secLabel: {
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
     color: colors.onSurface,
   },
   secSub: {
+    flexShrink: 1,
     fontSize: 12,
     color: colors.muted,
-    fontWeight: "600",
-    marginTop: 2,
+    fontWeight: "500",
   },
   sheetBackdrop: {
     flex: 1,
@@ -1780,32 +1803,6 @@ const styles = StyleSheet.create({
           elevation: 2,
         }),
   },
-  tripCountBadge: {
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: 56,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: colors.brandTertiary,
-    borderColor: colors.brandSecondary,
-    borderWidth: 1,
-  },
-  tripCountValue: {
-    fontFamily: monoFont,
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.brand,
-    lineHeight: 22,
-  },
-  tripCountLabel: {
-    fontSize: 9,
-    color: colors.muted,
-    fontWeight: "700",
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-    marginTop: 2,
-  },
   card: {
     backgroundColor: colors.surface,
     margin: spacing.lg,
@@ -1818,23 +1815,44 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontSize: 26, fontWeight: "900" },
-  name: { fontSize: 17, fontWeight: "900", color: colors.onSurface, letterSpacing: -0.2 },
+  avatarText: { fontSize: 22, fontWeight: "800" },
+  dutyText: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
+  activePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.successBg,
+  },
+  activeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.success },
+  activePillText: { fontSize: 11, fontWeight: "700", color: colors.success },
+  statsBox: {
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+  },
+  statsCaption: { fontSize: 11, fontWeight: "600", color: colors.muted, textAlign: "center", marginBottom: 6 },
+  statHint: { fontSize: 11, fontWeight: "600", color: colors.success, marginTop: 2 },
   nameRowWrap: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
   disabledPill: {
+    marginTop: 4,
     backgroundColor: colors.errorBg,
     borderRadius: radius.pill,
     paddingHorizontal: 6,
@@ -1873,26 +1891,21 @@ const styles = StyleSheet.create({
     color: colors.onSurfaceSecondary,
     lineHeight: 19,
   },
-  phoneMuted: { fontSize: 12, color: colors.muted, marginTop: 2 },
   statsGrid: {
     flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
+    alignItems: "flex-start",
   },
   vDiv: { width: 1, height: 40, backgroundColor: colors.divider, marginHorizontal: 4 },
   statLabel: {
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 12,
+    fontWeight: "600",
     color: colors.muted,
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
   },
   statValue: {
     fontFamily: monoFont,
     fontSize: 14,
-    fontWeight: "900",
+    fontWeight: "700",
+    color: colors.onSurface,
     marginTop: 4,
     textAlign: "center",
   },
@@ -2124,25 +2137,6 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
     marginTop: spacing.sm,
     textAlign: "center",
-  },
-  profitPill: {
-    marginTop: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 12,
-    borderRadius: radius.pill,
-  },
-  profitLabel: {
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.6,
-  },
-  profitValue: {
-    fontFamily: monoFont,
-    fontSize: 16,
-    fontWeight: "900",
   },
   sectionHeader: {
     paddingHorizontal: spacing.lg,
