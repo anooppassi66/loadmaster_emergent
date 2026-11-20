@@ -140,6 +140,9 @@ export type Trip = {
   /** Free-form delivery address label saved from the map picker (e.g.
    *  a reverse-geocoded street name or a user-typed search result). */
   deliveryAddress?: string | null;
+  /** Google Place ID + the place's own name when a specific place was picked. */
+  deliveryPlaceId?: string | null;
+  deliveryPlaceName?: string | null;
   /** Straight-line distance in km, computed via Haversine when both
    *  sets of coords are known. Null when either point is missing. */
   distanceKm?: number | null;

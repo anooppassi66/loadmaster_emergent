@@ -644,6 +644,8 @@ class Trip(BaseModel):
     deliveryLat: Optional[float] = None
     deliveryLng: Optional[float] = None
     deliveryAddress: Optional[str] = None
+    deliveryPlaceId: Optional[str] = None
+    deliveryPlaceName: Optional[str] = None
     distanceKm: Optional[float] = None
     materialId: str
     materialName: Optional[str] = None

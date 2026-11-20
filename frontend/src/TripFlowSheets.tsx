@@ -935,6 +935,8 @@ export function EndTripSheet({
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [address, setAddress] = useState("");
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const [placeName, setPlaceName] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Saving trip...");
@@ -954,6 +956,8 @@ export function EndTripSheet({
     setLat(trip.deliveryLat ?? null);
     setLng(trip.deliveryLng ?? null);
     setAddress(trip.deliveryAddress || "");
+    setPlaceId(trip.deliveryPlaceId ?? null);
+    setPlaceName(trip.deliveryPlaceName ?? null);
     setPodItems(tripPodItems(trip));
     setUnloadKey(trip.unloadingDate || toKey(trip.date));
     setLocError(null);
@@ -977,6 +981,8 @@ export function EndTripSheet({
     setLat(r.lat);
     setLng(r.lng);
     setAddress(r.address || "");
+    setPlaceId(r.placeId || null);
+    setPlaceName(r.name || null);
     setLocError(null);
     setShowMap(false);
     toast.success("Site location saved");
@@ -1012,6 +1018,8 @@ export function EndTripSheet({
       // Fall back to the raw coordinates when the area name can't be
       // resolved (offline) — the field never stays silently empty.
       setAddress(addr || coordsLabel(c.lat, c.lng));
+      setPlaceId(null);
+      setPlaceName(null);
       if (addr) {
         toast.success("Current location captured");
       } else {
@@ -1035,6 +1043,8 @@ export function EndTripSheet({
         deliveryLat: lat,
         deliveryLng: lng,
         deliveryAddress: address || null,
+        deliveryPlaceId: placeId,
+        deliveryPlaceName: placeName,
         // POD (Proof of Delivery) photo — saved together with the site
         // pin, same as the Weigh Slip on the Loading sheet.
         ...podItemsPatch(podItems),
@@ -1083,7 +1093,7 @@ export function EndTripSheet({
     } finally {
       setBusy(false);
     }
-  }, [trip, busy, lat, lng, address, podItems, unloadKey, mode, toast, onDone, onClose]);
+  }, [trip, busy, lat, lng, address, placeId, placeName, podItems, unloadKey, mode, toast, onDone, onClose]);
 
   return (
     <SheetShell

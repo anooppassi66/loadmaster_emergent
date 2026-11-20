@@ -61,7 +61,7 @@ import { useFormDraft } from "../src/useFormDraft";
 import { hasAccess, useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
 import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel, haversineKm } from "../src/geo";
-import { LocationPickerModal } from "../src/LocationPickerModal";
+import { LocationPickerModal, type LocationPickerResult } from "../src/LocationPickerModal";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { isGstCustomer } from "../src/CustomerDetailsCard";
 
@@ -180,6 +180,8 @@ export default function AddTripScreen() {
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
   const [deliveryAddress, setDeliveryAddress] = useState<string>("");
+  const [deliveryPlaceId, setDeliveryPlaceId] = useState<string | null>(null);
+  const [deliveryPlaceName, setDeliveryPlaceName] = useState<string | null>(null);
   const [showLoadingPointPicker, setShowLoadingPointPicker] = useState(false);
   const [showBillTypeInfo, setShowBillTypeInfo] = useState(false);
   const [showLoadingMap, setShowLoadingMap] = useState(false);
@@ -276,6 +278,8 @@ export default function AddTripScreen() {
       deliveryLat,
       deliveryLng,
       deliveryAddress,
+      deliveryPlaceId,
+      deliveryPlaceName,
       qty,
       rate,
       purchaseQty,
@@ -299,6 +303,8 @@ export default function AddTripScreen() {
         delete d.deliveryLat;
         delete d.deliveryLng;
         delete d.deliveryAddress;
+        delete d.deliveryPlaceId;
+        delete d.deliveryPlaceName;
       }
       if (d.materialId !== undefined) setMaterialId(d.materialId as any);
       if (d.vehicleId !== undefined) setVehicleId(d.vehicleId as any);
@@ -313,6 +319,8 @@ export default function AddTripScreen() {
       if (d.deliveryLng !== undefined) setDeliveryLng(d.deliveryLng as any);
       if (d.deliveryAddress !== undefined)
         setDeliveryAddress(String(d.deliveryAddress));
+      if (d.deliveryPlaceId !== undefined) setDeliveryPlaceId(d.deliveryPlaceId as any);
+      if (d.deliveryPlaceName !== undefined) setDeliveryPlaceName(d.deliveryPlaceName as any);
       if (d.qty !== undefined) setQty(String(d.qty));
       if (d.rate !== undefined) setRate(String(d.rate));
       if (d.purchaseQty !== undefined) setPurchaseQty(String(d.purchaseQty));
@@ -544,6 +552,8 @@ export default function AddTripScreen() {
       setDeliveryLat(t.deliveryLat ?? null);
       setDeliveryLng(t.deliveryLng ?? null);
       setDeliveryAddress(t.deliveryAddress || "");
+      setDeliveryPlaceId(t.deliveryPlaceId ?? null);
+      setDeliveryPlaceName(t.deliveryPlaceName ?? null);
       // Backfill purchase from legacy costPerUnit if present
       const pQty =
         t.purchaseQuantity != null
@@ -734,6 +744,8 @@ export default function AddTripScreen() {
     setDeliveryLat(null);
     setDeliveryLng(null);
     setDeliveryAddress("");
+    setDeliveryPlaceId(null);
+    setDeliveryPlaceName(null);
   };
 
   // Called when the user hits **Save Location** in the map popup for
@@ -815,17 +827,15 @@ export default function AddTripScreen() {
   // Site Location (GPS) map save → store the pin on the trip and, when
   // no site text exists yet, use the first part of the address as the
   // site landmark so ledger/PDF rows have a readable location name.
-  const onDeliveryMapSave = (r: {
-    address: string;
-    lat: number;
-    lng: number;
-  }) => {
+  const onDeliveryMapSave = (r: LocationPickerResult) => {
     setDeliveryLat(r.lat);
     setDeliveryLng(r.lng);
     setDeliveryAddress(r.address || "");
+    setDeliveryPlaceId(r.placeId || null);
+    setDeliveryPlaceName(r.name || null);
     setSiteLandmark((cur) => {
       if (cur.trim()) return cur;
-      const fromAddr = (r.address || "").split(",")[0].trim().slice(0, 60);
+      const fromAddr = (r.name || (r.address || "").split(",")[0]).trim().slice(0, 60);
       return fromAddr || cur;
     });
     // GPS pin satisfies the required Site Location field too.
@@ -992,6 +1002,8 @@ export default function AddTripScreen() {
       deliveryLat: deliveryLat ?? null,
       deliveryLng: deliveryLng ?? null,
       deliveryAddress: deliveryAddress || null,
+      deliveryPlaceId: deliveryPlaceId || null,
+      deliveryPlaceName: deliveryPlaceName || null,
       distanceKm: distanceKm ?? null,
       quantity: hideSale ? 0 : parseFloat(saleTons.qty) || 0,
       rate: hideSale ? 0 : parseFloat(saleTons.rate) || 0,

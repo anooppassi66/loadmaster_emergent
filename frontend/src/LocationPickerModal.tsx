@@ -29,6 +29,10 @@ export type LocationPickerResult = {
   address: string;
   lat: number;
   lng: number;
+  /** Set when a specific Google place was chosen (search or map POI). */
+  placeId?: string;
+  name?: string;
+  formattedAddress?: string;
 };
 
 /**
@@ -151,6 +155,8 @@ export function LocationPickerModal({
     .picked-icon { width:28px; height:28px; border-radius:14px; background:#EFF6FF; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
     .picked-icon svg { width:14px; height:14px; }
     .picked-text { flex:1; font-size:13px; color:#0F172A; font-weight:600; line-height:1.35; }
+    .picked-addr { font-size:12px; color:#475569; font-weight:500; line-height:1.35; margin-top:2px; display:none; }
+    .picked-addr.show { display:block; }
     .picked-coords { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; color:#64748B; margin-top:2px; font-weight:500; }
     .save-btn { width:100%; padding:14px; background:#1A365D; color:#FFFFFF; border:none; border-radius:12px; font-size:15px; font-weight:800; letter-spacing:0.3px; cursor:pointer; }
     .save-btn:disabled { opacity:0.5; }
@@ -180,6 +186,7 @@ export function LocationPickerModal({
         </div>
         <div style="flex:1">
           <div id="pickedText" class="picked-text">Tap the map or use ⊙ to select a location</div>
+          <div id="pickedAddr" class="picked-addr"></div>
           <div id="pickedCoords" class="picked-coords"></div>
         </div>
       </div>
@@ -228,7 +235,9 @@ export function LocationPickerModal({
       };
     }
 
-    function setPick(lat, lng, addressHint) {
+    // place = { placeId, name, formattedAddress } when a real Google place
+    // was chosen — the place's own name is shown (never a nearby area).
+    function setPick(lat, lng, addressHint, place) {
       const p = { lat: Number(lat), lng: Number(lng) };
       if (!marker) {
         marker = new google.maps.Marker({ position: p, map: map, draggable: true, icon: pinIcon(), animation: google.maps.Animation.DROP });
@@ -241,14 +250,74 @@ export function LocationPickerModal({
       }
       map.panTo(p);
       if (map.getZoom() < 16) map.setZoom(16);
-      currentPick = { lat: p.lat, lng: p.lng, address: addressHint || (currentPick ? currentPick.address : '') || '' };
+      currentPick = { lat: p.lat, lng: p.lng, address: addressHint || '' };
       $('pickedCoords').textContent = fmtCoord(p.lat) + ', ' + fmtCoord(p.lng);
       $('saveBtn').disabled = false;
-      if (addressHint) {
+      $('pickedText').classList.remove('finding');
+      setAddrLine('');
+      if (place && place.name) {
+        const fa = place.formattedAddress || '';
+        currentPick.placeId = place.placeId || '';
+        currentPick.name = place.name;
+        currentPick.formattedAddress = fa;
+        currentPick.address = joinLabel(place.name, fa);
+        $('pickedText').textContent = place.name;
+        setAddrLine(fa);
+      } else if (addressHint) {
         $('pickedText').textContent = addressHint;
       } else {
         reverseGeocode(p.lat, p.lng);
       }
+    }
+
+    function setAddrLine(t) {
+      $('pickedAddr').textContent = t || '';
+      $('pickedAddr').classList.toggle('show', !!t);
+    }
+    // "Name, full address" — skip the name when the address already starts with it.
+    function joinLabel(name, addr) {
+      if (!addr) return name || '';
+      if (!name || addr.indexOf(name) === 0) return addr;
+      return name + ', ' + addr;
+    }
+
+    // Place details by Place ID: Places API (New) first, legacy fallback.
+    async function fetchPlace(placeId) {
+      const lib = await ensurePlaces();
+      if (lib.Place) {
+        try {
+          const pl = new lib.Place({ id: placeId });
+          await pl.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
+          if (pl.displayName && pl.location) {
+            return { placeId: placeId, name: pl.displayName, formattedAddress: pl.formattedAddress || '', lat: pl.location.lat(), lng: pl.location.lng() };
+          }
+        } catch (e) { /* try legacy */ }
+      }
+      return new Promise((resolve, reject) => {
+        const svc = new google.maps.places.PlacesService(map);
+        svc.getDetails({ placeId: placeId, fields: ['name', 'formatted_address', 'geometry'], sessionToken: sessionToken || undefined }, (pl, st) => {
+          if (st === 'OK' && pl && pl.name && pl.geometry && pl.geometry.location) {
+            resolve({ placeId: placeId, name: pl.name, formattedAddress: pl.formatted_address || '', lat: pl.geometry.location.lat(), lng: pl.geometry.location.lng() });
+          } else reject(new Error('details ' + st));
+        });
+      });
+    }
+
+    // Key-free OpenStreetMap lookup. zoom 18 → the exact named spot
+    // (metro station, shop, colony); returns "Name, Area, City, State".
+    function osmName(lat, lng, zoom) {
+      return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&namedetails=1&accept-language=en&zoom=' + zoom + '&lat=' + lat + '&lon=' + lng, { headers: { Accept: 'application/json' } })
+        .then((r) => r.json())
+        .then((j) => {
+          const a = j.address || {};
+          const nd = j.namedetails || {};
+          const area = a.neighbourhood || a.suburb || a.quarter || a.village || '';
+          const title = nd['name:en'] || j.name || area;
+          const parts = [title, area, a.city || a.town || a.county || a.state_district, a.state]
+            .filter((x) => x && String(x).trim());
+          const uniq = parts.filter((x, i) => parts.indexOf(x) === i);
+          return uniq.join(', ');
+        });
     }
 
     // Google Geocoding API: pin → friendly address.
@@ -264,15 +333,16 @@ export function LocationPickerModal({
       };
       geocoder.geocode({ location: { lat: lat, lng: lng } }, (results, status) => {
         if (status === 'OK' && results && results.length > 0) { apply(results[0].formatted_address); return; }
-        // Google geocoding off (billing) → key-free BigDataCloud fallback.
-        fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lng + '&localityLanguage=en')
+        // Google geocoding off (billing) → OpenStreetMap (street-level),
+        // then BigDataCloud (area-level) as the last resort.
+        osmName(lat, lng, 17).then((n) => { if (n) apply(n); else throw new Error('empty'); }).catch(() => fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lng + '&localityLanguage=en')
           .then((r) => r.json())
           .then((j) => {
             const parts = [j.locality, j.city, j.principalSubdivision].filter((p) => p && String(p).trim());
             const uniq = parts.filter((p, i) => i === 0 || p !== parts[i - 1]);
             apply(uniq.join(', '));
           })
-          .catch(() => apply(''));
+          .catch(() => apply('')));
       });
     }
 
@@ -363,6 +433,38 @@ export function LocationPickerModal({
       // belt-and-braces for engines where the map swallows pointer events).
       map.addListener('click', (e) => {
         $('results').classList.remove('open');
+        // Tapped a named place (POI) → use ITS name + address, not the
+        // coarse area from reverse geocoding; hide Google's info bubble.
+        if (e.placeId) {
+          if (e.stop) e.stop();
+          const lat = e.latLng.lat(), lng = e.latLng.lng();
+          setPick(lat, lng, 'Finding place…');
+          currentPick.address = ''; // don't save the placeholder text
+          $('pickedText').classList.add('finding');
+          const pickAt = currentPick;
+          const placeId = e.placeId;
+          fetchPlace(placeId)
+            .then((pl) => {
+              if (currentPick !== pickAt) return;
+              // Keep the pin exactly on the place itself.
+              setPick(pl.lat, pl.lng, null, pl);
+            })
+            .catch(() => {
+              if (currentPick !== pickAt) return;
+              // Places unavailable → best-effort name from OpenStreetMap.
+              osmName(lat, lng, 18)
+                .then((n) => {
+                  if (currentPick !== pickAt) return;
+                  if (!n) { reverseGeocode(lat, lng); return; }
+                  $('pickedText').classList.remove('finding');
+                  $('pickedText').textContent = n;
+                  currentPick.address = n;
+                  currentPick.placeId = placeId;
+                })
+                .catch(() => { if (currentPick === pickAt) reverseGeocode(lat, lng); });
+            });
+          return;
+        }
         setPick(e.latLng.lat(), e.latLng.lng(), null);
       });
 
@@ -475,32 +577,10 @@ export function LocationPickerModal({
         $('clear').classList.add('show');
         $('search').blur();
         $('pickedText').textContent = 'Loading place details…';
-        const lib = await ensurePlaces();
-        if (lib.Place) {
-          const place = new lib.Place({ id: chosen.id });
-          await place.fetchFields({ fields: ['location', 'formattedAddress', 'displayName'] });
-          const name = place.displayName || chosen.main;
-          const addr = place.formattedAddress || chosen.sub || '';
-          // Avoid "Kukatpally, Kukatpally, Hyderabad…" — when the address
-          // already starts with the place name, the address alone is enough.
-          const label = addr ? (addr.indexOf(name) === 0 ? addr : name + ', ' + addr) : name;
-          setPick(place.location.lat(), place.location.lng(), label);
-        } else {
-          await new Promise((resolve, reject) => {
-            const svc = new google.maps.places.PlacesService(map);
-            svc.getDetails({ placeId: chosen.id, fields: ['geometry', 'formatted_address', 'name'], sessionToken: sessionToken || undefined }, (pl, status) => {
-              if (status === 'OK' && pl && pl.geometry && pl.geometry.location) {
-                const name = pl.name || chosen.main;
-                const addr = pl.formatted_address || chosen.sub || '';
-                const label = addr ? (addr.indexOf(name) === 0 ? addr : name + ', ' + addr) : name;
-                setPick(pl.geometry.location.lat(), pl.geometry.location.lng(), label);
-                resolve();
-              } else {
-                reject(new Error('details ' + status));
-              }
-            });
-          });
-        }
+        const pl = await fetchPlace(chosen.id);
+        if (!pl.name) pl.name = chosen.main;
+        if (!pl.formattedAddress) pl.formattedAddress = chosen.sub || '';
+        setPick(pl.lat, pl.lng, null, pl);
         // A details call ends the autocomplete session (Google billing rule).
         sessionToken = null;
       } catch (e) {
@@ -635,10 +715,17 @@ export function LocationPickerModal({
 
   // Never save raw coordinates as the "address" — resolve a place
   // name first (Google → BigDataCloud → OSM chain in geo.ts).
-  const confirmPick = async (p: { address?: string; lat: number; lng: number }) => {
+  const confirmPick = async (p: LocationPickerResult) => {
     let address = p.address || "";
     if (isCoordsText(address)) address = (await reverseGeocodeCoords(p.lat, p.lng)) || "";
-    onConfirm({ address, lat: p.lat, lng: p.lng });
+    onConfirm({
+      address,
+      lat: p.lat,
+      lng: p.lng,
+      ...(p.placeId ? { placeId: p.placeId } : {}),
+      ...(p.name ? { name: p.name } : {}),
+      ...(p.formattedAddress ? { formattedAddress: p.formattedAddress } : {}),
+    });
   };
 
   return (
