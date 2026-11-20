@@ -644,38 +644,35 @@ export default function DriverDetailsScreen() {
                   .filter(Boolean)
                   .join(" · ") || "No pay set"}
               </Text>
-              <View style={styles.nameRowWrap}>
-                {driver?.disabled ? (
-                  <View style={styles.disabledPill} testID="driver-disabled-badge">
-                    <Text style={styles.disabledPillText}>Disabled</Text>
-                  </View>
-                ) : (
-                  <View style={styles.activePill} testID="driver-active-badge">
-                    <View style={styles.activeDot} />
-                    <Text style={styles.activePillText}>Active</Text>
-                  </View>
-                )}
+              <View style={styles.metaLine}>
+                <View
+                  style={[styles.activeDot, driver?.disabled && { backgroundColor: colors.error }]}
+                  testID={driver?.disabled ? "driver-disabled-badge" : "driver-active-badge"}
+                />
+                <Text style={styles.metaLineText} numberOfLines={1}>
+                  {driver?.disabled ? "Disabled" : "Active"} · {stats.tripCount}{" "}
+                  {stats.tripCount === 1 ? "trip" : "trips"}
+                </Text>
               </View>
             </View>
           </View>
 
           {!isSupervisor ? (
             <View style={styles.statsBox}>
-              <Text style={styles.statsCaption} testID="driver-trips-badge">
-                All time · {stats.tripCount} {stats.tripCount === 1 ? "trip" : "trips"}
-              </Text>
+              <Text style={styles.statsCaption}>All time</Text>
               <View style={styles.statsGrid}>
                 <StatCell label="Revenue" value={rs(stats.revenue)} testID="driver-revenue" />
-                <View style={styles.vDiv} />
                 <StatCell label="Costs" value={rs(stats.expenses)} testID="driver-expenses" />
-                <View style={styles.vDiv} />
                 <StatCell
-                  label={stats.profit >= 0 ? "Profit" : "Loss"}
+                  label={
+                    stats.revenue > 0
+                      ? `${stats.profit >= 0 ? "Profit" : "Loss"} · ${Math.round((stats.profit / stats.revenue) * 100)}%`
+                      : stats.profit >= 0 ? "Profit" : "Loss"
+                  }
                   value={rs(Math.abs(stats.profit))}
                   testID="driver-profit"
                   strong
                   tone={stats.profit >= 0 ? "default" : "error"}
-                  hint={stats.revenue > 0 ? `${Math.round((stats.profit / stats.revenue) * 100)}% margin` : undefined}
                 />
               </View>
             </View>
@@ -698,8 +695,12 @@ export default function DriverDetailsScreen() {
                 size={18}
                 color={markedToday === "present" ? colors.success : colors.brandPrimary}
               />
-              <Text style={[styles.quickText, markedToday === "present" && { color: colors.success }]}>
-                {markedToday === "present" ? "Present Today" : "Mark Today Present"}
+              <Text
+                style={[styles.quickText, markedToday === "present" && { color: colors.success }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                {markedToday === "present" ? "Present" : "Mark Present"}
               </Text>
             </Pressable>
             {!isSupervisor ? (
@@ -713,7 +714,9 @@ export default function DriverDetailsScreen() {
                 style={({ pressed }) => [styles.quickBtn, pressed && { opacity: 0.85 }]}
               >
                 <Ionicons name="wallet-outline" size={18} color={colors.brandPrimary} />
-                <Text style={styles.quickText}>Give Advance</Text>
+                <Text style={styles.quickText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                  Give Advance
+                </Text>
               </Pressable>
             ) : null}
           </View>
@@ -1650,18 +1653,18 @@ function StatCell({
   testID,
   strong,
   tone = "default",
-  hint,
 }: {
   label: string;
   value: string;
   testID?: string;
   strong?: boolean;
   tone?: "default" | "error";
-  hint?: string;
 }) {
   return (
-    <View style={{ flex: 1, alignItems: "center" }}>
-      <Text style={styles.statLabel}>{label}</Text>
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text style={[styles.statLabel, strong && tone !== "error" && { color: colors.success }]} numberOfLines={1}>
+        {label}
+      </Text>
       <Text
         testID={testID}
         style={[
@@ -1674,7 +1677,6 @@ function StatCell({
       >
         {value}
       </Text>
-      {hint ? <Text style={styles.statHint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -1708,19 +1710,20 @@ const styles = StyleSheet.create({
   secSubRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
   secHi: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm },
   secHiText: { fontSize: 12, fontWeight: "700" },
-  quickRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
-  quickBtnDone: { borderColor: colors.successBg, backgroundColor: colors.successBg },
+  quickRow: { flexDirection: "row", gap: spacing.sm, marginTop: 14 },
+  quickBtnDone: { borderColor: colors.success, backgroundColor: colors.successBg },
   quickBtn: {
     flex: 1,
-    height: 48,
+    height: 44,
+    paddingHorizontal: spacing.sm,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    backgroundColor: colors.brandTertiary,
+    borderColor: colors.inputBorder,
+    backgroundColor: colors.surface,
   },
   quickText: { fontSize: 14, fontWeight: "700", color: colors.brandPrimary },
   secIcon: {
@@ -1809,62 +1812,32 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderColor: colors.border,
     borderWidth: 1,
-    padding: spacing.lg,
+    padding: 14,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    marginBottom: spacing.md,
+    marginBottom: 12,
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontSize: 22, fontWeight: "800" },
+  avatarText: { fontSize: 17, fontWeight: "800" },
   dutyText: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
-  activePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginTop: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: colors.successBg,
-  },
   activeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.success },
-  activePillText: { fontSize: 11, fontWeight: "700", color: colors.success },
   statsBox: {
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceSecondary,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    paddingTop: 12,
   },
-  statsCaption: { fontSize: 11, fontWeight: "600", color: colors.muted, textAlign: "center", marginBottom: 6 },
-  statHint: { fontSize: 11, fontWeight: "600", color: colors.success, marginTop: 2 },
-  nameRowWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  disabledPill: {
-    marginTop: 4,
-    backgroundColor: colors.errorBg,
-    borderRadius: radius.pill,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  disabledPillText: {
-    fontSize: 9,
-    fontWeight: "900",
-    color: colors.error,
-    letterSpacing: 0.3,
-    textTransform: "uppercase",
-  },
+  statsCaption: { fontSize: 11, fontWeight: "600", color: colors.muted, marginBottom: 4 },
+  metaLine: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
+  metaLineText: { fontSize: 13, color: colors.muted, fontWeight: "500", flexShrink: 1 },
   pinBackdrop: {
     flex: 1,
     backgroundColor: "rgba(15, 23, 42, 0.45)",
@@ -1894,6 +1867,7 @@ const styles = StyleSheet.create({
   statsGrid: {
     flexDirection: "row",
     alignItems: "flex-start",
+    gap: spacing.sm,
   },
   vDiv: { width: 1, height: 40, backgroundColor: colors.divider, marginHorizontal: 4 },
   statLabel: {
@@ -1906,8 +1880,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
     color: colors.onSurface,
-    marginTop: 4,
-    textAlign: "center",
+    marginTop: 2,
   },
   // ── Shared section summary (Bhatta / Expenses) ──
   neutralSummary: {
