@@ -9,7 +9,8 @@ import {
 import { Modal } from "../src/AppModal";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
-import { formatCurrency, getDriverSummaries } from "../src/store";
+import { getDriverSummaries } from "../src/store";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import type { DriverSummary } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -29,6 +30,8 @@ export default function DriverPerformanceScreen() {
   const [customTo, setCustomTo] = useState("");
   const [customOpen, setCustomOpen] = useState(false);
   const [customDraft, setCustomDraft] = useState({ from: "", to: "" });
+  type SortKey = "profit" | "trips" | "revenue";
+  const [sortBy, setSortBy] = useState<SortKey>("profit");
 
   /** DD-MM-YYYY → ISO timestamp bounds (inclusive day window). */
   const dmyBounds = useCallback(
@@ -84,12 +87,7 @@ export default function DriverPerformanceScreen() {
   }, [range, customFrom, customTo, dmyBounds]);
 
   const load = useCallback(async () => {
-    const list = await getDriverSummaries(rangeWindow());
-    // sort by revenue desc, then trip count
-    list.sort(
-      (a, b) => b.revenue - a.revenue || b.tripCount - a.tripCount,
-    );
-    setRows(list);
+    setRows(await getDriverSummaries(rangeWindow()));
   }, [rangeWindow]);
 
   useFocusEffect(
@@ -104,7 +102,20 @@ export default function DriverPerformanceScreen() {
   const totalExpenses = rows.reduce((s, d) => s + d.expenses, 0);
   const totalProfit = totalRevenue - totalExpenses;
   const totalTrips = rows.reduce((s, d) => s + d.tripCount, 0);
-  const maxRevenue = Math.max(...rows.map((r) => r.revenue), 1);
+  const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
+  const sorted = [...rows].sort((a, b) => {
+    const pa = a.revenue - a.expenses;
+    const pb = b.revenue - b.expenses;
+    if (sortBy === "trips") return b.tripCount - a.tripCount || pb - pa;
+    if (sortBy === "revenue") return b.revenue - a.revenue || pb - pa;
+    return pb - pa || b.tripCount - a.tripCount;
+  });
+  // "Top" = highest profit, regardless of the chosen sort.
+  const topId = rows.reduce<DriverSummary | null>(
+    (best, d) =>
+      d.tripCount > 0 && (!best || d.revenue - d.expenses > best.revenue - best.expenses) ? d : best,
+    null,
+  )?.driver.id;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
@@ -117,63 +128,15 @@ export default function DriverPerformanceScreen() {
             onPress={() => router.push("/add-driver")}
             style={styles.headerCta}
             hitSlop={8}
+            accessibilityLabel="Add driver"
           >
-            <Text style={styles.headerCtaText}>+ Driver</Text>
+            <Ionicons name="add" size={16} color="#fff" />
+            <Text style={styles.headerCtaText}>Driver</Text>
           </Pressable>
         }
       />
-      <ScrollView
-        contentContainerStyle={{
-          paddingBottom: insets.bottom + spacing.xl,
-        }}
-      >
-        {/* Overview */}
-        <View style={styles.summary}>
-          <Text style={styles.summaryLabel}>Total Profit</Text>
-          <Text
-            testID="dp-total-profit"
-            style={[
-              styles.summaryValue,
-              { color: totalProfit >= 0 ? colors.success : colors.error },
-            ]}
-          >
-            {formatCurrency(Math.abs(totalProfit))}
-          </Text>
-          <Text style={styles.summaryHint}>
-            {rows.length} {rows.length === 1 ? "driver" : "drivers"}  {totalTrips} trips
-            {range !== "all"
-              ? `  ${
-                  range === "custom"
-                    ? `${customFrom || "…"} → ${customTo || "…"}`
-                    : (
-                        {
-                          today: "Today",
-                          thisWeek: "This Week",
-                          lastWeek: "Last Week",
-                          month: "This Month",
-                        } as Record<string, string>
-                      )[range]
-                }`
-              : ""}
-          </Text>
-          <View style={styles.summaryRow}>
-            <SummaryCell
-              label="Revenue"
-              value={formatCurrency(totalRevenue)}
-              tint={colors.success}
-              testID="dp-total-revenue"
-            />
-            <View style={styles.vDiv} />
-            <SummaryCell
-              label="Expenses"
-              value={formatCurrency(totalExpenses)}
-              tint={colors.error}
-              testID="dp-total-expenses"
-            />
-          </View>
-        </View>
-
-        {/* Quick range chips — Today / This Week / Last Week / Month / All */}
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
+        {/* Range first — it drives the summary AND the list below. */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -187,7 +150,7 @@ export default function DriverPerformanceScreen() {
               ["thisWeek", "This Week"],
               ["lastWeek", "Last Week"],
               ["month", "This Month"],
-              ["custom", "Custom…"],
+              ["custom", range === "custom" && (customFrom || customTo) ? `${customFrom || "…"} → ${customTo || "…"}` : "Custom"],
             ] as [RangeKey, string][]
           ).map(([key, label]) => (
             <Pressable
@@ -201,126 +164,145 @@ export default function DriverPerformanceScreen() {
                   setRange(key);
                 }
               }}
-              style={[
-                styles.rangeChip,
-                range === key && styles.rangeChipActive,
-              ]}
+              style={[styles.rangeChip, range === key && styles.rangeChipActive]}
             >
-              <Text
-                style={[
-                  styles.rangeChipText,
-                  range === key && styles.rangeChipTextActive,
-                ]}
-              >
+              {key === "custom" ? (
+                <Ionicons
+                  name="calendar-outline"
+                  size={13}
+                  color={range === key ? colors.onBrand : colors.onSurfaceSecondary}
+                />
+              ) : null}
+              <Text style={[styles.rangeChipText, range === key && styles.rangeChipTextActive]}>
                 {label}
               </Text>
             </Pressable>
           ))}
         </ScrollView>
 
+        <View style={styles.summary}>
+          <Text style={styles.summaryLabel}>Total profit</Text>
+          <View style={styles.summaryValueRow}>
+            <Text
+              testID="dp-total-profit"
+              style={[styles.summaryValue, totalProfit < 0 && { color: colors.error }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {totalProfit < 0 ? "− " : ""}
+              {rs(Math.abs(totalProfit))}
+            </Text>
+            {totalRevenue > 0 ? (
+              <View style={styles.marginPill} testID="dp-total-margin">
+                <Text style={styles.marginPillText}>{pct(totalProfit, totalRevenue)}% margin</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={styles.summaryHint} numberOfLines={2}>
+            <Text testID="dp-total-revenue">Revenue {rs(totalRevenue)}</Text>
+            {"  ·  "}
+            <Text testID="dp-total-expenses">Costs {rs(totalExpenses)}</Text>
+          </Text>
+          <Text style={styles.summaryHint}>
+            {rows.length} {rows.length === 1 ? "driver" : "drivers"} · {totalTrips}{" "}
+            {totalTrips === 1 ? "trip" : "trips"}
+          </Text>
+        </View>
+
         {rows.length === 0 ? (
           <View style={styles.emptyCard}>
+            <Ionicons name="people-outline" size={28} color={colors.muted} />
             <Text style={styles.emptyTitle}>No drivers yet</Text>
-            <Text style={styles.emptyText}>
-              Add drivers to start tracking their trips and profits.
-            </Text>
-            <Pressable
-              testID="dp-empty-add-driver"
-              onPress={() => router.push("/add-driver")}
-              style={styles.emptyCta}
-            >
-              <Text style={styles.emptyCtaText}>+ Add Driver</Text>
+            <Text style={styles.emptyText}>Add drivers to start tracking their trips and profits.</Text>
+            <Pressable testID="dp-empty-add-driver" onPress={() => router.push("/add-driver")} style={styles.emptyCta}>
+              <Text style={styles.emptyCtaText}>Add Driver</Text>
             </Pressable>
           </View>
         ) : (
           <View style={{ paddingHorizontal: spacing.lg }}>
-            {rows.map((d, idx) => {
-              const net = d.revenue - d.expenses;
-              const positive = net >= 0;
-              const revenuePct = Math.min(100, (d.revenue / maxRevenue) * 100);
-              const avatar = pickAvatarColor(d.driver.name || "?");
-              return (
+            <View style={styles.sortRow}>
+              <Text style={styles.sortLabel}>Sort by</Text>
+              {(
+                [
+                  ["profit", "Profit"],
+                  ["trips", "Trips"],
+                  ["revenue", "Revenue"],
+                ] as [SortKey, string][]
+              ).map(([k, label]) => (
                 <Pressable
-                  key={d.driver.id}
-                  testID={`dp-driver-${d.driver.id}`}
-                  onPress={() => router.push(`/driver/${d.driver.id}`)}
-                  style={({ pressed }) => [
-                    styles.driverCard,
-                    pressed && { opacity: 0.9 },
-                  ]}
+                  key={k}
+                  testID={`dp-sort-${k}`}
+                  onPress={() => setSortBy(k)}
+                  hitSlop={6}
+                  style={[styles.sortChip, sortBy === k && styles.sortChipActive]}
                 >
-                  <View style={styles.driverHead}>
-                    <View
-                      style={[
-                        styles.driverAvatar,
-                        { backgroundColor: avatar.bg },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.driverAvatarText,
-                          { color: avatar.fg },
-                        ]}
-                      >
-                        {d.driver.name.charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={styles.driverNameRow}>
-                        <Text style={styles.driverName}>{d.driver.name}</Text>
-                        {idx === 0 && d.tripCount > 0 ? (
-                          <View style={styles.topBadge}>
-                            <Text style={styles.topBadgeText}>★ TOP</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                      {d.driver.phone ? (
-                        <Text style={styles.driverSub}>📞 {d.driver.phone}</Text>
-                      ) : null}
-                    </View>
-                    <View style={styles.tripCountBadge}>
-                      <Text style={styles.tripCountValue}>{d.tripCount}</Text>
-                      <Text style={styles.tripCountLabel}>
-                        {d.tripCount === 1 ? "trip" : "trips"}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.barTrack}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        {
-                          width: `${revenuePct}%`,
-                          backgroundColor: colors.success,
-                        },
-                      ]}
-                    />
-                  </View>
-
-                  <View style={styles.statsGrid}>
-                    <StatCell
-                      label="Revenue"
-                      value={formatCurrency(d.revenue)}
-                      tint={colors.success}
-                    />
-                    <View style={styles.hDiv} />
-                    <StatCell
-                      label="Expenses"
-                      value={formatCurrency(d.expenses)}
-                      tint={colors.error}
-                    />
-                    <View style={styles.hDiv} />
-                    <StatCell
-                      label={positive ? "Profit" : "Loss"}
-                      value={formatCurrency(Math.abs(net))}
-                      tint={positive ? colors.success : colors.error}
-                      bold
-                    />
-                  </View>
+                  <Text style={[styles.sortChipText, sortBy === k && styles.sortChipTextActive]}>{label}</Text>
                 </Pressable>
-              );
-            })}
+              ))}
+            </View>
+
+            <View style={styles.listCard}>
+              {sorted.map((d, idx) => {
+                const net = d.revenue - d.expenses;
+                const share = totalProfit > 0 && net > 0 ? pct(net, totalProfit) : 0;
+                const avatar = pickAvatarColor(d.driver.name || "?");
+                return (
+                  <Pressable
+                    key={d.driver.id}
+                    testID={`dp-driver-${d.driver.id}`}
+                    onPress={() => router.push(`/driver/${d.driver.id}`)}
+                    style={({ pressed }) => [
+                      styles.driverRow,
+                      idx > 0 && styles.driverRowDivider,
+                      pressed && { backgroundColor: colors.surfaceSecondary },
+                    ]}
+                  >
+                    <View style={styles.driverTop}>
+                      <View style={[styles.driverAvatar, { backgroundColor: avatar.bg }]}>
+                        <Text style={[styles.driverAvatarText, { color: avatar.fg }]}>
+                          {d.driver.name.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <View style={styles.driverNameRow}>
+                          <Text style={styles.driverName} numberOfLines={1}>{d.driver.name}</Text>
+                          {d.driver.id === topId ? (
+                            <View style={styles.topBadge} testID={`dp-top-${d.driver.id}`}>
+                              <Ionicons name="trophy-outline" size={11} color={colors.warningStrong} />
+                              <Text style={styles.topBadgeText}>Top</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        <Text style={styles.driverSub} numberOfLines={1}>
+                          {d.tripCount} {d.tripCount === 1 ? "trip" : "trips"} · Revenue {rs(d.revenue)}
+                        </Text>
+                      </View>
+                      <View style={styles.driverRight}>
+                        <Text
+                          testID={`dp-profit-${d.driver.id}`}
+                          style={[styles.driverProfit, net < 0 && { color: colors.error }]}
+                          numberOfLines={1}
+                        >
+                          {net < 0 ? "− " : ""}
+                          {rs(Math.abs(net))}
+                        </Text>
+                        <Text style={[styles.driverMargin, net < 0 && { color: colors.error }]}>
+                          {d.revenue > 0 ? `${pct(net, d.revenue)}% margin` : net < 0 ? "Loss" : "No revenue"}
+                        </Text>
+                      </View>
+                    </View>
+                    {totalProfit > 0 && net > 0 ? (
+                      <View style={styles.shareRow}>
+                        <View style={styles.barTrack}>
+                          <View style={[styles.barFill, { width: `${share}%` }]} />
+                        </View>
+                        <Text style={styles.shareText}>{share}% of profit</Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         )}
       </ScrollView>
@@ -386,105 +368,25 @@ export default function DriverPerformanceScreen() {
   );
 }
 
-function SummaryCell({
-  label,
-  value,
-  tint,
-  testID,
-}: {
-  label: string;
-  value: string;
-  tint: string;
-  testID?: string;
-}) {
-  return (
-    <View style={{ flex: 1, alignItems: "center" }}>
-      <Text style={styles.summaryCellLabel}>{label}</Text>
-      <Text
-        testID={testID}
-        style={[styles.summaryCellValue, { color: tint }]}
-        numberOfLines={1}
-      >
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function StatCell({
-  label,
-  value,
-  tint,
-  bold,
-}: {
-  label: string;
-  value: string;
-  tint: string;
-  bold?: boolean;
-}) {
-  return (
-    <View style={{ flex: 1, alignItems: "center" }}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text
-        style={[
-          styles.statValue,
-          { color: tint, fontSize: bold ? 14 : 12 },
-        ]}
-        numberOfLines={1}
-      >
-        {value}
-      </Text>
-    </View>
-  );
-}
+const rs = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
 const styles = StyleSheet.create({
   headerCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    height: 36,
     paddingHorizontal: spacing.md,
-    paddingVertical: 8,
     borderRadius: radius.md,
     backgroundColor: "rgba(255,255,255,0.15)",
   },
-  headerCtaText: { color: "#fff", fontWeight: "800", fontSize: 12 },
-  summary: {
-    margin: spacing.lg,
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-  },
-  summaryLabel: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-  },
-  summaryValue: {
-    fontFamily: monoFont,
-    fontSize: 30,
-    fontWeight: "900",
-    marginTop: 4,
-  },
-  summaryHint: {
-    color: colors.muted,
-    fontSize: 12,
-    marginTop: 4,
-  },
-  rangeChipsRow: {
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  rangeChipsContent: {
-    paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-  },
+  headerCtaText: { color: "#fff", fontWeight: "700", fontSize: 13 },
+  rangeChipsRow: { flexGrow: 0, marginTop: spacing.md },
+  rangeChipsContent: { paddingHorizontal: spacing.lg, gap: spacing.sm, alignItems: "center" },
   rangeChip: {
-    height: 32,
+    flexDirection: "row",
+    gap: 4,
+    height: 36,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderWidth: 1,
@@ -493,18 +395,92 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  rangeChipActive: {
-    backgroundColor: colors.brand,
-    borderColor: colors.brand,
+  rangeChipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
+  rangeChipText: { color: colors.onSurfaceSecondary, fontWeight: "700", fontSize: 13 },
+  rangeChipTextActive: { color: colors.onBrand },
+  summary: {
+    margin: spacing.lg,
+    marginTop: spacing.md,
+    padding: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  rangeChipText: {
-    color: colors.onSurfaceSecondary,
-    fontWeight: "700",
-    fontSize: 12,
+  summaryLabel: { color: colors.muted, fontSize: 13, fontWeight: "600" },
+  summaryValueRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 2 },
+  summaryValue: {
+    flexShrink: 1,
+    fontFamily: monoFont,
+    fontSize: 28,
+    fontWeight: "800",
+    color: colors.onSurface,
   },
-  rangeChipTextActive: {
-    color: colors.onBrand,
+  marginPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    backgroundColor: colors.successBg,
   },
+  marginPillText: { fontSize: 12, fontWeight: "700", color: colors.success },
+  summaryHint: { color: colors.onSurfaceSecondary, fontSize: 13, marginTop: 6 },
+  sortRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: spacing.sm },
+  sortLabel: { fontSize: 12, fontWeight: "600", color: colors.muted, marginRight: 2 },
+  sortChip: {
+    height: 30,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    justifyContent: "center",
+  },
+  sortChipActive: { backgroundColor: colors.brandTertiary },
+  sortChipText: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
+  sortChipTextActive: { color: colors.brandPrimary, fontWeight: "700" },
+  listCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    overflow: "hidden",
+  },
+  driverRow: { paddingHorizontal: spacing.md, paddingVertical: 12 },
+  driverRowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  driverTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  driverAvatar: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  driverAvatarText: { fontWeight: "800", fontSize: 17 },
+  driverNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  driverName: { flexShrink: 1, fontSize: 15, fontWeight: "700", color: colors.onSurface },
+  driverSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  topBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    backgroundColor: colors.warningBg,
+  },
+  topBadgeText: { color: colors.warningStrong, fontSize: 11, fontWeight: "700" },
+  driverRight: { alignItems: "flex-end", maxWidth: "40%" },
+  driverProfit: { fontFamily: monoFont, fontSize: 15, fontWeight: "800", color: colors.onSurface },
+  driverMargin: { fontSize: 11, fontWeight: "600", color: colors.success, marginTop: 2 },
+  shareRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 10, paddingLeft: 52 },
+  barTrack: { flex: 1, height: 4, backgroundColor: colors.surfaceTertiary, borderRadius: 2, overflow: "hidden" },
+  barFill: { height: "100%", borderRadius: 2, backgroundColor: colors.brandPrimary },
+  shareText: { fontSize: 11, fontWeight: "600", color: colors.muted, minWidth: 72, textAlign: "right" },
+  emptyCard: {
+    marginHorizontal: spacing.lg,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.xl,
+    alignItems: "center",
+    gap: 4,
+  },
+  emptyTitle: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
+  emptyText: { color: colors.muted, marginBottom: spacing.md, textAlign: "center" },
+  emptyCta: { height: 44, justifyContent: "center", paddingHorizontal: spacing.lg, borderRadius: radius.md, backgroundColor: colors.brand },
+  emptyCtaText: { color: "#fff", fontWeight: "800" },
   customBackdrop: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.5)",
@@ -557,160 +533,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
     color: "#FFFFFF",
-  },
-  summaryRow: {
-    marginTop: spacing.lg,
-    alignSelf: "stretch",
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-  },
-  vDiv: {
-    width: 1,
-    height: 34,
-    backgroundColor: colors.divider,
-  },
-  summaryCellLabel: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-  },
-  summaryCellValue: {
-    fontFamily: monoFont,
-    fontSize: 14,
-    fontWeight: "900",
-    marginTop: 4,
-    textAlign: "center",
-  },
-  emptyCard: {
-    marginHorizontal: spacing.lg,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.xl,
-    alignItems: "center",
-  },
-  emptyTitle: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
-  emptyText: {
-    color: colors.muted,
-    marginTop: spacing.xs,
-    marginBottom: spacing.md,
-    textAlign: "center",
-  },
-  emptyCta: {
-    paddingVertical: 10,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.brand,
-  },
-  emptyCtaText: { color: "#fff", fontWeight: "800" },
-  driverCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  driverHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  driverAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  driverAvatarText: {
-    fontWeight: "900",
-    fontSize: 20,
-  },
-  driverNameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs + 2,
-  },
-  driverName: { fontSize: 16, fontWeight: "800", color: colors.onSurface },
-  driverSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  topBadge: {
-    backgroundColor: "#FEF3C7",
-    borderColor: "#FDE68A",
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  topBadgeText: {
-    color: "#92400E",
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-  },
-  tripCountBadge: {
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: 56,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: colors.brandTertiary,
-    borderColor: colors.brandSecondary,
-    borderWidth: 1,
-  },
-  tripCountValue: {
-    fontFamily: monoFont,
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.brand,
-    lineHeight: 22,
-  },
-  tripCountLabel: {
-    fontSize: 9,
-    color: colors.muted,
-    fontWeight: "700",
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-    marginTop: 2,
-  },
-  barTrack: {
-    height: 10,
-    backgroundColor: colors.surfaceTertiary,
-    borderRadius: 6,
-    overflow: "hidden",
-    marginTop: spacing.md,
-  },
-  barFill: { height: "100%", borderRadius: 6 },
-  statsGrid: {
-    marginTop: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-  },
-  hDiv: {
-    width: 1,
-    height: 30,
-    backgroundColor: colors.divider,
-  },
-  statLabel: {
-    fontSize: 10,
-    color: colors.muted,
-    fontWeight: "800",
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-    marginBottom: 4,
-  },
-  statValue: {
-    fontFamily: monoFont,
-    fontWeight: "800",
   },
 });

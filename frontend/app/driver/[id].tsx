@@ -1112,7 +1112,10 @@ export default function DriverDetailsScreen() {
               <View style={styles.bhattaFormBtns}>
                 <Pressable
                   testID="driver-bhatta-cancel"
-                  onPress={() => setBhattaFormOpen(false)}
+                  onPress={() => {
+                    setBhattaFormOpen(false);
+                    setBhattaNote("");
+                  }}
                   style={({ pressed }) => [styles.bhattaCancelBtn, pressed && { opacity: 0.8 }]}
                 >
                   <Text style={styles.bhattaCancelText}>Cancel</Text>
@@ -1313,7 +1316,7 @@ export default function DriverDetailsScreen() {
           title="Delete bhatta entry?"
           subtitle={
             delBhatta
-              ? `${formatDate(delBhatta.date + "T00:00:00")}  ${formatCurrency(delBhatta.amount)} will be removed.`
+              ? `${formatDate(delBhatta.date + "T00:00:00")} · ${rs(Number(delBhatta.amount) || 0)} will be removed.`
               : ""
           }
           cancelLabel="Keep"
@@ -1364,7 +1367,7 @@ export default function DriverDetailsScreen() {
                 >
                   <View style={styles.tripTop}>
                     <Text style={styles.tripCust} numberOfLines={2}>{custName(t.customerId)}</Text>
-                    <Text style={styles.tripAmt} numberOfLines={1}>{formatCurrency(t.amount)}</Text>
+                    <Text style={styles.tripAmt} numberOfLines={1}>{rs(Number(t.amount) || 0)}</Text>
                   </View>
                   <View style={styles.tripMetaRow}>
                     <View style={styles.tripMetaItem}>

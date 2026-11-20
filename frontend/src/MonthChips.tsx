@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 0 },
   row: { gap: 6, paddingBottom: 12 },
   chip: {
-    height: 32,
+    height: 36,
     paddingHorizontal: 12,
     justifyContent: "center",
     borderRadius: radius.pill,

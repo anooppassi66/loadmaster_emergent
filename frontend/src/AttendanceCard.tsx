@@ -155,7 +155,7 @@ export function AttendanceCard({
           <MonthChips value={attMonth} onChange={(k) => { setAttMonth(k); setNotice(null); }} testIDPrefix="driver-att-month" />
         </View>
       </View>
-      {readOnly ? null : (
+      {readOnly || attMonth !== todayIso().slice(0, 7) ? null : (
         <Pressable
           testID="driver-mark-today-btn"
           onPress={markToday}
@@ -201,7 +201,7 @@ export function AttendanceCard({
       {attStats.notMarked > 0 || dailyRate > 0 ? (
         <Text style={styles.attInfo} testID="driver-att-info">
           {dailyRate > 0
-            ? `${attStats.payableDays % 1 === 0 ? attStats.payableDays : attStats.payableDays.toFixed(1)} days × ${formatCurrency(dailyRate)} = ₹${Math.round(attStats.payableDays * dailyRate).toLocaleString("en-IN")} earned`
+            ? `${attStats.payableDays % 1 === 0 ? attStats.payableDays : attStats.payableDays.toFixed(1)} day${attStats.payableDays === 1 ? "" : "s"} × ${formatCurrency(dailyRate)} = ₹${Math.round(attStats.payableDays * dailyRate).toLocaleString("en-IN")} earned`
             : ""}
           {attStats.notMarked > 0 && dailyRate > 0 ? "  ·  " : ""}
           {attStats.notMarked > 0 ? `${attStats.notMarked} day${attStats.notMarked === 1 ? "" : "s"} not marked` : ""}
