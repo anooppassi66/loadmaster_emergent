@@ -1,5 +1,5 @@
 import { appAlert } from "./ActionPopup";
-import { formatDateTime } from "./dateFormat";
+import { formatDateTime, formatMonthYear } from "./dateFormat";
 import { PrimaryFab, useFabCollapse } from "./PrimaryFab";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -370,6 +370,17 @@ export function QuotesList({
     ]);
   };
 
+  // All-time due across live invoices (header subtitle).
+  const totalDue = useMemo(() => {
+    let d = 0;
+    for (const it of items) {
+      if (it.documentType !== "invoice" || it.voided || isDraftInvoice(it)) continue;
+      const ps = payStatus.get(it.id);
+      d += ps ? ps.due : it.status === "paid" ? 0 : Number(it.total) || 0;
+    }
+    return d;
+  }, [items, payStatus]);
+
   // This month on the Invoices page: billed / received / due.
   const monthSummary = useMemo(() => {
     const ym = todayKey().slice(0, 7);
@@ -704,7 +715,9 @@ export function QuotesList({
             : fixedType === "invoice" && (payFilter !== "all" || kindFilter !== "all" || query.trim())
               ? `${filtered.length} of ${typeCount} records`
               : fixedType === "invoice"
-                ? undefined
+                ? typeCount > 0
+                  ? `${typeCount} invoice${typeCount === 1 ? "" : "s"}${totalDue > 0.5 ? ` · ₹${Math.round(totalDue).toLocaleString("en-IN")} due` : ""}`
+                  : undefined
                 : `${typeCount} saved records`
         }
         right={
@@ -771,20 +784,20 @@ export function QuotesList({
         {fixedType === "invoice" ? (
           <View style={styles.invTabsBar}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={styles.invTabs}>
-              {(["all", "unpaid", "bos"] as const).map((t) => {
-                const on = t === "bos" ? kindFilter === "bos" && payFilter === "all" : kindFilter === "all" && payFilter === t;
+              {(["all", "unpaid", "overdue", "paid"] as const).map((t) => {
+                const on = kindFilter === "all" && payFilter === t;
                 return (
                   <Pressable
                     key={t}
                     testID={`qh-inv-tab-${t}`}
                     onPress={() => {
-                      setKindFilter(t === "bos" ? "bos" : "all");
-                      setPayFilter(t === "bos" ? "all" : t);
+                      setKindFilter("all");
+                      setPayFilter(t);
                     }}
                     style={[styles.invTab, on && styles.invTabOn]}
                   >
                     <Text style={[styles.invTabText, on && styles.invTabTextOn]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-                      {t === "all" ? "All" : t === "unpaid" ? "Unpaid" : "Bills of Supply"}
+                      {t === "all" ? "All" : t === "unpaid" ? "Unpaid" : t === "overdue" ? "Overdue" : "Paid"}
                     </Text>
                   </Pressable>
                 );
@@ -793,7 +806,7 @@ export function QuotesList({
             <View style={styles.invTabSep} />
             <Pressable testID="qh-inv-more" onPress={() => setMoreOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="More filters">
               <Ionicons name="funnel-outline" size={17} color={colors.onSurface} />
-              {kindFilter === "tax" || ["overdue", "partial", "paid", "ewb", "void", "draft", "cn"].includes(payFilter) ? <View style={styles.invDot} /> : null}
+              {kindFilter !== "all" || ["partial", "ewb", "void", "draft", "cn"].includes(payFilter) ? <View style={styles.invDot} /> : null}
             </Pressable>
             <Pressable testID="qh-inv-sort" onPress={() => setSortOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="Sort">
               <Ionicons name="swap-vertical" size={18} color={colors.onSurface} />
@@ -860,29 +873,28 @@ export function QuotesList({
           </View>
         ) : null}
         {fixedType === "invoice" && payFilter !== "cn" && monthSummary.billed > 0 ? (
-          <View style={styles.monthStrip} testID="qh-month-summary">
-            <Text style={[styles.monthStripText, { flexShrink: 1 }]} numberOfLines={1}>
-              <Text style={styles.monthStripMonth}>
-                {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(todayKey().slice(5, 7)) - 1]}
-              </Text>
-              {" · Billed "}
-              <Text style={styles.monthStripVal} testID="qh-month-billed">{formatCurrency(monthSummary.billed)}</Text>
-              {monthSummary.received > 0 ? (
-                <>
-                  <Text style={styles.monthStripSep}>{"  |  "}</Text>
-                  {"Rcvd "}
-                  <Text style={[styles.monthStripVal, { color: colors.success }]} testID="qh-month-received">
-                    {formatCurrency(monthSummary.received)}
+          <View style={styles.monthCard} testID="qh-month-summary">
+            <Text style={styles.monthCaption}>{formatMonthYear(new Date())}</Text>
+            <View style={styles.monthCols}>
+              {[
+                { k: "billed", label: "Billed", v: monthSummary.billed, color: colors.onSurface },
+                { k: "received", label: "Received", v: monthSummary.received, color: colors.success },
+                { k: "due", label: "Due", v: monthSummary.due, color: monthSummary.due > 0 ? colors.error : colors.onSurface },
+              ].map((c, i) => (
+                <View key={c.k} style={[styles.monthCol, i > 0 && styles.monthColDiv]}>
+                  <Text style={styles.monthColLabel}>{c.label}</Text>
+                  <Text
+                    style={[styles.monthColVal, { color: c.color }]}
+                    testID={`qh-month-${c.k}`}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                  >
+                    {`₹${Math.round(c.v).toLocaleString("en-IN")}`}
                   </Text>
-                </>
-              ) : null}
-            </Text>
-            <Text style={[styles.monthStripText, { flexShrink: 0 }]} numberOfLines={1}>
-              {"Due "}
-              <Text style={[styles.monthStripVal, monthSummary.due > 0 && { color: colors.error }]} testID="qh-month-due">
-                {formatCurrency(monthSummary.due)}
-              </Text>
-            </Text>
+                </View>
+              ))}
+            </View>
           </View>
         ) : null}
         {fixedType === "invoice" && payFilter !== "cn" && (draftCount > 0 || payFilter === "draft") ? (
@@ -973,7 +985,7 @@ export function QuotesList({
                       ewbColor={es && es.key !== "not_required" ? es.color : null}
                       creditAmt={credited.get(rec.id) || 0}
                       onCreditPress={() => setCnRec(rec)}
-                      onMore={() => setMenuRec(rec)}
+                      onLongPress={() => setMenuRec(rec)}
                       onPress={() =>
                         rec.customerId
                           ? router.push(`/customer/${rec.customerId}?highlight=${rec.id}&summary=${rec.id}` as any)
@@ -1430,16 +1442,15 @@ export function QuotesList({
         onClose={() => setMoreOpen(false)}
         title="Filter invoices"
         actions={([
-          { k: "overdue", label: "Overdue" },
-          { k: "tax", label: "Tax Invoice" },
+          { k: "tax", label: "Tax Invoices" },
+          { k: "bos", label: "Bills of Supply" },
           { k: "partial", label: "Partially Paid" },
-          { k: "paid", label: "Paid" },
           { k: "ewb", label: "E-Way Bill Pending" },
           { k: "draft", label: "Drafts" },
           { k: "void", label: "Void" },
           { k: "cn", label: "Credit Notes" },
         ] as const).map((o) => {
-          const on = o.k === "tax" ? kindFilter === "tax" : payFilter === o.k;
+          const on = o.k === "tax" || o.k === "bos" ? kindFilter === o.k : payFilter === o.k;
           return {
             key: o.k,
             label: o.label,
@@ -1448,8 +1459,8 @@ export function QuotesList({
             testID: `qh-more-${o.k}`,
             onPress: () => {
               setMoreOpen(false);
-              if (o.k === "tax") {
-                setKindFilter(on ? "all" : "tax");
+              if (o.k === "tax" || o.k === "bos") {
+                setKindFilter(on ? "all" : o.k);
                 setPayFilter("all");
               } else {
                 setKindFilter("all");
@@ -1684,14 +1695,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.pill,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    height: 44,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: spacing.sm,
+    marginBottom: 4,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
+    height: 44,
+    fontSize: 14,
     color: colors.onSurface,
     // Search-as-you-type text reads best at regular weight.
     fontWeight: "400",
@@ -1896,11 +1908,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surfaceTertiary,
   },
-  monthStrip: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, paddingVertical: spacing.md, paddingHorizontal: 2 },
-  monthStripText: { fontSize: 12.5, color: colors.onSurfaceSecondary, fontWeight: "500" },
-  monthStripMonth: { fontWeight: "800", color: colors.onSurface },
-  monthStripVal: { fontWeight: "800", color: colors.onSurface },
-  monthStripSep: { color: colors.border },
+  monthCard: {
+    marginVertical: spacing.md,
+    paddingTop: 10,
+    paddingBottom: 12,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  monthCaption: { fontSize: 11, fontWeight: "600", color: colors.muted, paddingHorizontal: spacing.md, marginBottom: 6 },
+  monthCols: { flexDirection: "row" },
+  monthCol: { flex: 1, paddingHorizontal: spacing.md },
+  monthColDiv: { borderLeftWidth: 1, borderLeftColor: colors.divider },
+  monthColLabel: { fontSize: 12, fontWeight: "500", color: colors.muted },
+  monthColVal: { fontFamily: monoFont, fontSize: 16, fontWeight: "800", marginTop: 2 },
   itemsBlock: {
     marginTop: 12,
     borderTopWidth: 1,
