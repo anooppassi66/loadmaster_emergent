@@ -34,8 +34,9 @@ export function useFabCollapse() {
   return { collapsed, onScroll };
 }
 
-/** Bottom offset for FABs on bottom-tab screens (16px + 28px Create Bill bump). */
-export const TAB_FAB_BOTTOM = spacing.lg + 28;
+/** Bottom offset for FABs on bottom-tab screens — one standard 16px gap
+ *  above the tab bar on every tab. */
+export const TAB_FAB_BOTTOM = spacing.lg;
 
 export function PrimaryFab({
   label,

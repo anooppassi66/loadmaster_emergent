@@ -311,8 +311,7 @@ export default function DriversScreen() {
           testID="drivers-add-btn"
           label="Add Driver"
           collapsed={fab.collapsed}
-          bottom={insets.bottom + spacing.lg}
-          onPress={() => router.push("/add-driver")}
+          onTabs
         />
       ) : null}
     </View>
