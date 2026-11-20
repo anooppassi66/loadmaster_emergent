@@ -80,9 +80,17 @@ export function CustomerCard({
       </View>
 
       <View style={styles.middle}>
-        <View style={styles.nameRow}>
-          <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.15}>
-            {name}
+        <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.15}>
+          {name}
+        </Text>
+        <View style={styles.metaRow}>
+          <Text
+            testID={testID ? `${testID}-phone` : undefined}
+            style={[styles.meta, narrow && { fontSize: 12 }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.1}
+          >
+            {phone || "No phone"}
           </Text>
           {!hideGstTag ? (
             <View
@@ -94,23 +102,14 @@ export function CustomerCard({
               </Text>
             </View>
           ) : null}
-          {showPending ? (
-            <View
-              style={styles.pendingDot}
-              testID={testID ? `${testID}-gst-pending` : undefined}
-              accessible
-              accessibilityLabel={`${pendingGstCount} GST trips pending invoice`}
-            />
-          ) : null}
         </View>
-        <Text
-          testID={testID ? `${testID}-phone` : undefined}
-          style={[styles.meta, narrow && { fontSize: 12 }]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.1}
-        >
-          {phone || "No phone"}
-        </Text>
+        {showPending ? (
+          <View style={styles.pendingPill} testID={testID ? `${testID}-gst-pending` : undefined}>
+            <Text style={styles.pendingText} maxFontSizeMultiplier={1.05}>
+              {pendingGstCount} GST Pending
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.right} testID={testID ? `${testID}-balance` : undefined}>
@@ -167,9 +166,9 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontSize: 17, fontWeight: "800" },
   middle: { flex: 1, minWidth: 0 },
-  name: { flexShrink: 1, fontSize: 15, fontWeight: "700", color: colors.onSurface, letterSpacing: -0.2 },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  meta: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  name: { fontSize: 16, fontWeight: "700", color: colors.onSurface, letterSpacing: -0.2 },
+  metaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 4, marginTop: 3 },
+  meta: { fontSize: 13, color: colors.muted },
   gstTag: {
     backgroundColor: colors.brandSecondary,
     borderRadius: radius.sm,
@@ -179,7 +178,15 @@ const styles = StyleSheet.create({
   gstTagText: { fontSize: 10, fontWeight: "800", color: colors.onBrandSecondary, letterSpacing: 0.4 },
   nonGstTag: { backgroundColor: colors.surfaceTertiary },
   nonGstTagText: { color: colors.onSurfaceTertiary },
-  pendingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.warning },
+  pendingPill: {
+    alignSelf: "flex-start",
+    marginTop: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: radius.sm,
+    backgroundColor: colors.warningBg,
+  },
+  pendingText: { fontSize: 10, fontWeight: "700", color: colors.warningStrong },
   right: { alignItems: "flex-end", flexShrink: 0, maxWidth: "38%" },
   amount: { fontSize: 15, fontWeight: "800", fontFamily: monoFont },
   amountLabel: { fontSize: 11, fontWeight: "600", marginTop: 2, opacity: 0.85 },
