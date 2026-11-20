@@ -98,6 +98,7 @@ export default function HomeScreen() {
   const { user: me } = useAuth();
   const isSupplier = useIsSupplier();
   const isSuperAdmin = me?.role === "super_admin";
+  const toast = useToast();
   const [admins, setAdmins] = useState<User[]>([]);
   const [activeTenant, setActiveTenantState] = useState<string | null>(null);
   const [showTenantPicker, setShowTenantPicker] = useState(false);
@@ -722,9 +723,10 @@ export default function HomeScreen() {
 
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Quick Actions</Text>
-              <View style={styles.actionsGrid}>
+              <View style={[styles.actionsGrid, styles.supGrid]}>
                 <ActionTile
                   testID="home-sup-create-new-trip"
+                  threeCol
                   iconSet="mdi"
                   iconName="clipboard-plus-outline"
                   label="Create Trip"
@@ -735,6 +737,7 @@ export default function HomeScreen() {
                 />
                 <ActionTile
                   testID="home-sup-trip-overview"
+                  threeCol
                   iconSet="mdi"
                   iconName="clipboard-list-outline"
                   label="Assign Trip"
@@ -745,27 +748,8 @@ export default function HomeScreen() {
                   disabledReason="Ask your admin to grant Trips access."
                 />
                 <ActionTile
-                  testID="home-sup-add-trip"
-                  iconSet="ion"
-                  iconName="add"
-                  label="Add Trip"
-                  onPress={() => router.push("/add-trip")}
-                  iconColor="#DC2626"
-                  disabled={!hasAccess(me, "canAccessTrips")}
-                  disabledReason="Ask your admin to grant Trips access."
-                />
-                <ActionTile
-                  testID="home-sup-add-customer"
-                  iconSet="ion"
-                  iconName="person"
-                  label="Add Customer"
-                  onPress={() => router.push("/add-customer")}
-                  iconColor="#2563EB"
-                  disabled={!hasAccess(me, "canAddCustomer")}
-                  disabledReason="Ask your admin to grant the Add Customer permission."
-                />
-                <ActionTile
                   testID="home-sup-attendance"
+                  threeCol
                   iconSet="ion"
                   iconName="calendar"
                   label="Attendance"
@@ -776,6 +760,7 @@ export default function HomeScreen() {
                 />
                 <ActionTile
                   testID="home-sup-expenses"
+                  threeCol
                   iconSet="mdi"
                   iconName="receipt"
                   label="Expenses"
@@ -786,6 +771,7 @@ export default function HomeScreen() {
                 />
                 <ActionTile
                   testID="home-sup-add-material"
+                  threeCol
                   iconSet="mdi"
                   iconName="cube-outline"
                   label="Add Material"
@@ -796,6 +782,7 @@ export default function HomeScreen() {
                 />
                 <ActionTile
                   testID="home-sup-add-vehicle"
+                  threeCol
                   iconSet="mdi"
                   iconName="truck"
                   label="Add Vehicle"
@@ -806,6 +793,7 @@ export default function HomeScreen() {
                 />
                 <ActionTile
                   testID="home-sup-add-driver"
+                  threeCol
                   iconSet="ion"
                   iconName="person-add"
                   label="Add Driver"
@@ -816,6 +804,7 @@ export default function HomeScreen() {
                 />
                 <ActionTile
                   testID="home-sup-purchase-bills"
+                  threeCol
                   iconSet="mdi"
                   iconName="file-document-outline"
                   label="Purchase Bills"
@@ -824,6 +813,7 @@ export default function HomeScreen() {
                 />
                 <ActionTile
                   testID="home-sup-my-profile"
+                  threeCol
                   iconSet="ion"
                   iconName="person-circle"
                   label="My Profile"
@@ -1073,6 +1063,48 @@ export default function HomeScreen() {
         </>
         ) : null}
       </ScrollView>
+      {me?.role === "supervisor" ? (
+        <View style={styles.supBar} testID="home-sup-bottom-bar">
+          <Pressable
+            testID="home-sup-add-trip"
+            onPress={() =>
+              hasAccess(me, "canAccessTrips")
+                ? router.push("/add-trip")
+                : toast.show("Ask your admin to grant Trips access.", "info")
+            }
+            style={({ pressed }) => [
+              styles.supBarBtn,
+              styles.supBarPrimary,
+              !hasAccess(me, "canAccessTrips") && { opacity: 0.5 },
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="add" size={20} color="#FFFFFF" />
+            <Text style={styles.supBarPrimaryText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+              Add Trip
+            </Text>
+          </Pressable>
+          <Pressable
+            testID="home-sup-add-customer"
+            onPress={() =>
+              hasAccess(me, "canAddCustomer")
+                ? router.push("/add-customer")
+                : toast.show("Ask your admin to grant the Add Customer permission.", "info")
+            }
+            style={({ pressed }) => [
+              styles.supBarBtn,
+              styles.supBarSecondary,
+              !hasAccess(me, "canAddCustomer") && { opacity: 0.5 },
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="person-add-outline" size={18} color={colors.brandPrimary} />
+            <Text style={styles.supBarSecondaryText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+              Add Customer
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       {isSuperAdmin ? (
         <TenantSwitchSheet
           visible={showTenantPicker}
@@ -1380,9 +1412,12 @@ function ActionTile({
   testID,
   badge,
   compact,
+  threeCol,
 }: {
   /** 5-per-row single-line tile (admin Quick Create). */
   compact?: boolean;
+  /** 3-per-row tile (supervisor Quick Actions). */
+  threeCol?: boolean;
   iconSet: "ion" | "mdi";
   iconName: string;
   label: string;
@@ -1427,6 +1462,7 @@ function ActionTile({
       style={({ pressed }) => [
         styles.actionTile,
         compact && styles.actionTileCompact,
+        threeCol && styles.actionTileThree,
         pressed && !disabled ? { opacity: 0.7 } : null,
         disabled ? styles.actionTileDisabled : null,
       ]}
@@ -1449,8 +1485,8 @@ function ActionTile({
           styles.actionLabel,
           disabled ? styles.actionLabelDisabled : null,
         ]}
-        numberOfLines={compact ? 1 : 2}
-        adjustsFontSizeToFit={compact}
+        numberOfLines={compact || threeCol ? 1 : 2}
+        adjustsFontSizeToFit={compact || threeCol}
         minimumFontScale={0.85}
       >
         {label}
@@ -1935,6 +1971,33 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   actionTileCompact: { width: "20%" },
+  actionTileThree: { width: "33.333%", paddingVertical: 12, paddingHorizontal: 6 },
+  supGrid: { paddingVertical: 4 },
+  supBar: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: 10,
+    // Room for the tab bar's raised "Create Bill" button so it never
+    // overlaps the two action buttons.
+    paddingBottom: 30,
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  supBarBtn: {
+    flex: 1,
+    height: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: 12,
+  },
+  supBarPrimary: { backgroundColor: colors.brand },
+  supBarSecondary: { borderWidth: 1, borderColor: colors.brandPrimary, backgroundColor: colors.surface },
+  supBarPrimaryText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+  supBarSecondaryText: { color: colors.brandPrimary, fontSize: 15, fontWeight: "700" },
   invShortcut: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
   actionTile: {
     width: "25%",
