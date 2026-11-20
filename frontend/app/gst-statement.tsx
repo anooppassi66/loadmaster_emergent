@@ -868,13 +868,30 @@ export default function GstStatementScreen() {
                   </Text>
                 </View>
                 <View style={styles.invLine}>
+                  {/* The month is already picked above, so the row shows
+                      "19 Nov" (no year) — leaves room for both amounts. */}
                   <Text style={styles.invDate} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-                    {formatDate(it.date)}  •  {displayInvNo(it.number)}
+                    {formatDate(it.date).replace(/\s\d{4}$/, "")} • {displayInvNo(it.number)}
                   </Text>
-                  <Text style={styles.invGstin} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-                    Taxable {formatCurrency(it.subTotal || 0)} · GST{" "}
-                    {formatCurrency((it.cgstAmount || 0) + (it.sgstAmount || 0) + (it.igstAmount || 0))}
-                  </Text>
+                  <View style={styles.invTaxWrap}>
+                    <Text
+                      style={styles.invGstin}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      maxFontSizeMultiplier={1.1}
+                    >
+                      Taxable {formatCurrency(it.subTotal || 0)}
+                    </Text>
+                    <Text
+                      testID={`gst-inv-gst-${it.number}`}
+                      style={styles.invGstAmt}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.1}
+                    >
+                      · GST {formatCurrency((it.cgstAmount || 0) + (it.sgstAmount || 0) + (it.igstAmount || 0))}
+                    </Text>
+                  </View>
                 </View>
               </Pressable>
             ))}
@@ -1168,7 +1185,9 @@ const styles = StyleSheet.create({
   invDivider: { fontSize: 12, fontWeight: "400", color: colors.border },
   invDate: { flexShrink: 0, fontSize: 12.5, color: colors.muted },
   invCustomer: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: "600", color: colors.onSurface },
-  invGstin: { flexShrink: 1, fontSize: 11.5, color: colors.onSurfaceSecondary, textAlign: "right" },
+  invGstin: { flexShrink: 1, fontSize: 11.5, color: colors.muted },
+  invTaxWrap: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", flexShrink: 1, minWidth: 0 },
+  invGstAmt: { flexShrink: 0, marginLeft: 4, fontSize: 11.5, fontWeight: "700", color: colors.onSurface },
   invAmountWrap: {
     alignSelf: "stretch",
     flexDirection: "row",
