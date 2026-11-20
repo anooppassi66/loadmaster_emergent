@@ -1,6 +1,8 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
+  Linking,
   ActivityIndicator,
   Platform,
   Pressable,
@@ -111,6 +113,7 @@ export function LocationPickerModal({
     .clear-btn.show { display:flex; }
     .clear-btn:active { background:#CBD5E1; }
     .clear-btn svg { width:12px; height:12px; }
+    .map-wrap { flex:1; position:relative; display:flex; flex-direction:column; }
     #map { flex:1; position:relative; z-index:1; background:#E2E8F0; }
     /* Google-Maps-style autocomplete dropdown: icon + name + address +
        distance, exactly like the reference screenshot. */
@@ -133,7 +136,9 @@ export function LocationPickerModal({
     /* Recenter button on the right */
     .recenter { position:absolute; right:12px; bottom:16px; width:52px; height:52px; border-radius:26px; background:#FFFFFF; box-shadow:0 6px 18px rgba(15,23,42,0.28); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:900; border:none; }
     .recenter svg { width:22px; height:22px; }
-    .recenter.busy { opacity:0.6; }
+    .recenter.busy { opacity:0.6; pointer-events:none; }
+    .recenter.busy svg { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
     .card { background:#FFFFFF; border-top:1px solid #E2E8F0; padding:12px 14px; padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px)); }
     .picked { display:flex; align-items:flex-start; gap:8px; margin-bottom:10px; }
     .picked-icon { width:28px; height:28px; border-radius:14px; background:#EFF6FF; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
@@ -155,9 +160,11 @@ export function LocationPickerModal({
       </button>
       <div id="results" class="results"></div>
     </div>
-    <div id="map"></div>
-    <div id="recenter" class="recenter" title="My location">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#1A365D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" fill="#1A365D"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+    <div class="map-wrap">
+      <div id="map"></div>
+      <div id="recenter" class="recenter" title="Use my current location">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1A365D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" fill="#1A365D"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+      </div>
     </div>
     <div class="card">
       <div class="picked">
@@ -165,7 +172,7 @@ export function LocationPickerModal({
           <svg viewBox="0 0 24 24" fill="none" stroke="#1A365D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 1118 0z"/><circle cx="12" cy="10" r="3"/></svg>
         </div>
         <div style="flex:1">
-          <div id="pickedText" class="picked-text">Drop a pin on the map</div>
+          <div id="pickedText" class="picked-text">Tap the map or use ⊙ to select a location</div>
           <div id="pickedCoords" class="picked-coords"></div>
         </div>
       </div>
@@ -217,7 +224,7 @@ export function LocationPickerModal({
     function setPick(lat, lng, addressHint) {
       const p = { lat: Number(lat), lng: Number(lng) };
       if (!marker) {
-        marker = new google.maps.Marker({ position: p, map: map, draggable: true, icon: pinIcon() });
+        marker = new google.maps.Marker({ position: p, map: map, draggable: true, icon: pinIcon(), animation: google.maps.Animation.DROP });
         marker.addListener('dragend', () => {
           const ll = marker.getPosition();
           setPick(ll.lat(), ll.lng(), null);
@@ -243,7 +250,8 @@ export function LocationPickerModal({
       geocoder.geocode({ location: { lat: lat, lng: lng } }, (results, status) => {
         const ok = status === 'OK' && results && results.length > 0;
         const name = ok ? results[0].formatted_address : (fmtCoord(lat) + ', ' + fmtCoord(lng));
-        $('pickedText').textContent = name;
+        // No address found → a friendly label instead of the coords twice.
+        $('pickedText').textContent = ok ? name : 'Selected location';
         if (currentPick) currentPick.address = name;
       });
     }
@@ -260,19 +268,26 @@ export function LocationPickerModal({
     function recenter() {
       const btn = $('recenter');
       btn.classList.add('busy');
-      if (meMarker) {
-        map.panTo(meMarker.getPosition());
+      const useFix = (lat, lng) => {
+        updateMeMarker(lat, lng);
         map.setZoom(17);
+        setPick(lat, lng, null); // drops the pin, looks up address, enables Save
         btn.classList.remove('busy');
-        return;
+      };
+      if (!navigator.geolocation) {
+        if (meMarker) { const ll = meMarker.getPosition(); useFix(ll.lat(), ll.lng()); return; }
+        toast('GPS not available'); btn.classList.remove('busy'); return;
       }
-      if (!navigator.geolocation) { toast('GPS not available'); btn.classList.remove('busy'); return; }
-      navigator.geolocation.getCurrentPosition((p) => {
-        updateMeMarker(p.coords.latitude, p.coords.longitude);
-        map.panTo({ lat: p.coords.latitude, lng: p.coords.longitude });
-        map.setZoom(17);
-        btn.classList.remove('busy');
-      }, () => { btn.classList.remove('busy'); toast('Turn on Location to recenter'); }, { enableHighAccuracy: false, timeout: 10000 });
+      navigator.geolocation.getCurrentPosition(
+        (p) => useFix(p.coords.latitude, p.coords.longitude),
+        () => {
+          if (meMarker) { const ll = meMarker.getPosition(); useFix(ll.lat(), ll.lng()); return; }
+          btn.classList.remove('busy');
+          toast('Turn on Location to use your current spot');
+          sendToHost(JSON.stringify({ type: 'gps_denied' }));
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 },
+      );
     }
 
     function initMap() {
@@ -283,6 +298,9 @@ export function LocationPickerModal({
         streetViewControl: false,
         fullscreenControl: false,
         gestureHandling: 'greedy',
+        cameraControl: false,
+        zoomControl: false,
+        keyboardShortcuts: false,
       });
       geocoder = new google.maps.Geocoder();
       // A map tap is also an "outside the dropdown" tap — close the list
@@ -586,8 +604,8 @@ export function LocationPickerModal({
             <Text style={styles.headerTitle} numberOfLines={1}>
               {title}
             </Text>
-            <Text style={styles.headerSub}>
-              Search, tap the map or use the ⊙ button to recenter
+            <Text style={styles.headerSub} numberOfLines={1}>
+              Search, tap the map or use current location
             </Text>
           </View>
         </View>
@@ -631,6 +649,16 @@ export function LocationPickerModal({
                       onClose();
                     } else if (data.type === "ready") {
                       setReady(true);
+                    } else if (data.type === "gps_denied") {
+                      // Never dead-end: offer the system Settings page.
+                      Alert.alert(
+                        "Location is off",
+                        "Turn on Location to use your current spot, or tap the map to pick it.",
+                        [
+                          { text: "Not now", style: "cancel" },
+                          { text: "Open Settings", onPress: () => Linking.openSettings() },
+                        ],
+                      );
                     }
                   } catch {
                     /* ignore */
