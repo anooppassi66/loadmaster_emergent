@@ -1024,6 +1024,9 @@ export default function DriverDashboardScreen() {
                         </Text>
                       </View>
                     ) : null}
+                    {/* Loading stage: tab + timeline already say it —
+                        the status pill only shows when it adds info. */}
+                    {st === "loading" && !isPending ? null : (
                     <View
                       style={[
                         styles.tripStatusPill,
@@ -1054,6 +1057,7 @@ export default function DriverDashboardScreen() {
                                   : "NEW"}
                       </Text>
                     </View>
+                    )}
                   </View>
                 </View>
                 {/* Assigned → Loading → Delivered → Approved progress —
@@ -1080,6 +1084,15 @@ export default function DriverDashboardScreen() {
                     {t.materialName || "-"}
                   </Text>
                 </View>
+                {/* Vehicle · Loading Point — what the driver checks first. */}
+                {t.vehicleNumber || t.loadingPointName ? (
+                  <View style={styles.tripRow} testID={`driver-trip-vehicle-lp-${t.id}`}>
+                    <Ionicons name="bus-outline" size={14} color={colors.muted} />
+                    <Text style={styles.tripText} numberOfLines={1}>
+                      {[t.vehicleNumber, t.loadingPointName].filter(Boolean).join("  ·  ")}
+                    </Text>
+                  </View>
+                ) : null}
                 <View style={styles.tripRow}>
                   <Ionicons name="business-outline" size={14} color={colors.muted} />
                   <Text style={styles.tripText} numberOfLines={2}>
@@ -1095,6 +1108,25 @@ export default function DriverDashboardScreen() {
                     Trip Date: {formatDate(tripDateISO(t))}
                   </Text>
                 </View>
+                {/* Qty │ Rate │ Cost — verify the loading entry at a glance. */}
+                {t.purchaseQuantity != null && t.purchaseRate != null ? (
+                  <View style={styles.qtyStrip} testID={`driver-trip-qty-strip-${t.id}`}>
+                    {(
+                      [
+                        ["Qty", String(+Number(t.purchaseQuantity).toFixed(3))],
+                        ["Rate", formatCurrency(Number(t.purchaseRate))],
+                        ["Cost", formatCurrency(Number(t.purchaseQuantity) * Number(t.purchaseRate))],
+                      ] as const
+                    ).map(([k, v], i) => (
+                      <View key={k} style={[styles.qtyCell, i > 0 && styles.qtyCellDivider]}>
+                        <Text style={styles.qtyLabel}>{k}</Text>
+                        <Text style={styles.qtyValue} numberOfLines={1} adjustsFontSizeToFit>
+                          {v.replace(/\.00$/, "")}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
                 {/* Show WHO assigned the load only. The driver's own
                     name is never printed here (they already know who
                     they are) and legacy trips without an assigner
@@ -1103,8 +1135,8 @@ export default function DriverDashboardScreen() {
                   <View style={styles.tripRow}>
                     <Ionicons
                       name="person-circle-outline"
-                      size={14}
-                      color={colors.brandPrimary}
+                      size={13}
+                      color={colors.muted}
                     />
                     <Text style={styles.tripDriverText}>
                       Assigned by: {t.assignedByName}
@@ -1157,8 +1189,8 @@ export default function DriverDashboardScreen() {
                                 pressed && { opacity: 0.85 },
                               ]}
                             >
-                              <Ionicons name="create-outline" size={15} color={colors.brandPrimary} />
-                              <Text style={[styles.tripLoadingBtnText, { color: colors.brandPrimary }]}>
+                              <Ionicons name="create-outline" size={15} color={colors.brand} />
+                              <Text style={[styles.tripLoadingBtnText, { color: colors.brand }]} numberOfLines={1}>
                                 Edit Loading
                               </Text>
                             </Pressable>
@@ -1196,7 +1228,7 @@ export default function DriverDashboardScreen() {
                               size={15}
                               color="#FFFFFF"
                             />
-                            <Text style={styles.tripLoadingBtnText}>
+                            <Text style={styles.tripLoadingBtnText} numberOfLines={1}>
                               {st === "loading" ? "End Trip" : "Start Loading"}
                             </Text>
                           </Pressable>
@@ -2841,10 +2873,23 @@ const styles = StyleSheet.create({
   },
   tripDriverText: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.brandPrimary,
+    fontSize: 12,
+    fontWeight: "500",
+    color: colors.muted,
   },
+  qtyStrip: {
+    flexDirection: "row",
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: 8,
+    marginTop: 2,
+  },
+  qtyCell: { flex: 1, alignItems: "center", paddingHorizontal: 4 },
+  qtyCellDivider: { borderLeftWidth: 1, borderLeftColor: colors.border },
+  qtyLabel: { fontSize: 11, fontWeight: "600", color: colors.muted },
+  qtyValue: { fontSize: 14, fontWeight: "800", color: colors.onSurface, marginTop: 1 },
   tripActionRow: {
     flexDirection: "row",
     justifyContent: "flex-end",
@@ -2855,10 +2900,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    height: 44,
+    paddingVertical: 0,
     borderRadius: radius.md,
     backgroundColor: "#2563EB",
+    // Web: no dark focus ring around the pressed button.
+    ...(Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : {}),
   },
   // Locked Start Loading — same size/shape, just greyed with a lock
   // icon while another load is active (one-active-load rule).
@@ -2866,19 +2914,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.muted,
   },
   // Loading stage: Edit Loading (outline) + End Trip (primary) share
-  // the row 50/50 with a 48px thumb target.
+  // the row 50/50 with a 44px thumb target.
   tripEditBtn: {
     flex: 1,
+    flexBasis: 0,
     justifyContent: "center",
-    minHeight: 48,
     backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.brandPrimary,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
   },
-  tripActionHalf: { flex: 1, justifyContent: "center", minHeight: 48 },
+  tripActionHalf: { flex: 1, flexBasis: 0, justifyContent: "center" },
   tripLoadingBtnText: {
     color: "#FFFFFF",
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "800",
     letterSpacing: 0.3,
   },

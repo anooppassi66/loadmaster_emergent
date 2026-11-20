@@ -4798,3 +4798,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-06 Location rows
 - Loading Point + Site Location use LocationSelectRow (green selected state, name+address, navy Current Location button opening map with autoLocate). GPS picks named via Places searchNearby (60m). trips.loadingAddress saved; loading points reused within 100m by name.
+
+## 2026-06 Driver loading card
+- Loading pill hidden in loading stage, Vehicle · Loading Point row, Qty│Rate│Cost strip, muted Assigned by, 44px single-line action buttons (outline Edit Loading + primary End Trip).

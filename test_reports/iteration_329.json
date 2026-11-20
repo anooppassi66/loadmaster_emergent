@@ -1,0 +1,25 @@
+{
+  "summary": "Tested the Loading trip card polish on the driver dashboard (app/driver-dashboard.tsx) at 390x844 as driver Sand (9000000017/9017). The trips were created with iter329_setup.py and API PATCH. Everything requested PASSES. (1) The Loading card has no LOADING pill and the TODAY pill still shows. A past-dated loading trip shows YESTERDAY + PENDING. (2) driver-trip-vehicle-lp-<id> shows 'TS31TA0524  ·  Loading Point 1', or only the vehicle number when there is no loading point. (3) driver-trip-qty-strip-<id> shows Qty 12.5 | ₹850 | ₹10,625, with '.00' stripped. After the edit it shows 15 | ₹900.50 | ₹13,507.50, and a second trip shows 10 | ₹1,000 | ₹10,000. (4) 'Assigned by' is 12px rgb(100,116,139), which is muted next to the 15,23,42 body text. (5) Edit Loading is 163x44 with a white background, a 1px rgb(203,213,225) border and navy rgb(26,54,93) 14px text on a single line (text height 17px). End Trip is 161x44, filled #2563EB, with white 14px text. On web the focused button has outline 0px none and box-shadow none. (6) The New card's Start Loading button is 44px tall and right-aligned. It shows greyed with a lock while a load is active, and tapping it shows the 'complete your current trip' toast. It turns blue after End Trip. (7) Edit Loading prefilled 12.5/850, and Save Changes persisted 15/900.5, which the card reflected right away. (8) End Trip with Current Location saved 'SBI ATM' and the trip became completed (In Review tab, Submit for Review). After Submit for Review the card shows IN REVIEW and the orange note 'In admin review — need a change? Ask your admin.' No page errors in any run.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "driver-dashboard Loading card", "issues": ["Edit Loading (163px) and End Trip (161px) are 2px apart in width, so not exactly 50/50. Cause: flex:1 with content-based basis plus the 1px border on the outline button. Fix: add flexBasis: 0 to tripEditBtn and tripActionHalf. Cosmetic only."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter329_setup.py"],
+  "action_items": ["Optional: add flexBasis: 0 to styles.tripEditBtn and styles.tripActionHalf so both loading-stage buttons have exactly equal width (currently 163 vs 161px at 390px)."],
+  "critical_code_review_comments": [
+    "Qty/Rate/Cost strip shows for every status that has purchaseQuantity & purchaseRate (also In Review/Completed cards), not only Loading. This looks intended.",
+    "A stale comment at styles.tripEditBtn says '48px thumb target', but the height is 44px.",
+    "Loading-stage Edit Loading validation: a trip with loadingPointName but no loadingLat/Lng (only possible via API) opens Edit Loading with an empty Loading Point and blocks save with 'Pick the loading point on the map'. Trips created in the app always have coordinates."
+  ],
+  "updated_files": ["/app/backend/tests/iter329_setup.py (new helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created TEST trips 39066fa1-504b-4c9c-bf81-4791924f3d36 (loading → completed → draft, was given DC 1065) and 73b345a8-8be8-473b-bbf6-54287d3dd452 (new → patched to loading, yesterday). Both deleted by id (200). The DC counter advanced by one (DC 1065 consumed).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use iter329_setup.py create|show|clean <tids...> with EXPO_BACKEND_URL exported. It creates a 'loading' + a 'new' trip for Sand. Trips update via PATCH /api/trips/{id} (PUT is 405). For Edit Loading to save, the loading trip needs loadingLat/loadingLng (Loading Point 1 = 17.4893397, 78.3978016). Set assignedByName via PATCH to show the 'Assigned by' row. For End Trip, grant geolocation, tap end-trip-use-current-location, find the frame with #pickedText, then click #saveBtn and end-trip-submit."
+}
