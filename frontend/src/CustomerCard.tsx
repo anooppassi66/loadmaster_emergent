@@ -8,9 +8,7 @@ import {
 } from "react-native";
 import { AppText as Text } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { colors, monoFont, radius, spacing } from "./theme";
-import { formatCurrency } from "./store";
 
 const AVATAR_PALETTE: { bg: string; fg: string }[] = [
   { bg: "#DBEAFE", fg: "#1E3A8A" }, // blue
@@ -65,6 +63,17 @@ function timeAgo(iso?: string): string | null {
   return `${y} year${y === 1 ? "" : "s"} ago`;
 }
 
+
+/** Compact "1h ago" style for the one-line meta row. */
+function shortAgo(rel: string | null): string | null {
+  if (!rel) return null;
+  if (rel === "just now") return rel;
+  const m = rel.match(/^(\d+) (minute|hour|day|week|month|year)/);
+  if (!m) return rel;
+  const unit = { minute: "m", hour: "h", day: "d", week: "w", month: "mo", year: "y" }[m[2] as "minute"];
+  return `${m[1]}${unit} ago`;
+}
+
 export function CustomerCard({
   name,
   phone,
@@ -81,17 +90,17 @@ export function CustomerCard({
 }: {
   name: string;
   phone?: string;
-  /** Customer GST number — shows a GST tag beside the phone number. */
+  /** Customer GST number — shows a GST tag beside the name. */
   gstin?: string;
   tripCount: number;
-  /** Billed invoice items — 1 item counts as 1 trip in the count pill. */
+  /** Billed invoice items — 1 item counts as 1 trip in the count. */
   invoiceCount?: number;
-  /** Trips waiting to be converted to a GST invoice — amber notification
-   *  pill on the card (GST customers only). */
+  /** Trips waiting to be converted to a GST invoice (GST customers only). */
   pendingGstCount?: number;
   net: number; // positive => will give (customer owes us), negative => advance
   lastActivity?: string;
   onPress: () => void;
+  /** Opened by long-press on the card. */
   onMore?: () => void;
   testID?: string;
   /** Hide the GST tag (list is already a GST-only tab). */
@@ -100,315 +109,148 @@ export function CustomerCard({
   const seed = name || "?";
   const avatar = pickAvatarColor(seed);
   const positive = net >= 0;
-  const balanceBg = positive ? "#FEE2E2" : "#DCFCE7";
-  const balanceFg = positive ? "#DC2626" : "#16A34A";
-  const balanceLabel = positive ? "WILL GIVE" : "ADVANCE";
-  const rel = timeAgo(lastActivity);
-  // Amount font steps down with length so big balances never get cut.
-  const amtText = formatCurrency(Math.abs(net));
+  const zero = Math.round(Math.abs(net)) === 0;
+  const balanceFg = zero ? colors.muted : positive ? colors.error : colors.success;
+  const balanceLabel = zero ? "Settled" : positive ? "Will give" : "Advance";
+  const rel = shortAgo(timeAgo(lastActivity));
+  const amtText = `₹${Math.round(Math.abs(net)).toLocaleString("en-IN")}`;
   const narrow = useWindowDimensions().width < 340;
-  const amtFont =
-    (amtText.length <= 9 ? 14 : amtText.length <= 11 ? 13 : amtText.length <= 13 ? 12 : 11) - (narrow ? 1 : 0);
+  const total = tripCount + invoiceCount;
+  const showGst = !!gstin && !hideGstTag;
+  const showPending = !!gstin && pendingGstCount > 0;
+
+  const meta = [
+    phone || "No phone",
+    `${total} ${total === 1 ? "trip" : "trips"}`,
+    rel,
+  ].filter(Boolean);
 
   return (
     <Pressable
       testID={testID}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && { opacity: 0.92 }]}
+      onLongPress={onMore}
+      delayLongPress={350}
+      style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.surfaceSecondary }]}
     >
-      <View style={styles.top}>
-        {/* Avatar */}
-        <View style={[styles.avatar, { backgroundColor: avatar.bg }]}>
-          <Text style={[styles.avatarText, { color: avatar.fg }]}>
-            {seed.charAt(0).toUpperCase()}
-          </Text>
-        </View>
+      <View style={[styles.avatar, { backgroundColor: avatar.bg }]}>
+        <Text style={[styles.avatarText, { color: avatar.fg }]}>{seed.charAt(0).toUpperCase()}</Text>
+      </View>
 
-        {/* Name / phone / time */}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          {/* Single line — ellipsis at the end only when space runs out. */}
-          <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.15}>
-            {name}
-          </Text>
-          {/* Phone + GST tag share one line (reference design). */}
-          <View style={styles.phoneRow}>
-            {phone ? (
-              <Text
-                testID={testID ? `${testID}-phone` : undefined}
-                style={[styles.phone, narrow && { fontSize: 12 }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.05}
-              >
-                {phone}
-              </Text>
-            ) : (
-              <Text style={styles.phoneMuted} numberOfLines={1} maxFontSizeMultiplier={1.15}>No phone on file</Text>
-            )}
-            {gstin && !hideGstTag ? (
-              <View
-                style={[styles.gstTag, narrow && { paddingHorizontal: 5 }]}
-                testID={testID ? `${testID}-gst-tag` : undefined}
-              >
+      <View style={styles.middle}>
+        <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.15}>
+          {name}
+        </Text>
+        <Text
+          testID={testID ? `${testID}-phone` : undefined}
+          style={[styles.meta, narrow && { fontSize: 11 }]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.1}
+        >
+          {meta.join("  ·  ")}
+        </Text>
+        {showGst || showPending ? (
+          <View style={styles.badgeRow}>
+            {showGst ? (
+              <View style={styles.gstTag} testID={testID ? `${testID}-gst-tag` : undefined}>
                 <Text style={styles.gstTagText} maxFontSizeMultiplier={1}>GST</Text>
               </View>
             ) : null}
+            {showPending ? (
+              <View style={styles.pendingPill} testID={testID ? `${testID}-gst-pending` : undefined}>
+                <Ionicons name="alert-circle-outline" size={11} color={colors.warningStrong} />
+                <Text style={styles.pendingText} maxFontSizeMultiplier={1.05}>
+                  {pendingGstCount} GST Pending
+                </Text>
+              </View>
+            ) : null}
           </View>
-          {/* GST Pending badge — own line, right below the phone number. */}
-          {gstin && pendingGstCount > 0 ? (
-            <View
-              style={styles.gstPendingPill}
-              testID={testID ? `${testID}-gst-pending` : undefined}
-            >
-              <Ionicons name="alert-circle" size={11} color="#B45309" />
-              <Text style={styles.gstPendingText} maxFontSizeMultiplier={1.1}>
-                {pendingGstCount} GST Pending
-              </Text>
-            </View>
-          ) : null}
-          {rel ? (
-            <Text style={styles.updatedText} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-              {rel}
-            </Text>
-          ) : null}
-        </View>
-
-        {/* Right actions: Call + 3-dot menu with even spacing */}
-        <View style={[styles.actions, narrow && { gap: 6 }]}>
-        {phone ? (
-          <Pressable
-            testID={testID ? `${testID}-call` : undefined}
-            onPress={(e) => {
-              e.stopPropagation?.();
-              Linking.openURL(`tel:${phone}`).catch(() => {});
-            }}
-            hitSlop={4}
-            style={styles.callWrap}
-          >
-            <View style={styles.callBtn}>
-              <Ionicons name="call" size={17} color="#16A34A" />
-            </View>
-          </Pressable>
         ) : null}
-
-        {/* More menu button */}
-        {onMore ? (
-          <Pressable
-            testID={testID ? `${testID}-more` : undefined}
-            onPress={(e) => {
-              e.stopPropagation?.();
-              onMore();
-            }}
-            hitSlop={4}
-            style={styles.moreBtn}
-          >
-            <Ionicons name="ellipsis-vertical" size={16} color={colors.muted} />
-          </Pressable>
-        ) : null}
-        </View>
       </View>
 
-      <View style={styles.divider} />
-
-      <View style={styles.bottom}>
-        <View style={styles.tripPill}>
-          <MaterialCommunityIcons name="truck" size={15} color={colors.brand} />
-          <Text style={styles.tripPillText} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-            {(() => {
-              // 1 invoice item = 1 trip in the count.
-              const total = tripCount + invoiceCount;
-              return `${total} ${total === 1 ? "trip" : "trips"}`;
-            })()}
-          </Text>
-        </View>
-        <View
-          style={[styles.balancePill, { backgroundColor: balanceBg }, narrow && { paddingHorizontal: 10, gap: 6 }]}
-          testID={testID ? `${testID}-balance` : undefined}
+      <View style={styles.right} testID={testID ? `${testID}-balance` : undefined}>
+        <Text
+          style={[styles.amount, { color: balanceFg }, narrow && { fontSize: 14 }]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.1}
         >
-          <Text style={[styles.balanceLabel, { color: balanceFg }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-            {balanceLabel}
-          </Text>
-          <View
-            style={[
-              styles.balanceDivider,
-              { backgroundColor: `${balanceFg}55` },
-            ]}
-          />
-          <Text
-            style={[styles.balanceValue, { color: balanceFg, fontSize: amtFont }]}
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.15}
-          >
-            {amtText}
-          </Text>
-        </View>
+          {amtText}
+        </Text>
+        <Text style={[styles.amountLabel, { color: balanceFg }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+          {balanceLabel}
+        </Text>
       </View>
+
+      {phone ? (
+        <Pressable
+          testID={testID ? `${testID}-call` : undefined}
+          onPress={(e) => {
+            e.stopPropagation?.();
+            Linking.openURL(`tel:${phone}`).catch(() => {});
+          }}
+          hitSlop={8}
+          style={({ pressed }) => [styles.callBtn, pressed && { opacity: 0.7 }]}
+          accessibilityLabel={`Call ${name}`}
+        >
+          <Ionicons name="call-outline" size={16} color={colors.success} />
+        </Pressable>
+      ) : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 76,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 22,
-    paddingHorizontal: 14,
-    paddingTop: 14,
-    paddingBottom: 12,
-    marginBottom: spacing.md,
-    shadowColor: "#1E3A8A",
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
-  },
-  top: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    marginBottom: spacing.sm,
   },
   avatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: {
-    fontSize: 22,
-    fontWeight: "800",
-  },
-  name: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: colors.onSurface,
-    letterSpacing: -0.2,
-  },
-  phoneRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: 3,
-  },
+  avatarText: { fontSize: 17, fontWeight: "800" },
+  middle: { flex: 1, minWidth: 0 },
+  name: { fontSize: 15, fontWeight: "700", color: colors.onSurface, letterSpacing: -0.2 },
+  meta: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  badgeRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5 },
   gstTag: {
-    flexShrink: 0,
-    backgroundColor: "#DBEAFE",
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    backgroundColor: colors.brandSecondary,
+    borderRadius: radius.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
   },
-  gstTagText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#1E40AF",
-    letterSpacing: 0.5,
-  },
-  // Phone never shrinks — the GST tag sits right beside it; the name
-  // column above ellipsizes instead.
-  phone: {
-    fontSize: 13,
-    color: colors.brandPrimary,
-    fontWeight: "700",
-    flexShrink: 0,
-  },
-  phoneMuted: { fontSize: 12, color: colors.muted, flexShrink: 1 },
-  updatedText: {
-    fontSize: 12,
-    color: colors.muted,
-    fontWeight: "500",
-    marginTop: 3,
-  },
-  callWrap: { alignItems: "center" },
-  actions: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 0 },
-  callBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#DCFCE7",
-  },
-  moreBtn: {
-    width: 32,
-    height: 38,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surfaceSecondary,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.divider,
-    marginVertical: 12,
-  },
-  bottom: {
+  gstTagText: { fontSize: 10, fontWeight: "800", color: colors.onBrandSecondary, letterSpacing: 0.4 },
+  pendingPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-  },
-  tripPill: {
-    flexShrink: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    height: 36,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brandTertiary,
-  },
-  tripPillText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.brand,
-  },
-  gstPendingPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
     gap: 3,
-    marginTop: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: "#FEF3C7",
-    borderWidth: 1,
-    borderColor: "#F59E0B",
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: radius.sm,
+    backgroundColor: colors.warningBg,
   },
-  gstPendingText: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#B45309",
-    letterSpacing: 0.2,
-  },
-  // Reference layout: label left · divider centred · amount right.
-  balancePill: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: "row",
+  pendingText: { fontSize: 10, fontWeight: "700", color: colors.warningStrong },
+  right: { alignItems: "flex-end", flexShrink: 0, maxWidth: "38%" },
+  amount: { fontSize: 15, fontWeight: "800", fontFamily: monoFont },
+  amountLabel: { fontSize: 11, fontWeight: "600", marginTop: 2, opacity: 0.85 },
+  callBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    gap: spacing.sm,
-  },
-  balanceLabel: {
-    flexGrow: 1,
-    flexShrink: 0,
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-  },
-  balanceDivider: {
-    width: 1.5,
-    height: 18,
-  },
-  balanceValue: {
-    flexGrow: 1,
-    flexShrink: 0,
-    minWidth: 0,
-    textAlign: "right",
-    fontFamily: monoFont,
-    fontSize: 15,
-    fontWeight: "800",
+    justifyContent: "center",
+    backgroundColor: colors.successBg,
   },
 });
