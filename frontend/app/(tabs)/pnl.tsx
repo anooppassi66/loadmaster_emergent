@@ -30,7 +30,10 @@ import {
   listVehicles,
   listCreditNotes,
   creditNotesForPnL,
+  getMyAdminScope,
 } from "../../src/store";
+import { apiGetBusinessSettings } from "../../src/api";
+import { ownerBrandName } from "../../src/bizDetails";
 import type { DayPnL } from "../../src/store";
 import type {
   CreditNote,
@@ -204,7 +207,24 @@ export default function PnLScreen() {
         createdAt: b.createdAt || new Date().toISOString(),
       };
     });
+    // Business Profile → PDF header (best-effort; offline falls back to
+    // the signed-in user's business name).
+    let business: { name: string; address?: string; phone?: string; gstin?: string } = {
+      name: await ownerBrandName(),
+    };
+    try {
+      const s: any = await apiGetBusinessSettings(await getMyAdminScope());
+      business = {
+        name: await ownerBrandName(s?.businessName),
+        address: s?.address || "",
+        phone: s?.phone || "",
+        gstin: s?.gstin || "",
+      };
+    } catch {
+      /* keep fallback */
+    }
     return {
+      business,
       monthKey: currentMonthKey,
       // Direct GST invoices ride along as rows so the PDF matches the screen.
       trips: [...trips, ...directInvoices(quotes, trips).map(invoiceAsPnlRow)],
@@ -266,6 +286,7 @@ export default function PnLScreen() {
         }
       }
       const html = buildFilteredPnLHTML({
+        brandName: bizName,
         rangeLabel: rangeLabel(range),
         filters: {
           customer:

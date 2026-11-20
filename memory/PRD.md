@@ -4818,3 +4818,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 - All Trips cards: 3px left status accent (draft amber, published green, in-flight blue, cancelled grey); amounts without .00.
 - Supervisor bottom nav: Home | Trips | Add Trip | Add Customer (in BottomTabBar, no Create Bill for supervisors); old Home supBar removed.
+- P&L / Monthly Business Report PDF redesigned: Business Profile name/address/phone/GSTIN header, accounting-style statement (Revenue → Gross → Net, double underline), KPI strip, compact tables with totals, Direct Invoices separate, no emojis/LoadMaster branding.
