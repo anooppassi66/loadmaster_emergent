@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only test of the new supervisor bottom tab bar (390x844). I created a TEST_ supervisor (TEST_Sup Tabs, 9517155018/4321) under Ravi and deleted it afterwards. Supervisor results: the bar shows exactly tab-index, tab-trips, tab-add-trip and tab-add-customer as 4 equal tabs (93.5px wide, 60px tall). tab-create-bill and home-sup-bottom-bar are both absent, and nothing overlaps the bottom of Home. tab-add-trip opens /add-trip (the Add Trip (Draft) form; the tab bar is hidden there). Both browser back and header-back-btn return to Home. tab-add-customer opens /add-customer (the New Customer form). tab-trips opens /trips and the highlight follows the active tab. When permissions are revoked (canAccessTrips and canAccessCustomers set to false), Trips, Add Trip and Add Customer are greyed out, show the matching toast and do not navigate. Admin (Ravi) results: the bar shows Home, Customers, Trips, P&L. Ravi's canCreateBill is currently FALSE in the DB, so the Create Bill button is hidden; this matches the existing toggle rule. With canCreateBill=true forced in the client only (Playwright response intercept, no DB change), the raised Create Bill button appears in the center between Customers and Trips and opens /create-bill. The admin bar is unchanged.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BottomTabBar supervisor action label", "issue": "On a 320px-wide screen the 'Add Customer' label is cut to 'Add Custo...' because numberOfLines=1 and the item is 76px wide. It fits at 360px and wider.", "testID": "tab-add-customer", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/mk_sup.py", "/tmp/patch_sup.py", "/tmp/del_sup.py"],
+  "action_items": [
+    "Optional (low): shorten the label to 'Customer' / 'Add Cust.' or lower its font size on screens narrower than 340px, so 'Add Customer' is not cut off at 320px."
+  ],
+  "critical_code_review_comments": [
+    "BottomTabBar.tsx: the supervisor branch renders the add-trip/add-customer action tabs with no focused state. This is fine because they push stack screens that hide the tab bar.",
+    "On web, accessibilityState={disabled:true} on the action Pressables does not show up as aria-disabled (it was null in the DOM). This is cosmetic for testing only."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_ supervisor id 45ff6dc4-5889-471a-84b3-c23189bdb858 (9517155018) under Ravi, then DELETED it (verified it is gone from GET /api/users). No other data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ravi (9666505054) and Task (6363636363) both have canCreateBill=false, so the admin Create Bill FAB is hidden by design. To view the FAB without changing the DB, intercept /api/signin with page.route and set permissions.canCreateBill=true. Supervisor canAddCustomer is derived from canAccessCustomers on the server (clip_supervisor_permissions), so to revoke it you must PATCH canAccessCustomers=false. The landing URL / goes to registration; open /login directly."
+}

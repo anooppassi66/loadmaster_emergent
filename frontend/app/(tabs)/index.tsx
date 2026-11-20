@@ -1063,48 +1063,6 @@ export default function HomeScreen() {
         </>
         ) : null}
       </ScrollView>
-      {me?.role === "supervisor" ? (
-        <View style={styles.supBar} testID="home-sup-bottom-bar">
-          <Pressable
-            testID="home-sup-add-trip"
-            onPress={() =>
-              hasAccess(me, "canAccessTrips")
-                ? router.push("/add-trip")
-                : toast.show("Ask your admin to grant Trips access.", "info")
-            }
-            style={({ pressed }) => [
-              styles.supBarBtn,
-              styles.supBarPrimary,
-              !hasAccess(me, "canAccessTrips") && { opacity: 0.5 },
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="add" size={20} color="#FFFFFF" />
-            <Text style={styles.supBarPrimaryText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-              Add Trip
-            </Text>
-          </Pressable>
-          <Pressable
-            testID="home-sup-add-customer"
-            onPress={() =>
-              hasAccess(me, "canAddCustomer")
-                ? router.push("/add-customer")
-                : toast.show("Ask your admin to grant the Add Customer permission.", "info")
-            }
-            style={({ pressed }) => [
-              styles.supBarBtn,
-              styles.supBarSecondary,
-              !hasAccess(me, "canAddCustomer") && { opacity: 0.5 },
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="person-add-outline" size={18} color={colors.brandPrimary} />
-            <Text style={styles.supBarSecondaryText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-              Add Customer
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
       {isSuperAdmin ? (
         <TenantSwitchSheet
           visible={showTenantPicker}
@@ -1973,31 +1931,6 @@ const styles = StyleSheet.create({
   actionTileCompact: { width: "20%" },
   actionTileThree: { width: "33.333%", paddingVertical: 12, paddingHorizontal: 6 },
   supGrid: { paddingVertical: 4 },
-  supBar: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: 10,
-    // Room for the tab bar's raised "Create Bill" button so it never
-    // overlaps the two action buttons.
-    paddingBottom: 30,
-    backgroundColor: colors.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  supBarBtn: {
-    flex: 1,
-    height: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    borderRadius: 12,
-  },
-  supBarPrimary: { backgroundColor: colors.brand },
-  supBarSecondary: { borderWidth: 1, borderColor: colors.brandPrimary, backgroundColor: colors.surface },
-  supBarPrimaryText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
-  supBarSecondaryText: { color: colors.brandPrimary, fontSize: 15, fontWeight: "700" },
   invShortcut: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
   actionTile: {
     width: "25%",

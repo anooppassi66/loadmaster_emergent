@@ -127,7 +127,47 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   // Create Bill is shown ONLY when its toggle (canCreateBill) is ON —
   // when OFF the button and its reserved slot are removed entirely and
   // the remaining tabs (flex: 1) spread evenly.
-  const showCreateBillSlot = canAccessTab(user?.role, "index") && createBillEnabled;
+  // Supervisors get Home | Trips | Add Trip | Add Customer — the two
+  // action tabs open their forms directly; no raised Create Bill button.
+  const isSupervisor = user?.role === "supervisor";
+  const showCreateBillSlot =
+    !isSupervisor && canAccessTab(user?.role, "index") && createBillEnabled;
+
+  const renderAction = (cfg: {
+    key: string;
+    label: string;
+    icon: IonName;
+    allowed: boolean;
+    deniedMsg: string;
+    href: string;
+  }) => {
+    const iconColor = cfg.allowed ? colors.muted : colors.borderStrong || "#CBD5E1";
+    return (
+      <Pressable
+        key={cfg.key}
+        testID={`tab-${cfg.key}`}
+        onPress={() =>
+          cfg.allowed ? router.push(cfg.href as never) : toast.show(cfg.deniedMsg, "info")
+        }
+        accessibilityRole="button"
+        accessibilityState={cfg.allowed ? {} : { disabled: true }}
+        accessibilityLabel={cfg.label}
+        style={[styles.item, Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null]}
+      >
+        <View style={styles.pill}>
+          <Ionicons name={cfg.icon} size={22} color={iconColor} />
+        </View>
+        <Text
+          style={[styles.label, { color: iconColor }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+        >
+          {cfg.label}
+        </Text>
+      </Pressable>
+    );
+  };
 
   // Split visible tabs around a centered slot for the raised "Create Bill"
   // action. `Math.ceil` keeps the extra tab on the left when odd, matching
@@ -259,7 +299,27 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
     >
       <View style={styles.bar}>
         <View style={styles.inner}>
-          {showCreateBillSlot ? (
+          {isSupervisor ? (
+            <>
+              {visibleRoutes.map(renderTab)}
+              {renderAction({
+                key: "add-trip",
+                label: "Add Trip",
+                icon: "add-circle-outline",
+                allowed: hasAccess(user, "canAccessTrips"),
+                deniedMsg: "Ask your admin to grant Trips access.",
+                href: "/add-trip",
+              })}
+              {renderAction({
+                key: "add-customer",
+                label: "Add Customer",
+                icon: "person-add-outline",
+                allowed: hasAccess(user, "canAddCustomer"),
+                deniedMsg: "Ask your admin to grant the Add Customer permission.",
+                href: "/add-customer",
+              })}
+            </>
+          ) : showCreateBillSlot ? (
             <>
               {leftRoutes.map(renderTab)}
               {/* Reserved space so the raised button doesn't overlap other tabs */}

@@ -4817,3 +4817,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Draft cards have no buttons; row sheet = full-width Approve/Add Sale Details + Edit/Delete row (ActionSheet fullWidth). Sheet money without .00, Expenses hidden at 0, Sale row for drafts with sale.
 
 - All Trips cards: 3px left status accent (draft amber, published green, in-flight blue, cancelled grey); amounts without .00.
+- Supervisor bottom nav: Home | Trips | Add Trip | Add Customer (in BottomTabBar, no Create Bill for supervisors); old Home supBar removed.
