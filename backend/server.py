@@ -4276,6 +4276,18 @@ def make_crud(name: str, collection: str, ModelCls):
                 who.get("role") not in ("admin", "super_admin"):
             raise HTTPException(403, "Only the business owner can change invoice attachments")
         body.pop("id", None)
+        # Edit Loading (client rule, Nov 2026): a DRIVER may fix loading
+        # details only while the trip is new/loading. Once delivered /
+        # in review / approved, only the office can change them.
+        if collection == "trips" and (me or actor or {}).get("role") == "driver" and \
+                (target.get("status") or "new") not in ("new", "loading"):
+            locked = {
+                "date", "vehicleId", "loadingPointId", "loadingPointName",
+                "loadingLat", "loadingLng", "purchaseQuantity", "purchaseRate",
+                "purchasePhotos", "purchasePhoto", "paymentSource", "advanceWalletDriverId",
+            }
+            if any(k in body and body.get(k) != target.get(k) for k in locked):
+                raise HTTPException(409, "Loading details are locked after delivery. Ask your admin to make changes.")
         # No driver assignment for businesses without the Drivers module.
         if collection == "trips" and body.get("driverId") and \
                 not await _actor_has_module(actor, "canAccessDrivers"):

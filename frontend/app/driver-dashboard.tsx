@@ -199,6 +199,7 @@ export default function DriverDashboardScreen() {
   // Loading → End Trip bottom-sheet flow (same as Trip Overview).
   const [startTripTarget, setStartTripTarget] = useState<Trip | null>(null);
   const [endTripTarget, setEndTripTarget] = useState<Trip | null>(null);
+  const [editLoadingTarget, setEditLoadingTarget] = useState<Trip | null>(null);
 
   // True only after the FIRST data fetch completes — keeps skeletons
   // up and empty states hidden while the backend/local load runs.
@@ -1145,6 +1146,23 @@ export default function DriverDashboardScreen() {
                         const startLocked =
                           st === "new" && activeLoadingTripId !== null;
                         return (
+                          <>
+                          {st === "loading" ? (
+                            <Pressable
+                              testID={`driver-trip-edit-loading-${t.id}`}
+                              onPress={() => setEditLoadingTarget(t)}
+                              style={({ pressed }) => [
+                                styles.tripLoadingBtn,
+                                styles.tripEditBtn,
+                                pressed && { opacity: 0.85 },
+                              ]}
+                            >
+                              <Ionicons name="create-outline" size={15} color={colors.brandPrimary} />
+                              <Text style={[styles.tripLoadingBtnText, { color: colors.brandPrimary }]}>
+                                Edit Loading
+                              </Text>
+                            </Pressable>
+                          ) : null}
                           <Pressable
                             testID={`driver-trip-loading-${t.id}`}
                             onPress={() => {
@@ -1162,6 +1180,7 @@ export default function DriverDashboardScreen() {
                             }}
                             style={({ pressed }) => [
                               styles.tripLoadingBtn,
+                              st === "loading" && styles.tripActionHalf,
                               startLocked && styles.tripLoadingBtnLocked,
                               pressed && { opacity: 0.9 },
                             ]}
@@ -1181,6 +1200,7 @@ export default function DriverDashboardScreen() {
                               {st === "loading" ? "End Trip" : "Start Loading"}
                             </Text>
                           </Pressable>
+                          </>
                         );
                       })()
                     )}
@@ -1189,7 +1209,7 @@ export default function DriverDashboardScreen() {
                   <View style={styles.tripReviewNoteRow}>
                     <Ionicons name="time-outline" size={13} color="#EA580C" />
                     <Text style={styles.tripReviewNoteText}>
-                      In admin review — no action needed from you.
+                      In admin review — need a change? Ask your admin.
                     </Text>
                   </View>
                 ) : null}
@@ -1726,6 +1746,19 @@ export default function DriverDashboardScreen() {
             : null
         }
         startedBy={{ userId: user.id, name: driver?.name || user.name || "Driver" }}
+      />
+      {/* Edit Loading — same sheet in edit mode (loading stage only). */}
+      <StartTripSheet
+        visible={!!editLoadingTarget}
+        trip={editLoadingTarget}
+        mode="edit"
+        onClose={() => setEditLoadingTarget(null)}
+        onDone={load}
+        lockDriver={
+          user.driverId
+            ? { id: user.driverId, name: driver?.name || user.name || "Driver" }
+            : null
+        }
       />
       <EndTripSheet
         visible={!!endTripTarget}
@@ -2815,6 +2848,7 @@ const styles = StyleSheet.create({
   tripActionRow: {
     flexDirection: "row",
     justifyContent: "flex-end",
+    gap: spacing.sm,
     marginTop: 6,
   },
   tripLoadingBtn: {
@@ -2831,6 +2865,17 @@ const styles = StyleSheet.create({
   tripLoadingBtnLocked: {
     backgroundColor: colors.muted,
   },
+  // Loading stage: Edit Loading (outline) + End Trip (primary) share
+  // the row 50/50 with a 48px thumb target.
+  tripEditBtn: {
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 48,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.brandPrimary,
+  },
+  tripActionHalf: { flex: 1, justifyContent: "center", minHeight: 48 },
   tripLoadingBtnText: {
     color: "#FFFFFF",
     fontSize: 13,

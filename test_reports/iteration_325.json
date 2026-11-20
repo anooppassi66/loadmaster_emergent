@@ -1,0 +1,34 @@
+{
+  "summary": "Retested the iteration 324 Edit Loading fixes. All 3 bugs are FIXED and the regression flows pass. Bug1 (UI at 390x844, driver Sand): opened Edit Loading on a Loading trip, set the rate to 777, then the admin marked the trip completed via the API, then tapped Save Changes. Result: error toast 'Loading details are locked after delivery. Ask your admin to make changes.', no success toast, gsm:sync_outbox stays empty, the local gsm:trips copy rolled back to rate 500, and the server rate stayed 500. After a fresh login the card shows Completed with no Edit Loading. Bug2 (backend): a driver PATCH with only the Bearer token on a completed trip returns 409. So does a driver token with a spoofed admin X-User-Id. Bug3 (admin Trip Overview, completed card at 390px): Edit Loading (119x44) and Edit Delivery (120x44) are on row 1, Save & Move to Draft is full width (340x44) on row 2, and no label is clipped. Regression: a driver online Edit Loading on a loading trip shows the toast 'Loading details updated' and the server saved rate 640 with status still loading. Admin Ravi UI Start Trip (vehicle, current location, qty 8, rate 400) moved the trip to loading, then End Trip moved it to completed, and the server confirmed both. Backend: 16 of 16 pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Driver Edit Loading rejected by 409", "issue": "Minor UX: after the rejection the sheet stays open and the rolled-back local cache still has status 'loading', so the card keeps showing Loading / Edit Loading until the next sync or reload. Consider calling onDone()/refetch in the catch when the server returns a 409 lock error. Reference: /app/frontend/src/TripFlowSheets.tsx:603", "affected_testIDs": ["start-trip-submit"]}
+    ],
+    "design_issues": [
+      {"screen": "Trip Overview (admin)", "issues": ["Completed card row 1 buttons are right-aligned (justifyContent flex-end), which leaves about 93px of empty space on the left. Cosmetic only. Optionally give them flex:1.", "Status badge on non-completed cards shows the tab name (e.g. 'NEW' for a trip in loading status), because trip-overview.tsx:533 uses statusLabel = active. This was already there before this change and is out of scope."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_324_driver_edit_loading_lock.py",
+    "/app/backend/tests/test_iteration_325_edit_loading_retest.py",
+    "/app/test_reports/pytest/pytest_iter325.xml",
+    "/app/test_reports/pytest/pytest_iter325b.xml"
+  ],
+  "action_items": [
+    "Optional: after a 409 lock rejection in StartTripSheet, refetch trips (or call onDone) so the card shows the real Completed status straight away.",
+    "Optional cosmetic: stretch the Edit Loading and Edit Delivery buttons (flex:1) on the admin completed card."
+  ],
+  "critical_code_review_comments": [
+    "updateTrip rollback writes back the snapshot `list` taken before the push. If a background sync wrote gsm:trips during the request, those writes get overwritten. This is a low risk; rolling back only the one trip (merging `before` into the current list) would be safer.",
+    "The bhatta add/delete correctly sits after updateTrip, so it is skipped when updateTrip throws."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_325_edit_loading_retest.py"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "100% (Bug1, Bug3 and all regression flows pass)"},
+  "seed_data_creation": "Made 3 TEST trips for this run (d6d215ea…, 7e8db663…, 0ce0d5e1…) plus temporary trips inside the pytest fixtures. All were deleted by id; no bhattas were created.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The frontend env var is EXPO_PUBLIC_BACKEND_URL; export EXPO_BACKEND_URL=https://customer-trips.preview.emergentagent.com before running pytest. Completed trips dated today show under the Trip Overview 'New' tab, not 'Pending'. Use iter324_setup.py create|show|clean. Admin Start Trip in the UI works with geolocation granted plus start-trip-use-current-location."
+}

@@ -869,6 +869,29 @@ function TripCard({
           ) : null}
           {trip.status === "completed" ? (
             <>
+              {onEditLoading && !isSupplier ? (
+                <Pressable
+                  testID={`trip-edit-loading-${trip.id}`}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    appAlert(
+                      "Edit loading details?",
+                      "This trip is already delivered. Changing vehicle, quantity, rate or bhatta may change ledger and invoice amounts.",
+                      [
+                        { text: "Cancel", style: "cancel" },
+                        { text: "Continue", onPress: () => onEditLoading() },
+                      ],
+                    );
+                  }}
+                  style={({ pressed }) => [
+                    styles.smallOutline,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Ionicons name="create-outline" size={13} color={colors.brand} />
+                  <Text style={styles.smallOutlineText}>Edit Loading</Text>
+                </Pressable>
+              ) : null}
               {onEditDelivery ? (
                 <Pressable
                   testID={`trip-edit-delivery-${trip.id}`}
@@ -893,7 +916,7 @@ function TripCard({
                 }}
                 style={({ pressed }) => [
                   styles.smallPrimary,
-                  { flex: 1, backgroundColor: "#16A34A" },
+                  { flexGrow: 1, flexBasis: "100%", backgroundColor: "#16A34A" },
                   pressed && { opacity: 0.85 },
                 ]}
               >
@@ -1074,13 +1097,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#FCA5A5",
     backgroundColor: "#FEF2F2",
-    height: 36,
+    height: 44,
     paddingHorizontal: 14,
     borderRadius: 8,
   },
   smallDeleteText: { color: "#B91C1C", fontSize: 12, fontWeight: "800" },
   actionRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "flex-end",
     marginTop: 8,
@@ -1092,7 +1116,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 4,
     backgroundColor: colors.brandPrimary,
-    height: 36,
+    height: 44,
     paddingHorizontal: 14,
     borderRadius: 8,
   },
@@ -1104,7 +1128,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.brand,
-    height: 36,
+    height: 44,
     paddingHorizontal: 12,
     borderRadius: 8,
   },

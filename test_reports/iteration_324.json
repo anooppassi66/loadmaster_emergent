@@ -1,0 +1,44 @@
+{
+  "summary": "Tested Edit Loading on the backend and the frontend at 390x844 (driver Sand, admin Ravi). Backend: 12 of 13 tests pass. With the app's X-User-Id header, a driver gets 200 when editing a trip in loading and 409 for every locked field on a completed or draft trip. Re-sending an unchanged value is not blocked, and the admin can edit a completed trip (stays completed). Failure: a driver who sends only the Bearer token (no X-User-Id) bypasses the lock. Driver UI: on a Loading trip the card shows Edit Loading (white with blue border) and End Trip (solid blue) side by side, 163x48 and 161x48. The sheet title is 'Edit Loading', the driver row is locked and the footer reads 'Save Changes'. Changing vehicle, bhatta, quantity and rate shows the toast 'Loading details updated', the server saved every value, status stayed loading and the bhatta record was updated in place (300 -> 450, one row). End Trip works and Edit Loading is then gone. Submit for Review shows 'In admin review — need a change? Ask your admin.' Admin UI: a completed trip shows Edit Loading, and the confirm popup ('Edit loading details?' Cancel/Continue) works. Cancel keeps the sheet closed; Continue opens the prefilled sheet. Save Changes kept status completed and the rate became 750. Draft trips leave Trip Overview, so there is no Edit Loading there. Bugs found: (1) Race: a driver who saves Edit Loading after the trip was completed gets a 409 that the app treats as an offline failure. The change is queued in the sync outbox, a false success toast shows and the card stays on Loading. (2) On the admin completed card, the 'Save & Move to Draft' button is squeezed to 85px and its label is clipped. No deprecated Expo packages were checked or found in scope.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/trips/{id}", "issue": "The driver lock checks `actor` (built only from the X-User-Id header via require_active_user) instead of the session user `me`. A driver who sends only the Bearer token (or sets a different X-User-Id) can still change purchaseRate etc. on a completed trip and gets 200. Reference: /app/backend/server.py:4282. Fix: use `(me or actor)` for the role check."},
+      {"endpoint": "PATCH/DELETE /api/driver_bhattas", "issue": "The trip-linked bhatta (driver allowance) is not locked after delivery. A driver can still change or delete the bhatta of a completed/draft trip, which goes against the 'office only after delivery' rule."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Admin Trip Overview completed card action row", "issue": "At 390px, Edit Loading (119px), Edit Delivery (120px) and Save & Move to Draft (85px) share one row. The label 'Save & Move to Draft' wraps onto 3+ lines inside a 36px-tall button and gets clipped ('Save' is hidden). Reference: /app/frontend/app/trip-overview.tsx:870-930", "testID": "trip-move-draft-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Driver Edit Loading after the trip was already delivered (race / stale screen)", "issue": "Reproduced: the driver opens the Edit Loading sheet, the office marks the trip completed, then the driver taps Save Changes. The server returns 409 'Loading details are locked after delivery…'. In sync.ts pushUpdate this message does not match the isSemantic regex, so it is logged as '[sync] pushUpdate offline, queuing' and added to gsm:sync_outbox, where it retries forever. updateTrip does not throw, so the toast 'Loading details updated' still shows. The local cache keeps the rejected edit and the card still shows Loading with Edit Loading. The trip-linked bhatta add/delete still runs. Reference: /app/frontend/src/sync.ts:679-695", "affected_testIDs": ["start-trip-submit", "driver-trip-edit-loading-<id>"]}
+    ],
+    "design_issues": [
+      {"screen": "Trip Overview (admin)", "issues": ["The smallOutline / smallPrimary card buttons are 36px tall, below the 44px minimum touch target (trip-overview.tsx:1113-1133)"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_324_driver_edit_loading_lock.py",
+    "/app/backend/tests/iter324_setup.py",
+    "/app/test_reports/pytest/pytest_iter324.xml"
+  ],
+  "action_items": [
+    "sync.ts pushUpdate: treat 'locked after delivery' (ideally any 409) as semantic and throw it, so StartTripSheet shows the error toast and does not queue the update. Roll back the local trip cache and refetch so the card shows the real status. Make sure addBhatta/deleteBhatta does not run after the rejection.",
+    "server.py:4282: base the driver Edit Loading lock on the session user (`me or actor`), not only on the X-User-Id header.",
+    "trip-overview.tsx completed card: fix the 3-button row overflow at 390px, e.g. put Edit Loading and Edit Delivery on one row and Save & Move to Draft full width below, or shorten the labels.",
+    "Optional: lock the trip-linked bhatta for drivers after delivery (backend), and raise the card buttons to 44px."
+  ],
+  "critical_code_review_comments": [
+    "In TripFlowSheets onStart (edit mode), the date is re-sent as an ISO string ('2026-11-20T00:00:00.000Z') even when unchanged, which converts the stored 'YYYY-MM-DD' format. That is harmless for loading trips, but on any path where the guard applies it counts as a change of a locked field.",
+    "The optimistic local write in updateTrip happens before the server confirms, so every server rejection that doesn't match the regex is shown as a success."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_324_driver_edit_loading_lock.py", "/app/backend/tests/iter324_setup.py"],
+  "success_rate": {"backend": "92% (12/13)", "frontend": "90% (all requested flows pass; 1 layout overflow + 1 race integration bug)"},
+  "seed_data_creation": "Made 3 TEST trips (e5b517f5…, ab6dc300…, a9493f04…), 1 trip-linked bhatta (mwoivgs4-zc1tgxp), and Sand's auto attendance for 2026-11-20 (created by the driver-dashboard trip). All were deleted afterwards by id (soft-deleted). No loading point records were created; loadingPointName TEST_Koti was free text only.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use backend/tests/iter324_setup.py create|show|clean <tid> to make a Loading trip for Sand (Ravi tenant) via API. Driver API calls need X-User-Id plus Bearer, the way the app sends them. Go to /login directly after localStorage.clear(), because the root path shows registration. Draft trips are not listed in Trip Overview. Bhattas live in /api/driver_bhattas.",
+  "rca_of_issue": "Race bug: StartTripSheet.onStart -> store.updateTrip writes the local cache and then calls sync.pushUpdate. pushUpdate re-throws only errors matching a fixed regex. '409 Loading details are locked after delivery' does not match, so it falls through to _enqueueOutbox as if offline. Repro: create a loading trip, open Edit Loading as the driver, PATCH status=completed as the admin, then tap Save Changes. Result: success toast, an outbox entry, and a console log of 'pushUpdate offline, queuing … locked after delivery'."
+}

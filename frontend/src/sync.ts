@@ -683,6 +683,7 @@ export async function pushUpdate(entity: string, id: string, patch: any) {
       /is required/i.test(msg) ||
       /awaiting.*approval/i.test(msg) ||
       /active trip/i.test(msg) ||
+      /locked after delivery/i.test(msg) ||
       /not approved/i.test(msg);
     if (isSemantic) {
       throw e;

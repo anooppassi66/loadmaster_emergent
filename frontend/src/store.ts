@@ -1682,7 +1682,17 @@ export async function updateTrip(
   const finalPatch = { ...patch, ...extra };
   const next = list.map((t) => (t.id === id ? { ...t, ...finalPatch } : t));
   await writeList(K.trips, next);
-  pushUpdate("trips", id, finalPatch);
+  try {
+    await pushUpdate("trips", id, finalPatch);
+  } catch (e) {
+    // Server refused the edit (e.g. loading details locked after
+    // delivery) — roll the local copy back and surface the error.
+    if (before) {
+      const cur = await listAllTripsRaw();
+      await writeList(K.trips, cur.map((t) => (t.id === id ? before : t)));
+    }
+    throw e;
+  }
   // Re-sync auto-attendance for both the old and new driver/date combos.
   // Covers driver assign/change, date change, cancel and restore.
   try {

@@ -4792,3 +4792,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-06 Loading sheet polish
 - StartTripSheet: subtitle (Customer · Material), sticky footer (Total Cost + Start Trip), section cards, compact 46px fields (ui Field/SelectRow `compact`, SelectRow `showLock`), ⊙ GPS icon button, ₹ bhatta prefix, segmented Payment Type, icon warning banners. PurchaseQuantityCard `variant="section"` (Add Trip unchanged).
+
+## 2026-06 Edit Loading
+- Driver loading card: Edit Loading (outline) + End Trip. Admin completed card: Edit Loading behind confirm. Backend blocks driver loading-field edits once status not new/loading (409 "locked after delivery"); updateTrip awaits push & rolls back the single trip on semantic errors.

@@ -565,9 +565,9 @@ export function StartTripSheet({
         // supervisor's own wallet never double-counts the purchase.
         paymentSource,
         advanceWalletDriverId: paymentSource === "advance" ? drvId : null,
-        // Both modes land on "loading" — Edit Loading only exists for
-        // trips that are already loading, so the status never regresses.
-        status: "loading",
+        // Start flips the trip into "loading"; Edit keeps the current
+        // status (an admin may fix loading details of a delivered trip).
+        ...(mode === "start" ? { status: "loading" as const } : {}),
         ...(startedBy && mode === "start"
           ? { loadingByUserId: startedBy.userId, loadingByName: startedBy.name }
           : {}),
@@ -602,6 +602,13 @@ export function StartTripSheet({
       onClose();
     } catch (e: any) {
       toast.error(e?.message || "Could not start the trip.");
+      // Locked by the office meanwhile — refresh so the card shows the
+      // real stage, and close the now-stale sheet.
+      if (/locked after delivery/i.test(String(e?.message || ""))) {
+        clearDraft();
+        onClose();
+        await onDone();
+      }
     } finally {
       setBusy(false);
     }
