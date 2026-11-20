@@ -1,5 +1,6 @@
 // Customer Reports screen.
 import { customerBadge } from "../src/gstin";
+import { fmtDate } from "../src/dateFormat";
 //
 // A read-only aggregate view of trip/load data for a single customer,
 // filterable by Monthly / Weekly / Custom date range. The data comes
@@ -125,11 +126,11 @@ function fmtDmy(d: Date): string {
   return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
 }
 function fmtDotted(d: Date): string {
-  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+  return fmtDate(d);
 }
 /** "01 Nov" — compact on-screen date (PDF keeps its own format). */
 function fmtShort(d: Date): string {
-  return `${pad(d.getDate())} ${d.toLocaleString("en-US", { month: "short" })}`;
+  return fmtDate(d);
 }
 /** Return the Monday of the ISO week that contains `d`. */
 function startOfWeek(d: Date): Date {
@@ -437,7 +438,7 @@ export default function CustomerReportScreen() {
   }, [selectedCustomer]);
 
   const dateRangeLabel = useMemo(
-    () => `${fmtShort(window.from)} – ${fmtShort(window.to)} ${window.to.getFullYear()}`,
+    () => `${fmtShort(window.from)} – ${fmtShort(window.to)}`,
     [window],
   );
 

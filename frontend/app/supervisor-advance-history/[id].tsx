@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { fmtDate, MONTHS_SHORT } from "../../src/dateFormat";
 import { useCallback, useMemo, useState } from "react";
 import {
   ScrollView,
@@ -155,10 +156,7 @@ function formatDay(iso: string): string {
   if (!iso || iso === "—") return "No date";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const wd = d.toLocaleDateString(undefined, { weekday: "short" });
-  return `${wd}, ${dd}/${mm}/${d.getFullYear()}`;
+  return fmtDate(d);
 }
 function formatAdvDay(iso: string): string {
   if (!iso || iso === "—") return "—";
@@ -170,7 +168,7 @@ function formatAdvMon(iso: string): string {
   if (!iso || iso === "—") return "";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(undefined, { month: "short" }).toUpperCase();
+  return MONTHS_SHORT[d.getMonth()].toUpperCase();
 }
 
 const styles = StyleSheet.create({

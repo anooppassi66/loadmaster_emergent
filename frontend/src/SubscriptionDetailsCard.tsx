@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { fmtDate as fmtStd } from "./dateFormat";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -11,7 +12,7 @@ import type { User } from "./types";
 const fmtDate = (iso?: string | null) => {
   if (!iso) return "—";
   const d = new Date(iso);
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  return fmtStd(d);
 };
 export const BIZ_LABEL: Record<string, string> = {
   vehicle_owner: "Vehicle Owner",

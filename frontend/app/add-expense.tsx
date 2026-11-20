@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { formatDate } from "../src/dateFormat";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { ConfirmPopup } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -466,7 +467,7 @@ export default function AddExpenseScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.rowCat}>{e.category}</Text>
                       <Text style={styles.rowNote}>
-                        {isoToDateText(e.date)}
+                        {formatDate(e.date)}
                         {e.driverId
                           ? `  👤 ${drivers.find((d) => d.id === e.driverId)?.name || "Driver"}`
                           : ""}
@@ -500,7 +501,7 @@ export default function AddExpenseScreen() {
         title={rowSheet.item ? formatCurrency(rowSheet.item.amount) : "Expense"}
         subtitle={
           rowSheet.item
-            ? `${rowSheet.item.category}  ${isoToDateText(rowSheet.item.date)}`
+            ? `${rowSheet.item.category}  ${formatDate(rowSheet.item.date)}`
             : undefined
         }
         actions={[

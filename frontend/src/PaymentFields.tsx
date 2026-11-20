@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from "react-native";
+import { DateField } from "./DateField";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { colors, radius, spacing } from "./theme";
@@ -17,7 +18,7 @@ export const newPayInput = (): PayInput => ({ status: "paid", amount: "", date: 
 
 /** DD/MM/YYYY → YYYY-MM-DD, or null when invalid. */
 export function dmyToIso(s: string): string | null {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s.trim());
+  const m = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(s.trim());
   if (!m) return null;
   const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
   if (d.getDate() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1) return null;
@@ -32,7 +33,7 @@ export function payToApi(p: PayInput, price: number | null | undefined) {
   const amt = p.amount.trim() ? Number(p.amount) : Number(price || 0);
   if (!(amt > 0)) return { error: "Enter the amount received" };
   const iso = dmyToIso(p.date);
-  if (!iso) return { error: "Enter payment date as DD/MM/YYYY" };
+  if (!iso) return { error: "Select the payment date" };
   return {
     body: {
       paymentStatus: "paid",
@@ -110,15 +111,12 @@ export function PaymentFields({ value, onChange, price, testIDPrefix = "pay", pa
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.small}>Payment Date</Text>
-              <TextInput
+              <DateField
+                label="Payment Date"
+                compact
                 testID={`${testIDPrefix}-date`}
                 value={value.date}
-                onChangeText={(t) => set({ date: t.replace(/[^\d/]/g, "").slice(0, 10) })}
-                placeholder="DD/MM/YYYY"
-                placeholderTextColor={colors.muted}
-                keyboardType="numbers-and-punctuation"
-                style={styles.input}
+                onChange={(v) => set({ date: v })}
               />
             </View>
           </View>

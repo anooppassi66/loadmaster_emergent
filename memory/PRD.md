@@ -4786,3 +4786,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## 2026-06 Site Location POI fix
 - Map POI tap + search now use Places API (New) Place.fetchFields (legacy Places Details is billing-denied on the key). Picker card shows place name (bold) + formatted address + coords.
 - LocationPickerResult now carries placeId, name, formattedAddress; trips persist deliveryPlaceId + deliveryPlaceName (add-trip + End Trip sheet).
+
+## 2026-06 Date format standard
+- All displays use src/dateFormat.ts: formatDate "20 Nov 2026", formatDateTime "20 Nov 2026, 3:45 PM", formatMonthYear "Nov 2026". store.formatDate re-exports it (PDFs, app). DateField shows "20 Nov 2026" (value stays DD-MM-YYYY).

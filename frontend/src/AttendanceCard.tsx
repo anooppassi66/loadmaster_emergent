@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { fmtDate, formatMonthYear } from "./dateFormat";
 import {
   Pressable,
   ScrollView,
@@ -46,10 +47,7 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
     for (let i = 0; i < 6; i++) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      const label = d.toLocaleDateString("en-IN", {
-        month: "short",
-        year: "numeric",
-      });
+      const label = formatMonthYear(d);
       arr.push({ key, label });
     }
     return arr;
@@ -131,10 +129,7 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
    *  that feels like a bug. Explain the reason inline instead. */
   const explainFuture = (date: string) => {
     const d = new Date(`${date}T00:00:00`);
-    const label = d.toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-    });
+    const label = fmtDate(d);
     setNotice(
       `${label} is in the future — you can only mark today or a past date.`,
     );

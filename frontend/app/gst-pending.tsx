@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
+import { formatMonthYear } from "../src/dateFormat";
 import { useCallback, useState } from "react";
 import {
   Pressable,
@@ -74,7 +75,7 @@ export default function GstPendingScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="GST Pending Verification"
-        subtitle={`For ${currentGstMonth()}`}
+        subtitle={`For ${formatMonthYear(currentGstMonth() + "-01")}`}
         fallbackHref="/notifications"
       />
       <ScrollView

@@ -1,4 +1,5 @@
 import { isGstCustomer } from "../src/CustomerDetailsCard";
+import { formatDate as fmtDateStd } from "../src/dateFormat";
 import { useLoadingPopup } from "../src/globalLoading";
 import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -1014,7 +1015,7 @@ export default function QuoteScreen() {
             summary={detailsOpen ? undefined : [
               docNumber,
               billToName || "No customer",
-              isInvoiceDoc ? isoToDmy(invDate).replace(/-/g, "/") : "",
+              isInvoiceDoc ? fmtDateStd(invDate) : "",
             ].filter(Boolean).join("  ·  ")}
             open={detailsOpen}
             onToggle={() => setDetailsOpen((o) => !o)}

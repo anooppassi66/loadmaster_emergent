@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { fmtDate as fmtStd } from "./dateFormat";
 import { Pressable, StyleSheet, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
@@ -22,7 +23,7 @@ const NEW_FEATURES: Record<string, string[]> = {
 const fmtDate = (iso?: string | null) => {
   if (!iso) return "—";
   const d = new Date(iso);
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  return fmtStd(d);
 };
 
 /**

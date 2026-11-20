@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { formatDateTime } from "../src/dateFormat";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -1078,7 +1079,7 @@ export default function ProfileScreen() {
                           </View>
                           <Text style={styles.trustedRowSub} numberOfLines={1}>
                             {seen
-                              ? `Last used ${new Date(seen).toLocaleString()}`
+                              ? `Last used ${formatDateTime(seen)}`
                               : "First seen unknown"}
                           </Text>
                         </View>

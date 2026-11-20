@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../../src/globalLoading";
+import { fmtDate } from "../../src/dateFormat";
 import { customerBadge } from "../../src/gstin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -84,9 +85,7 @@ function rangeWindow(
 function formatDayLabel(key: string): string {
   const [y, m, d] = key.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
-  const mon = dt.toLocaleString("en-US", { month: "short" });
-  const wd = dt.toLocaleString("en-US", { weekday: "short" });
-  return `${d} ${mon} · ${wd}`;
+  return d ? fmtDate(dt) : key;
 }
 
 export default function PnLScreen() {

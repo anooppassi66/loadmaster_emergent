@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from "react-native";
+import { formatDate } from "./dateFormat";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import type { DebitStatus } from "./ledgerStatus";
@@ -18,12 +19,7 @@ type Props = {
   onPress: () => void;
 };
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const shortDate = (iso: string) => {
-  const [y, m, d] = (iso || "").split("-").map(Number);
-  if (!y || !m || !d) return iso || "";
-  return `${d} ${MONTHS[m - 1]}${y !== new Date().getFullYear() ? ` ${y}` : ""}`;
-};
+const shortDate = (iso: string) => (iso ? formatDate(iso) : "");
 // "OVERDUE BY 5 DAYS" → "Overdue by 5 days"
 const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 

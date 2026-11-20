@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { fmtDate } from "../src/dateFormat";
 import { KeyboardAvoidingView, KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { ConfirmPopup } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -58,8 +59,7 @@ import {
   type SubFilter,
 } from "../src/UserSearchFilter";
 
-const fmtDmy = (d: Date) =>
-  `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+const fmtDmy = (d: Date) => fmtDate(d);
 
 const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
   {

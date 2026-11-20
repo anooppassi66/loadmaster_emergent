@@ -1,4 +1,5 @@
 import { appAlert } from "../src/ActionPopup";
+import { fmtDate, fmtTime } from "../src/dateFormat";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -324,11 +325,8 @@ function BillRow({
   onOpen: (b: Bill) => void;
 }) {
   const created = new Date(bill.createdAt);
-  const dateLbl = `${String(created.getDate()).padStart(2, "0")}/${String(created.getMonth() + 1).padStart(2, "0")}/${created.getFullYear()}`;
-  const timeLbl = created.toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const dateLbl = fmtDate(created);
+  const timeLbl = fmtTime(created);
   // Normalize the display shape across templates so the list row stays
   // consistent no matter which bill template the record was saved with.
   const isB3 = bill.template === "bill3";
@@ -386,7 +384,7 @@ function BillRow({
       <View style={styles.rowFootRow}>
         <Text style={styles.rowNet}>{netLbl}</Text>
         <Text style={styles.rowWhen}>
-          {dateLbl}  {timeLbl}
+          {dateLbl}, {timeLbl}
         </Text>
       </View>
     </Pressable>

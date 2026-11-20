@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { fmtDate as fmtStd } from "../src/dateFormat";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -32,7 +33,7 @@ const PENDING_KEY = "gsm:pending_order";
 const fmtDate = (iso?: string | null) => {
   if (!iso) return "";
   const d = new Date(iso);
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  return fmtStd(d);
 };
 
 /** Shown when the plan has ended — the only screen available until a

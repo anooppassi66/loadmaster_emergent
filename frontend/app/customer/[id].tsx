@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../../src/globalLoading";
+import { toDate, fmtTime } from "../../src/dateFormat";
 import { appAlert, ConfirmPopup } from "../../src/ActionPopup";
 import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
@@ -615,12 +616,7 @@ export default function CustomerLedgerScreen() {
       : denorm || "";
 
   /** Statement-list helpers (reference-style screen, Oct 2026). */
-  const ddMmmYy = (iso: string) => {
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return "";
-    const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    return `${String(d.getDate()).padStart(2, "0")} ${MON[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
-  };
+  const ddMmmYy = (iso: string) => (toDate(iso) ? formatDate(iso) : "");
   /** DD-MM-YYYY helpers for the convert sheet's invoice-date field. */
   const ddMmYyyyFromDate = (d: Date): string =>
     `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
@@ -688,15 +684,7 @@ export default function CustomerLedgerScreen() {
     // 2026-10-09T18:30:00Z = 10 Oct in IST) get the SAME local day as
     // the date printed inside each card — slicing the raw ISO string
     // shifted the divider a day back (client report, Oct 2026).
-    const local = formatDate(iso); // "DD/MM/YYYY"
-    const [d, m, y] = local.split("/");
-    if (!d || !m || !y) return local;
-    const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    const mo = months[Math.max(0, Math.min(11, Number(m) - 1))];
-    return `${d} ${mo} ${y.slice(-2)}`;
+    return formatDate(iso);
   };
 
   /** Compact INR formatter for the balance pill under each card. */
@@ -743,12 +731,9 @@ export default function CustomerLedgerScreen() {
       const fy = (() => {
         const n = new Date();
         const y = n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1;
-        return `01/04/${y} To 31/03/${y + 1}`;
+        return `01 Apr ${y} – 31 Mar ${y + 1}`;
       })();
-      const dmy = (iso: string) => {
-        const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
-        return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
-      };
+      const dmy = (iso: string) => formatDate(iso);
       const custForPdf: Customer = filterWindow
         ? { ...customer, openingBalance: 0, advancePayment: 0 }
         : customer;
@@ -766,7 +751,7 @@ export default function CustomerLedgerScreen() {
         payments: filteredPayments,
         allocations: alloc?.paymentAllocations || {},
         rangeLabel: filterWindow
-          ? `${dmy(filterWindow.fromIso)} To ${dmy(filterWindow.toIso)}`
+          ? `${dmy(filterWindow.fromIso)} – ${dmy(filterWindow.toIso)}`
           : fy,
       });
     }
@@ -1684,9 +1669,7 @@ export default function CustomerLedgerScreen() {
                 const time = (() => {
                   const d = createdAt ? new Date(createdAt) : null;
                   if (!d || isNaN(d.getTime())) return "";
-                  const h = d.getHours();
-                  const h12 = h % 12 || 12;
-                  return `${String(h12).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+                  return fmtTime(d);
                 })();
 
                 let cardStyle = styles.cardTrip;
@@ -1780,7 +1763,7 @@ export default function CustomerLedgerScreen() {
                         </View>
                         <Text style={styles.cardMetaRight}>
                           {formatDate(row.date)}
-                          {time ? `  ${time}` : ""}
+                          {time ? `, ${time}` : ""}
                         </Text>
                       </View>
 
@@ -3259,8 +3242,8 @@ export default function CustomerLedgerScreen() {
                       <View style={styles.sheetDatePill}>
                         <Text style={styles.sheetDatePillText}>
                           {convertInvDate
-                            ? convertInvDate.split("-").join("/")
-                            : "DD/MM/YYYY"}
+                            ? formatDate(convertInvDate)
+                            : "Select date"}
                         </Text>
                         <Ionicons
                           name="calendar-outline"
@@ -3305,8 +3288,8 @@ export default function CustomerLedgerScreen() {
                       >
                         <Text style={styles.sheetDatePillText}>
                           {convertInvDate
-                            ? convertInvDate.split("-").join("/")
-                            : "DD/MM/YYYY"}
+                            ? formatDate(convertInvDate)
+                            : "Select date"}
                         </Text>
                         <Ionicons
                           name="calendar-outline"

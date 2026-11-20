@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { fmtDate } from "../src/dateFormat";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -608,8 +609,7 @@ function parseIso(v: string): Date {
   return isNaN(d.getTime()) ? new Date() : d;
 }
 function toDisplay(v: string): string {
-  const d = parseIso(v);
-  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
+  return fmtDate(parseIso(v));
 }
 
 /**

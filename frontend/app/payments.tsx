@@ -108,7 +108,7 @@ export default function PaymentsScreen() {
     const amt = payIn.amount.trim() ? Number(payIn.amount) : Number(markFor.amountDue || 0);
     const iso = dmyToIso(payIn.date);
     if (!(amt > 0)) return toast.show("Enter the amount received", "error");
-    if (!iso) return toast.show("Enter payment date as DD/MM/YYYY", "error");
+    if (!iso) return toast.show("Select the payment date", "error");
     setBusy(true);
     try {
       await apiSubPaymentMarkPaid(markFor.id, { amount: amt, date: iso, mode: payIn.mode, reference: payIn.ref.trim() || undefined });

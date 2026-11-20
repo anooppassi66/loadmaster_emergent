@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { fmtDate } from "../../src/dateFormat";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "../../src/safeArea";
@@ -16,7 +17,7 @@ const fmt = (iso?: string | null) => {
   if (!iso) return "—";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return "—";
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  return fmtDate(d);
 };
 const inr = (n?: number) => `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
 

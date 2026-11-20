@@ -1,4 +1,5 @@
 import { appAlert } from "./ActionPopup";
+import { formatDateTime } from "./dateFormat";
 import { PrimaryFab, useFabCollapse } from "./PrimaryFab";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -455,7 +456,7 @@ export function QuotesList({
   });
   const showVoidInfo = (rec: QuoteRecord) => {
     const when = rec.voidedAt
-      ? new Date(rec.voidedAt).toLocaleString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+      ? formatDateTime(rec.voidedAt)
       : "—";
     appAlert(
       `${formatInvNo(rec.number)} is VOID`,

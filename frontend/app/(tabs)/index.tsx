@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
+import { fmtDate } from "../../src/dateFormat";
 import { setStatusBarStyle } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -460,7 +461,7 @@ export default function HomeScreen() {
             <Text style={styles.heroSub} numberOfLines={1}>
               {me?.role === "supervisor"
                 ? `👷 ${me?.name || "Supervisor"}`
-                : new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
+                : fmtDate(new Date())}
             </Text>
           </View>
           <Pressable

@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
+import { formatDateTime, formatMonthYear } from "../src/dateFormat";
 import { useCallback, useMemo, useState } from "react";
 import {
   Linking,
@@ -386,7 +387,7 @@ export default function NotificationsScreen() {
                     </Text>
                     <Text style={[styles.inAppBody, n.isRead && { color: colors.muted }]}>{n.body}</Text>
                     <Text style={styles.inAppTime}>
-                      {formatDate(n.createdAt)}  {new Date(n.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                      {formatDateTime(n.createdAt)}
                     </Text>
                   </Pressable>
                   {n.isRead ? null : (
@@ -521,7 +522,7 @@ export default function NotificationsScreen() {
                 GST credit.
               </Text>
               <Text style={styles.gstMeta}>
-                For {currentGstMonth()}  Tap to open
+                For {formatMonthYear(currentGstMonth() + "-01")}  Tap to open
               </Text>
             </View>
             <Pressable

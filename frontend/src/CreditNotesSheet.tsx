@@ -1,6 +1,7 @@
 // Credit Notes of one invoice: list + Preview / WhatsApp / Print / Cancel.
 // Self-contained (loads its own business details for the PDF).
 import Ionicons from "@react-native-vector-icons/ionicons";
+import { formatDateTime } from "./dateFormat";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -370,7 +371,7 @@ export function CreditNotesSheet({
                               {h.byName ? ` by ${h.byName}` : ""}
                             </Text>
                             <Text style={styles.sub}>
-                              {h.at ? new Date(h.at).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}
+                              {h.at ? formatDateTime(h.at) : "—"}
                               {h.action === "cancelled" && h.details?.cancelReason ? ` · ${h.details.cancelReason}` : ""}
                               {h.action === "created" && h.details?.total != null ? ` · ${formatCurrency(Number(h.details.total))}` : ""}
                               {h.action.startsWith("refund") && h.details?.amount != null ? ` · ${formatCurrency(Number(h.details.amount))}` : ""}

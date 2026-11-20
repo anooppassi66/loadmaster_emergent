@@ -1,0 +1,45 @@
+{
+  "summary": "Frontend-only test of the 'DD Mon YYYY' date display refactor, run at 390x844 against the public preview URL as Ravi, Task and Sand. Most screens show the new format correctly: Home header, Trips trip sheet ('26 Oct 2026, 10:31 AM'), the Add Trip DateField ('20 Nov 2026', picking 2026-11-18 shows '18 Nov 2026'), saving a trip, customer ledger dividers and statement, InvoiceListRow ('INV-108 · 19 Nov 2026'), invoice summary sheet, received payments, Add Payment and Add Expense date fields, Notifications ('02 Nov 2026, 2:08 PM'), P&L day cards, Customer Report (range label and INVOICE DATE column), bills, quotes-history, gst-statement, credit-note, vehicle-roi, profile, driver dashboard and bhatta. The statement PDF HTML (captured from the blob popup) uses '01 Apr 2026', '19 Nov 2026' and '31 Mar 2027' with no dd/mm/yyyy. 6 screens still show stored or non-standard formats (listed below).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trips custom date range chip + filter sheet row", "issue": "Shows raw stored value 'Dates: 01-10-2026 → 20-10-2026' instead of '01 Oct 2026 → 20 Oct 2026'. Reference: app/(tabs)/trips.tsx:1149 (FilterChip label) and :1782 (filter-open-range label) use filterFrom/filterTo without formatDate(). The month header pill correctly shows '01 Oct 2026 – 20 Oct 2026'.", "testID": "chip-range / filter-open-range", "priority": "HIGH"},
+      {"component": "Add Expense – Recent Expenses list and row action sheet", "issue": "Rows and the sheet subtitle show '07-11-2026', '31-10-2026' (DD-MM-YYYY). Reference: app/add-expense.tsx:469 and :503 use isoToDateText() for display; use formatDate(e.date) instead.", "testID": "add-expense recent list", "priority": "HIGH"},
+      {"component": "Driver Allowances grid", "issue": "DATE column shows '20-11-26' / '26-10-26' (2-digit year). Reference: app/driver-allowances.tsx:40-44 shortDate() returns `${dd}-${mm}-${yy}`.", "testID": "driver-allowances rows", "priority": "MEDIUM"},
+      {"component": "Notifications GST Reminder card + GST Pending header", "issue": "Shows 'For 2026-11' (raw YYYY-MM key). Should be 'Nov 2026' / 'November 2026'. Reference: app/notifications.tsx:525 and app/gst-pending.tsx:77 render currentGstMonth() raw.", "testID": "notifications GST reminder", "priority": "MEDIUM"},
+      {"component": "Attendance month chips (driver dashboard Attendance sheet, /attendance/[id])", "issue": "The en-IN locale renders 'Sept 2026' while the rest of the app uses 'Sep'. Reference: src/AttendanceCard.tsx:50 and app/driver/[id].tsx:478 use toLocaleDateString('en-IN',{month:'short'}). Use formatMonthYear().", "testID": "AttendanceCard month chips", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips list / Customer ledger", "issues": [
+        "Trips day dividers show 'Sun, 25 Oct' / 'Wed, 18 Nov' with no year. Acceptable inside a month-scoped list but inconsistent with the 'DD Mon YYYY' rule. Confirm with the user.",
+        "Time formats differ from formatDateTime ('3:59 AM'). The customer ledger card shows '18 Nov 2026  03:59 AM' (double space, zero-padded hour, no comma): app/customer/[id].tsx:1674. The trip card shows '03:59 AM': app/(tabs)/trips.tsx:1432. bills.tsx:329 uses toLocaleTimeString('en-IN', 2-digit)."
+      ]},
+      {"screen": "Super-admin Payments (mark paid)", "issues": ["Toast text still says 'Enter payment date as DD/MM/YYYY': app/payments.tsx:111"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "trips.tsx:1149 and :1782 – wrap filterFrom/filterTo in formatDate() for the range chip and the filter-sheet row label",
+    "add-expense.tsx:469 and :503 – display formatDate(e.date) instead of isoToDateText(e.date)",
+    "driver-allowances.tsx shortDate() – return formatDate(ymd) (4-digit year)",
+    "notifications.tsx:525 and gst-pending.tsx:77 – format currentGstMonth() with formatMonthYear(key + '-01') or a full month name",
+    "AttendanceCard.tsx:50 and driver/[id].tsx:478 – use formatMonthYear() to avoid 'Sept'",
+    "Optional: make ledger/trip-card/bills time strings use fmtTime() from dateFormat.ts for consistency",
+    "Optional: payments.tsx:111 toast text still says 'DD/MM/YYYY'"
+  ],
+  "critical_code_review_comments": [
+    "dateFormat.ts is clean. toDate() handles DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD and ISO input, and unparseable input falls back to the raw string. Callers that pass `date + 'T00:00:00'` will fall back to the raw string if `date` is ever already a full ISO value.",
+    "pdf.ts and bills.ts route all visible dates through formatDate()/fmtNiceDate(). The statement PDF output was verified. The invoice PDF was checked by code review only (dateFmt, Due Date and Invoice Date all use formatDate).",
+    "The DateField web overlay works: fill('YYYY-MM-DD') updates the stored DD-MM-YYYY and the label shows 'DD Mon YYYY'.",
+    "Observation: a ledger row delete runs after a 5 s undo window. When the page was fully reloaded at about 4 s, the trip was NOT deleted; waiting 12 s deleted it. In-app back navigation was not tested."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~85% (6 remaining screens with old/non-standard formats out of ~40 screens scanned)"},
+  "seed_data_creation": "Created 1 trip under Ravi (id tmwog9zzleyvxuo, Twins, 18 Nov 2026, DC 1050, ₹5,000) to verify Add Trip save. Deleted it afterwards through Customer ledger → Delete Trip and confirmed it was gone after reload. No other data was changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the public URL https://customer-trips.preview.emergentagent.com (frontend/.env has EXPO_PUBLIC_BACKEND_URL; there is no EXPO_BACKEND_URL key). Set localStorage gsm:device_id=e2e-test-device-1 before login. Ravi has trips in Oct 2026; Task (6363636363/2288) has invoices INV-105..108 for customer Khvv (mwnfmyma-59c7wjr) and expenses. Customer/statement PDFs open a blob popup, so capture it with context.expect_page(). A body-text regex scan for dd-mm-yyyy, yyyy-mm, 'D Mon YY' and 'Mon D, YYYY' was used on each route.",
+  "rca_of_issue": "The remaining issues are display call sites that render stored values (DD-MM-YYYY, YYYY-MM) or use locale APIs directly instead of the shared dateFormat helpers."
+}

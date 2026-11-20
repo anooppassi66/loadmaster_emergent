@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { formatDate } from "./dateFormat";
 import * as Linking from "expo-linking";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
@@ -281,8 +282,8 @@ export function buildBill2HTML(d: Bill2Data): string {
   const kgs = (n: string) => `${n || ""} Kgs.`;
   const kgsCol = 12; // room for "999999 Kgs." plus a couple of trailing spaces
   const weighBlock = [
-    `GROSS weight : ${col(kgs(d.grossWeight), kgsCol)} OUT DATE: ${d.grossDate}  OUT TIME: ${d.grossTime}`,
-    `TARE  weight : ${col(kgs(d.tareWeight), kgsCol)} IN DATE:  ${d.tareDate}  IN TIME:  ${d.tareTime}`,
+    `GROSS weight : ${col(kgs(d.grossWeight), kgsCol)} OUT DATE: ${formatDate(d.grossDate)}  OUT TIME: ${d.grossTime}`,
+    `TARE  weight : ${col(kgs(d.tareWeight), kgsCol)} IN DATE:  ${formatDate(d.tareDate)}  IN TIME:  ${d.tareTime}`,
     `NET   weight : ${col(kgs(d.netWeight), kgsCol)} CHARGES: Rs. ${d.charges || "0"}`,
   ].join("\n");
 
@@ -476,8 +477,8 @@ export function buildBill1HTML(d: Bill1Data): string {
 
   const weighBlock = `
 <div class="weigh">
-  ${weighRow("GROSS Wt", d.grossWeight, dt(d.grossDate, d.grossTime))}
-  ${weighRow("TARE Wt", d.tareWeight, dt(d.tareDate, d.tareTime))}
+  ${weighRow("GROSS Wt", d.grossWeight, dt(formatDate(d.grossDate), d.grossTime))}
+  ${weighRow("TARE Wt", d.tareWeight, dt(formatDate(d.tareDate), d.tareTime))}
   ${weighRow("NET Wt", d.netWeight, netWords ? `${netWords}&nbsp;&nbsp;kg` : "")}
 </div>`;
 
@@ -860,8 +861,8 @@ export function buildBillSummary(bill: Bill): string {
       `Material: ${d.material || "-"}`,
       d.address ? `Address: ${d.address}` : "",
       "",
-      `Gross: ${d.grossWeight || "0"} kg    ${d.grossDate} ${d.grossTime}`,
-      `Tare:  ${d.tareWeight || "0"} kg    ${d.tareDate} ${d.tareTime}`,
+      `Gross: ${d.grossWeight || "0"} kg    ${formatDate(d.grossDate)} ${d.grossTime}`,
+      `Tare:  ${d.tareWeight || "0"} kg    ${formatDate(d.tareDate)} ${d.tareTime}`,
       `Net:   ${d.netWeight || "0"} kg`,
       `Charges: Rs ${d.charges || "0"}`,
     ]
@@ -880,8 +881,8 @@ export function buildBillSummary(bill: Bill): string {
       d.dcNo ? `DC No.: ${d.dcNo}` : "",
       d.source ? `Source: ${d.source}` : "",
       "",
-      `Gross: ${d.grossWeight || "0"} Kg    ${d.grossDate} ${d.grossTime}`,
-      `Tare:  ${d.tareWeight || "0"} Kg    ${d.tareDate} ${d.tareTime}`,
+      `Gross: ${d.grossWeight || "0"} Kg    ${formatDate(d.grossDate)} ${d.grossTime}`,
+      `Tare:  ${d.tareWeight || "0"} Kg    ${formatDate(d.tareDate)} ${d.tareTime}`,
       `Net:   ${d.netWeight || "0"} Kg`,
     ].filter(Boolean);
     return lines.join("\n");

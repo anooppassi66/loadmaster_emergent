@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../../src/globalLoading";
+import { formatDateTime, formatMonthYear } from "../../src/dateFormat";
 import { ConfirmPopup } from "../../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -474,10 +475,7 @@ export default function DriverDetailsScreen() {
     for (let i = 0; i < 6; i++) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      const label = d.toLocaleDateString("en-IN", {
-        month: "short",
-        year: "numeric",
-      });
+      const label = formatMonthYear(d);
       arr.push({ key, label });
     }
     return arr;
@@ -866,10 +864,7 @@ export default function DriverDetailsScreen() {
               <Text style={styles.breakdownSub}>
                 {(() => {
                   const [y, m] = salaryMonth.split("-").map(Number);
-                  return new Date(y, (m || 1) - 1, 1).toLocaleString(
-                    "en-US",
-                    { month: "long", year: "numeric" },
-                  );
+                  return formatMonthYear(new Date(y, (m || 1) - 1, 1));
                 })()}
               </Text>
             </View>
@@ -1382,7 +1377,7 @@ export default function DriverDetailsScreen() {
                     <Text style={styles.bhattaPaidAt}>
                       Paid{" "}
                       {b.paidAt
-                        ? `${formatDate(b.paidAt)} ${new Date(b.paidAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
+                        ? formatDateTime(b.paidAt)
                         : ""}
                     </Text>
                   </View>

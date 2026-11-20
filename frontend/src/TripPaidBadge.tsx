@@ -9,15 +9,11 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { fmtDate } from "./dateFormat";
 import { AppText as Text } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, radius, spacing } from "./theme";
 import type { Trip } from "./types";
-
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
 
 export function TripPaidBadge({
   trip,
@@ -32,7 +28,7 @@ export function TripPaidBadge({
   if (trip.purchasePaidAt) {
     const d = new Date(trip.purchasePaidAt);
     if (!isNaN(d.getTime())) {
-      when = `${String(d.getDate()).padStart(2, "0")} ${MONTHS[d.getMonth()]}`;
+      when = fmtDate(d);
     }
   }
   return (

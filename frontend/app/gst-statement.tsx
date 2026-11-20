@@ -1,4 +1,5 @@
 import { useFocusEffect } from "expo-router";
+import { formatDate as fmtDateStd } from "../src/dateFormat";
 import { useCallback, useMemo, useState } from "react";
 import {
   Platform,
@@ -876,7 +877,7 @@ export default function GstStatementScreen() {
             <Text style={styles.lockHistTitle}>HISTORY</Text>
             {lockHistory.slice(0, 6).map((h, i) => (
               <Text key={i} style={styles.lockHistText}>
-                {new Date(h.at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · {h.to ? `Locked to ${monthLabel(h.to)}` : "Unlocked"}
+                {fmtDateStd(h.at)} · {h.to ? `Locked to ${monthLabel(h.to)}` : "Unlocked"}
                 {h.byName ? ` · ${h.byName}` : ""}
                 {h.reason ? ` · ${h.reason}` : ""}
               </Text>

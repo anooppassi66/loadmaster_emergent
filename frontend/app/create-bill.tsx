@@ -25,6 +25,7 @@ import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
 import { listMaterials, listVehicles } from "../src/store";
+import { formatDate } from "../src/dateFormat";
 import type { Material, Vehicle } from "../src/types";
 import {
   Bill1Data,
@@ -1415,7 +1416,7 @@ function PickerField({
               fontFamily: digital ? digitalFont : undefined,
             }}
           >
-            {value || (mode === "date" ? "DD/MM/YYYY" : "HH:MM")}
+            {mode === "date" ? (value ? formatDate(value) : "Select date") : value || "HH:MM"}
           </Text>
           <Ionicons
             name={mode === "date" ? "calendar-outline" : "time-outline"}

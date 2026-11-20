@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only retest of the iteration_321 date-format failures, run at 390x844 on the public preview URL as Ravi (and Task for Bills). Passed: Trips chip-range and filter-sheet row show 'Dates: 01 Oct 2026 → 20 Oct 2026'. Trips day headers show '25 Oct 2026' / '20 Oct 2026' with no weekday, and trip card times have no leading zero ('8:58 AM'). Add Expense recent rows and the row sheet show '25 Oct 2026'. Notifications show 'For Nov 2026' and GST Pending shows 'For Nov 2026'. Attendance month chips on /attendance/[id] and the driver/[id] Attendance Details sheet show 'Sep 2026', with no 'Sept'. Customer ledger cards show '25 Oct 2026, 10:31 AM' and '25 Oct 2026, 11:27 PM'. Home and the Add Trip DateField work (picking 2026-11-18 shows '18 Nov 2026'). New issue: the Driver Allowances DATE column is now visually truncated to '26 Oct …', because the 4-digit year does not fit the 50px column. The Bills list could not be opened in the UI: both Ravi and Task are redirected to Home because canCreateBill is false. It was verified by code review only (bills.tsx:387 renders `${fmtDate}, ${fmtTime}`).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Driver Allowances grid DATE column", "issue": "The text is now 'DD Mon YYYY', but the column is fixed at COL.date=50 with numberOfLines={1}. It renders as '26 Oct …' / '26 Sep …' (measured scrollWidth 62 > clientWidth 50), so the year is never visible. Reference: app/driver-allowances.tsx:36 (COL.date: 50) and :225 (numberOfLines=1).", "testID": "allowance-row-*", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Driver Allowances (Paid tab)", "issues": ["The paid-at time shows 24-hour '04:30'. shortTime() at app/driver-allowances.tsx:45-50 uses HH:mm and is inconsistent with the app's 12-hour fmtTime ('4:30 AM')."]},
+      {"screen": "Driver detail → Salary Details", "issues": ["The 'This month' subtitle shows 'November 2026' (long month via toLocaleString en-US) instead of the month-only standard 'Nov 2026'. Reference: app/driver/[id].tsx:867."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "driver-allowances.tsx: widen COL.date to about 72px, or set numberOfLines={2} so the date wraps as '26 Oct' / '2026' and is not ellipsized",
+    "driver-allowances.tsx shortTime(): use fmtTime() from dateFormat.ts for the 12-hour 'h:mm AM' format",
+    "driver/[id].tsx:867: use formatMonthYear() so it shows 'Nov 2026' (optional, consistency only)"
+  ],
+  "critical_code_review_comments": [
+    "All 6 call sites from iteration_321 now use the dateFormat helpers (trips.tsx:1148/1781, add-expense.tsx:470/504, driver-allowances shortDate, notifications.tsx:525, gst-pending.tsx:78, AttendanceCard.tsx:50, driver/[id].tsx:478, customer/[id].tsx:1672 fmtTime, bills.tsx:328-329).",
+    "The Bills list route is gated by perms.canCreateBill in _layout.tsx:327/349. Neither test admin has it, so the bills format was checked by code review only."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~92% (all 7 retest items pass, Bills by code review only; 1 new layout regression in Driver Allowances)"},
+  "seed_data_creation": "None. No data was created or modified (Add Trip was opened and its date changed but not saved).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Public URL is https://customer-trips.preview.emergentagent.com. Set localStorage gsm:device_id=e2e-test-device-1 before login. Ravi's driver Sand is mv25g46y-dbcc6lx and customer Avanthika is mvmao24v-fo9x7gt. The Trips range DateField is input[data-testid=trips-range-from/to], filled as YYYY-MM-DD. /bills redirects to Home for Ravi and Task (canCreateBill false). The browser tool rewrites screenshot paths, so use plain filenames such as 'x.jpg'.",
+  "rca_of_issue": "The Driver Allowances truncation is a side effect of switching shortDate from 'DD-MM-YY' (8 chars) to 'DD Mon YYYY' (11 chars) without widening the fixed 50px grid column."
+}

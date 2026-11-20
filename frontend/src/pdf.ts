@@ -180,13 +180,9 @@ export function buildLedgerHTML(input: {
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
   ];
-  const MONS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const p2 = (n: number) =>
     n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const dayMon = (iso: string) => {
-    const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
-    return `${String(d.getDate()).padStart(2, "0")} ${MONS[d.getMonth()]}`;
-  };
+  const dayMon = (iso: string) => formatDate(iso);
 
   // One display row per transaction, carrying its running balance.
   type DRow = {
@@ -358,7 +354,7 @@ export function buildLedgerHTML(input: {
   const netLabel = net >= 0 ? `${customer.name} will give` : `${customer.name} advance`;
   const now = new Date();
   const genTime = `${((now.getHours() + 11) % 12) + 1}:${String(now.getMinutes()).padStart(2, "0")} ${now.getHours() >= 12 ? "PM" : "AM"}`;
-  const genDate = `${String(now.getDate()).padStart(2, "0")} ${MONS[now.getMonth()]} ${String(now.getFullYear()).slice(2)}`;
+  const genDate = formatDate(now);
 
   return `<!doctype html>
 <html>
@@ -529,11 +525,7 @@ export function buildLedgerHTML(input: {
 
 /** DD/MM/YYYY like the reference statement. */
 function fmtDmy(iso: string): string {
-  const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
-  if (isNaN(d.getTime())) return iso;
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  return `${dd}/${mm}/${d.getFullYear()}`;
+  return formatDate(iso);
 }
 
 export function buildGstStatementHTML(input: {

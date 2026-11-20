@@ -11,6 +11,7 @@ import {
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors, monoFont, spacing } from "./theme";
+import { formatDate } from "./dateFormat";
 
 function pad(n: number) {
   return String(n).padStart(2, "0");
@@ -71,7 +72,7 @@ export function DateField({
     // Convert DD-MM-YYYY <-> YYYY-MM-DD for the hidden native picker.
     // The transparent <input type="date"> overlays the whole row and
     // opens the browser calendar on tap; the visible text ALWAYS shows
-    // DD/MM/YYYY regardless of the browser's locale.
+    // DD Mon YYYY regardless of the browser's locale.
     const toWeb = (v: string) => {
       const d = parse(v);
       if (!d) return "";
@@ -101,7 +102,7 @@ export function DateField({
             <Ionicons name={icon as any} size={18} color={colors.onSurface} style={{ marginRight: spacing.sm }} />
           ) : null}
           <Text style={[s.value, pro ? s.proValue : null]} numberOfLines={1}>
-            {value ? value.split("-").join("/") : "DD/MM/YYYY"}
+            {value ? formatDate(value) : "Select date"}
           </Text>
           {pro ? null : (
             <Ionicons
@@ -170,7 +171,7 @@ export function DateField({
           <Ionicons name={icon as any} size={18} color={colors.onSurface} style={{ marginRight: spacing.sm }} />
         ) : null}
         <Text style={[s.value, pro ? s.proValue : null]} numberOfLines={1}>
-          {value ? value.split("-").join("/") : "DD/MM/YYYY"}
+          {value ? formatDate(value) : "Select date"}
         </Text>
         {pro ? null : (
           <Ionicons

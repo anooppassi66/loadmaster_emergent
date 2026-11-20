@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { formatDateTime } from "../src/dateFormat";
 /**
  * Driver Dashboard — the ONE screen a signed-in driver ever sees.
  *
@@ -1507,7 +1508,7 @@ export default function DriverDashboardScreen() {
                         <Text style={styles.bhattaPaidAt}>
                           Paid{" "}
                           {b.paidAt
-                            ? `${formatDate(b.paidAt)} ${new Date(b.paidAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
+                            ? formatDateTime(b.paidAt)
                             : ""}
                         </Text>
                       </View>

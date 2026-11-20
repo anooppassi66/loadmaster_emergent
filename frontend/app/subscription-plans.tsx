@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { formatDateTime } from "../src/dateFormat";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -27,10 +28,7 @@ const ACTION_LABEL: Record<PlanAuditItem["action"], string> = {
   disable: "Plan hidden",
 };
 
-const fmtWhen = (iso: string) => {
-  const d = new Date(iso);
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
+const fmtWhen = (iso: string) => formatDateTime(iso);
 
 const fmtVal = (k: string, v: any) =>
   v == null || v === "" ? "—" : k === "price" ? fmtRupees(Number(v)) : Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v);

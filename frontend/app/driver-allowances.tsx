@@ -1,4 +1,5 @@
 import { appAlert } from "../src/ActionPopup";
+import { fmtTime } from "../src/dateFormat";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -34,19 +35,16 @@ import { useSyncedLoader } from "../src/sync";
  */
 
 const COL = { date: 50, driver: 50, load: 58, amount: 52, status: 46, del: 36 } as const;
-function pad2(n: number) {
-  return String(n).padStart(2, "0");
-}
 function shortDate(ymd: string): string {
   const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return formatDate(ymd + "T00:00:00");
-  return `${m[3]}-${m[2]}-${m[1].slice(2)}`;
+  return formatDate(ymd);
 }
 function shortTime(iso?: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return "";
-  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return fmtTime(d);
 }
 export default function DriverAllowancesScreen() {
   const insets = useSafeAreaInsets();
@@ -222,7 +220,7 @@ export default function DriverAllowancesScreen() {
           shown.map((r) => (
             <View key={r.id} style={styles.gridRow} testID={`allowance-row-${r.id}`}>
               <View style={styles.cDate}>
-                <Text style={styles.gDate} numberOfLines={1}>
+                <Text style={styles.gDate} numberOfLines={2}>
                   {shortDate(r.date)}
                 </Text>
                 {r.status === "paid" && r.paidAt ? (

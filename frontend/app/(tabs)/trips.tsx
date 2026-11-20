@@ -1,4 +1,5 @@
 import { ConfirmPopup } from "../../src/ActionPopup";
+import { formatDate as fmtDateStd, formatDateTime, fmtTime } from "../../src/dateFormat";
 import { customerBadge } from "../../src/gstin";
 import { PrimaryFab, useFabCollapse } from "../../src/PrimaryFab";
 import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
@@ -543,7 +544,7 @@ export default function TripsScreen() {
 
   const shortDmy = (dmy: string) => {
     const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-    return m ? `${+m[1]} ${(MONTHS[+m[2] - 1] || "").slice(0, 3)}` : "…";
+    return m ? fmtDateStd(dmy) : "…";
   };
   const periodLabel = hasRange
     ? `${filterFrom ? shortDmy(filterFrom) : "…"} – ${filterTo ? shortDmy(filterTo) : "…"}`
@@ -595,7 +596,6 @@ export default function TripsScreen() {
       byDay.get(key)!.push(t);
     }
     const keys = Array.from(byDay.keys()).sort((a, b) => (a < b ? 1 : -1));
-    const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     return keys.map((k) => {
       const items = byDay.get(k)!;
       // Supervisors always see the purchase-side total in their daily
@@ -619,7 +619,7 @@ export default function TripsScreen() {
       const d = new Date(`${k}T00:00:00`);
       const label =
         k && !isNaN(d.getTime())
-          ? `${DAYS[d.getDay()]}, ${d.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ""}`
+          ? fmtDateStd(d)
           : "Unscheduled";
       return { key: k, title: label, total, data: items, draftCount };
     });
@@ -680,7 +680,7 @@ export default function TripsScreen() {
     const dt = t.createdAt ? new Date(t.createdAt) : null;
     const when =
       dt && !isNaN(dt.getTime())
-        ? `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}, ${((dt.getHours() + 11) % 12) + 1}:${String(dt.getMinutes()).padStart(2, "0")} ${dt.getHours() < 12 ? "AM" : "PM"}`
+        ? formatDateTime(dt)
         : "";
     return [who, when].filter(Boolean).join(" · ");
   };
@@ -1145,7 +1145,7 @@ export default function TripsScreen() {
             ) : null}
             {hasRange ? (
               <FilterChip
-                label={`Dates: ${filterFrom || "…"} → ${filterTo || "…"}`}
+                label={`Dates: ${filterFrom ? fmtDateStd(filterFrom) : "…"} → ${filterTo ? fmtDateStd(filterTo) : "…"}`}
                 onClear={() => {
                   setFilterFrom("");
                   setFilterTo("");
@@ -1428,7 +1428,7 @@ export default function TripsScreen() {
                       const dt = item.createdAt ? new Date(item.createdAt) : null;
                       const time =
                         dt && !isNaN(dt.getTime())
-                          ? `${String(((dt.getHours() + 11) % 12) + 1).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")} ${dt.getHours() < 12 ? "AM" : "PM"}`
+                          ? fmtTime(dt)
                           : "";
                       return (
                         <View style={styles.footLeft} testID={`trip-created-${item.id}`}>
@@ -1778,7 +1778,7 @@ export default function TripsScreen() {
             key: "range",
             label:
               filterFrom || filterTo
-                ? `Dates: ${filterFrom || "…"} → ${filterTo || "…"}`
+                ? `Dates: ${filterFrom ? fmtDateStd(filterFrom) : "…"} → ${filterTo ? fmtDateStd(filterTo) : "…"}`
                 : "Custom Date Range…",
             icon: "🗓",
             testID: "filter-open-range",
