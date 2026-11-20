@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only, read-only check of the date typography change in DateTextInput, done as Admin Ravi. Nothing was saved. ALL requested checks PASS. (1) Add Trip at 390 and 340 (also 320, 360, 414 and 430): add-trip-date and add-trip-dcno both compute to 16px Inter-Medium. Both boxes are 52px tall and their vertical centers match exactly (222 = 222). The calendar icon center equals the box center, and elementFromPoint hits add-trip-date-cal-input. The typed value 21/11/2026 is fully visible (scrollWidth = clientWidth: 129/129 at 390 and 104/104 at 340). (2) New Invoice: quote-inv-date and quote-due-date are 16px Inter-Medium, the same as quote-doc-number and quote-po-number. They show the full date at 390 (box 162, 116/116) and at 340 (box 137, 91/91). The 32px calendar button is centered and tappable, and the web date input pick sets 05/12/2026. (3) Add Expense, Add Payment and Add Purchase Bill dates (full width, 358 and 308 px) are 16px Inter-Medium in 52px boxes, the same as the neighbouring Receipt No, Invoice No and Taxable inputs. The 44px calendar button is centered. (4) Typing 20112026 gives 20/11/2026. Typing 31022026 shows 'Enter a valid date (DD/MM/YYYY)' and reverts on blur. Only minor cosmetic differences remain (see design_issues).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Full-width date fields (Add Expense / Add Payment / Purchase Bill / Add Trip at >=430px)", "issues": ["In wide mode the date input keeps letterSpacing 0.3px (src/DateField.tsx:261 s.input). The neighbouring Field inputs use normal (0) spacing, so the date text is very slightly wider-spaced. For an exact match, set letterSpacing to 0 in s.input."]},
+      {"screen": "New Invoice at <380px (quote.tsx:1080/1096 vs 1110-1135)", "issues": ["Below 380px, Invoice No and PO No drop their icon and fall back to the plain Field style: label weight 500, darker inputBorder, radius 8. The Invoice Date and Due Date beside them use compact/pro style: bold 800 label, light border, radius 14. Both rows now share the same text typography, but the labels and box borders differ between the two rows. This existed before this change and is cosmetic."]},
+      {"screen": "Add Trip / Quote narrow date", "issues": ["The narrow date box uses paddingLeft 12 (boxNarrow), while a pro Field such as DC/No uses paddingLeft 16. This is cosmetic only, because DC/No also has a leading icon."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "LOW (optional): src/DateField.tsx s.input set letterSpacing 0, so the wide-mode date spacing exactly matches Field inputs.",
+    "LOW (optional): quote.tsx at <380px, give the Invoice No and PO No Fields `compact` (or the pro style), so their label weight and border match the date row below."
+  ],
+  "critical_code_review_comments": [
+    "DateField.tsx: the `fontSize` prop (default 16) is still applied after s.input, so a caller that passes a smaller fontSize can bring back the 'small date' look. All current callers use the default.",
+    "Field's `mono` prop is ignored in ui.tsx (destructured as _mono), so DC/No uses Inter-Medium and matches the date. That is fine."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks"},
+  "seed_data_creation": "None. Nothing was saved; typed values only, no submit.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Open /login directly, because / shows Registration. Set localStorage gsm:device_id=e2e-test-device-1 and log in as Ravi 9666505054/2288. Add Trip without a customer shows DC/No beside the date. DateTextInput turns narrow when the box is under 190px, which hides the leading icon and uses a 32px calendar button. Clip check: input.scrollWidth vs clientWidth. Ionicons render as font glyphs, not svg."
+}

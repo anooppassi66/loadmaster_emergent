@@ -4824,3 +4824,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoice Date / Due Date (quote.tsx) & Purchase Bill Invoice Date: typeable DD/MM/YYYY input with auto-slash + calendar icon (DateField typeable); display stays 'DD Mon YYYY'.
 - ALL date inputs typeable DD/MM/YYYY (DateField default, DateTextInput used in create-bill, supervisor-advances, customer convert-to-invoice sheet); display stays DD Mon YYYY.
 - Payment rows: shared src/paymentMeta.ts → '20 Nov 2026 • Google Pay • INV-107' (no duplicate method/Invoice word) on Home Recent Payments, customer ledger payment cards, Received Payments.
+- DateField typography = Field input (16px/500, Inter-Medium, centered); Add Trip DC/No weight normalized to 500.

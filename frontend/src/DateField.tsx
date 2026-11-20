@@ -5,13 +5,12 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
-  TextInput,
   View,
   ViewStyle,
 } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { AppText as Text } from "./AppText";
-import { colors, font, spacing } from "./theme";
+import { AppText as Text, AppTextInput as TextInput } from "./AppText";
+import { colors, spacing } from "./theme";
 import { formatDate } from "./dateFormat";
 
 function pad(n: number) {
@@ -123,7 +122,7 @@ export function DateTextInput({
           placeholderTextColor={colors.muted}
           keyboardType="number-pad"
           maxLength={10}
-          style={[s.input, { fontSize: narrow ? Math.min(fontSize, 14) : fontSize }, narrow ? s.inputNarrow : null, Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null]}
+          style={[s.input, { fontSize }, narrow ? s.inputNarrow : null, Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null]}
         />
         <Pressable
           testID={testID ? `${testID}-cal` : undefined}
@@ -247,20 +246,22 @@ const s = StyleSheet.create({
     paddingRight: 4,
     minHeight: 52,
   },
-  proBox: { borderColor: colors.border, borderRadius: 14 },
+  proBox: { borderColor: colors.border, borderRadius: 14, paddingLeft: spacing.lg },
   boxLocked: { backgroundColor: colors.successBg, borderColor: "#A7F3D0", paddingRight: spacing.md },
   boxError: { borderColor: colors.error, backgroundColor: colors.errorBg },
   input: {
     flex: 1,
     minWidth: 0,
     width: "100%",
-    paddingVertical: 12,
-    fontFamily: font.medium,
+    paddingVertical: 0,
+    alignSelf: "stretch",
+    // Same as the shared Field input: 16px / 500 (Inter-Medium).
+    fontWeight: "500",
     color: colors.onSurface,
-    letterSpacing: 0.5,
+    letterSpacing: 0,
   },
   lockedText: { flex: 1, fontSize: 16, fontWeight: "500", color: colors.onSurface },
-  boxNarrow: { paddingLeft: 10, paddingRight: 0 },
+  boxNarrow: { paddingLeft: spacing.md, paddingRight: 0 },
   inputNarrow: { letterSpacing: 0 },
   calBtnNarrow: { width: 32 },
   calBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
