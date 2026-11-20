@@ -121,7 +121,7 @@ export default function DriverPerformanceScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Driver Performance"
-        subtitle="Trips, revenue & profit per driver"
+        subtitle="Profit per driver"
         right={
           <Pressable
             testID="dp-add-btn"
@@ -181,7 +181,13 @@ export default function DriverPerformanceScreen() {
         </ScrollView>
 
         <View style={styles.summary}>
-          <Text style={styles.summaryLabel}>Total profit</Text>
+          <View style={styles.summaryTop}>
+            <Text style={styles.summaryLabel}>Total profit</Text>
+            <Text style={styles.summaryCount}>
+              {rows.length} {rows.length === 1 ? "driver" : "drivers"} · {totalTrips}{" "}
+              {totalTrips === 1 ? "trip" : "trips"}
+            </Text>
+          </View>
           <View style={styles.summaryValueRow}>
             <Text
               testID="dp-total-profit"
@@ -193,20 +199,32 @@ export default function DriverPerformanceScreen() {
               {rs(Math.abs(totalProfit))}
             </Text>
             {totalRevenue > 0 ? (
-              <View style={styles.marginPill} testID="dp-total-margin">
-                <Text style={styles.marginPillText}>{pct(totalProfit, totalRevenue)}% margin</Text>
+              <View style={[styles.marginPill, totalProfit < 0 && { backgroundColor: colors.errorBg }]} testID="dp-total-margin">
+                <Ionicons
+                  name={totalProfit < 0 ? "trending-down" : "trending-up"}
+                  size={13}
+                  color={totalProfit < 0 ? colors.error : colors.success}
+                />
+                <Text style={[styles.marginPillText, totalProfit < 0 && { color: colors.error }]}>
+                  {pct(totalProfit, totalRevenue)}%
+                </Text>
               </View>
             ) : null}
           </View>
-          <Text style={styles.summaryHint} numberOfLines={2}>
-            <Text testID="dp-total-revenue">Revenue {rs(totalRevenue)}</Text>
-            {"  ·  "}
-            <Text testID="dp-total-expenses">Costs {rs(totalExpenses)}</Text>
-          </Text>
-          <Text style={styles.summaryHint}>
-            {rows.length} {rows.length === 1 ? "driver" : "drivers"} · {totalTrips}{" "}
-            {totalTrips === 1 ? "trip" : "trips"}
-          </Text>
+          <View style={styles.summaryTiles}>
+            <View style={styles.summaryTile}>
+              <Text style={styles.tileLabel}>Revenue</Text>
+              <Text testID="dp-total-revenue" style={styles.tileValue} numberOfLines={1}>
+                {rs(totalRevenue)}
+              </Text>
+            </View>
+            <View style={styles.summaryTile}>
+              <Text style={styles.tileLabel}>Costs</Text>
+              <Text testID="dp-total-expenses" style={styles.tileValue} numberOfLines={1}>
+                {rs(totalExpenses)}
+              </Text>
+            </View>
+          </View>
         </View>
 
         {rows.length === 0 ? (
@@ -274,7 +292,7 @@ export default function DriverPerformanceScreen() {
                           ) : null}
                         </View>
                         <Text style={styles.driverSub} numberOfLines={1}>
-                          {d.tripCount} {d.tripCount === 1 ? "trip" : "trips"} · Revenue {rs(d.revenue)}
+                          {d.tripCount} {d.tripCount === 1 ? "trip" : "trips"}
                         </Text>
                       </View>
                       <View style={styles.driverRight}>
@@ -401,13 +419,25 @@ const styles = StyleSheet.create({
   summary: {
     margin: spacing.lg,
     marginTop: spacing.md,
-    padding: spacing.lg,
+    padding: spacing.md,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
   },
+  summaryTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   summaryLabel: { color: colors.muted, fontSize: 13, fontWeight: "600" },
+  summaryCount: { color: colors.muted, fontSize: 12, fontWeight: "500" },
+  summaryTiles: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  summaryTile: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  tileLabel: { fontSize: 12, fontWeight: "500", color: colors.muted },
+  tileValue: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
   summaryValueRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 2 },
   summaryValue: {
     flexShrink: 1,
@@ -417,13 +447,15 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   marginPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radius.pill,
     backgroundColor: colors.successBg,
   },
   marginPillText: { fontSize: 12, fontWeight: "700", color: colors.success },
-  summaryHint: { color: colors.onSurfaceSecondary, fontSize: 13, marginTop: 6 },
   sortRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: spacing.sm },
   sortLabel: { fontSize: 12, fontWeight: "600", color: colors.muted, marginRight: 2 },
   sortChip: {
