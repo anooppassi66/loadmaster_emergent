@@ -72,6 +72,7 @@ export default function CreateNewTripScreen() {
   });
   const [showCustomerPicker, setShowCustomerPicker] = useState(false);
   const [materialPickerRow, setMaterialPickerRow] = useState<string | null>(null);
+  const [matErr, setMatErr] = useState(false);
   const materialReturnRow = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   useLoadingPopup(saving, "Creating trip...");
@@ -215,8 +216,14 @@ export default function CreateNewTripScreen() {
       toast.error("Pick the trip date.");
       return;
     }
+    if (matRows.length > 1 && matRows.some((r) => !r.materialId)) {
+      setMatErr(true);
+      toast.error("Select a material or remove the empty row.");
+      return;
+    }
     const selectedRows = matRows.filter((r) => r.materialId);
     if (selectedRows.length === 0) {
+      setMatErr(true);
       toast.error("Pick at least one material.");
       return;
     }
@@ -353,56 +360,71 @@ export default function CreateNewTripScreen() {
           </View>
 
           <View style={styles.card}>
-            <View style={styles.matHeaderRow}>
-              <Text style={styles.groupTitle}>MATERIALS & LOADS</Text>
-              <Pressable
-                testID="new-trip-add-material"
-                onPress={addMaterialRow}
-                style={({ pressed }) => [
-                  styles.addMatBtn,
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Ionicons name="add-circle" size={16} color={colors.brandPrimary} />
-                <Text style={styles.addMatText}>Add</Text>
-              </Pressable>
-            </View>
-            {matRows.map((row, idx) => (
-              <View
-                key={row.id}
-                style={styles.matEntry}
-                testID={`new-trip-material-row-${idx}`}
-              >
-                <SelectRow
-                  testID={`new-trip-material-${idx}`}
-                  icon="cube-outline"
-                  label={`Material ${idx + 1} *`}
-                  value={materialNameById(row.materialId) || "Select material"}
-                  onPress={() => {
-                    materialReturnRow.current = null;
-                    setMaterialPickerRow(row.id);
-                  }}
-                />
-                {row.materialId ? (
-                  <View style={styles.matCountRow}>
-                    <Text style={styles.matCountLabel}>Loads</Text>
-                    <View style={styles.countStepperSmall}>
+            <Text style={styles.groupTitle}>MATERIALS & LOADS</Text>
+            {matRows.map((row, idx) => {
+              const picked = !!row.materialId;
+              const showErr = matErr && !picked;
+              return (
+                <View
+                  key={row.id}
+                  style={[styles.matEntry, idx > 0 && styles.matEntryDivider]}
+                  testID={`new-trip-material-row-${idx}`}
+                >
+                  <View style={styles.matEntryHead}>
+                    <Text style={styles.matEntryLabel}>Material {idx + 1}</Text>
+                    {matRows.length > 1 ? (
+                      <Pressable
+                        testID={`new-trip-remove-material-${idx}`}
+                        onPress={() => removeMaterialRow(row.id)}
+                        hitSlop={8}
+                        accessibilityLabel={`Remove material ${idx + 1}`}
+                        style={({ pressed }) => [styles.matRemoveBtn, pressed && { opacity: 0.6 }]}
+                      >
+                        <Ionicons name="trash-outline" size={16} color={colors.error} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  <View style={styles.matLine}>
+                    <Pressable
+                      testID={`new-trip-material-${idx}`}
+                      onPress={() => {
+                        materialReturnRow.current = null;
+                        setMaterialPickerRow(row.id);
+                      }}
+                      style={({ pressed }) => [
+                        styles.matSelect,
+                        showErr && { borderColor: colors.error },
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Ionicons name="cube-outline" size={16} color={colors.onSurfaceSecondary} />
+                      <Text
+                        style={[styles.matSelectText, !picked && { color: colors.muted }]}
+                        numberOfLines={1}
+                      >
+                        {materialNameById(row.materialId) || "Select material"}
+                      </Text>
+                      <Ionicons name="chevron-down" size={16} color={colors.muted} />
+                    </Pressable>
+                    <View style={[styles.stepper, !picked && { opacity: 0.45 }]}>
                       <Pressable
                         testID={`new-trip-count-minus-${idx}`}
                         onPress={() => setRowCount(row.id, row.count - 1)}
-                        disabled={row.count <= 1}
-                        style={({ pressed }) => [
-                          styles.stepBtnSmall,
-                          row.count <= 1 && { opacity: 0.4 },
-                          pressed && row.count > 1 && { opacity: 0.85 },
-                        ]}
+                        disabled={!picked || row.count <= 1}
+                        hitSlop={4}
+                        style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.6 }]}
                       >
-                        <Ionicons name="remove" size={16} color={colors.brandPrimary} />
+                        <Ionicons
+                          name="remove"
+                          size={18}
+                          color={row.count <= 1 ? colors.muted : colors.brandPrimary}
+                        />
                       </Pressable>
                       <TextInput
                         testID={`new-trip-count-${idx}`}
-                        style={styles.countInputSmall}
+                        style={styles.countInput}
                         value={String(row.count)}
+                        editable={picked}
                         keyboardType="number-pad"
                         onChangeText={(v) => {
                           const digits = v.replace(/[^\d]/g, "");
@@ -412,58 +434,38 @@ export default function CreateNewTripScreen() {
                       <Pressable
                         testID={`new-trip-count-plus-${idx}`}
                         onPress={() => setRowCount(row.id, row.count + 1)}
-                        style={({ pressed }) => [
-                          styles.stepBtnSmall,
-                          pressed && { opacity: 0.85 },
-                        ]}
+                        disabled={!picked}
+                        hitSlop={4}
+                        style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.6 }]}
                       >
-                        <Ionicons name="add" size={16} color={colors.brandPrimary} />
+                        <Ionicons name="add" size={18} color={colors.brandPrimary} />
                       </Pressable>
                     </View>
-                    {matRows.length > 1 ? (
-                      <Pressable
-                        testID={`new-trip-remove-material-${idx}`}
-                        onPress={() => removeMaterialRow(row.id)}
-                        hitSlop={8}
-                        style={({ pressed }) => [
-                          styles.matRemoveBtn,
-                          pressed && { opacity: 0.7 },
-                        ]}
-                      >
-                        <Ionicons name="trash-outline" size={16} color={colors.error} />
-                      </Pressable>
-                    ) : null}
                   </View>
-                ) : matRows.length > 1 ? (
-                  <View style={[styles.matCountRow, { minHeight: 0, justifyContent: "flex-end" }]}>
-                    <Pressable
-                      testID={`new-trip-remove-material-${idx}`}
-                      onPress={() => removeMaterialRow(row.id)}
-                      hitSlop={8}
-                      style={({ pressed }) => [
-                        styles.matRemoveBtn,
-                        pressed && { opacity: 0.7 },
-                      ]}
-                    >
-                      <Ionicons name="trash-outline" size={16} color={colors.error} />
-                    </Pressable>
-                  </View>
-                ) : null}
-              </View>
-            ))}
-            <View style={styles.totalRow}>
-              <View style={styles.totalLeft}>
-                <View style={styles.totalThumb}>
-                  <Ionicons name="layers" size={15} color={colors.brandPrimary} />
+                  {showErr ? (
+                    <Text style={styles.matErrText} testID={`new-trip-material-error-${idx}`}>
+                      Select a material or remove this row
+                    </Text>
+                  ) : null}
                 </View>
-                <Text style={styles.totalLabel}>TOTAL LOADS</Text>
-              </View>
-              <Text testID="new-trip-total-trips" style={styles.totalValue}>
-                {totalTrips}
-              </Text>
-            </View>
+              );
+            })}
+            <Pressable
+              testID="new-trip-add-material"
+              onPress={addMaterialRow}
+              style={({ pressed }) => [styles.addMatBtn, pressed && { opacity: 0.8 }]}
+            >
+              <Ionicons name="add" size={18} color={colors.brandPrimary} />
+              <Text style={styles.addMatText}>Add another material</Text>
+            </Pressable>
           </View>
 
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Total loads</Text>
+            <Text testID="new-trip-total-trips" style={styles.totalValue}>
+              {totalTrips}
+            </Text>
+          </View>
           <Pressable
             testID="new-trip-create-btn"
             onPress={onSave}
@@ -475,7 +477,7 @@ export default function CreateNewTripScreen() {
           >
             <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
             <Text style={styles.ctaText}>
-              {totalTrips === 1
+              {totalTrips <= 1
                   ? "Create New Trip"
                   : `Create ${totalTrips} Trips`}
             </Text>
@@ -580,132 +582,92 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     textTransform: "uppercase",
   },
-  matHeaderRow: {
+  matEntry: { paddingVertical: spacing.sm },
+  matEntryDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  matEntryHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: spacing.sm,
+    minHeight: 28,
+    marginBottom: 6,
   },
-  addMatBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brandTertiary,
-  },
-  addMatText: { fontSize: 12, fontWeight: "900", color: colors.brandPrimary },
-  matEntry: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceSecondary,
-    padding: spacing.sm,
-    paddingBottom: 0,
-    marginBottom: spacing.sm,
-  },
-  matCountRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    // Pull up into the SelectRow's bottom margin — compact card.
-    marginTop: -spacing.sm,
-    marginBottom: spacing.sm,
-    minHeight: 40,
-  },
-  matCountLabel: {
-    fontSize: 11,
-    fontWeight: "900",
-    color: colors.onSurfaceSecondary,
-    letterSpacing: 0.4,
-    width: 42,
-  },
-  countStepperSmall: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  stepBtnSmall: {
-    width: 40,
-    height: 40,
-    padding: 0,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+  matEntryLabel: { fontSize: 12, fontWeight: "600", color: colors.muted },
+  matRemoveBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    alignSelf: "center",
   },
-  countInputSmall: {
+  matLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  matSelect: {
     flex: 1,
     minWidth: 0,
-    height: 40,
+    height: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.brandPrimary,
+    borderColor: colors.inputBorder,
     backgroundColor: colors.surface,
+  },
+  matSelectText: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.onSurface },
+  stepper: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  stepBtn: { width: 40, height: 48, alignItems: "center", justifyContent: "center" },
+  countInput: {
+    width: 40,
+    height: 48,
     textAlign: "center",
     textAlignVertical: "center",
     fontFamily: monoFont,
     fontSize: 16,
-    // Semibold is enough for a small numeric count — 900 looked heavy.
-    fontWeight: "600",
-    color: colors.brandPrimary,
+    fontWeight: "700",
+    color: colors.onSurface,
     paddingVertical: 0,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: colors.divider,
   },
-  matRemoveBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  matErrText: { marginTop: 6, fontSize: 12, fontWeight: "600", color: colors.error },
+  addMatBtn: {
+    marginTop: spacing.xs,
+    height: 44,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    alignSelf: "center",
-    flexShrink: 0,
-    backgroundColor: colors.errorBg,
+    gap: 6,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
   },
+  addMatText: { fontSize: 14, fontWeight: "700", color: colors.brandPrimary },
   totalRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-    paddingTop: spacing.sm,
-    marginTop: 2,
+    marginTop: spacing.md,
+    paddingHorizontal: 4,
   },
-  totalLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  totalThumb: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: colors.brandTertiary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  totalLabel: {
-    fontSize: 11,
-    fontWeight: "900",
-    color: colors.onSurfaceSecondary,
-    letterSpacing: 0.8,
-  },
-  totalValue: {
-    fontFamily: monoFont,
-    fontSize: 22,
-    fontWeight: "900",
-    color: colors.brandPrimary,
-  },
+  totalLabel: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
+  totalValue: { fontFamily: monoFont, fontSize: 16, fontWeight: "800", color: colors.onSurface },
   cta: {
-    marginTop: spacing.lg,
+    marginTop: spacing.sm,
     backgroundColor: colors.brandPrimary,
     paddingVertical: 8,
-    minHeight: 40,
+    minHeight: 48,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
