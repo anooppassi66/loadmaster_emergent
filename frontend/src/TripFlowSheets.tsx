@@ -28,7 +28,6 @@ import { useLoadingPopup } from "./globalLoading";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator,
   AppState,
   Platform,
   Pressable,
@@ -65,7 +64,7 @@ import {
   listVehicles,
   updateTrip,
 } from "./store";
-import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel, haversineKm, isCoordsText, splitPlace } from "./geo";
+import { reverseGeocodeCoords, coordsLabel, haversineKm, isCoordsText, splitPlace } from "./geo";
 import { apiAssignTripDc } from "./api";
 import type { Driver, LoadingPoint, Trip, Vehicle } from "./types";
 import { useToast } from "./Toast";
@@ -213,6 +212,8 @@ export function StartTripSheet({
   const [lpName, setLpName] = useState("");
   const [lpLat, setLpLat] = useState<number | null>(null);
   const [lpLng, setLpLng] = useState<number | null>(null);
+  // Full address under the place name (from the map pick this session).
+  const [lpAddr, setLpAddr] = useState("");
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
   const [purchasePhotos, setPurchasePhotos] = useState<string[]>([]);
@@ -233,13 +234,12 @@ export function StartTripSheet({
   const [drivers, setDrivers] = useState<Driver[]>([]);
   // Setter-only: the sheet keeps newly created pins in the local list so
   // a reopen shows them instantly, but never renders the list itself.
-  const [, setLoadingPoints] = useState<LoadingPoint[]>([]);
+  const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [showVeh, setShowVeh] = useState(false);
   const [showDriverPicker, setShowDriverPicker] = useState(false);
   const [showMap, setShowMap] = useState(false);
-  // GPS capture in progress for the "Use current location" action.
-  const [capturingGps, setCapturingGps] = useState(false);
-  useLoadingPopup(capturingGps, "Reading GPS...");
+  // Current Location button → map opens straight on the GPS fix.
+  const [mapAutoLocate, setMapAutoLocate] = useState(false);
 
   // ── Payment Type — the Advance Payment vs Company Payment picker
   // follows the SELECTED driver's advance wallet (all roles, Oct 2026).
@@ -259,6 +259,7 @@ export function StartTripSheet({
     setDriverName(lockDriver?.name ?? trip.driverName ?? "");
     setLpId(trip.loadingPointId ?? null);
     setLpName(trip.loadingPointName || "");
+    setLpAddr(trip.loadingAddress || "");
     setLpLat(trip.loadingLat ?? null);
     setLpLng(trip.loadingLng ?? null);
     setPurchaseQty(
@@ -286,7 +287,6 @@ export function StartTripSheet({
     }
     setErrors({});
     setBusy(false);
-    setCapturingGps(false);
     Promise.all([listVehicles(), listDrivers(), listLoadingPoints()])
       .then(([v, d, lp]) => {
         setVehicles(v);
@@ -431,16 +431,31 @@ export function StartTripSheet({
       // address could be resolved (offline) the pin is named by its
       // coordinates — never a fake "Loading Point N".
       const hasAddr = !!(r.address && r.address.trim().length > 0);
-      const autoName = hasAddr
-        ? r.address.split(",")[0].trim().slice(0, 60)
-        : coordsLabel(r.lat, r.lng);
+      const autoName = (r.name ||
+        (hasAddr ? r.address.split(",")[0] : coordsLabel(r.lat, r.lng))
+      ).trim().slice(0, 60);
+      setLpAddr(
+        r.formattedAddress ||
+          (hasAddr ? r.address.split(",").slice(1).join(",").trim() : ""),
+      );
       try {
-        const created = await addLoadingPoint({
-          name: autoName,
-          lat: r.lat,
-          lng: r.lng,
-        });
-        setLoadingPoints((prev) => [...prev, created]);
+        // Reuse a saved point with the same name within ~100 m instead
+        // of piling up duplicates on every Save Location.
+        const same = loadingPoints.find(
+          (p) =>
+            p.lat != null &&
+            p.lng != null &&
+            p.name.trim().toLowerCase() === autoName.toLowerCase() &&
+            haversineKm({ lat: p.lat, lng: p.lng }, { lat: r.lat, lng: r.lng }) < 0.1,
+        );
+        const created =
+          same ||
+          (await addLoadingPoint({
+            name: autoName,
+            lat: r.lat,
+            lng: r.lng,
+          }));
+        if (!same) setLoadingPoints((prev) => [...prev, created]);
         setLpId(created.id);
         setLpName(created.name);
       } catch {
@@ -456,71 +471,9 @@ export function StartTripSheet({
         toast.show("Pin saved — area name unavailable. Check internet.");
       }
     },
-    [toast],
+    [toast, loadingPoints],
   );
 
-  // "Use current location" — same convention as the Add Trip page:
-  // capture the device GPS on tap (contextual permission request) and
-  // auto-save it as a fresh Loading Point, selected in one go — no
-  // map needed.
-  const onUseCurrentLocation = useCallback(async () => {
-    if (capturingGps) return;
-    setCapturingGps(true);
-    // Clear any previous error so the red text doesn't linger while we
-    // retry.
-    setErrors((e) => ({ ...e, loadingPoint: undefined }));
-    try {
-      const res = await getCurrentCoordsDetailed();
-      if (!res.coords) {
-        // Specific, actionable message — and it stays visible under the
-        // input, not just a toast the driver can miss.
-        setErrors((e) => ({
-          ...e,
-          loadingPoint:
-            res.error === "denied"
-              ? "Location permission blocked — allow Location for this app/browser and try again, or tap above to pick on the map."
-              : res.error === "unsupported"
-                ? "This device/browser doesn't support GPS — tap above to pick on the map."
-                : "Couldn't read GPS — turn on device Location and try again, or tap above to pick on the map.",
-        }));
-        toast.error("Couldn't read your current location.");
-        return;
-      }
-      const c = res.coords;
-      // Reverse-geocode so the input shows the PLACE NAME (e.g.
-      // "Kukatpally, Hyderabad"). When the name can't be resolved
-      // (offline / provider down) the pin is saved under its raw
-      // coordinates — never a fake "Loading Point N".
-      const addr = await reverseGeocodeCoords(c.lat, c.lng);
-      const autoName = addr
-        ? addr.split(",").slice(0, 2).join(",").trim().slice(0, 60)
-        : coordsLabel(c.lat, c.lng);
-      try {
-        const created = await addLoadingPoint({
-          name: autoName,
-          lat: c.lat,
-          lng: c.lng,
-        });
-        setLoadingPoints((prev) => [...prev, created]);
-        setLpId(created.id);
-        setLpName(created.name);
-      } catch {
-        // Offline create failed — keep the raw pin on the trip itself.
-        setLpId(null);
-        setLpName(autoName);
-      }
-      setLpLat(c.lat);
-      setLpLng(c.lng);
-      setErrors((e) => ({ ...e, loadingPoint: undefined }));
-      if (addr) {
-        toast.success(`Saved as ${autoName}`);
-      } else {
-        toast.show("Pin saved — area name unavailable. Check internet.");
-      }
-    } finally {
-      setCapturingGps(false);
-    }
-  }, [capturingGps, toast]);
 
   const onStart = useCallback(async () => {
     if (!trip || busy) return;
@@ -553,6 +506,7 @@ export function StartTripSheet({
         driverId: drvId,
         loadingPointId: lpId,
         loadingPointName: lpName || undefined,
+        loadingAddress: lpAddr || null,
         loadingLat: lpLat,
         loadingLng: lpLng,
         purchaseQuantity: purchaseTonsQty ? Number(purchaseTonsQty) : undefined,
@@ -623,6 +577,7 @@ export function StartTripSheet({
     lpLng,
     lpId,
     lpName,
+    lpAddr,
     purchaseQty,
     purchaseRate,
     purchasePhotos,
@@ -754,58 +709,25 @@ export function StartTripSheet({
       </View>
       <View style={styles.groupCard}>
         <Text style={styles.sectionHead}>Loading Point *</Text>
-        <View style={styles.lpRow}>
-          <Pressable
-            testID="start-trip-loading-point"
-            onPress={() => setShowMap(true)}
-            style={({ pressed }) => [
-              styles.gpsPicker,
-              { flex: 1, height: 46 },
-              errors.loadingPoint ? styles.gpsPickerError : null,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons
-              name={lpLat != null && lpLng != null ? "location" : "map-outline"}
-              size={16}
-              color={
-                lpLat != null && lpLng != null ? colors.success : colors.muted
-              }
-            />
-            <Text
-              style={[
-                styles.gpsPickerText,
-                styles.lpText,
-                lpLat == null && styles.gpsPickerPlaceholder,
-              ]}
-              numberOfLines={1}
-            >
-              {lpName ||
-                (lpLat != null && lpLng != null
-                  ? `${lpLat.toFixed(4)}, ${lpLng.toFixed(4)}`
-                  : "Tap to pick on map")}
-            </Text>
-            <Ionicons name="chevron-forward" size={14} color={colors.muted} />
-          </Pressable>
-          {/* One-tap GPS select — icon button beside the picker. */}
-          <Pressable
-            testID="start-trip-use-current-location"
-            onPress={onUseCurrentLocation}
-            disabled={capturingGps}
-            accessibilityRole="button"
-            accessibilityLabel="Use current location"
-            style={({ pressed }) => [
-              styles.locBtn,
-              pressed && { opacity: 0.7 },
-            ]}
-          >
-            {capturingGps ? (
-              <ActivityIndicator size="small" color={colors.brandPrimary} />
-            ) : (
-              <Ionicons name="locate-outline" size={20} color={colors.brandPrimary} />
-            )}
-          </Pressable>
-        </View>
+        <LocationSelectRow
+          testID="start-trip-loading-point"
+          locTestID="start-trip-use-current-location"
+          selected={lpLat != null && lpLng != null}
+          error={!!errors.loadingPoint}
+          title={
+            lpName ||
+            (lpLat != null && lpLng != null ? coordsLabel(lpLat, lpLng) : "")
+          }
+          sub={lpAddr}
+          onPress={() => {
+            setMapAutoLocate(false);
+            setShowMap(true);
+          }}
+          onCurrentLocation={() => {
+            setMapAutoLocate(true);
+            setShowMap(true);
+          }}
+        />
         {errors.loadingPoint ? (
           <Text
             style={styles.errorText}
@@ -927,6 +849,7 @@ export function StartTripSheet({
         visible={showMap}
         onClose={() => setShowMap(false)}
         onConfirm={onLoadingMapSave}
+        autoLocate={mapAutoLocate}
         title="Loading Point"
         initial={
           lpLat != null && lpLng != null
@@ -969,8 +892,7 @@ export function EndTripSheet({
   // POD (Proof of Delivery) photo — optional, restored when re-opening
   // the sheet for a trip that already has one.
   const [podItems, setPodItems] = useState<PodItem[]>([]);
-  // GPS capture in progress for the "Use current location" action.
-  const [capturingGps, setCapturingGps] = useState(false);
+  const [mapAutoLocate, setMapAutoLocate] = useState(false);
   // Unloading date — defaults to the trip day (end mode) or the saved
   // value (edit mode), so the ledger lands the delivery on the day the
   // material actually reached the site.
@@ -1005,7 +927,15 @@ export function EndTripSheet({
   const onMapSave = useCallback((r: LocationPickerResult) => {
     setLat(r.lat);
     setLng(r.lng);
-    setAddress(r.address || "");
+    // Named place → "Name, full address" from the pick itself, never a
+    // late street-level lookup.
+    setAddress(
+      r.name
+        ? r.formattedAddress && r.formattedAddress.indexOf(r.name) !== 0
+          ? `${r.name}, ${r.formattedAddress}`
+          : r.formattedAddress || r.name
+        : r.address || "",
+    );
     setPlaceId(r.placeId || null);
     setPlaceName(r.name || null);
     setLocError(null);
@@ -1013,47 +943,6 @@ export function EndTripSheet({
     toast.success("Site location saved");
   }, [toast]);
 
-  // "Use current location" — one-tap GPS select, same option the Loading
-  // sheet offers: capture device GPS (contextual permission request),
-  // reverse-geocode to a place name, fill the site pin without opening
-  // the map.
-  const onUseCurrentLocation = useCallback(async () => {
-    if (capturingGps) return;
-    setCapturingGps(true);
-    setLocError(null);
-    try {
-      const res = await getCurrentCoordsDetailed();
-      if (!res.coords) {
-        // Specific, actionable message that stays visible under the
-        // input — not just a toast the driver can miss.
-        setLocError(
-          res.error === "denied"
-            ? "Location permission blocked — allow Location for this app/browser and try again, or tap above to pick on the map."
-            : res.error === "unsupported"
-              ? "This device/browser doesn't support GPS — tap above to pick on the map."
-              : "Couldn't read GPS — turn on device Location and try again, or tap above to pick on the map.",
-        );
-        toast.error("Couldn't read your current location.");
-        return;
-      }
-      const c = res.coords;
-      const addr = await reverseGeocodeCoords(c.lat, c.lng);
-      setLat(c.lat);
-      setLng(c.lng);
-      // Fall back to the raw coordinates when the area name can't be
-      // resolved (offline) — the field never stays silently empty.
-      setAddress(addr || coordsLabel(c.lat, c.lng));
-      setPlaceId(null);
-      setPlaceName(null);
-      if (addr) {
-        toast.success("Current location captured");
-      } else {
-        toast.show("Location captured — area name unavailable. Check internet.");
-      }
-    } finally {
-      setCapturingGps(false);
-    }
-  }, [capturingGps, toast]);
 
   const onEnd = useCallback(async () => {
     if (!trip || busy) return;
@@ -1130,73 +1019,46 @@ export function EndTripSheet({
       {/* Site Location — same map-picker design as the Add Trip page. */}
       <View style={styles.groupCard}>
         <Text style={styles.gpsLabel}>Site Location *</Text>
-        <Pressable
-          testID="end-trip-sitelocation"
-          onPress={() => setShowMap(true)}
-          style={({ pressed }) => [
-            styles.gpsPicker,
-            lat != null && lng != null && styles.gpsPickerDone,
-            locError ? styles.gpsPickerError : null,
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Ionicons
-            name={lat != null && lng != null ? "location" : "map-outline"}
-            size={16}
-            color={lat != null && lng != null ? colors.success : colors.brand}
-          />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            {lat != null && lng != null && !isCoordsText(address) ? (
-              <>
-                <Text style={styles.gpsPickerText} numberOfLines={1} testID="end-trip-site-title">
-                  {splitPlace(address).title}
-                </Text>
-                {splitPlace(address).sub ? (
-                  <Text style={styles.gpsPickerSub} numberOfLines={1}>
-                    {splitPlace(address).sub}
-                  </Text>
-                ) : null}
-              </>
-            ) : lat != null && lng != null ? (
-              <>
-                <Text style={styles.gpsPickerText} numberOfLines={1}>
-                  {coordsLabel(lat, lng)}
-                </Text>
-                <Text style={styles.gpsPickerSub} numberOfLines={1}>
-                  Finding place name… (updates when online)
-                </Text>
-              </>
-            ) : (
-              <Text style={[styles.gpsPickerText, styles.gpsPickerPlaceholder]} numberOfLines={1}>
-                Tap to pick on map
-              </Text>
-            )}
-          </View>
-          {lat != null && lng != null ? (
-            <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-          ) : (
-            <Ionicons name="chevron-forward" size={14} color={colors.muted} />
-          )}
-        </Pressable>
-        {/* "Use current location" — one-tap GPS select, same option the
-            Loading sheet offers. */}
-        <Pressable
-          testID="end-trip-use-current-location"
-          onPress={onUseCurrentLocation}
-          disabled={capturingGps}
-          hitSlop={6}
-          style={({ pressed }) => [
-            styles.useLocRow,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          {(
-            <Ionicons name="locate-outline" size={14} color={colors.brand} />
-          )}
-          <Text style={[styles.useLocText, { color: colors.brand }]}>
-            {"Use current location"}
-          </Text>
-        </Pressable>
+        {(() => {
+          const has = lat != null && lng != null;
+          const named = has && !!placeName;
+          const sp = splitPlace(address);
+          const title = !has
+            ? ""
+            : named
+              ? placeName!
+              : isCoordsText(address) || !address
+                ? coordsLabel(lat!, lng!)
+                : sp.title;
+          const sub = !has
+            ? ""
+            : named
+              ? address.indexOf(placeName!) === 0
+                ? address.slice(placeName!.length).replace(/^[,\s]+/, "")
+                : address
+              : isCoordsText(address) || !address
+                ? "Finding place name… (updates when online)"
+                : sp.sub;
+          return (
+            <LocationSelectRow
+              testID="end-trip-sitelocation"
+              titleTestID="end-trip-site-title"
+              locTestID="end-trip-use-current-location"
+              selected={has}
+              error={!!locError}
+              title={title}
+              sub={sub}
+              onPress={() => {
+                setMapAutoLocate(false);
+                setShowMap(true);
+              }}
+              onCurrentLocation={() => {
+                setMapAutoLocate(true);
+                setShowMap(true);
+              }}
+            />
+          );
+        })()}
         {locError ? (
           <Text style={styles.errorText} testID="end-trip-sitelocation-error">
             {locError}
@@ -1273,12 +1135,91 @@ export function EndTripSheet({
         visible={showMap}
         onClose={() => setShowMap(false)}
         onConfirm={onMapSave}
+        autoLocate={mapAutoLocate}
         title="Site Location"
         initial={
           lat != null && lng != null ? { address, lat, lng } : null
         }
       />
     </SheetShell>
+  );
+}
+
+/* --------------------------- Location select row -------------------------
+ * Selected → green border, green pin, green ✓, place name + address.
+ * Beside it: navy Current Location button (opens the map on the GPS fix). */
+function LocationSelectRow({
+  selected,
+  error,
+  title,
+  sub,
+  onPress,
+  onCurrentLocation,
+  testID,
+  titleTestID,
+  locTestID,
+}: {
+  selected: boolean;
+  error?: boolean;
+  title: string;
+  sub?: string;
+  onPress: () => void;
+  onCurrentLocation: () => void;
+  testID: string;
+  titleTestID?: string;
+  locTestID: string;
+}) {
+  return (
+    <View style={styles.lpRow}>
+      <Pressable
+        testID={testID}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.locSelect,
+          selected && styles.locSelectDone,
+          error ? styles.gpsPickerError : null,
+          pressed && { opacity: 0.85 },
+        ]}
+      >
+        <Ionicons
+          name={selected ? "location" : "map-outline"}
+          size={18}
+          color={selected ? colors.success : colors.muted}
+        />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {selected ? (
+            <>
+              <Text style={styles.locTitle} numberOfLines={1} testID={titleTestID}>
+                {title}
+              </Text>
+              {sub ? (
+                <Text style={styles.locSub} numberOfLines={1}>
+                  {sub}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <Text style={[styles.locTitle, styles.gpsPickerPlaceholder]} numberOfLines={1}>
+              Tap to pick on map
+            </Text>
+          )}
+        </View>
+        {selected ? (
+          <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+        ) : (
+          <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+        )}
+      </Pressable>
+      <Pressable
+        testID={locTestID}
+        onPress={onCurrentLocation}
+        accessibilityRole="button"
+        accessibilityLabel="Use current location"
+        style={({ pressed }) => [styles.locBtn, pressed && { opacity: 0.7 }]}
+      >
+        <Ionicons name="locate" size={20} color={colors.onBrand} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -1513,15 +1454,30 @@ const styles = StyleSheet.create({
   lpRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   lpText: { fontFamily: undefined as any, fontSize: 14, fontWeight: "600" },
   locBtn: {
-    width: 46,
-    height: 46,
+    width: 52,
+    alignSelf: "stretch",
+    minHeight: 52,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.brandTertiary,
+    backgroundColor: colors.brand,
     alignItems: "center",
     justifyContent: "center",
   },
+  locSelect: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  locSelectDone: { borderColor: colors.success, borderWidth: 1.5 },
+  locTitle: { fontSize: 14.5, fontWeight: "700", color: colors.onSurface },
+  locSub: { fontSize: 12, color: colors.muted, marginTop: 1 },
   segment: {
     flexDirection: "row",
     backgroundColor: colors.surfaceTertiary,

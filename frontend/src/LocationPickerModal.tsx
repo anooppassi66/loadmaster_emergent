@@ -57,12 +57,16 @@ export function LocationPickerModal({
   onConfirm,
   title,
   initial,
+  autoLocate = false,
 }: {
   visible: boolean;
   onClose: () => void;
   onConfirm: (r: LocationPickerResult) => void;
   title: string;
   initial?: LocationPickerResult | null;
+  /** Open straight on the device GPS: map moves there and drops the pin
+   *  (the sheet's "Current Location" button). */
+  autoLocate?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const webRef = useRef<WebView | null>(null);
@@ -303,6 +307,34 @@ export function LocationPickerModal({
       });
     }
 
+    // GPS pick → the actual named place at the spot (Places API New,
+    // nearest within 60 m). Pin stays on the GPS fix; only the label
+    // becomes the real place name + its address.
+    async function nameFromNearby(pick) {
+      try {
+        const lib = await ensurePlaces();
+        if (!lib.Place || !lib.Place.searchNearby) return;
+        const { places } = await lib.Place.searchNearby({
+          fields: ['id', 'displayName', 'formattedAddress', 'location'],
+          locationRestriction: { center: { lat: pick.lat, lng: pick.lng }, radius: 60 },
+          maxResultCount: 1,
+          rankPreference: (lib.SearchNearbyRankPreference && lib.SearchNearbyRankPreference.DISTANCE) || 'DISTANCE',
+        });
+        const pl = places && places[0];
+        if (!pl || !pl.displayName || currentPick !== pick) return;
+        // Update the SAME pick object so the GPS refinement in recenter()
+        // still recognises it.
+        const fa = pl.formattedAddress || '';
+        pick.placeId = pl.id;
+        pick.name = pl.displayName;
+        pick.formattedAddress = fa;
+        pick.address = joinLabel(pl.displayName, fa);
+        $('pickedText').classList.remove('finding');
+        $('pickedText').textContent = pl.displayName;
+        setAddrLine(fa);
+      } catch (e) { /* keep the reverse-geocoded label */ }
+    }
+
     // Key-free OpenStreetMap lookup. zoom 18 → the exact named spot
     // (metro station, shop, colony); returns "Name, Area, City, State".
     function osmName(lat, lng, zoom) {
@@ -327,6 +359,7 @@ export function LocationPickerModal({
       const pickAt = currentPick;
       const apply = (name) => {
         if (currentPick !== pickAt) return; // a newer pin won
+        if (pickAt && pickAt.name) return; // a real place name already won
         $('pickedText').classList.remove('finding');
         $('pickedText').textContent = name || 'Selected location';
         if (currentPick) currentPick.address = name || '';
@@ -383,6 +416,7 @@ export function LocationPickerModal({
         if (map.getZoom() < 17) map.setZoom(17);
         setPick(lat, lng, null); // pin + address lookup + Save enabled
         instantPick = currentPick;
+        nameFromNearby(currentPick);
         sendToHost(JSON.stringify({ type: 'haptic' }));
       };
       if (lastFix && Date.now() - lastFix.at < 60000) {
@@ -402,6 +436,7 @@ export function LocationPickerModal({
           else if (currentPick === instantPick && metersBetween(instantPick, fresh) > 20) {
             setPick(fresh.lat, fresh.lng, null);
             instantPick = currentPick;
+            nameFromNearby(currentPick);
           }
           done();
         },
@@ -481,6 +516,7 @@ export function LocationPickerModal({
 
       // If we opened with an existing selection, pre-drop the marker.
       ${initial ? `setPick(${initial.lat}, ${initial.lng}, ${JSON.stringify(initial.address || "")});` : ""}
+      ${autoLocate ? "setTimeout(recenter, 0);" : ""}
 
       // Signal ready so the outer RN can hide its loading spinner.
       sendToHost(JSON.stringify({ type: 'ready' }));
@@ -708,7 +744,7 @@ export function LocationPickerModal({
   <script async defer src="https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_KEY}&loading=async&libraries=places&callback=initMap"></script>
 </body>
 </html>`;
-  }, [seedCoords, initial]);
+  }, [seedCoords, initial, autoLocate]);
 
   // Fresh iframe/webview each open so the search box starts empty.
   const webKey = `${visible ? "on" : "off"}-${seedCoords?.lat}-${seedCoords?.lng}`;

@@ -1,0 +1,27 @@
+{
+  "summary": "Retest of Issue 3 from iteration_327 at 390x844 (driver Sand and admin Ravi). FIXED. Current Location was run 5 times for the Loading Point at GPS 17.4935,78.3990 (4 as driver Sand, 1 as admin Ravi in Edit Loading). #pickedText was sampled every 1 s for 8-10 s, and every sample was 'Sri Varsha Boutique' with the address '520, Rd Number 3, Kukatpally Housing Board Colony ... 500072, India'. Current Location was run 3 times for the Site Location at HITEC City (17.4435,78.3772), and every sample was 'SBI ATM' with the address 'Yono Branch, Phase 2, HITEC City ... 500081, India'. Two runs (End Trip run 3 and Loading run 5) forced the old race: Playwright delayed the Google GeocodeService and Nominatim requests by 5 s so the geocode finished AFTER nameFromNearby. The title still stayed the place name, so the apply() guard (pickAt.name) works. End Trip saved deliveryPlaceName='SBI ATM' and deliveryAddress='SBI ATM, Yono Branch, Phase 2, HITEC City, Serilingampalle (M), Hyderabad, Telangana 500081, India' (checked via API). The admin Trip Overview card shows that string, and Edit Delivery reopens with the name plus the address. A plain map tap on empty areas (3 taps) still shows the reverse-geocoded address ('Madhapur, Hyderabad, Telangana', 'Mindspace Technology Park, Madhapur...') with an empty address line. Regression: Start Trip saved vehicle, qty 10, rate 100, loadingPointName and loadingAddress. End Trip saved, status=completed, Route 6.0 km. Admin Edit Loading opens after the 'Continue' dialog. No page errors in any run.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter326_setup.py", ".screenshots/i328_lp_after.png", ".screenshots/i328_endtrip.png", ".screenshots/i328_plain_tap.png"],
+  "action_items": [
+    "Optional/minor: on a plain tap, the title comes from OSM ('Madhapur, Hyderabad, Telangana'), which suggests the Google Geocoder is returning non-OK for this browser key. Both GeocodeService and Nominatim requests were seen on a single lookup. Enable the Geocoding API on the key if street-level Google addresses are wanted.",
+    "Still open from iteration_327 (not retested): lpAddr is not kept in the camera-survival draft. TS errors at TripFlowSheets.tsx:449/:539."
+  ],
+  "critical_code_review_comments": [
+    "LocationPickerModal.tsx:362 `if (pickAt && pickAt.name) return;` correctly stops late geocode results from overwriting a nearby place name. nameFromNearby still overwrites an earlier geocode result, which is the intended priority.",
+    "TripFlowSheets.tsx:932-938: End Trip onMapSave now builds 'Name, formattedAddress' (and skips the name if the address already starts with it), the same as the Loading flow.",
+    "TripFlowSheets.tsx (1535 lines) and LocationPickerModal.tsx (963 lines) are still over 700 lines."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only; saved values checked via API reads)", "frontend": "100% (Issue 3 fixed, plain tap OK, Start/End Trip regression OK)"},
+  "seed_data_creation": "Created TEST trip 23c0374e-da2e-47e5-911a-561c3b1088e3 (siteLandmark TEST_CurLocUI) and loading point mwok5fuh-u0bhugb (Sri Varsha Boutique, created by Start Trip). Both deleted by id. loading_points count is back to 33.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login at /login and set localStorage gsm:device_id=e2e-test-device-1 first. export EXPO_BACKEND_URL=https://customer-trips.preview.emergentagent.com. Helper: iter326_setup.py create|show|clean <tid> <lpIds>. The map iframe is not the first iframe on the page, so find the frame that contains #pickedText via page.frames. Scroll the sheet buttons into view and wait about 2 s for the sheet animation before tapping. To force the geocode race, page.route('**/*GeocodeService*') and '**/nominatim.openstreetmap.org/**' with a 5 s delay.",
+  "rca_of_issue": "Issue 3 is resolved. reverseGeocode apply() now returns once pickAt.name is set, so a late geocode can no longer replace the nearby place title or address. End Trip builds the address from r.name + r.formattedAddress. Verified deterministically by delaying the geocode responses."
+}

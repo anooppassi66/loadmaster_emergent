@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the Loading Point and Site Location rows with the Current Location button at 390x844, as driver Sand and admin Ravi. BLOCKER found and fixed: the Start Trip / Loading sheet crashed with a red screen ('setCapturingGps is not defined', TripFlowSheets.tsx:290, a leftover call after the capturingGps state was removed). I removed that one line. After the fix, everything requested passes. Tapping start-trip-use-current-location (navy #1A365D, 52x52, right of the row) opens the map, drops a pin at the GPS fix (17.4935,78.3990) and shows the real place from the Places nearby search: 'Sri Varsha Boutique' plus its full address. After Save Location the row has a green border (rgb 22,163,74), a green pin, a green check, and name and address lines. Tapping the row itself opens the map with no pin and Save disabled (no auto-GPS). The End Trip Site Location row (end-trip-sitelocation / end-trip-use-current-location) behaves the same: GPS 17.4435,78.3772 gave 'SBI ATM' plus the Yono Branch, HITEC City address. The old 'Use current location' text link is gone, and the distance row shows ('6.0 km from loading point'). Tapping a map POI showed that place's name and address ('Platform 65 - The Train Theme Restaurant'). Start Trip and End Trip saved for both driver and admin. The server values matched what the UI showed: loadingPointName, deliveryPlaceName, deliveryAddress, deliveryPlaceId and coordinates. No horizontal overflow (scrollWidth 390 = viewport). Two issues remain: the loading address is not saved (Edit Loading shows the name only), and every Save Location creates a duplicate loading_points record.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "StartTripSheet prefill effect", "issue": "FIXED BY TESTER. Red-screen crash on opening the Loading / Start Trip / Edit Loading sheet: ReferenceError 'setCapturingGps is not defined' at TripFlowSheets.tsx:290. The state was removed but the call was left behind.", "testID": "start-trip-sheet", "priority": "CRITICAL"},
+      {"component": "LocationSelectRow (Loading Point) on reopen", "issue": "The loading point address is never saved. onLoadingMapSave only keeps lpAddr in local state, addLoadingPoint and the trip patch send name/lat/lng only, and the prefill effect resets setLpAddr('') (line 262). So Edit Loading and every later view show just 'Sri Varsha Boutique' with no address line, which breaks the 'name + address (2 lines)' spec. Server trip.loadingAddress was None for both test trips. The End Trip / Edit Delivery row reopens correctly with name and address.", "testID": "start-trip-loading-point", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Loading Point Save Location", "issue": "Every Save Location (even if the sheet is then closed without Start Trip) calls addLoadingPoint and creates a new loading_points record, with no dedupe by placeId or coordinates. My run created 3 'Sri Varsha Boutique' records for the same spot (cleaned up). The tenant already has many duplicates, e.g. 8x 'Kukatpally, Hyderabad'.", "affected_testIDs": ["start-trip-use-current-location", "start-trip-loading-point"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter326_setup.py", ".screenshots/i326_lp_after.png", ".screenshots/i326_site_after.png", ".screenshots/i326_editload.png", ".screenshots/i326_poi_after.png"],
+  "action_items": [
+    "Persist the loading address: send formattedAddress with addLoadingPoint (an address field on LoadingPoint) and/or a loadingAddress on the trip PATCH, and prefill lpAddr from it in the StartTripSheet effect, so Edit Loading shows the name + address lines.",
+    "Dedupe loading points in onLoadingMapSave: reuse an existing point with the same placeId, or within about 30 m with the same name, instead of creating one on every Save Location. Ideally create it only when Start Trip is submitted.",
+    "LocationPickerModal.tsx:326: nameFromNearby assigns `instantPick = currentPick`, but instantPick is a let local to recenter(), so this writes an implicit global (a ReferenceError in strict mode). As a result, the high-accuracy refine in recenter no longer recognises the pick after the nearby name is applied. Return the pick or pass a callback instead.",
+    "Minor TS error: TripFlowSheets.tsx:527, the driverId passed to addBhatta is 'string | null'."
+  ],
+  "critical_code_review_comments": [
+    "TripFlowSheets.tsx is 1515 lines (over 700). Split StartTripSheet, EndTripSheet and LocationSelectRow into separate modules.",
+    "Run tsc in CI or before handoff: it would have caught the setCapturingGps leftover that crashed the sheet."
+  ],
+  "updated_files": ["/app/frontend/src/TripFlowSheets.tsx (removed the leftover setCapturingGps(false) at line 290)", "/app/backend/tests/iter326_setup.py (new helper)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "92% (all requested flows pass after the crash fix; loading address is not saved on reopen)"},
+  "seed_data_creation": "Created 2 TEST trips (siteLandmark TEST_CurLocUI) for driver Sand and 3 loading_points (Sri Varsha Boutique). All deleted by id.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use iter326_setup.py create|show <tid>|clean <tid> [lpIds...] with EXPO_BACKEND_URL exported. The map is a srcdoc iframe: find it by looping page.frames for one with #pickedText (frame_locator('iframe').first picks the wrong frame). Wait about 2 s after the sheet opens before clicking (slide-in animation). The admin Trip Overview actions on delivered trips show an 'Edit loading details?' dialog; click 'Continue'. Vehicle picker options are [data-testid^=picker-option-]. With GPS 17.4935,78.3990 the map at zoom 17 shows the Platform 65 POI icon at about (250,182) at 390x844.",
+  "rca_of_issue": "The red screen came from a refactor that removed `const [capturingGps, setCapturingGps] = useState(false)` from StartTripSheet but left `setCapturingGps(false)` in the open/prefill useEffect. The effect ran on every sheet open, threw a ReferenceError and crashed the screen. Fix: delete the call (done)."
+}

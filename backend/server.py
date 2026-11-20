@@ -637,6 +637,7 @@ class Trip(BaseModel):
     # not set" even when one was selected.
     loadingPointId: Optional[str] = None
     loadingPointName: Optional[str] = None
+    loadingAddress: Optional[str] = None
     loadingLat: Optional[float] = None
     loadingLng: Optional[float] = None
     siteLat: Optional[float] = None

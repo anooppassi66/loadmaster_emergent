@@ -1,0 +1,32 @@
+{
+  "summary": "Retest of the iteration_326 open issues at 390x844, as driver Sand and admin Ravi. (a) The sheet now opens with no crash: no leftover setCapturingGps / capturingGps references, and no page errors in any run. (b) Issue1 FIXED: trip.loadingAddress is saved ('520, Rd Number 3, Kukatpally Housing Board Colony ... 500072, India'), and Edit Loading reopens with the name plus address lines for the driver, for the admin, and on a delivered trip. (c) Issue2 FIXED: four Save Location taps at the same GPS spot (2 in one session, 1 in a new driver session, 1 by the admin) created only ONE loading_points record (count 33 -> 34), and both trips point to the same loadingPointId. (d) Issue3 PARTIAL: the nameFromNearby same-object fix is in place, but a separate race is still there. The reverseGeocode() started by setPick() often finishes AFTER nameFromNearby() and overwrites both the map title (#pickedText) and pick.address with the plain geocoded text. Reproduced in 3 of 5 Current Location runs: the map showed 'Phase 3, Hyderabad, Telangana' or 'HITEC City Road, Madhapur...' as the title, with the real place's address underneath. The Loading row stays correct because it uses r.name and r.formattedAddress. End Trip, however, saves r.address, so one trip was saved with deliveryAddress='HITEC City Road, Madhapur, Hyderabad, Telangana' instead of 'SBI ATM, Yono Branch, Phase 2, HITEC City ...'. (e) Regression: Start Trip, Edit Loading and End Trip all save fine for both driver and admin, and the distance row shows '6.0 km from loading point'.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LocationPickerModal reverseGeocode vs nameFromNearby race", "issue": "After Current Location, setPick(lat,lng,null) runs reverseGeocode() (Google, then the slower OSM / BigDataCloud fallback) in parallel with nameFromNearby(). If the geocoder finishes last, apply() (LocationPickerModal.tsx:360-365) overwrites #pickedText and currentPick.address with the geocoded street text. The map then shows a mismatched title and address (e.g. 'Phase 3, Hyderabad, Telangana' over the Sri Varsha Boutique address), and EndTripSheet.onMapSave (TripFlowSheets.tsx:930, setAddress(r.address)) saves the wrong deliveryAddress. Intermittent: seen in 3 of 5 runs.", "testID": "end-trip-use-current-location / start-trip-use-current-location", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "End Trip Site Location -> trip.deliveryAddress", "issue": "deliveryPlaceName='SBI ATM' was saved, but deliveryAddress='HITEC City Road, Madhapur, Hyderabad, Telangana' (geocoded text) instead of the place's formatted address, because of the race above. The admin Trip Overview card then shows the street text instead of 'SBI ATM, Yono Branch...'.", "affected_testIDs": ["end-trip-sitelocation"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter326_setup.py", ".screenshots/i327_lp_after.png", ".screenshots/i327_editload.png", ".screenshots/i327_endtrip.png", ".screenshots/i327_admin_end.png"],
+  "action_items": [
+    "LocationPickerModal.tsx reverseGeocode apply(): ignore late geocode results once a place name has been applied. For example: `if (currentPick !== pickAt || (pickAt && pickAt.name)) return;`. Or skip reverseGeocode for GPS drops until nameFromNearby resolves empty. This keeps the place name as the title and stops currentPick.address from being overwritten.",
+    "EndTripSheet.onMapSave (TripFlowSheets.tsx:930): build the address from r.name plus r.formattedAddress when they exist, instead of relying on r.address alone. This matches what onLoadingMapSave does.",
+    "Minor: the camera-survival draft (TripFlowSheets.tsx:357-370 and the restore at 404-415) does not persist or restore lpAddr, so after an Android process death the address line is lost until the trip is saved.",
+    "Minor TS errors: TripFlowSheets.tsx:449 (p.lat possibly null inside haversineKm, which is narrowed but not seen by TS in the object literal) and :539 (addBhatta driverId is 'string | null')."
+  ],
+  "critical_code_review_comments": [
+    "Dedupe relies on the loadingPoints list fetched when the sheet opens. If listLoadingPoints() fails (offline), or Save Location is tapped before the list loads, a duplicate is still created. A server-side upsert by name + proximity in POST /api/loading_points would be more robust.",
+    "TripFlowSheets.tsx is 1528 lines and LocationPickerModal.tsx is 962 lines (both over 700). Consider splitting them."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (verified via API reads: loadingAddress, loadingPointId and loading_points count are all correct)", "frontend": "~88% (crash fix, Issue1, Issue2 and the regression flows all pass; Issue3 label/address race is still intermittent)"},
+  "seed_data_creation": "Created 3 TEST trips (siteLandmark TEST_CurLocUI): 2eb18e7e, 35f7fd11, and a3b8a9d3 (created by accident, never used), plus 1 loading point (mwojv6es-sjxqfje, Sri Varsha Boutique). All deleted by id. loading_points count is back to the baseline of 33.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login (the root URL shows registration). Set localStorage gsm:device_id=e2e-test-device-1 first. Export EXPO_BACKEND_URL=https://customer-trips.preview.emergentagent.com (frontend/.env only has EXPO_PUBLIC_BACKEND_URL). Helper: iter326_setup.py create|show|clean. Driver buttons: driver-trip-loading-{id}, driver-trip-edit-loading-{id}, the 'End Trip' text. Admin: /trip-overview with trip-loading-{id}, trip-edit-loading-{id} and trip-end-{id}; delivered trips show a 'Continue' dialog. To check the race, sample #pickedText every 1 s after Current Location; it should stay the place name (Sri Varsha Boutique at 17.4935,78.3990, SBI ATM at 17.4435,78.3772).",
+  "rca_of_issue": "Issue3 residual: in recenter() -> drop() -> setPick(lat,lng,null), place is null, so reverseGeocode() starts. nameFromNearby() is fired right after. The two are not ordered. reverseGeocode's apply() only checks currentPick === pickAt, and that is still true because nameFromNearby mutates the same object. So whichever call finishes last wins the title and pick.address. Mitigation: have apply() bail out when pickAt.name is set, and have End Trip compose the address from name + formattedAddress."
+}

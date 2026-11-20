@@ -130,6 +130,8 @@ export type Trip = {
   /** Denormalized loading-point name so ledgers stay readable if the
    *  underlying LoadingPoint is later deleted. */
   loadingPointName?: string;
+  /** Full address of the loading place (shown under its name). */
+  loadingAddress?: string | null;
   /** Loading-point coordinates captured at save time. */
   loadingLat?: number | null;
   loadingLng?: number | null;
