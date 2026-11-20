@@ -1104,10 +1104,10 @@ export default function DriverDashboardScreen() {
                 })()}
                 {t.purchaseQuantity != null && t.purchaseRate != null ? (
                   <View style={styles.tripRow} testID={`driver-trip-qty-strip-${t.id}`}>
-                    <Ionicons name="calculator-outline" size={14} color={colors.muted} />
+                    <Ionicons name="scale-outline" size={14} color={colors.muted} />
                     <Text style={styles.tripText} numberOfLines={1}>
                       <Text style={styles.tripTextMuted}>
-                        {`${+Number(t.purchaseQuantity).toFixed(3)} × ${formatCurrency(Number(t.purchaseRate)).replace(/\.00$/, "")} = `}
+                        {`Qty ${+Number(t.purchaseQuantity).toFixed(3)} × ${formatCurrency(Number(t.purchaseRate)).replace(/\.00$/, "")} = `}
                       </Text>
                       <Text style={styles.tripCost}>
                         {formatCurrency(Number(t.purchaseQuantity) * Number(t.purchaseRate)).replace(/\.00$/, "")}
@@ -1176,7 +1176,12 @@ export default function DriverDashboardScreen() {
                               ]}
                             >
                               <Ionicons name="create-outline" size={15} color={colors.brand} />
-                              <Text style={[styles.tripLoadingBtnText, { color: colors.brand }]} numberOfLines={1}>
+                              <Text
+                                style={[styles.tripLoadingBtnText, { color: colors.brand, flexShrink: 1 }]}
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.8}
+                              >
                                 Edit Loading
                               </Text>
                             </Pressable>
