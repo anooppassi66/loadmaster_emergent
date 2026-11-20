@@ -78,6 +78,9 @@ export function TripStatusTimeline({
         {DRIVER_STEPS.map((s, i) => {
           const done = i < doneCount;
           const active = i === doneCount;
+          // Delivered, waiting on the office → amber "Pending" approval
+          // step (never looks like it's already approved).
+          const pending = active && s.key === "approved";
           return (
             <Fragment key={s.key}>
               {i > 0 ? (
@@ -102,12 +105,13 @@ export function TripStatusTimeline({
                     styles.dot,
                     done && styles.dotDone,
                     active && styles.dotActive,
+                    pending && styles.dotPending,
                   ]}
                 >
                   {done ? (
                     <Ionicons name="checkmark" size={9} color="#FFFFFF" />
                   ) : active ? (
-                    <View style={styles.dotActiveInner} />
+                    <View style={[styles.dotActiveInner, pending && styles.dotPendingInner]} />
                   ) : null}
                 </View>
                 <Text
@@ -117,9 +121,10 @@ export function TripStatusTimeline({
                     styles.stepLabelDriver,
                     done && styles.stepLabelDone,
                     active && styles.stepLabelActive,
+                    pending && styles.stepLabelPending,
                   ]}
                 >
-                  {s.label}
+                  {pending ? "Pending" : s.label}
                 </Text>
               </View>
             </Fragment>
@@ -286,6 +291,9 @@ const styles = StyleSheet.create({
     color: colors.muted,
     letterSpacing: 0.2,
   },
+  dotPending: { borderColor: colors.warning },
+  dotPendingInner: { backgroundColor: colors.warning },
+  stepLabelPending: { color: colors.warningStrong, fontWeight: "700" },
   stepLabelDone: {
     color: colors.success,
     fontWeight: "700",

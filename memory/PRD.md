@@ -4801,3 +4801,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-06 Driver loading card
 - Loading pill hidden in loading stage, Vehicle · Loading Point row, Qty│Rate│Cost strip, muted Assigned by, 44px single-line action buttons (outline Edit Loading + primary End Trip).
+
+## 2026-06 Assigned Loads compact card
+- Driver cards: no stage pill (PENDING only), date·DC subtitle, Material·Vehicle row, LP → Site · km row, Qty × Rate = Cost line, footer By + amber "Awaiting admin approval" chip, timeline amber Pending step, 40px segmented tabs.

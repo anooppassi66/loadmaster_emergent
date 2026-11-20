@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the compact redesign of the Driver Assigned Loads cards (app/driver-dashboard.tsx + TripStatusTimeline driver variant). Logged in as driver Sand 9000000017/9017 at 390x844 with gsm:device_id=e2e-test-device-1. Test data was 5 TEST trips: new, past-dated new with a long name, loading, completed and draft, made with iter329_setup.py and iter330_setup.py plus admin PATCH. Items A-H all PASS. (A) There is no status pill on new, loading or review cards. Only an overdue trip shows the amber PENDING pill. The TODAY day pill is kept. (B) Completed and draft trips show the last timeline step as an amber dot (border and inner rgb(234,179,8)) with a 'Pending' label (rgb(180,83,9), bold). The loading step still shows the truck connector. (C) The subtitle reads '20 Nov 2026 · DC 12' (DC 07, DC 1066). With no DC it shows the date only. (D) driver-trip-vehicle-lp reads 'M.Sand · TS31TA0524', or 'M.Sand' when there is no vehicle. (E) driver-trip-distance reads 'Loading Point 1 → TEST_LoadCard · 4.8 km', computed with haversine from loadingLat/Lng to siteLat/Lng. distanceKm=23.4 renders as '23.4 km'. driver-trip-qty-strip reads '12.5 × ₹850 = ₹10,625' and '10 × ₹1,000 = ₹10,000', and the math is correct. The old Trip Date row and big strip are gone. (G) The footer shows 'By Ravindar' on the left and an amber chip 'Awaiting admin approval' (bg rgb(254,249,195)) on the right, only for draft. The old orange note is gone. (H) The tabs are 40px tall on a grey track rgb(241,245,249). The active tab is white with navy rgb(26,54,93) text and a navy count badge. Inactive tabs have slate text and a light-blue badge. Counts are correct and update after actions. Cards are 218-269px tall, so about 2.8 cards fit on the 844 screen. Buttons: locked Start Loading shows the toast. Unlocked Start Loading (blue, 44px) opens start-trip-sheet. Edit Loading opens prefilled with 12.5/850 and vehicle/LP. End Trip opens end-trip-sheet. Submit for Review shows the toast 'Trip saved & moved to Draft' and the card switches to the review chip with no button. Overflow: no element sits outside the card bounds. The long customer name truncates with an ellipsis. Minor issues: (1) a long site name pushes the km out of view under the 2-line clamp; (2) a missing loading point shows a 'Loading point' placeholder that looks like real data; (3) a ~35-character name truncates when the TODAY pill is shown, since the name gets 270px. No deprecated Expo packages were seen in the reviewed files. All test trips were deleted by id.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Route row (driver-trip-distance-<id>)", "issue": "The Text has numberOfLines={2} and the km is a trailing nested Text. With a long site/delivery place name, the '· 118.3 km' gets cut off by the ellipsis ('...Financial District Phase …'), so the driver loses the distance. Fix: make km a separate non-shrinking Text, or clamp only the site name. Reference: app/driver-dashboard.tsx:1094-1100", "testID": "driver-trip-distance-<id>", "priority": "LOW"},
+      {"component": "Route row placeholder", "issue": "When loadingPointName is empty (a fresh 'new' trip), the row shows 'Loading point → Site' with the fallback text styled like a real value (bold, dark). It should be muted or italic, or say 'Loading point TBD'. Reference: app/driver-dashboard.tsx:1095", "testID": "driver-trip-distance-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Driver dashboard - Assigned Loads", "issues": [
+        "Customer name gets ~270px when the TODAY pill is shown. A 35-character name ('TEST_Sri Venkateswara Constructions', scrollWidth 311) truncates, while names up to ~30 characters fit. Acceptable, but noted.",
+        "The segmented tabs are 40px tall, which is below the 44pt touch-target guideline. The spec asked for 40px, and the 46px track gives some slack."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter329_setup.py", "/app/backend/tests/iter330_setup.py"],
+  "action_items": [
+    "LOW: keep the km visible in the route row when the site name is long. Split it into its own Text with flexShrink:0, or clamp only the site part (driver-dashboard.tsx:1094).",
+    "LOW: style the 'Loading point' / 'Site pending' fallbacks as muted placeholders (driver-dashboard.tsx:1095-1097).",
+    "OBSERVATION (pre-existing, out of scope): the Today/Month trip stats use isPublishedTrip, which counts 'completed' but not 'draft'. When the driver taps Submit for Review, Today trip drops from 1 to 0. Check whether in-review trips should count (driver-dashboard.tsx:446)."
+  ],
+  "critical_code_review_comments": [
+    "driver-dashboard.tsx is 2944 lines. The trip card (lines ~993-1228) should be extracted into a DriverTripCard component.",
+    "The status pill colour/label ternary (lines 1027-1050) is now dead code: everything except PENDING is unreachable because the pill renders only when isPending. Simplify it.",
+    "Loads tab count badge View has odd indentation (lines 953-967). Cosmetic only."
+  ],
+  "updated_files": ["/app/backend/tests/iter330_setup.py (new test-data helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested items A-H and button flows pass (2 low-priority polish issues)"},
+  "seed_data_creation": "Created 5 TEST trips for Sand (ids ce815358…, 2bac37fc…, 4bf06508…, 02cad11a…, 6c7f1759…) and deleted all by id (200). No bhattas were created. No seed or user data was modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use iter329_setup.py create (loading + new), then iter330_setup.py create <loadingId> <newId> (adds draft, completed and past-dated new with a long name; patches assignedByName, dcNo and loadingLat/Lng). Export EXPO_BACKEND_URL=https://customer-trips.preview.emergentagent.com, which is not in frontend/.env: only EXPO_PUBLIC_BACKEND_URL is there. DC numbers must be unique per tenant (409 otherwise). For a km value, PATCH siteLat/siteLng or distanceKm. Clean up with iter329_setup.py clean <ids>.",
+  "rca_of_issue": ""
+}

@@ -61,7 +61,7 @@ import {
 import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
 import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import { TripPaidBadge } from "../src/TripPaidBadge";
-import { TripDistanceRow } from "../src/TripDistanceRow";
+import { tripRouteKm } from "../src/TripDistanceRow";
 import { Field } from "../src/ui";
 import { ActionSheet } from "../src/ActionSheet";
 import { BhattaDueSummary } from "../src/BhattaDueSummary";
@@ -1017,16 +1017,9 @@ export default function DriverDashboardScreen() {
                         <Text style={styles.tripDatePillText}>{dayLabel}</Text>
                       </View>
                     ) : null}
-                    {t.dcNo ? (
-                      <View style={styles.tripDcPill}>
-                        <Text style={styles.tripDcPillText}>
-                          DC {formatDcNo(t.dcNo)}
-                        </Text>
-                      </View>
-                    ) : null}
                     {/* Loading stage: tab + timeline already say it —
                         the status pill only shows when it adds info. */}
-                    {st === "loading" && !isPending ? null : (
+                    {!isPending ? null : (
                     <View
                       style={[
                         styles.tripStatusPill,
@@ -1060,6 +1053,10 @@ export default function DriverDashboardScreen() {
                     )}
                   </View>
                 </View>
+                <Text style={styles.tripSub} numberOfLines={1}>
+                  {formatDate(tripDateISO(t))}
+                  {t.dcNo ? `  ·  DC ${formatDcNo(t.dcNo)}` : ""}
+                </Text>
                 {/* Assigned → Loading → Delivered → Approved progress —
                     driver-facing wording (never shows the admin "Draft"
                     concept). */}
@@ -1071,76 +1068,65 @@ export default function DriverDashboardScreen() {
                 {/* "Supplier Paid ✓  payee  date" — only for trips
                     whose purchase was paid via the Pay Now QR flow. */}
                 <TripPaidBadge trip={t} testID={`driver-trip-paid-badge-${t.id}`} />
-                {/* Loading → End distance (great-circle), appears only
-                    when both pins have been saved. */}
-                <TripDistanceRow
-                  trip={t}
-                  loadingPoints={loadingPoints}
-                  testID={`driver-trip-distance-${t.id}`}
-                />
+                {/* Compact body (Nov 2026): material · vehicle, route,
+                    Qty × Rate = Cost — 3 lines instead of 6. */}
                 <View style={styles.tripRow}>
                   <Ionicons name="cube-outline" size={14} color={colors.muted} />
-                  <Text style={styles.tripText} numberOfLines={1}>
+                  <Text style={styles.tripText} numberOfLines={1} testID={`driver-trip-vehicle-lp-${t.id}`}>
                     {t.materialName || "-"}
+                    {t.vehicleNumber ? (
+                      <Text style={styles.tripTextMuted}>{`  ·  ${t.vehicleNumber}`}</Text>
+                    ) : null}
                   </Text>
                 </View>
-                {/* Vehicle · Loading Point — what the driver checks first. */}
-                {t.vehicleNumber || t.loadingPointName ? (
-                  <View style={styles.tripRow} testID={`driver-trip-vehicle-lp-${t.id}`}>
-                    <Ionicons name="bus-outline" size={14} color={colors.muted} />
-                    <Text style={styles.tripText} numberOfLines={1}>
-                      {[t.vehicleNumber, t.loadingPointName].filter(Boolean).join("  ·  ")}
-                    </Text>
-                  </View>
-                ) : null}
-                <View style={styles.tripRow}>
-                  <Ionicons name="business-outline" size={14} color={colors.muted} />
-                  <Text style={styles.tripText} numberOfLines={2}>
-                    {t.siteLocation ||
+                {(() => {
+                  const site = (t.deliveryPlaceName ||
+                      t.siteLocation ||
                       t.siteLandmark ||
                       (t.deliveryAddress || "").split(",")[0] ||
-                      "—"}
-                  </Text>
-                </View>
-                <View style={styles.tripRow}>
-                  <Ionicons name="calendar-outline" size={14} color={colors.muted} />
-                  <Text style={styles.tripText}>
-                    Trip Date: {formatDate(tripDateISO(t))}
-                  </Text>
-                </View>
-                {/* Qty │ Rate │ Cost — verify the loading entry at a glance. */}
+                      "");
+                  const from = t.loadingPointName || "";
+                  const km = tripRouteKm(t, loadingPoints);
+                  if (!from && !site) return null;
+                  return (
+                    <View style={styles.tripRow} testID={`driver-trip-distance-${t.id}`}>
+                      <Ionicons name="location-outline" size={14} color={colors.muted} />
+                      <Text style={styles.tripText} numberOfLines={2}>
+                        {from ? from : <Text style={styles.tripTextMuted}>Loading point</Text>}
+                        <Text style={styles.tripTextMuted}>{"  →  "}</Text>
+                        {site ? site : <Text style={styles.tripTextMuted}>Site pending</Text>}
+                      </Text>
+                      {km != null ? (
+                        <Text style={[styles.tripTextMuted, styles.tripKm]}>{`${km.toFixed(1)} km`}</Text>
+                      ) : null}
+                    </View>
+                  );
+                })()}
                 {t.purchaseQuantity != null && t.purchaseRate != null ? (
-                  <View style={styles.qtyStrip} testID={`driver-trip-qty-strip-${t.id}`}>
-                    {(
-                      [
-                        ["Qty", String(+Number(t.purchaseQuantity).toFixed(3))],
-                        ["Rate", formatCurrency(Number(t.purchaseRate))],
-                        ["Cost", formatCurrency(Number(t.purchaseQuantity) * Number(t.purchaseRate))],
-                      ] as const
-                    ).map(([k, v], i) => (
-                      <View key={k} style={[styles.qtyCell, i > 0 && styles.qtyCellDivider]}>
-                        <Text style={styles.qtyLabel}>{k}</Text>
-                        <Text style={styles.qtyValue} numberOfLines={1} adjustsFontSizeToFit>
-                          {v.replace(/\.00$/, "")}
-                        </Text>
-                      </View>
-                    ))}
+                  <View style={styles.tripRow} testID={`driver-trip-qty-strip-${t.id}`}>
+                    <Ionicons name="calculator-outline" size={14} color={colors.muted} />
+                    <Text style={styles.tripText} numberOfLines={1}>
+                      <Text style={styles.tripTextMuted}>
+                        {`${+Number(t.purchaseQuantity).toFixed(3)} × ${formatCurrency(Number(t.purchaseRate)).replace(/\.00$/, "")} = `}
+                      </Text>
+                      <Text style={styles.tripCost}>
+                        {formatCurrency(Number(t.purchaseQuantity) * Number(t.purchaseRate)).replace(/\.00$/, "")}
+                      </Text>
+                    </Text>
                   </View>
                 ) : null}
-                {/* Show WHO assigned the load only. The driver's own
-                    name is never printed here (they already know who
-                    they are) and legacy trips without an assigner
-                    simply skip the row. */}
-                {t.assignedByName ? (
-                  <View style={styles.tripRow}>
-                    <Ionicons
-                      name="person-circle-outline"
-                      size={13}
-                      color={colors.muted}
-                    />
-                    <Text style={styles.tripDriverText}>
-                      Assigned by: {t.assignedByName}
+                {/* Footer: who assigned (left) + review status chip (right). */}
+                {t.assignedByName || st === "draft" ? (
+                  <View style={styles.tripFooter}>
+                    <Text style={styles.tripDriverText} numberOfLines={1}>
+                      {t.assignedByName ? `By ${t.assignedByName}` : ""}
                     </Text>
+                    {st === "draft" ? (
+                      <View style={styles.reviewChip} testID={`driver-trip-review-note-${t.id}`}>
+                        <Ionicons name="time-outline" size={12} color={colors.warningStrong} />
+                        <Text style={styles.reviewChipText}>Awaiting admin approval</Text>
+                      </View>
+                    ) : null}
                   </View>
                 ) : null}
                 {/* Trip flow actions. New → Start Loading (opens the
@@ -1236,13 +1222,6 @@ export default function DriverDashboardScreen() {
                         );
                       })()
                     )}
-                  </View>
-                ) : st === "draft" ? (
-                  <View style={styles.tripReviewNoteRow}>
-                    <Ionicons name="time-outline" size={13} color="#EA580C" />
-                    <Text style={styles.tripReviewNoteText}>
-                      In admin review — need a change? Ask your admin.
-                    </Text>
                   </View>
                 ) : null}
               </View>
@@ -2716,7 +2695,10 @@ const styles = StyleSheet.create({
   // ASSIGNED LOADS tabs
   loadsTabRow: {
     flexDirection: "row",
-    gap: 6,
+    gap: 2,
+    padding: 3,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceTertiary,
     marginBottom: spacing.md,
   },
   loadsTab: {
@@ -2725,23 +2707,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
-    minHeight: 44,
-    borderRadius: 999,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: colors.border,
+    minHeight: 40,
+    borderRadius: 8,
   },
   loadsTabActive: {
-    backgroundColor: colors.brand,
-    borderColor: colors.brand,
+    backgroundColor: colors.surface,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
   },
   loadsTabText: {
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 12.5,
+    fontWeight: "700",
     color: colors.muted,
   },
   loadsTabTextActive: {
-    color: "#FFFFFF",
+    color: colors.brand,
   },
   loadsTabCount: {
     minWidth: 17,
@@ -2753,7 +2736,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   loadsTabCountActive: {
-    backgroundColor: "rgba(255,255,255,0.25)",
+    backgroundColor: colors.brand,
   },
   loadsTabCountText: {
     fontSize: 9,
@@ -2877,6 +2860,30 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.muted,
   },
+  tripTextMuted: { color: colors.muted, fontWeight: "500" },
+  tripCost: { color: colors.onSurface, fontWeight: "800" },
+  tripKm: { fontSize: 12.5, flexShrink: 0 },
+  tripSub: { fontSize: 12, color: colors.muted, fontWeight: "500", marginTop: -4 },
+  tripFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    paddingTop: spacing.sm,
+    marginTop: 2,
+  },
+  reviewChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.warningBg,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  reviewChipText: { fontSize: 11.5, fontWeight: "700", color: colors.warningStrong },
   qtyStrip: {
     flexDirection: "row",
     backgroundColor: colors.surfaceSecondary,
