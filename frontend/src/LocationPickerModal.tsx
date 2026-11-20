@@ -13,6 +13,7 @@ import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import { WebView } from "react-native-webview";
+import * as Haptics from "expo-haptics";
 import { getCurrentCoords, isCoordsText, reverseGeocodeCoords } from "./geo";
 import { suspendAppLockRelock, resumeAppLockRelock } from "./AppLock";
 import { colors, monoFont, radius, spacing } from "./theme";
@@ -136,7 +137,13 @@ export function LocationPickerModal({
     /* Recenter button on the right */
     .recenter { position:absolute; right:12px; bottom:16px; width:52px; height:52px; border-radius:26px; background:#FFFFFF; box-shadow:0 6px 18px rgba(15,23,42,0.28); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:900; border:none; }
     .recenter svg { width:22px; height:22px; }
-    .recenter.busy { opacity:0.6; pointer-events:none; }
+    .recenter { transition: transform 120ms ease, background-color 120ms ease; -webkit-tap-highlight-color: transparent; }
+    .recenter:active { transform: scale(0.92); }
+    .recenter.busy { background:#1A365D; pointer-events:none; }
+    .recenter.busy svg { stroke:#FFFFFF; }
+    .recenter.busy svg circle { fill:#FFFFFF; }
+    .finding { color:#64748B; animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity:0.45; } }
     .recenter.busy svg { animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .card { background:#FFFFFF; border-top:1px solid #E2E8F0; padding:12px 14px; padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px)); }
@@ -246,10 +253,12 @@ export function LocationPickerModal({
 
     // Google Geocoding API: pin → friendly address.
     function reverseGeocode(lat, lng) {
-      $('pickedText').textContent = 'Looking up address…';
+      $('pickedText').textContent = 'Finding address…';
+      $('pickedText').classList.add('finding');
       const pickAt = currentPick;
       const apply = (name) => {
         if (currentPick !== pickAt) return; // a newer pin won
+        $('pickedText').classList.remove('finding');
         $('pickedText').textContent = name || 'Selected location';
         if (currentPick) currentPick.address = name || '';
       };
@@ -274,30 +283,65 @@ export function LocationPickerModal({
       else meMarker.setPosition({ lat: lat, lng: lng });
     }
 
-    // Right-side recenter button — pans to the last known "me" location,
-    // or requests a fresh fix if we don't have one yet.
+    // Last GPS fix seen on this map (warmed up as soon as the map opens).
+    let lastFix = null; // { lat, lng, at }
+    let locating = false;
+    function noteFix(p) {
+      lastFix = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() };
+      updateMeMarker(lastFix.lat, lastFix.lng);
+    }
+    function metersBetween(a, b) {
+      const R = 6371000, toR = Math.PI / 180;
+      const dLat = (b.lat - a.lat) * toR, dLng = (b.lng - a.lng) * toR;
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * toR) * Math.cos(b.lat * toR) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+
+    // ⊙ "Use current location": instant pin from the warm fix (<60s old),
+    // then a high-accuracy fix refines it in the background — the pin
+    // only moves if the better fix is >20 m away and the user hasn't
+    // re-picked meanwhile.
     function recenter() {
+      if (locating) return;
       const btn = $('recenter');
       btn.classList.add('busy');
-      const useFix = (lat, lng) => {
+      locating = true;
+      let instantPick = null;
+      const done = () => { locating = false; btn.classList.remove('busy'); };
+      const drop = (lat, lng) => {
         updateMeMarker(lat, lng);
-        map.setZoom(17);
-        setPick(lat, lng, null); // drops the pin, looks up address, enables Save
-        btn.classList.remove('busy');
+        if (map.getZoom() < 17) map.setZoom(17);
+        setPick(lat, lng, null); // pin + address lookup + Save enabled
+        instantPick = currentPick;
+        sendToHost(JSON.stringify({ type: 'haptic' }));
       };
+      if (lastFix && Date.now() - lastFix.at < 60000) {
+        drop(lastFix.lat, lastFix.lng);
+        btn.classList.remove('busy'); // instant result — refine silently
+      }
       if (!navigator.geolocation) {
-        if (meMarker) { const ll = meMarker.getPosition(); useFix(ll.lat(), ll.lng()); return; }
-        toast('GPS not available'); btn.classList.remove('busy'); return;
+        if (!instantPick) toast('GPS not available');
+        done();
+        return;
       }
       navigator.geolocation.getCurrentPosition(
-        (p) => useFix(p.coords.latitude, p.coords.longitude),
+        (p) => {
+          noteFix(p);
+          const fresh = { lat: lastFix.lat, lng: lastFix.lng };
+          if (!instantPick) drop(fresh.lat, fresh.lng);
+          else if (currentPick === instantPick && metersBetween(instantPick, fresh) > 20) {
+            setPick(fresh.lat, fresh.lng, null);
+            instantPick = currentPick;
+          }
+          done();
+        },
         () => {
-          if (meMarker) { const ll = meMarker.getPosition(); useFix(ll.lat(), ll.lng()); return; }
-          btn.classList.remove('busy');
+          done();
+          if (instantPick) return; // the warm fix already did the job
           toast('Turn on Location to use your current spot');
           sendToHost(JSON.stringify({ type: 'gps_denied' }));
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 },
       );
     }
 
@@ -324,11 +368,13 @@ export function LocationPickerModal({
 
       $('recenter').addEventListener('click', recenter);
 
-      // Silently paint the blue "me" dot at startup so the map looks alive.
+      // Warm the GPS as soon as the map opens: a quick cached/network fix
+      // first, then keep it fresh so ⊙ can drop the pin instantly.
       if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition((p) => {
-          updateMeMarker(p.coords.latitude, p.coords.longitude);
-        }, () => {}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+        navigator.geolocation.getCurrentPosition(noteFix, () => {}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+        try {
+          navigator.geolocation.watchPosition(noteFix, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+        } catch (e) {}
       }
 
       // If we opened with an existing selection, pre-drop the marker.
@@ -660,6 +706,8 @@ export function LocationPickerModal({
                       onClose();
                     } else if (data.type === "ready") {
                       setReady(true);
+                    } else if (data.type === "haptic") {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                     } else if (data.type === "gps_denied") {
                       // Never dead-end: offer the system Settings page.
                       Alert.alert(
