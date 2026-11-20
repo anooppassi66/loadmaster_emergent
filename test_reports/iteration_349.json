@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of invoice-chip amount auto-fill on Add Payment (app/add-payment.tsx). Tested as Admin Ravi at 390x844 with a TEST_AutoFill GST customer and sent invoices INV 106 (6300), INV 107 (35335.90) and INV 108 (2509.50). ALL PASS. Chip subtitles read 'Auto / Oldest first', 'INV 106 / ₹6,300 due', 'INV 107 / ₹35,335.90 due' and 'INV 108 / ₹2,509.50 due'. Amount starts empty. Tapping 106→107→108→106→107 gave 6300, 35335.90, 2509.50, 6300, 35335.90. Tapping Auto afterwards left the amount at 35335.90. Selecting INV 108 and then typing 1500.25 kept 1500.25, and the saved payment was amount 1500.25, invoiceId INV 108, #047, Cash. EDIT: opening ?editId= kept 1500.25 at +0.5s, +1.5s and +3s, so the load does not overwrite the amount. The INV 108 chip in edit mode showed ₹2,509.50 due, because the payment's own share is added back. Chip taps still auto-fill in edit mode. A manual 2000 then updated correctly (DB amount 2000, still linked to INV 108). IN-APP FLOW: Customer ledger → ledger-add-payment showed INV 108 as '₹509.50 due' after the 2000. Tapping INV 106 filled 6300. Saving with PhonePe went back to the ledger. The DB has 6300 linked to INV 106, and the ledger shows INV 106 PAID and INV 108 PARTIALLY PAID. Chip touch targets are 51px high and 104-114px wide. One minor issue, not part of this feature: if Add/Edit Payment is opened by a direct URL with no history, saving persists the payment but then shows the toast 'The action GO_BACK was not handled' and stays on the form.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AddPayment onSave", "issue": "router.back() at add-payment.tsx:319 is called without checking canGoBack(). When the screen is opened by a deep link, a web refresh or a direct URL, the save works but a 'GO_BACK was not handled' error toast appears and the user stays on the form. ScreenHeader already uses a canGoBack() fallback.", "testID": "add-payment-save", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter349_inv_autofill_helper.py"],
+  "action_items": [
+    "LOW: in add-payment.tsx onSave use router.canGoBack() ? router.back() : router.replace(customerId ? `/customer/${customerId}` : '/') so deep-linked sessions do not show the GO_BACK error toast.",
+    "LOW (optional): the selected invoiceId is not included in the useFormDraft payload, so after a draft restore the chip goes back to Auto while the auto-filled amount is kept."
+  ],
+  "critical_code_review_comments": [
+    "add-payment.tsx:177: the pendingInv filter reads invoiceId from a stale closure. In edit mode the effect can run before getPayment() sets invoiceId. This is harmless today because the payment's own share is added back, so the linked invoice's due stays above 0.",
+    "The chip auto-fill (lines 430-433) is correct: it rounds to 2dp, drops decimals for integers, skips the Auto chip and invoices with due <= 0, and only runs on press, so edit load is never overwritten."
+  ],
+  "updated_files": ["/app/backend/tests/iter349_inv_autofill_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created customer TEST_AutoFill (test-af-205281432) with invoices inv-testaf52814320/21/22, numbers 'INV-106/107/108' set directly so no counter was used. Two payments were created in the UI: mwpex1f2-yklay3r (#047) and mwpeyji9-8jdx4p9 (#048). All were deleted by id (200). Ravi's payser counter was reset from 48 to 46 with a filtered update, and the payment_serials :47 and :48 were deleted, filtered by these paymentIds. next-serial is #047 again. invoiceCounter 77 and bosCounter 5 did not change. Ravi has no active TEST_ customers left, and his real data was not changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Helper: EXPO_BACKEND_URL=<EXPO_PUBLIC_BACKEND_URL> python3 /app/backend/tests/iter349_inv_autofill_helper.py setup|settings|payments <cid>|cleanup <cid> <iid,iid,..> <pid,pid>. Log in through /login, not '/', which opens Registration. Set localStorage gsm:device_id=e2e-test-device-1 first. Chip testIDs are add-payment-invoice-<invoiceId> and add-payment-invoice-auto. To avoid the GO_BACK toast, open Add Payment from /customer/<cid> → ledger-add-payment. Deleting payments does not free serials: reset db.counters payser:<adminId> and delete payment_serials filtered by paymentId."
+}

@@ -316,7 +316,8 @@ export default function AddPaymentScreen() {
         );
       }
       paymentDraft.clear();
-      router.back();
+      if (router.canGoBack()) router.back();
+      else router.replace((customerId ? `/customer/${customerId}` : "/") as any);
     } finally {
       setSaving(false);
     }
@@ -426,7 +427,11 @@ export default function AddPaymentScreen() {
                       testID={`add-payment-invoice-${inv.id || "auto"}`}
                       onPress={() => {
                         setInvoiceId(inv.id || null);
-                        if (inv.id && !amount.trim() && inv.due > 0) setAmount(String(inv.due));
+                        // Auto-fill that invoice's due (still editable).
+                        if (inv.id && inv.due > 0) {
+                          const v = Math.round(inv.due * 100) / 100;
+                          setAmount(Number.isInteger(v) ? String(v) : v.toFixed(2));
+                        }
                       }}
                       style={[styles.invChip, active && styles.invChipOn]}
                     >
@@ -434,7 +439,7 @@ export default function AddPaymentScreen() {
                         {inv.label}
                       </Text>
                       <Text style={styles.invChipSub}>
-                        {inv.id ? `₹${inv.due.toLocaleString("en-IN")} due` : "Oldest first"}
+                        {inv.id ? `₹${inv.due.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(Math.round(inv.due * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 })} due` : "Oldest first"}
                       </Text>
                     </Pressable>
                   );
