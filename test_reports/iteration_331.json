@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the Admin Trips tab Draft card redesign ((tabs)/trips.tsx and BottomTabBar.tsx) at 390x844. Admin was Ravi (9666505054/2288, gsm:device_id=e2e-test-device-1). Test data was 5 TEST trips made with iter331_draft_setup.py plus a TEST_ supervisor; all of it was deleted by id afterwards. Items A-F all PASS. (A) Draft cards have a white background (rgb 255,255,255) and a 3px amber left border (rgb 234,179,8). The chip reads 'Needs sale details' when there is no sale and 'Ready to approve' when sale qty and rate are set. The old '⏳ DRAFT —' pill is gone. (B) Admin drafts show the buttons 'Add Sale Details' (or 'Edit' when a sale exists) and 'Approve'. Edit goes to /add-trip?editId=<id>&mode=edit (the 'Edit Draft' screen). Approve goes to /add-trip?editId=<id> (the 'Approve Trip' screen with 'Approve & Publish'). Neither button opens the row sheet. (C) A loading point of '17.49068, 78.39773' and a site of '17.4, 78.3' both show as 'Pinned location'. (D) Draft qty lines read 'Qty 23.6 × ₹550 = ₹12,980 (Purchase)', or 'Qty 20 × ₹900 = ₹18,000 (Sale)' when a sale is set. The Purchase/Sale pill is gone. A published card shows 'Qty 12.5 × ₹800' with ₹10,000.00 at top right, and has no chip and no draft buttons. (F) Section totals drop the .00 (₹38,940, ₹10,000). Tapping a tab with the mouse leaves no outline. Tapping the card body still opens the row sheet ('Draft Trip'). The slip doc icon still opens the photo preview, on both draft and published cards. Supervisor view: chip shows 'Pending approval', there are no Edit/Approve buttons, the section header shows no total, and the row sheet opens. Two minor findings: the draft section total sums PURCHASE amounts even for a draft whose card shows the SALE amount, and the row sheet still shows raw coordinates.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/signin", "issue": "The response body includes the user's bcrypt pinHash. It should be removed from the signin response (it was seen for the TEST supervisor)."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Draft section header total", "issue": "For admins, the total counts every draft at qty × purchase rate (trips.tsx:613-619). A 'Ready to approve' draft's card shows its SALE amount, so the header does not match the cards: the drafts showed ₹12,980 + ₹12,980 + ₹18,000 = ₹43,960, but the header said ₹38,940. Use the same displayAmount logic as the card (sale amount when draftHasSale).", "testID": "trips-section-<date>", "priority": "low"},
+      {"component": "Row sheet Loading Point/Site", "issue": "The row sheet details (renderTripDetails) still print raw coordinates ('17.49068, 78.39773' and '17.4, 78.3'), while the card now shows 'Pinned location'. This is inconsistent, though it is outside scope C.", "testID": "trip-row-sheet", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips Draft cards", "issues": ["The Add Sale Details/Edit/Approve buttons are 40px tall (draftActBtn height 40), below the 44px minimum touch target.", "The summary strip above the list still shows '₹10,000.00' while the section header shows '₹10,000'. This is a small formatting inconsistency."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter331_draft_setup.py"],
+  "action_items": [
+    "(low) Make the admin draft section total use the same amount as the card: the sale amount when quantity and rate are > 0, otherwise the purchase amount.",
+    "(low) In the trip row sheet details, show 'Pinned location' instead of raw coordinates, to match the card.",
+    "(low) Raise draftActBtn height to 44.",
+    "(low) Remove pinHash from the /api/signin response."
+  ],
+  "critical_code_review_comments": [
+    "trips.tsx is 2835 lines and should be split. For example, move the card renderItem into a TripCard component and the row sheet details into their own module.",
+    "The coordinate regex is duplicated at trips.tsx:1402 and :1420. Extract an isCoordString() helper and reuse it in the row sheet.",
+    "BottomTabBar sets outlineWidth:0. Mouse/tap focus leaves no outline. Keyboard focus (:focus-visible) still draws Chrome's 'auto' focus ring, which is fine for accessibility."
+  ],
+  "updated_files": ["/app/backend/tests/iter331_draft_setup.py (new test helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested items (A-F, navigation, row sheet, photo icons, published card, supervisor view)"},
+  "seed_data_creation": "Created 4 TEST trips as Ravi: a coord draft, a nosale draft (with billPhoto), a withsale draft and a completed trip (with billPhoto). Also created the TEST_Sup331 supervisor (9555533101/3311) and 1 supervisor-owned draft. All of it was deleted by id, and deletion was confirmed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: export EXPO_BACKEND_URL=https://customer-trips.preview.emergentagent.com; python /app/backend/tests/iter331_draft_setup.py create|show|delete <ids>. Log in at /login, not the root URL, because root opens Registration. Supervisors only see their own drafts (createdByUserId), so create the draft with the supervisor's token. The draft tab deep link is /trips?tab=draft."
+}

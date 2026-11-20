@@ -8,6 +8,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { Platform } from "react-native";
 import { AppText as Text } from "./AppText";
 import { colors, spacing } from "./theme";
 import { useBottomBarPad } from "./useBottomGuard";
@@ -187,7 +188,8 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
               : {}
         }
         accessibilityLabel={label}
-        style={styles.item}
+        // Web: no dark focus ring around the tapped tab.
+        style={[styles.item, Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null]}
       >
         <View
           style={[

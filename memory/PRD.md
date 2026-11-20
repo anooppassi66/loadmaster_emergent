@@ -4804,3 +4804,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-06 Assigned Loads compact card
 - Driver cards: no stage pill (PENDING only), date·DC subtitle, Material·Vehicle row, LP → Site · km row, Qty × Rate = Cost line, footer By + amber "Awaiting admin approval" chip, timeline amber Pending step, 40px segmented tabs.
+
+## 2026-06 Draft cards
+- Trips tab drafts: white card + amber left accent, status chip, labelled Add Sale Details/Approve buttons, Qty × Rate = Total (Purchase/Sale) line, coords shown as "Pinned location", totals without .00.

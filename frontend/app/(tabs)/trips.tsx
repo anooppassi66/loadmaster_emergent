@@ -82,6 +82,13 @@ const CUR_MONTH = () => {
 const monthLabel = (ym: string) =>
   `${MONTHS[Number(ym.slice(5, 7)) - 1] || ym.slice(5, 7)} ${ym.slice(0, 4)}`;
 
+/** True when a "place name" is really raw coordinates. */
+const isCoordsName = (s?: string | null) =>
+  !!s && /^-?\d+(\.\d+)?(\s*,\s*-?\d+(\.\d+)?)?$/.test(s.trim());
+
+/** ₹ amount without a trailing ".00" (₹12,980 / ₹900.50). */
+const money = (n: number) => formatCurrency(n).replace(/\.00$/, "");
+
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -610,7 +617,7 @@ export default function TripsScreen() {
         : items.reduce(
             (s, t) =>
               s +
-              (t.status === "draft"
+              (t.status === "draft" && !(Number(t.quantity) > 0 && Number(t.rate) > 0)
                 ? (t.purchaseQuantity || 0) * (t.purchaseRate || 0)
                 : t.amount),
             0,
@@ -781,7 +788,14 @@ export default function TripsScreen() {
         <View style={styles.detBox}>
           {vNum ? detLine("veh", "car-outline", "Vehicle", pill(vNum, "brand")) : null}
           {dName ? detLine("drv", "person-outline", "Driver", dName) : null}
-          {t.loadingPointName ? detLine("lp", "location-outline", "Loading Point", t.loadingPointName) : null}
+          {t.loadingPointName
+            ? detLine(
+                "lp",
+                "location-outline",
+                "Loading Point",
+                isCoordsName(t.loadingPointName) ? "Pinned location" : t.loadingPointName,
+              )
+            : null}
           {t.siteLandmark ? detLine("site", "business-outline", "Site", t.siteLandmark) : null}
           {docLine("sheet-view-slip", "document-text-outline", "Slip", "View Photo", "billPhoto")}
           {t.royaltyPhoto ? docLine("sheet-view-royalty", "ribbon-outline", "Royalty", "View", "royaltyPhoto") : null}
@@ -1172,7 +1186,7 @@ export default function TripsScreen() {
           <Text style={styles.segSummary} testID="trips-tab-summary" numberOfLines={1}>
             {tiles[tripTab].count}{narrowed ? ` of ${tiles[tripTab].total}` : ""} load{(narrowed ? tiles[tripTab].total : tiles[tripTab].count) === 1 ? "" : "s"}
             <Text style={styles.sumSep}>{"  |  "}</Text>
-            <Text style={styles.sumAmt}>{formatCurrency(tiles[tripTab].amount)}</Text>
+            <Text style={styles.sumAmt}>{money(tiles[tripTab].amount)}</Text>
           </Text>
           {missingLp > 0 ? (
             <Text style={styles.sumWarn} numberOfLines={1} testID="trips-missing-lp">
@@ -1261,7 +1275,7 @@ export default function TripsScreen() {
               </View>
               {!isSupervisor || supApproved ? (
                 <Text style={styles.sectionTotal} numberOfLines={1}>
-                  {formatCurrency(s.total)}
+                  {money(s.total)}
                 </Text>
               ) : null}
             </View>
@@ -1309,37 +1323,28 @@ export default function TripsScreen() {
                 pressed && { opacity: 0.85 },
               ]}
             >
-              {isDraft ? (
-                <View style={styles.draftPillRow}>
-                  <View
-                    style={[
-                      styles.draftPill,
-                      { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" },
-                    ]}
-                  >
-                    <Text style={[styles.draftPillText, { color: "#92400E" }]}>
-                      {isSupervisor
-                        ? "⏳ PENDING APPROVAL"
-                        : Number(item.quantity) > 0 && Number(item.rate) > 0
-                          ? "⏳ DRAFT — ready to approve"
-                          : "⏳ DRAFT — needs sale details"}
-                    </Text>
-                  </View>
-                </View>
-              ) : null}
               <View style={styles.cardRow}>
                 <View style={styles.cardBody}>
                   <View style={styles.rowTop}>
                     <Text style={styles.custName} numberOfLines={1}>
                       {cust?.name || item.customerName || "Unknown"}
                     </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.amount, isDraft && { color: "#92400E" }]}
-                    >
-                      {/* Drafts show the PURCHASE amount (qty × purchase rate). */}
-                      {formatCurrency(displayAmount)}
-                    </Text>
+                    {isDraft ? (
+                      <View style={styles.draftChip} testID={`trip-draft-chip-${item.id}`}>
+                        <View style={styles.draftChipDot} />
+                        <Text style={styles.draftChipText} numberOfLines={1}>
+                          {isSupervisor
+                            ? "Pending approval"
+                            : draftHasSale
+                              ? "Ready to approve"
+                              : "Needs sale details"}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text numberOfLines={1} style={styles.amount}>
+                        {formatCurrency(displayAmount)}
+                      </Text>
+                    )}
                   </View>
                   <View style={styles.rowMid}>
                     {item.dcNo ? (
@@ -1368,9 +1373,6 @@ export default function TripsScreen() {
                         </Text>
                       );
                     })()}
-                    {isDraft ? (
-                      <Text style={[styles.metaPill, styles.metaPillMuted]}>{draftHasSale ? "Sale" : "Purchase"}</Text>
-                    ) : null}
                   </View>
                   <View style={styles.infoLine}>
                     <Ionicons name="cube-outline" size={14} color={colors.muted} style={styles.lineIcon} />
@@ -1378,24 +1380,37 @@ export default function TripsScreen() {
                       <Text style={[styles.compactMat, styles.compactMatName]}>
                         {mat?.name || item.materialName || "⚠ Fix material"}
                       </Text>
+                    </Text>
+                  </View>
+                  {/* Qty 23.6 × ₹550 = ₹12,980 — same format as the driver card. */}
+                  <View style={styles.infoLine} testID={`trip-qty-line-${item.id}`}>
+                    <Ionicons name="scale-outline" size={14} color={colors.muted} style={styles.lineIcon} />
+                    <Text style={{ flex: 1, minWidth: 0 }} numberOfLines={1}>
                       <Text style={styles.compactQty}>
-                        {"  ·  "}
                         {(() => {
-                          // At least 2 decimals (25.60); keep a 3rd when the
-                          // stored quantity has one (23.699) — never round data away.
+                          // Keep a 3rd decimal only when the stored qty has one.
                           const q = Number(displayQty || 0);
                           const dp = Math.abs(q * 100 - Math.round(q * 100)) < 1e-6 ? 2 : 3;
-                          return `${parseFloat(q.toFixed(dp))} × ${formatCurrency(Number(displayRate) || 0)}`;
+                          return `Qty ${parseFloat(q.toFixed(dp))} × ${money(Number(displayRate) || 0)}`;
                         })()}
                       </Text>
+                      {isDraft ? (
+                        <>
+                          <Text style={styles.compactQty}>{" = "}</Text>
+                          <Text style={styles.qtyTotal}>{money(displayAmount)}</Text>
+                          <Text style={styles.compactQty}>{showPurchaseSide ? "  (Purchase)" : "  (Sale)"}</Text>
+                        </>
+                      ) : null}
                     </Text>
                   </View>
                   {(() => {
                     // Loading Point → Site always shown, side by side on one line.
-                    const lp =
+                    const lpRaw =
                       item.loadingPointName ||
                       loadingPoints.find((l) => l.id === item.loadingPointId)?.name ||
                       "";
+                    // Never print raw coordinates as a place name.
+                    const lp = isCoordsName(lpRaw) ? "Pinned location" : lpRaw;
                     return (
                       <View style={styles.routeLine} testID={`trip-route-lines-${item.id}`}>
                         <Ionicons name="location" size={13} color={colors.brand} />
@@ -1413,7 +1428,9 @@ export default function TripsScreen() {
                           style={[styles.routeText, !item.siteLandmark && styles.routeMissing]}
                           numberOfLines={1}
                         >
-                          {item.siteLandmark || "Site not set"}
+                          {isCoordsName(item.siteLandmark)
+                            ? "Pinned location"
+                            : item.siteLandmark || "Site not set"}
                         </Text>
                       </View>
                     );
@@ -1485,6 +1502,31 @@ export default function TripsScreen() {
                       ) : null}
                     </View>
                   </View>
+                  {/* Admin draft actions — labelled, not icon-only. */}
+                  {isDraft && !isSupervisor ? (
+                    <View style={styles.draftActions}>
+                      <Pressable
+                        testID={`trip-draft-edit-${item.id}`}
+                        onPress={() => router.push(`/add-trip?editId=${item.id}&mode=edit` as any)}
+                        style={({ pressed }) => [styles.draftActBtn, styles.draftActOutline, pressed && { opacity: 0.85 }]}
+                      >
+                        <Ionicons name="create-outline" size={15} color={colors.brand} />
+                        <Text style={[styles.draftActText, { color: colors.brand }]} numberOfLines={1}>
+                          {draftHasSale ? "Edit" : "Add Sale Details"}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        testID={`trip-draft-approve-${item.id}`}
+                        onPress={() => router.push(`/add-trip?editId=${item.id}` as any)}
+                        style={({ pressed }) => [styles.draftActBtn, styles.draftActPrimary, pressed && { opacity: 0.85 }]}
+                      >
+                        <Ionicons name="checkmark-circle-outline" size={15} color="#FFFFFF" />
+                        <Text style={[styles.draftActText, { color: "#FFFFFF" }]} numberOfLines={1}>
+                          Approve
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.muted} style={{ alignSelf: "center" }} />
               </View>
@@ -2413,10 +2455,38 @@ const styles = StyleSheet.create({
   footLeft: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },
   footSep: { width: 1, height: 12, backgroundColor: colors.border },
   footTime: { flexShrink: 0, fontSize: 12, fontWeight: "600", color: colors.muted },
+  // Draft: white card + thin amber accent (Nov 2026 — no yellow fill).
   cardDraft: {
-    borderColor: "#FDE68A",
-    backgroundColor: "#FFFBEB",
+    borderLeftWidth: 3,
+    borderLeftColor: colors.warning,
   },
+  draftChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    flexShrink: 0,
+    backgroundColor: colors.warningBg,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  draftChipDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.warning },
+  draftChipText: { fontSize: 11.5, fontWeight: "700", color: colors.warningStrong },
+  qtyTotal: { fontSize: 12.5, fontWeight: "800", color: colors.onSurface },
+  draftActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
+  draftActBtn: {
+    flex: 1,
+    flexBasis: 0,
+    height: 44,
+    borderRadius: radius.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  draftActOutline: { borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface },
+  draftActPrimary: { backgroundColor: colors.brandPrimary },
+  draftActText: { fontSize: 13, fontWeight: "700" },
   draftPillRow: {
     marginBottom: 6,
     flexDirection: "row",
