@@ -35,7 +35,6 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { AttendanceCard } from "../src/AttendanceCard";
 import {
   formatDcNo,
@@ -146,6 +145,11 @@ function tripDateLabel(t: Trip): string | null {
 }
 
 type FinTab = "attendance" | "bhatta" | "salary";
+
+/** Whole-rupee amount — dashboard shows ₹11,667, never ₹11,667.00. */
+function inr0(n: number): string {
+  return `${n < 0 ? "-" : ""}₹${Math.round(Math.abs(n)).toLocaleString("en-IN")}`;
+}
 
 export default function DriverDashboardScreen() {
   const router = useRouter();
@@ -343,7 +347,9 @@ export default function DriverDashboardScreen() {
       ? "new"
       : loadsGroups.loading.length
         ? "loading"
-        : "review");
+        : loadsGroups.review.length
+          ? "review"
+          : "new");
   const visibleTrips = loadsGroups[activeLoadsTab];
 
   // AUTOMATIC TAB FLOW — watch trip status transitions (from this
@@ -818,17 +824,11 @@ export default function DriverDashboardScreen() {
           />
         }
       >
-        {/* ------------- Profile card ------------- */}
+        {/* ------------- Earnings hero -------------
+            Name lives in the header only; this card leads with what the
+            driver cares about most — what he has earned this month. */}
         <View style={styles.profileCard} testID="driver-profile-card">
-          <View style={styles.profileTop}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{initial}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.profileName} numberOfLines={1}>
-                {displayName}
-              </Text>
-              <View style={styles.profileBadgeRow}>
+          <View style={styles.profileBadgeRow}>
                 <View
                   style={[
                     styles.badge,
@@ -856,52 +856,374 @@ export default function DriverDashboardScreen() {
                   <Text style={styles.dutyPillText}>{dutyLabel}</Text>
                 </View>
               </View>
-            </View>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.profileMetaRow}>
-            <View style={styles.profileMetaCell}>
-              <Text style={styles.profileMetaLabel}>PHONE</Text>
-              <Text style={styles.profileMetaValue} numberOfLines={1}>
-                {driver?.phone || user.phone || "—"}
-              </Text>
-            </View>
-            <View style={styles.profileMetaDivider} />
-            <View style={styles.profileMetaCell}>
-              <Text style={styles.profileMetaLabel}>
-                {driver?.driverType === "rent" ? "DAILY RENT" : "MONTHLY SALARY"}
-              </Text>
-              <Text style={styles.profileMetaValue} numberOfLines={1}>
-                {driver?.driverType === "rent"
-                  ? typeof driver.dailyRent === "number"
-                    ? formatCurrency(driver.dailyRent)
-                    : "—"
-                  : typeof driver?.monthlySalary === "number"
-                    ? formatCurrency(driver.monthlySalary)
-                    : "—"}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.divider} />
+
           <View style={styles.monthSalaryRow} testID="driver-month-salary">
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.monthSalaryLabel}>
-                {driver?.driverType === "rent" ? "This Month Rent" : "This Month Salary"}
+                {driver?.driverType === "rent" ? "This Month Rent" : "This Month Earned"}
+              </Text>
+              <Text
+                testID="driver-month-salary-amt"
+                style={styles.monthSalaryAmt}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+              >
+                {finance.rate > 0 ? inr0(finance.earned) : "—"}
               </Text>
               <Text style={styles.monthSalaryHint} numberOfLines={1}>
-                {finance.monthLabel}  {Number.isInteger(finance.payableDays) ? finance.payableDays : finance.payableDays.toFixed(1)} Present Day{finance.payableDays === 1 ? "" : "s"}
+                {finance.monthLabel} · {Number.isInteger(finance.payableDays) ? finance.payableDays : finance.payableDays.toFixed(1)} present day{finance.payableDays === 1 ? "" : "s"}
+                {driver?.driverType === "rent"
+                  ? typeof driver.dailyRent === "number" ? ` · ${inr0(driver.dailyRent)}/day` : ""
+                  : typeof driver?.monthlySalary === "number" ? ` · ${inr0(driver.monthlySalary)}/mo` : ""}
               </Text>
             </View>
-            <Text
-              testID="driver-month-salary-amt"
-              style={styles.monthSalaryAmt}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
-            >
-              {finance.rate > 0 ? formatCurrency(finance.earned) : "—"}
+          </View>
+          <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${Math.min(100, (finance.payableDays / (driver?.dutyType === "24h" ? 15 : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate())) * 100)}%` },
+              ]}
+            />
+          </View>
+        </View>
+
+        {/* "New trip assigned" notification cards removed per client
+            request (Oct 2026) — the dashboard goes straight from the
+            wallet card to the monthly stats. */}
+
+        {/* -------- Trip counts (this month) --------
+            Compact 2-tile row: today vs this month total trips. KM and
+            QTY tiles were removed for a cleaner professional look. */}
+        <View style={styles.statsStrip}>
+          <View style={styles.statCell} testID="driver-stat-today">
+            <Text style={styles.statValue}>{todayTrips}</Text>
+            <Text style={styles.statSub}>Today {todayTrips === 1 ? "trip" : "trips"}</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statCell} testID="driver-stat-month">
+            <Text style={styles.statValue}>{monthTrips}</Text>
+            <Text style={styles.statSub}>Month {monthTrips === 1 ? "trip" : "trips"}</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statCell} testID="driver-stat-present">
+            <Text style={styles.statValue}>
+              {Number.isInteger(finance.payableDays) ? finance.payableDays : finance.payableDays.toFixed(1)}
+            </Text>
+            <Text style={styles.statSub}>Present {finance.payableDays === 1 ? "day" : "days"}</Text>
+          </View>
+        </View>
+
+        {/* ------------- Assigned trips (newest first) ------------- */}
+        <View style={styles.tripsHeader}>
+          <Text style={styles.sectionLabel}>ASSIGNED LOADS</Text>
+        </View>
+        {/* Tabs: New → Loading → In Review. The active tab follows the
+            trip flow automatically; the driver can also tap to peek at
+            another stage. */}
+        {firstLoadDone || trips.length > 0 ? (
+          <View style={styles.loadsTabRow}>
+            {(
+              [
+                ["new", "New"],
+                ["loading", "Loading"],
+                ["review", "In Review"],
+              ] as const
+            ).map(([key, label]) => {
+              const count = loadsGroups[key].length;
+              const active = activeLoadsTab === key;
+              return (
+                <Pressable
+                  key={key}
+                  testID={`loads-tab-${key}`}
+                  onPress={() => setLoadsTab(key)}
+                  style={[styles.loadsTab, active && styles.loadsTabActive]}
+                >
+                  <Text
+                    style={[
+                      styles.loadsTabText,
+                      active && styles.loadsTabTextActive,
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                    <View
+                      style={[
+                        styles.loadsTabCount,
+                        active && styles.loadsTabCountActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.loadsTabCountText,
+                          active && styles.loadsTabCountTextActive,
+                        ]}
+                      >
+                        {count}
+                      </Text>
+                    </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        {/* Skeleton while the first fetch runs — "No trips assigned"
+            only appears once the load confirms an empty list. */}
+        {!firstLoadDone && trips.length === 0 ? (
+          <ListSkeleton rows={3} />
+        ) : visibleTrips.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={28}
+              color={colors.muted}
+            />
+            <Text style={styles.emptyText}>
+              {activeLoadsTab === "new"
+                ? "No new loads yet — assigned loads will appear here."
+                : activeLoadsTab === "loading"
+                  ? "No trips loading right now."
+                  : "No loads waiting for review."}
             </Text>
           </View>
+        ) : (
+          visibleTrips.map((t) => {
+            const st = (t.status || "new") as string;
+            const dayLabel = tripDateLabel(t);
+            const needsLoading = st === "new" || st === "loading";
+            // A load whose trip date has already passed and still isn't
+            // loaded is PENDING — surfaced with an orange pill so the
+            // driver knows it's overdue.
+            const isPending =
+              needsLoading && tripDateISO(t) < todayKey();
+            return (
+              <View
+                key={t.id}
+                style={styles.tripCard}
+                testID={`driver-trip-${t.id}`}
+              >
+                {/* Header: customer + date pill + DC badge + status — same
+                    look as the Trip Overview New cards. */}
+                <View style={styles.tripHeaderRow}>
+                  <Text style={styles.tripCustomer} numberOfLines={1}>
+                    {t.customerName || "-"}
+                  </Text>
+                  <View style={styles.tripBadgeRow}>
+                    {dayLabel ? (
+                      <View style={styles.tripDatePill}>
+                        <Text style={styles.tripDatePillText}>{dayLabel}</Text>
+                      </View>
+                    ) : null}
+                    {t.dcNo ? (
+                      <View style={styles.tripDcPill}>
+                        <Text style={styles.tripDcPillText}>
+                          DC {formatDcNo(t.dcNo)}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <View
+                      style={[
+                        styles.tripStatusPill,
+                        {
+                          backgroundColor: isPending
+                            ? "#F59E0B"
+                            : st === "draft"
+                              ? "#EA580C"
+                              : st === "completed" || st === "published"
+                                ? "#16A34A"
+                                : st === "loading"
+                                  ? "#D97706"
+                                  : "#2563EB",
+                        },
+                      ]}
+                    >
+                      <Text style={styles.tripStatusPillText}>
+                        {isPending
+                          ? "PENDING"
+                          : st === "draft"
+                            ? "IN REVIEW"
+                            : st === "completed"
+                              ? "COMPLETED"
+                              : st === "published"
+                                ? "APPROVED"
+                                : st === "loading"
+                                  ? "LOADING"
+                                  : "NEW"}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+                {/* Assigned → Loading → Delivered → Approved progress —
+                    driver-facing wording (never shows the admin "Draft"
+                    concept). */}
+                <TripStatusTimeline
+                  status={t.status}
+                  testID={`driver-trip-timeline-${t.id}`}
+                  variant="driver"
+                />
+                {/* "Supplier Paid ✓  payee  date" — only for trips
+                    whose purchase was paid via the Pay Now QR flow. */}
+                <TripPaidBadge trip={t} testID={`driver-trip-paid-badge-${t.id}`} />
+                {/* Loading → End distance (great-circle), appears only
+                    when both pins have been saved. */}
+                <TripDistanceRow
+                  trip={t}
+                  loadingPoints={loadingPoints}
+                  testID={`driver-trip-distance-${t.id}`}
+                />
+                <View style={styles.tripRow}>
+                  <Ionicons name="cube-outline" size={14} color={colors.muted} />
+                  <Text style={styles.tripText} numberOfLines={1}>
+                    {t.materialName || "-"}
+                  </Text>
+                </View>
+                <View style={styles.tripRow}>
+                  <Ionicons name="business-outline" size={14} color={colors.muted} />
+                  <Text style={styles.tripText} numberOfLines={2}>
+                    {t.siteLocation ||
+                      t.siteLandmark ||
+                      (t.deliveryAddress || "").split(",")[0] ||
+                      "—"}
+                  </Text>
+                </View>
+                <View style={styles.tripRow}>
+                  <Ionicons name="calendar-outline" size={14} color={colors.muted} />
+                  <Text style={styles.tripText}>
+                    Trip Date: {formatDate(tripDateISO(t))}
+                  </Text>
+                </View>
+                {/* Show WHO assigned the load only. The driver's own
+                    name is never printed here (they already know who
+                    they are) and legacy trips without an assigner
+                    simply skip the row. */}
+                {t.assignedByName ? (
+                  <View style={styles.tripRow}>
+                    <Ionicons
+                      name="person-circle-outline"
+                      size={14}
+                      color={colors.brandPrimary}
+                    />
+                    <Text style={styles.tripDriverText}>
+                      Assigned by: {t.assignedByName}
+                    </Text>
+                  </View>
+                ) : null}
+                {/* Trip flow actions. New → Start Loading (opens the
+                    Start Trip sheet); On Trip → End Trip (opens the End
+                    Trip sheet); COMPLETED → Submit for Review (moves the
+                    trip into admin review); trips already IN REVIEW show
+                    a read-only note; APPROVED shows nothing. */}
+                {needsLoading || st === "completed" ? (
+                  <View style={styles.tripActionRow}>
+                    {st === "completed" ? (
+                      <Pressable
+                        testID={`driver-trip-move-draft-${t.id}`}
+                        onPress={() => onMoveDraft(t)}
+                        style={({ pressed }) => [
+                          styles.tripLoadingBtn,
+                          { backgroundColor: "#16A34A" },
+                          pressed && { opacity: 0.9 },
+                        ]}
+                      >
+                        <Ionicons
+                          name="checkmark-done"
+                          size={15}
+                          color="#FFFFFF"
+                        />
+                        <Text style={styles.tripLoadingBtnText}>
+                          Submit for Review
+                        </Text>
+                      </Pressable>
+                    ) : (
+                      (() => {
+                        // Start Loading locks while another load is in
+                        // "loading". The button STAYS tappable so the
+                        // driver gets the explaining toast instead of a
+                        // dead control.
+                        const startLocked =
+                          st === "new" && activeLoadingTripId !== null;
+                        return (
+                          <Pressable
+                            testID={`driver-trip-loading-${t.id}`}
+                            onPress={() => {
+                              if (st === "loading") {
+                                setEndTripTarget(t);
+                                return;
+                              }
+                              if (startLocked) {
+                                toast.error(
+                                  "Please complete your current trip before starting the next load.",
+                                );
+                                return;
+                              }
+                              setStartTripTarget(t);
+                            }}
+                            style={({ pressed }) => [
+                              styles.tripLoadingBtn,
+                              startLocked && styles.tripLoadingBtnLocked,
+                              pressed && { opacity: 0.9 },
+                            ]}
+                          >
+                            <Ionicons
+                              name={
+                                st === "loading"
+                                  ? "stop-circle-outline"
+                                  : startLocked
+                                    ? "lock-closed-outline"
+                                    : "arrow-forward"
+                              }
+                              size={15}
+                              color="#FFFFFF"
+                            />
+                            <Text style={styles.tripLoadingBtnText}>
+                              {st === "loading" ? "End Trip" : "Start Loading"}
+                            </Text>
+                          </Pressable>
+                        );
+                      })()
+                    )}
+                  </View>
+                ) : st === "draft" ? (
+                  <View style={styles.tripReviewNoteRow}>
+                    <Ionicons name="time-outline" size={13} color="#EA580C" />
+                    <Text style={styles.tripReviewNoteText}>
+                      In admin review — no action needed from you.
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })
+        )}
+
+        {/* ---------- Section buttons: Attendance / Bhatta / Salary ----------
+            Three independent action buttons (NOT tabs) — each opens its
+            own slide-up bottom sheet with that section's details while
+            the dashboard stays visible behind it. */}
+        <View style={styles.actionRow}>
+          {(
+            [
+              ["attendance", "Attendance", "calendar-outline"],
+              ["bhatta", "Bhatta", "cash-outline"],
+              ["salary", "Salary", "card-outline"],
+            ] as [FinTab, string, any][]
+          ).map(([k, label, icon]) => (
+            <Pressable
+              key={k}
+              testID={`driver-open-${k}`}
+              onPress={() => setSheet(k)}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                pressed && { opacity: 0.9 },
+              ]}
+            >
+              <View style={styles.actionIcon}>
+                <Ionicons name={icon} size={18} color={colors.brand} />
+              </View>
+              <Text style={styles.actionLabel}>{label}</Text>
+            </Pressable>
+          ))}
         </View>
 
         {/* ------------- MY WALLET (driver advance) -------------
@@ -923,83 +1245,24 @@ export default function DriverDashboardScreen() {
           ]}
         >
           <View style={styles.heroWalletBadge}>
-            <MaterialCommunityIcons
-              name="wallet-outline"
-              size={26}
-              color="#2563EB"
-            />
+            <Ionicons name="wallet-outline" size={18} color={colors.brand} />
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.heroWalletLabel}>MY WALLET</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               style={[
                 styles.heroWalletValue,
                 walletBal.remaining < 0 && { color: colors.danger },
               ]}
+              numberOfLines={1}
             >
-              {formatCurrency(walletBal.remaining)}
+              Wallet {inr0(walletBal.remaining)}
             </Text>
-            <Text style={styles.heroWalletHint}>
-              Advance received ₹
-              {Math.round(walletBal.total).toLocaleString("en-IN")}.00
+            <Text style={styles.heroWalletHint} numberOfLines={1}>
+              Advance received {inr0(walletBal.total)}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={22} color="#2563EB" />
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
         </Pressable>
-
-        {/* "New trip assigned" notification cards removed per client
-            request (Oct 2026) — the dashboard goes straight from the
-            wallet card to the monthly stats. */}
-
-        {/* -------- Trip counts (this month) --------
-            Compact 2-tile row: today vs this month total trips. KM and
-            QTY tiles were removed for a cleaner professional look. */}
-        <Text style={styles.sectionLabel}>THIS MONTH</Text>
-        <View style={styles.statsRow2}>
-          <View style={styles.statCard} testID="driver-stat-today">
-            <Text style={styles.statLabel}>TODAY</Text>
-            <Text style={styles.statValue}>{todayTrips}</Text>
-            <Text style={styles.statSub}>
-              {todayTrips === 1 ? "trip" : "trips"}
-            </Text>
-          </View>
-          <View style={styles.statCard} testID="driver-stat-month">
-            <Text style={styles.statLabel}>MONTH</Text>
-            <Text style={styles.statValue}>{monthTrips}</Text>
-            <Text style={styles.statSub}>
-              {monthTrips === 1 ? "trip" : "trips"}
-            </Text>
-          </View>
-        </View>
-
-        {/* ---------- Section buttons: Attendance / Bhatta / Salary ----------
-            Three independent action buttons (NOT tabs) — each opens its
-            own slide-up bottom sheet with that section's details while
-            the dashboard stays visible behind it. */}
-        <View style={styles.actionRow}>
-          {(
-            [
-              ["attendance", "Attendance", "calendar-outline", "#2563EB", "#EFF6FF"],
-              ["bhatta", "Bhatta", "cash-outline", "#B45309", "#FEF3C7"],
-              ["salary", "Salary", "wallet-outline", "#047857", "#ECFDF5"],
-            ] as [FinTab, string, any, string, string][]
-          ).map(([k, label, icon, tint, bg]) => (
-            <Pressable
-              key={k}
-              testID={`driver-open-${k}`}
-              onPress={() => setSheet(k)}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                pressed && { opacity: 0.9 },
-              ]}
-            >
-              <View style={[styles.actionIcon, { backgroundColor: bg }]}>
-                <Ionicons name={icon} size={20} color={tint} />
-              </View>
-              <Text style={styles.actionLabel}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
 
         <DashSheet
           visible={sheet === "attendance"}
@@ -1446,302 +1709,6 @@ export default function DriverDashboardScreen() {
         </DashSheet>
 
 
-        {/* ------------- Assigned trips (newest first) ------------- */}
-        <View style={styles.tripsHeader}>
-          <Text style={styles.sectionLabel}>ASSIGNED LOADS</Text>
-          <Text style={styles.tripsCount}>{visibleTrips.length}</Text>
-        </View>
-        {/* Tabs: New → Loading → In Review. The active tab follows the
-            trip flow automatically; the driver can also tap to peek at
-            another stage. */}
-        {trips.length > 0 ? (
-          <View style={styles.loadsTabRow}>
-            {(
-              [
-                ["new", "New"],
-                ["loading", "Loading"],
-                ["review", "In Review"],
-              ] as const
-            ).map(([key, label]) => {
-              const count = loadsGroups[key].length;
-              const active = activeLoadsTab === key;
-              return (
-                <Pressable
-                  key={key}
-                  testID={`loads-tab-${key}`}
-                  onPress={() => setLoadsTab(key)}
-                  style={[styles.loadsTab, active && styles.loadsTabActive]}
-                >
-                  <Text
-                    style={[
-                      styles.loadsTabText,
-                      active && styles.loadsTabTextActive,
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                  {count > 0 ? (
-                    <View
-                      style={[
-                        styles.loadsTabCount,
-                        active && styles.loadsTabCountActive,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.loadsTabCountText,
-                          active && styles.loadsTabCountTextActive,
-                        ]}
-                      >
-                        {count}
-                      </Text>
-                    </View>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
-        {/* Skeleton while the first fetch runs — "No trips assigned"
-            only appears once the load confirms an empty list. */}
-        {!firstLoadDone && trips.length === 0 ? (
-          <ListSkeleton rows={3} />
-        ) : trips.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Ionicons
-              name="car-outline"
-              size={28}
-              color={colors.muted}
-            />
-            <Text style={styles.emptyText}>
-              No trips assigned yet. Pull to refresh once your admin adds
-              a load.
-            </Text>
-          </View>
-        ) : visibleTrips.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Ionicons
-              name="checkmark-circle-outline"
-              size={28}
-              color={colors.muted}
-            />
-            <Text style={styles.emptyText}>
-              {activeLoadsTab === "new"
-                ? "No new loads assigned."
-                : activeLoadsTab === "loading"
-                  ? "No trips loading right now."
-                  : "No loads waiting for review."}
-            </Text>
-          </View>
-        ) : (
-          visibleTrips.map((t) => {
-            const st = (t.status || "new") as string;
-            const dayLabel = tripDateLabel(t);
-            const needsLoading = st === "new" || st === "loading";
-            // A load whose trip date has already passed and still isn't
-            // loaded is PENDING — surfaced with an orange pill so the
-            // driver knows it's overdue.
-            const isPending =
-              needsLoading && tripDateISO(t) < todayKey();
-            return (
-              <View
-                key={t.id}
-                style={styles.tripCard}
-                testID={`driver-trip-${t.id}`}
-              >
-                {/* Header: customer + date pill + DC badge + status — same
-                    look as the Trip Overview New cards. */}
-                <View style={styles.tripHeaderRow}>
-                  <Text style={styles.tripCustomer} numberOfLines={1}>
-                    {t.customerName || "-"}
-                  </Text>
-                  <View style={styles.tripBadgeRow}>
-                    {dayLabel ? (
-                      <View style={styles.tripDatePill}>
-                        <Text style={styles.tripDatePillText}>{dayLabel}</Text>
-                      </View>
-                    ) : null}
-                    {t.dcNo ? (
-                      <View style={styles.tripDcPill}>
-                        <Text style={styles.tripDcPillText}>
-                          DC {formatDcNo(t.dcNo)}
-                        </Text>
-                      </View>
-                    ) : null}
-                    <View
-                      style={[
-                        styles.tripStatusPill,
-                        {
-                          backgroundColor: isPending
-                            ? "#F59E0B"
-                            : st === "draft"
-                              ? "#EA580C"
-                              : st === "completed" || st === "published"
-                                ? "#16A34A"
-                                : st === "loading"
-                                  ? "#D97706"
-                                  : "#2563EB",
-                        },
-                      ]}
-                    >
-                      <Text style={styles.tripStatusPillText}>
-                        {isPending
-                          ? "PENDING"
-                          : st === "draft"
-                            ? "IN REVIEW"
-                            : st === "completed"
-                              ? "COMPLETED"
-                              : st === "published"
-                                ? "APPROVED"
-                                : st === "loading"
-                                  ? "LOADING"
-                                  : "NEW"}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-                {/* Assigned → Loading → Delivered → Approved progress —
-                    driver-facing wording (never shows the admin "Draft"
-                    concept). */}
-                <TripStatusTimeline
-                  status={t.status}
-                  testID={`driver-trip-timeline-${t.id}`}
-                  variant="driver"
-                />
-                {/* "Supplier Paid ✓  payee  date" — only for trips
-                    whose purchase was paid via the Pay Now QR flow. */}
-                <TripPaidBadge trip={t} testID={`driver-trip-paid-badge-${t.id}`} />
-                {/* Loading → End distance (great-circle), appears only
-                    when both pins have been saved. */}
-                <TripDistanceRow
-                  trip={t}
-                  loadingPoints={loadingPoints}
-                  testID={`driver-trip-distance-${t.id}`}
-                />
-                <View style={styles.tripRow}>
-                  <Ionicons name="cube-outline" size={14} color={colors.muted} />
-                  <Text style={styles.tripText} numberOfLines={1}>
-                    {t.materialName || "-"}
-                  </Text>
-                </View>
-                <View style={styles.tripRow}>
-                  <Ionicons name="business-outline" size={14} color={colors.muted} />
-                  <Text style={styles.tripText} numberOfLines={2}>
-                    {t.siteLocation ||
-                      t.siteLandmark ||
-                      (t.deliveryAddress || "").split(",")[0] ||
-                      "—"}
-                  </Text>
-                </View>
-                <View style={styles.tripRow}>
-                  <Ionicons name="calendar-outline" size={14} color={colors.muted} />
-                  <Text style={styles.tripText}>
-                    Trip Date: {formatDate(tripDateISO(t))}
-                  </Text>
-                </View>
-                {/* Show WHO assigned the load only. The driver's own
-                    name is never printed here (they already know who
-                    they are) and legacy trips without an assigner
-                    simply skip the row. */}
-                {t.assignedByName ? (
-                  <View style={styles.tripRow}>
-                    <Ionicons
-                      name="person-circle-outline"
-                      size={14}
-                      color={colors.brandPrimary}
-                    />
-                    <Text style={styles.tripDriverText}>
-                      Assigned by: {t.assignedByName}
-                    </Text>
-                  </View>
-                ) : null}
-                {/* Trip flow actions. New → Start Loading (opens the
-                    Start Trip sheet); On Trip → End Trip (opens the End
-                    Trip sheet); COMPLETED → Submit for Review (moves the
-                    trip into admin review); trips already IN REVIEW show
-                    a read-only note; APPROVED shows nothing. */}
-                {needsLoading || st === "completed" ? (
-                  <View style={styles.tripActionRow}>
-                    {st === "completed" ? (
-                      <Pressable
-                        testID={`driver-trip-move-draft-${t.id}`}
-                        onPress={() => onMoveDraft(t)}
-                        style={({ pressed }) => [
-                          styles.tripLoadingBtn,
-                          { backgroundColor: "#16A34A" },
-                          pressed && { opacity: 0.9 },
-                        ]}
-                      >
-                        <Ionicons
-                          name="checkmark-done"
-                          size={15}
-                          color="#FFFFFF"
-                        />
-                        <Text style={styles.tripLoadingBtnText}>
-                          Submit for Review
-                        </Text>
-                      </Pressable>
-                    ) : (
-                      (() => {
-                        // Start Loading locks while another load is in
-                        // "loading". The button STAYS tappable so the
-                        // driver gets the explaining toast instead of a
-                        // dead control.
-                        const startLocked =
-                          st === "new" && activeLoadingTripId !== null;
-                        return (
-                          <Pressable
-                            testID={`driver-trip-loading-${t.id}`}
-                            onPress={() => {
-                              if (st === "loading") {
-                                setEndTripTarget(t);
-                                return;
-                              }
-                              if (startLocked) {
-                                toast.error(
-                                  "Please complete your current trip before starting the next load.",
-                                );
-                                return;
-                              }
-                              setStartTripTarget(t);
-                            }}
-                            style={({ pressed }) => [
-                              styles.tripLoadingBtn,
-                              startLocked && styles.tripLoadingBtnLocked,
-                              pressed && { opacity: 0.9 },
-                            ]}
-                          >
-                            <Ionicons
-                              name={
-                                st === "loading"
-                                  ? "stop-circle-outline"
-                                  : startLocked
-                                    ? "lock-closed-outline"
-                                    : "arrow-forward"
-                              }
-                              size={15}
-                              color="#FFFFFF"
-                            />
-                            <Text style={styles.tripLoadingBtnText}>
-                              {st === "loading" ? "End Trip" : "Start Loading"}
-                            </Text>
-                          </Pressable>
-                        );
-                      })()
-                    )}
-                  </View>
-                ) : st === "draft" ? (
-                  <View style={styles.tripReviewNoteRow}>
-                    <Ionicons name="time-outline" size={13} color="#EA580C" />
-                    <Text style={styles.tripReviewNoteText}>
-                      In admin review — no action needed from you.
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            );
-          })
-        )}
       </KeyboardAwareScrollView>
 
       {/* Loading → Start Trip / End Trip bottom sheets — the exact
@@ -2051,7 +2018,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   badgeText: {
-    fontSize: 9,
+    fontSize: 10.5,
     fontWeight: "900",
     letterSpacing: 0.5,
   },
@@ -2153,15 +2120,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   statValue: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "900",
     color: colors.onSurface,
     fontFamily: monoFont,
-    marginTop: 4,
   },
   statSub: {
-    fontSize: 9,
-    fontWeight: "700",
+    fontSize: 11,
+    fontWeight: "600",
     color: colors.muted,
     marginTop: 2,
     textAlign: "center",
@@ -2171,10 +2137,27 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     justifyContent: "space-between",
   },
-  statsRow2: {
+  statsStrip: {
     flexDirection: "row",
-    gap: spacing.sm,
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.sm + 2,
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
   },
+  statCell: { flex: 1, alignItems: "center" },
+  statDivider: { width: 1, alignSelf: "stretch", backgroundColor: colors.border },
+  progressTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.surfaceTertiary,
+    marginTop: spacing.sm,
+    overflow: "hidden",
+  },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.brand },
   // ── Section action buttons (Attendance / Bhatta / Salary) — distinct
   // elevated cards with a tinted icon, label and up-chevron; each opens
   // its own bottom sheet. NOT a tab bar. ──
@@ -2190,8 +2173,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.lg,
-    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm + 4,
     shadowColor: "#0F172A",
     shadowOpacity: 0.06,
     shadowRadius: 8,
@@ -2199,9 +2182,10 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   actionIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.brandTertiary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2324,9 +2308,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   monthSalaryLabel: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.onSurface,
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
+    marginTop: spacing.sm,
   },
   monthSalaryHint: {
     fontSize: 11,
@@ -2334,11 +2319,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   monthSalaryAmt: {
-    fontSize: 20,
+    fontSize: 28,
     fontWeight: "900",
-    color: colors.brandPrimary,
+    color: colors.brand,
     fontFamily: monoFont,
-    maxWidth: "55%",
+    marginTop: 2,
   },
   bhattaVehLabel: {
     fontSize: 12,
@@ -2589,19 +2574,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    backgroundColor: "#EFF6FF",
-    borderColor: "#DBEAFE",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 18,
-    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    minHeight: 56,
+    paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     marginTop: spacing.md,
   },
   heroWalletBadge: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "#FFFFFF",
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.brandTertiary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2613,16 +2599,15 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   heroWalletValue: {
-    color: "#1D4ED8",
-    fontSize: 24,
-    fontWeight: "900",
-    marginTop: 2,
+    color: colors.onSurface,
+    fontSize: 15,
+    fontWeight: "800",
     fontVariant: ["tabular-nums"],
   },
   heroWalletHint: {
-    color: "#3B82F6",
-    fontSize: 13,
-    fontWeight: "600",
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "500",
     marginTop: 2,
   },
   financeCard: {
@@ -2674,15 +2659,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
-    paddingVertical: 9,
+    minHeight: 44,
     borderRadius: 999,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: colors.border,
   },
   loadsTabActive: {
-    backgroundColor: colors.brandPrimary,
-    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
   },
   loadsTabText: {
     fontSize: 11,

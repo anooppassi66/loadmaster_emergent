@@ -1,0 +1,40 @@
+{
+  "summary": "Frontend-only test of the redesigned Driver Dashboard (driver-dashboard.tsx), run in Playwright on Expo web at 390x844 as driver Sand (9000000017/9017, device e2e-test-device-1). Everything requested passed, with no red screen and no page errors. (1) The dashboard loads at /driver-dashboard and the header shows only 'Prasara Aggregates' / 'Sand'. (2) Earnings hero (driver-profile-card) shows SALARIED + Day Duty badges, 'This Month Earned', driver-month-salary-amt '₹767' (no .00), the hint 'November 2026 · 1 present day · ₹23,000/mo' and a progress bar. The card has no avatar, name or phone. (3) driver-stat-today/month/present sit in ONE row (all top=254, each 118px wide). (4) Vertical order is correct: card y92 → stats y254 → ASSIGNED LOADS tabs y351 → tiles y502 → wallet y597. The tabs show 'New 0 / Loading 0 / In Review 0', New is active, and the message reads 'No new loads yet — assigned loads will appear here.' Tapping Loading/In Review shows their own empty messages. (5) Regression: a TEST trip assigned by Ravi to Sand was created through the API (not the admin UI) and appeared under New with count 1, showing 'Assigned by: Ravindar' and Start Loading. In the Start Loading sheet (use current location, qty/rate, Company Payment) the trip moved to Loading and the tab switched to Loading by itself (New 0 / Loading 1). End Trip moved it to In Review (COMPLETED, Submit for Review button). Submit for Review set it to IN REVIEW with the note 'In admin review — no action needed'. All trip-card buttons work after the section move. (6) The Attendance Details, Bhatta and Expenses, and Salary sheets open, and close via dash-sheet-close and the backdrop. (7) driver-home-wallet shows 'Wallet ₹0 / Advance received ₹0' and opens /supervisor-balance/<driverId>?type=driver; Back returns to the dashboard. (8) Pull-to-refresh was not verified: the simulated CDP touch-drag did not trigger RefreshControl on web, but nothing crashed. onRefresh was only reviewed in code (fullResync + load). Minor issues are listed below.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ASSIGNED LOADS empty state (no trips at all)", "issue": "When trips.length === 0, the tab row is not rendered (line 925 `trips.length > 0 ? ...`) and the message is the old 'No trips assigned yet. Pull to refresh once your admin adds a load.' (line 984). This goes against the spec that tabs always show counts including 0 with New selected and the 'No new loads yet…' message. Sand passes only because he has 8 published trips. A brand-new driver with zero trips gets no tabs. The inner `trips.length > 0` check at line 951 is redundant.", "testID": "loads-tab-new", "priority": "MEDIUM"},
+      {"component": "Stats strip counts", "issue": "Today/Month trip counts use isPublishedTrip, which counts 'completed' but not 'draft'. After End Trip the stats showed 1/1; tapping Submit for Review dropped them back to 0/0. To the driver this looks like submitting removed his trip from the count. Probably pre-existing logic, but more visible now that the strip is up top.", "testID": "driver-stat-today", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Driver Dashboard", "issues": [
+        "Loads tabs (loads-tab-*) are 37px tall, under the 44px minimum touch target (paddingVertical 9).",
+        "The SALARIED badge text is fontSize 9. That is too small for a hero badge; use at least 10–11.",
+        "The bottom sheets (Bhatta: '₹402.00', '₹0.00'; Salary: '+₹767.00', '₹766.67') and the wallet ledger page ('₹0.00') still use decimals. The dashboard shows whole rupees, so the sheet the driver opens next shows different formatting."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter320_driver_dash_helper.py"],
+  "action_items": [
+    "Always render the loads tab row (New 0 / Loading 0 / In Review 0) even when trips.length === 0, and use the 'No new loads yet — assigned loads will appear here.' copy for that case. Remove the redundant trips.length check at line 951.",
+    "Increase loads tab height to at least 44px (paddingVertical ~12 or minHeight 44).",
+    "Optional: decide whether stats should count 'draft' (In Review) trips so the counts don't drop after Submit for Review.",
+    "Optional: raise badgeText fontSize from 9 to 10–11. Consider whole-rupee formatting in the dashboard sheets for consistency.",
+    "Optional: login PIN input has no onSubmitEditing, so pressing Enter does nothing (the review note says it does)."
+  ],
+  "critical_code_review_comments": [
+    "driver-dashboard.tsx is 2858 lines (more than 700). It should be split: earnings card, loads section, and the bhatta/salary sheets as separate components.",
+    "Stale comments: line 892-894 says 'dashboard goes straight from the wallet card to the monthly stats' (the wallet is now below the tiles), and line 897 says 'Compact 2-tile row' (it has 3 cells).",
+    "Dead code in the aggregation useMemo (lines 441-477): mk, mq and totalEarnedPerDay are computed but never used.",
+    "The badge row inside profileCard (lines 831-858) is mis-indented, left over from the removed avatar block.",
+    "The progress bar recomputes days-in-month inline with new Date() three times per render. The salary divisor uses 15 for 24h duty, but the progress bar always uses days-in-month, so a 24h-duty driver's bar will not match his earnings."
+  ],
+  "updated_files": ["/app/backend/tests/iter320_driver_dash_helper.py (new test helper only; no app code changed)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "95% (all 8 requested flows pass; pull-to-refresh not reproducible on web, no crash)"},
+  "seed_data_creation": "Created TEST trip 54aacfa4-920d-4918-b0c5-5330a71c7c62 (Ravi→Sand, siteLandmark TEST_iter320_site, Twins/M.Sand, 2026-11-20) through the API and took it new→loading→completed→draft in the UI. Cleanup: deleted the trip (200), and deleted the auto attendance it created (auto:mv25g46y-dbcc6lx:2026-11-20, 200). Side effect that could not be undone: DC number 1049 was used up by the trip.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: tap ra-open-login, fill login-phone, click login-pin and type the PIN, then click login-submit (Enter does NOT submit). Set localStorage gsm:device_id=e2e-test-device-1 first. Create/cleanup a TEST trip for Sand with EXPO_PUBLIC_BACKEND_URL=<url> python /app/backend/tests/iter320_driver_dash_helper.py create <YYYY-MM-DD> | inspect | cleanup <tripId>. Deleting a trip via the API does NOT remove the auto attendance; delete /api/attendances/auto:<driverId>:<date> manually. Start/End trip sheets need grant_permissions(['geolocation']) + set_geolocation. Click start-trip-use-current-location, start-trip-submit, end-trip-use-current-location and end-trip-submit with a JS el.click() (they are outside the viewport for Playwright). Sand driverId mv25g46y-dbcc6lx, Ravi adminId 3ae13683-0cc5-44f7-bd6e-45fb36e642ac."
+}
