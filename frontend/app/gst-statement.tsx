@@ -13,7 +13,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, monoFont, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import {
@@ -127,6 +127,9 @@ export default function GstStatementScreen() {
   const { user: me } = useAuth();
   // GST filing lock ("YYYY-MM" inclusive, "" = open).
   const [gstLock, setGstLock] = useState("");
+  const [exportSheet, setExportSheet] = useState(false);
+  const [periodSheet, setPeriodSheet] = useState(false);
+  const [showRates, setShowRates] = useState(false);
   const [lockHistory, setLockHistory] = useState<{ from: string; to: string; reason?: string; byName?: string; at: string }[]>([]);
   const [lockSheet, setLockSheet] = useState(false);
   const [lockPick, setLockPick] = useState("");
@@ -262,6 +265,21 @@ export default function GstStatementScreen() {
   const effCgstPct = localTaxable > 0 ? (summary.cgst / localTaxable) * 100 : 0;
   const effSgstPct = localTaxable > 0 ? (summary.sgst / localTaxable) * 100 : 0;
   const fmtPct = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
+  const totalGst = summary.cgst + summary.sgst + summary.igst;
+  // Rate-wise breakup — each invoice grouped by its effective GST rate.
+  const rateRows = useMemo(() => {
+    const m = new Map<number, { taxable: number; gst: number }>();
+    for (const it of invoices) {
+      if (it.voided || !it.subTotal) continue;
+      const g = (it.cgstAmount || 0) + (it.sgstAmount || 0) + (it.igstAmount || 0);
+      const rate = Math.round((g / it.subTotal) * 1000) / 10;
+      const r = m.get(rate) || { taxable: 0, gst: 0 };
+      r.taxable += it.subTotal;
+      r.gst += g;
+      m.set(rate, r);
+    }
+    return [...m.entries()].sort((a, b) => a[0] - b[0]);
+  }, [invoices]);
 
   /** GST credit notes in the period (by CN date) — GSTR-1 CDNR when the
    *  customer has a GSTIN, CDNUR otherwise. Cancelled CNs are excluded. */
@@ -547,7 +565,22 @@ export default function GstStatementScreen() {
 
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
-      <ScreenHeader title="GST Report" subtitle="Sales GST summary & invoices" />
+      <ScreenHeader
+        title="GST Report"
+        subtitle="Sales GST summary & invoices"
+        right={
+          <Pressable
+            testID="gst-export-btn"
+            onPress={() => setExportSheet(true)}
+            disabled={exporting}
+            hitSlop={8}
+            style={styles.headerIconBtn}
+            accessibilityLabel="Export GST report"
+          >
+            <Ionicons name="download-outline" size={20} color="#FFFFFF" />
+          </Pressable>
+        }
+      />
 
       {/* Period picker */}
       <View style={styles.periodRow}>
@@ -563,9 +596,17 @@ export default function GstStatementScreen() {
         ) : (
           <View style={styles.periodArrow} />
         )}
-        <Text style={styles.periodLabel} testID="gst-period-label">
-          {range.label}
-        </Text>
+        <Pressable
+          testID="gst-period-picker"
+          onPress={() => setPeriodSheet(true)}
+          hitSlop={6}
+          style={styles.periodPick}
+        >
+          <Text style={styles.periodLabel} testID="gst-period-label">
+            {range.label}
+          </Text>
+          <Ionicons name="chevron-down" size={16} color={colors.onSurface} />
+        </Pressable>
         {period.kind === "month" ? (
           <Pressable
             testID="gst-period-next"
@@ -579,120 +620,68 @@ export default function GstStatementScreen() {
           <View style={styles.periodArrow} />
         )}
       </View>
-      <View style={styles.chipRow}>
-        {chips.map((c) => (
-          <Pressable
-            key={c.key}
-            testID={`gst-chip-${c.key}`}
-            onPress={c.onPress}
-            style={[styles.chip, c.active && styles.chipActive]}
-          >
-            <Text
-              style={[styles.chipText, c.active && styles.chipTextActive]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-            >
-              {c.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {/* Search */}
-      <View style={styles.searchWrap}>
-        <Ionicons name="search" size={16} color={colors.muted} />
-        <TextInput
-          testID="gst-search"
-          placeholder="Customer / GSTIN / Invoice no."
-          placeholderTextColor={colors.muted}
-          value={query}
-          onChangeText={setQuery}
-          style={styles.searchInput}
-          autoCapitalize="none"
-        />
-        {query ? (
-          <Pressable onPress={() => setQuery("")} hitSlop={8}>
-            <Ionicons name="close-circle" size={16} color={colors.muted} />
-          </Pressable>
-        ) : null}
-      </View>
-
       <ScrollView
         contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.xl }}
         keyboardShouldPersistTaps="handled"
       >
         {/* Summary card — Zoho-style green block */}
         <View style={styles.summaryCard} testID="gst-summary">
-          <Text style={styles.summaryTitle}>SUMMARY  {range.label.toUpperCase()}</Text>
+          <View style={styles.grandRow}>
+            <Text style={styles.summaryTitle}>Total GST</Text>
+            <Text style={styles.grandSub}>
+              {summary.count} invoice{summary.count === 1 ? "" : "s"} · {summary.customers} customer{summary.customers === 1 ? "" : "s"}
+            </Text>
+          </View>
+          <Text testID="gst-total-gst" style={styles.grandVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {formatCurrency(totalGst)}
+          </Text>
           <View style={styles.summaryGrid}>
-            <View style={styles.summaryCell}>
-              <Text style={styles.summaryLbl}>TAXABLE AMOUNT</Text>
-              <Text style={styles.summaryVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                {formatCurrency(summary.taxable)}
-              </Text>
-            </View>
-            <View style={styles.summaryCell}>
-              <Text style={styles.summaryLbl}>CGST {fmtPct(effCgstPct)}%</Text>
-              <Text style={styles.summaryVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                {formatCurrency(summary.cgst)}
-              </Text>
-            </View>
-            <View style={styles.summaryCell}>
-              <Text style={styles.summaryLbl}>SGST {fmtPct(effSgstPct)}%</Text>
-              <Text style={styles.summaryVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                {formatCurrency(summary.sgst)}
-              </Text>
-            </View>
-            <View style={styles.summaryCell}>
-              <Text style={styles.summaryLbl}>IGST {fmtPct(effIgstPct)}%</Text>
-              <Text style={styles.summaryVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                {formatCurrency(summary.igst)}
-              </Text>
-            </View>
+            {[
+              { k: "taxable", l: "Taxable", v: summary.taxable, show: true },
+              { k: "cgst", l: "CGST", v: summary.cgst, show: summary.cgst > 0 || summary.igst === 0 },
+              { k: "sgst", l: "SGST", v: summary.sgst, show: summary.sgst > 0 || summary.igst === 0 },
+              { k: "igst", l: "IGST", v: summary.igst, show: summary.igst > 0 },
+            ]
+              .filter((c) => c.show)
+              .map((c) => (
+                <View key={c.k} style={styles.summaryCell} testID={`gst-sum-${c.k}`}>
+                  <Text style={styles.summaryLbl}>{c.l}</Text>
+                  <Text style={styles.summaryVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                    {formatCurrency(c.v)}
+                  </Text>
+                </View>
+              ))}
           </View>
           <View style={styles.summaryDivider} />
           <View style={styles.grandRow}>
-            <View>
-              <Text style={styles.grandLbl}>GRAND TOTAL</Text>
-              <Text style={styles.grandSub}>
-                {summary.count} invoice{summary.count === 1 ? "" : "s"}  {summary.customers} customer{summary.customers === 1 ? "" : "s"}
-              </Text>
-            </View>
-            <Text style={styles.grandVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            <Text style={styles.summaryLbl}>Invoice value (incl. GST)</Text>
+            <Text testID="gst-grand-total" style={styles.invValue} numberOfLines={1}>
               {formatCurrency(summary.grand)}
             </Text>
           </View>
-          {/* Export actions */}
-          <View style={styles.exportRow}>
-            <Pressable
-              testID="gst-export-pdf"
-              onPress={exportPdf}
-              disabled={exporting}
-              style={({ pressed }) => [styles.exportBtn, (pressed || exporting) && { opacity: 0.8 }]}
-            >
-              <Ionicons name="document-outline" size={15} color={colors.brandPrimary} />
-              <Text style={styles.exportBtnText}>PDF</Text>
-            </Pressable>
-            <Pressable
-              testID="gst-export-share"
-              onPress={shareStatement}
-              disabled={exporting}
-              style={({ pressed }) => [styles.exportBtn, (pressed || exporting) && { opacity: 0.8 }]}
-            >
-              <Ionicons name="share-social-outline" size={15} color={colors.brandPrimary} />
-              <Text style={styles.exportBtnText}>Share</Text>
-            </Pressable>
-            <Pressable
-              testID="gst-export-csv"
-              onPress={exportCsv}
-              disabled={exporting}
-              style={({ pressed }) => [styles.exportBtn, (pressed || exporting) && { opacity: 0.8 }]}
-            >
-              <Ionicons name="grid-outline" size={15} color={colors.brandPrimary} />
-              <Text style={styles.exportBtnText}>Excel</Text>
-            </Pressable>
-          </View>
+          {rateRows.length ? (
+            <>
+              <Pressable
+                testID="gst-rate-toggle"
+                onPress={() => setShowRates(!showRates)}
+                hitSlop={6}
+                style={styles.rateToggle}
+              >
+                <Text style={styles.rateToggleText}>Rate-wise breakup</Text>
+                <Ionicons name={showRates ? "chevron-up" : "chevron-down"} size={14} color={colors.brandPrimary} />
+              </Pressable>
+              {showRates
+                ? rateRows.map(([rate, r]) => (
+                    <View key={rate} style={styles.rateRow} testID={`gst-rate-${rate}`}>
+                      <Text style={styles.rateLbl}>GST {fmtPct(rate)}%</Text>
+                      <Text style={styles.rateVal}>
+                        {formatCurrency(r.taxable)} → {formatCurrency(r.gst)}
+                      </Text>
+                    </View>
+                  ))
+                : null}
+            </>
+          ) : null}
         </View>
 
         {/* GST filing lock */}
@@ -706,11 +695,22 @@ export default function GstStatementScreen() {
           }}
           style={styles.lockBar}
         >
-          <Ionicons name={gstLock ? "lock-closed" : "lock-open-outline"} size={18} color={gstLock ? colors.error : colors.muted} />
-          <Text style={styles.lockBarText} testID="gst-lock-status">
-            {gstLock ? `GST filed & locked up to ${monthLabel(gstLock)}` : "No GST month locked"}
-          </Text>
-          {isOwner ? <Text style={styles.lockBarBtn}>{gstLock ? "Change" : "Lock"}</Text> : null}
+          <Ionicons name={gstLock ? "lock-closed" : "lock-open-outline"} size={18} color={gstLock ? colors.success : colors.muted} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.lockBarText} testID="gst-lock-status">
+              {gstLock ? `Locked up to ${monthLabel(gstLock)}` : "Not locked"}
+            </Text>
+            <Text style={styles.lockBarHint} numberOfLines={2}>
+              {gstLock
+                ? "Bills in locked months can't be changed."
+                : "Lock after filing GSTR-1 so old bills can't change."}
+            </Text>
+          </View>
+          {isOwner ? (
+            <View style={styles.lockBtn}>
+              <Text style={styles.lockBarBtn}>{gstLock ? "Change" : "Lock Month"}</Text>
+            </View>
+          ) : null}
         </Pressable>
 
         {/* Credit Notes (GSTR-1 CDNR / CDNUR) */}
@@ -762,79 +762,93 @@ export default function GstStatementScreen() {
 
         {/* Invoice list */}
         <View style={styles.listTitleRow}>
-          <Ionicons
-            name="document-text"
-            size={20}
-            color={colors.brandPrimary}
-          />
-          <Text style={styles.listTitle}>Invoices in this Period</Text>
+          <Text style={styles.listTitle}>INVOICES ({invoices.length})</Text>
         </View>
+        <View style={styles.searchWrap}>
+        <Ionicons name="search" size={16} color={colors.muted} />
+        <TextInput
+          testID="gst-search"
+          placeholder="Customer / GSTIN / Invoice no."
+          placeholderTextColor={colors.muted}
+          value={query}
+          onChangeText={setQuery}
+          style={styles.searchInput}
+          autoCapitalize="none"
+        />
+        {query ? (
+          <Pressable onPress={() => setQuery("")} hitSlop={8}>
+            <Ionicons name="close-circle" size={16} color={colors.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+
+
         {invoices.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Ionicons name="receipt-outline" size={28} color={colors.muted} />
             <Text style={styles.emptyText}>No invoices in this period.</Text>
           </View>
         ) : (
-          invoices.map((it) => (
-            <Pressable
-              key={it.id}
-              testID={`gst-inv-${it.number}`}
-              onPress={() => setSelected(it)}
-              style={({ pressed }) => [styles.invCard, pressed && { opacity: 0.92 }]}
-            >
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={styles.invTopRow}>
-                  {/* Short invoice number + full date, icon-free (per
-                      client). maxFontSizeMultiplier caps the phone's
-                      system font scaling so nothing ever truncates;
-                      the row wraps only as a last resort. */}
-                  <Text style={styles.invNo} maxFontSizeMultiplier={1.1}>
-                    {displayInvNo(it.number)}
+          <View style={styles.invList}>
+            {invoices.map((it) => (
+              <Pressable
+                key={it.id}
+                testID={`gst-inv-${it.number}`}
+                onPress={() => setSelected(it)}
+                style={({ pressed }) => [styles.invRow, pressed && { backgroundColor: colors.surfaceSecondary }]}
+              >
+                <View style={styles.invLine}>
+                  <Text style={styles.invCustomer} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                    {it.billToName}
                   </Text>
-                  <Text style={styles.invDivider} maxFontSizeMultiplier={1.1}>
-                    |
-                  </Text>
-                  <Text style={styles.invDate} maxFontSizeMultiplier={1.1}>
-                    {formatDate(it.date)}
+                  <Text style={styles.invTotal} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                    {formatCurrency(it.total)}
                   </Text>
                 </View>
-                <Text
-                  style={styles.invCustomer}
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={1.1}
-                >
-                  {it.billToName}
-                </Text>
-                {it.billToGstin ? (
-                  <Text
-                    style={styles.invGstin}
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.1}
-                  >
-                    {it.billToGstin}
+                <View style={styles.invLine}>
+                  <Text style={styles.invDate} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                    {formatDate(it.date)}  •  {displayInvNo(it.number)}
                   </Text>
-                ) : null}
-              </View>
-              <View style={styles.invAmountWrap}>
-                <Text
-                  style={styles.invTotal}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.55}
-                  maxFontSizeMultiplier={1.1}
-                >
-                  {formatCurrency(it.total)}
-                </Text>
-                <Ionicons
-                  name="chevron-forward"
-                  size={18}
-                  color={colors.brandPrimary}
-                />
-              </View>
-            </Pressable>
-          ))
+                  <Text style={styles.invGstin} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                    Taxable {formatCurrency(it.subTotal || 0)} · GST{" "}
+                    {formatCurrency((it.cgstAmount || 0) + (it.sgstAmount || 0) + (it.igstAmount || 0))}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
         )}
       </ScrollView>
+
+      <ActionSheet
+        testID="gst-export-sheet"
+        visible={exportSheet}
+        onClose={() => setExportSheet(false)}
+        title="Export GST report"
+        subtitle={range.label}
+        actions={[
+          { key: "pdf", label: "Download PDF", ionicon: "document-outline", testID: "gst-export-pdf", onPress: () => { setExportSheet(false); exportPdf(); } },
+          { key: "share", label: "Share PDF", ionicon: "share-social-outline", testID: "gst-export-share", onPress: () => { setExportSheet(false); shareStatement(); } },
+          { key: "csv", label: "Download Excel", ionicon: "grid-outline", testID: "gst-export-csv", onPress: () => { setExportSheet(false); exportCsv(); } },
+        ]}
+      />
+      <ActionSheet
+        testID="gst-period-sheet"
+        visible={periodSheet}
+        onClose={() => setPeriodSheet(false)}
+        title="Choose period"
+        actions={chips.map((c) => ({
+          key: c.key,
+          label: c.label,
+          ionicon: c.active ? "checkmark-circle" : "ellipse-outline",
+          tone: c.active ? ("brand" as const) : undefined,
+          testID: `gst-chip-${c.key}`,
+          onPress: () => {
+            setPeriodSheet(false);
+            c.onPress();
+          },
+        }))}
+      />
 
       <CreditNotesSheet
         invoice={cnInvoice}
@@ -1005,9 +1019,9 @@ export default function GstStatementScreen() {
 
 const styles = StyleSheet.create({
   cnBlock: { marginBottom: spacing.sm },
-  lockBar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md, minHeight: 52, marginBottom: spacing.md },
-  lockBarText: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.onSurface },
-  lockBarBtn: { fontSize: 13, fontWeight: "800", color: colors.brandPrimary },
+  lockBar: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, marginTop: spacing.sm, backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md, minHeight: 52, marginBottom: spacing.md },
+  lockBarText: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  lockBarBtn: { fontSize: 13, fontWeight: "700", color: colors.brandPrimary },
   lockChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: spacing.md },
   lockChip: { paddingHorizontal: 12, minHeight: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, justifyContent: "center" },
   lockChipOn: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
@@ -1024,6 +1038,19 @@ const styles = StyleSheet.create({
   cnTagText: { fontSize: 10, fontWeight: "900", color: colors.error },
 
   screen: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  headerIconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.12)" },
+  periodPick: { flexDirection: "row", alignItems: "center", gap: 4, height: 44, paddingHorizontal: spacing.sm },
+  invValue: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  rateToggle: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", height: 36 },
+  rateToggleText: { fontSize: 13, fontWeight: "700", color: colors.brandPrimary },
+  rateRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 },
+  rateLbl: { fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
+  rateVal: { fontFamily: monoFont, fontSize: 12.5, color: colors.onSurface },
+  lockBarHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  lockBtn: { height: 36, paddingHorizontal: 12, borderRadius: radius.md, borderWidth: 1, borderColor: colors.brandPrimary, justifyContent: "center" },
+  invList: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
+  invRow: { paddingHorizontal: spacing.md, paddingVertical: 12, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  invLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   periodRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1031,132 +1058,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
   },
-  periodArrow: { width: 36, alignItems: "center" },
-  periodLabel: {
-    fontSize: 16,
-    fontWeight: "900",
-    color: colors.onSurface,
-  },
-  chipRow: {
-    flexDirection: "row",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    marginTop: spacing.sm,
-  },
-  chip: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 40,
-    paddingHorizontal: 4,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  chipActive: {
-    backgroundColor: colors.brandPrimary,
-    borderColor: colors.brandPrimary,
-  },
-  chipText: { fontSize: 11, fontWeight: "800", color: colors.onSurfaceSecondary, textAlign: "center" },
-  chipTextActive: { color: "#FFFFFF" },
-  searchWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.sm,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: colors.onSurface,
-  },
-  summaryCard: {
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1.5,
-    borderColor: "#BBF7D0",
-    borderRadius: radius.lg,
-    padding: spacing.md,
-  },
-  summaryTitle: {
-    fontSize: 11,
-    fontWeight: "900",
-    color: "#166534",
-    letterSpacing: 0.6,
-    marginBottom: spacing.sm,
-  },
-  summaryGrid: { flexDirection: "row", flexWrap: "wrap" },
-  summaryCell: { width: "50%", paddingVertical: 6 },
-  summaryLbl: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#166534",
-    letterSpacing: 0.4,
-    opacity: 0.8,
-  },
-  summaryVal: {
-    fontSize: 16,
-    fontWeight: "900",
-    color: colors.onSurface,
-    marginTop: 2,
-  },
-  summaryDivider: {
-    height: 1,
-    backgroundColor: "#BBF7D0",
-    marginVertical: spacing.sm,
-  },
+  periodArrow: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  periodLabel: { fontSize: 16, fontWeight: "800", color: colors.onSurface },
+  searchWrap: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, marginBottom: spacing.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingHorizontal: 12 },
+  searchInput: { flex: 1, height: 44, fontSize: 14, color: colors.onSurface },
+  summaryCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md },
+  summaryTitle: { fontSize: 13, fontWeight: "600", color: colors.muted },
+  summaryGrid: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  summaryCell: { flex: 1, paddingVertical: 4 },
+  summaryLbl: { fontSize: 12, fontWeight: "500", color: colors.muted },
+  summaryVal: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
+  summaryDivider: { height: 1, backgroundColor: colors.divider, marginVertical: spacing.sm },
   grandRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm,
   },
-  grandLbl: { fontSize: 11, fontWeight: "900", color: "#166534", letterSpacing: 0.5 },
-  grandSub: { fontSize: 11, fontWeight: "700", color: colors.muted, marginTop: 2 },
-  grandVal: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: "#16A34A",
-    maxWidth: 190,
-  },
-  exportRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  exportBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: "#BBF7D0",
-  },
-  exportBtnText: { fontSize: 13, fontWeight: "800", color: colors.brandPrimary },
-  listTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  listTitle: {
-    fontSize: 15,
-    fontWeight: "900",
-    color: colors.onSurface,
-    letterSpacing: 0.4,
-  },
+  grandSub: { fontSize: 12, fontWeight: "500", color: colors.muted },
+  grandVal: { fontFamily: monoFont, fontSize: 26, fontWeight: "800", color: colors.brandPrimary, marginTop: 2 },
+  listTitleRow: { flexDirection: "row", alignItems: "center", marginTop: spacing.lg, marginBottom: spacing.sm },
+  listTitle: { fontSize: 12, fontWeight: "700", color: colors.muted, letterSpacing: 0.5 },
   emptyWrap: { alignItems: "center", paddingVertical: spacing.xl, gap: 8 },
   emptyText: { fontSize: 13, fontWeight: "700", color: colors.muted },
   invCard: {
@@ -1181,19 +1103,9 @@ const styles = StyleSheet.create({
   },
   invNo: { fontSize: 14, fontWeight: "900", color: colors.brandPrimary },
   invDivider: { fontSize: 12, fontWeight: "400", color: colors.border },
-  invDate: { fontSize: 12, fontWeight: "600", color: colors.muted },
-  invCustomer: {
-    fontSize: 14,
-    fontWeight: "900",
-    color: colors.onSurface,
-    marginTop: 5,
-  },
-  invGstin: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: colors.muted,
-    marginTop: 2,
-  },
+  invDate: { flexShrink: 0, fontSize: 12.5, color: colors.muted },
+  invCustomer: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: "600", color: colors.onSurface },
+  invGstin: { flexShrink: 1, fontSize: 11.5, color: colors.onSurfaceSecondary, textAlign: "right" },
   invAmountWrap: {
     alignSelf: "stretch",
     flexDirection: "row",
@@ -1206,11 +1118,7 @@ const styles = StyleSheet.create({
     maxWidth: 160,
     flexShrink: 0,
   },
-  invTotal: {
-    fontSize: 15,
-    fontWeight: "900",
-    color: colors.onSurface,
-  },
+  invTotal: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface },
   detailBackdrop: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.5)",
