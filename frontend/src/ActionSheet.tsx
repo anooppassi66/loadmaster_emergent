@@ -108,29 +108,7 @@ export function ActionSheet({
         {title ? <Text style={[styles.title, closeIcon && { paddingHorizontal: 44 }]}>{title}</Text> : null}
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         {children}
-        <View style={[{ marginTop: spacing.md }, horizontal && styles.hRow]}>
-          {actions.map((a) => {
-            const palette = getTone(a.tone || "default");
-            if (horizontal)
-              return (
-                <Pressable
-                  key={a.key}
-                  testID={a.testID}
-                  onPress={() => {
-                    onClose();
-                    setTimeout(a.onPress, 60);
-                  }}
-                  style={({ pressed }) => [styles.hAction, a.fullWidth && styles.hActionFull, { backgroundColor: palette.bg, borderColor: palette.border }, pressed && { opacity: 0.85 }]}
-                  accessibilityRole="button"
-                >
-                  {a.ionicon ? <Ionicons name={a.ionicon as any} size={18} color={palette.fg} /> : null}
-                  <Text style={[styles.hLabel, { color: palette.fg }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-                    {a.label}
-                  </Text>
-                </Pressable>
-              );
-            return null;
-          })}
+        <View style={{ marginTop: spacing.md }}>
           {horizontal ? null : (
             <View style={styles.listCard}>
               {actions.map((a, i) => {
@@ -180,6 +158,46 @@ export function ActionSheet({
           )}
         </View>
         </ScrollView>
+        {/* Horizontal actions pinned under the scroll — always visible. */}
+        {horizontal ? (
+        <View style={[styles.hRow, styles.hSticky]}>
+          {actions.map((a) => {
+            const tone = getTone(a.tone || "default");
+            // Primary = filled; every other action = white outline
+            // (danger keeps a red border + text).
+            const palette =
+              a.tone === "primary"
+                ? tone
+                : {
+                    ...tone,
+                    bg: colors.surface,
+                    border:
+                      a.tone === "danger"
+                        ? colors.error
+                        : a.tone === "brand"
+                          ? colors.brand
+                          : colors.inputBorder,
+                  };
+            return (
+                <Pressable
+                  key={a.key}
+                  testID={a.testID}
+                  onPress={() => {
+                    onClose();
+                    setTimeout(a.onPress, 60);
+                  }}
+                  style={({ pressed }) => [styles.hAction, a.fullWidth && styles.hActionFull, { backgroundColor: palette.bg, borderColor: palette.border }, pressed && { opacity: 0.85 }]}
+                  accessibilityRole="button"
+                >
+                  {a.ionicon ? <Ionicons name={a.ionicon as any} size={18} color={palette.fg} /> : null}
+                  <Text style={[styles.hLabel, { color: palette.fg }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                    {a.label}
+                  </Text>
+                </Pressable>
+              );
+          })}
+        </View>
+        ) : null}
         {closeIcon ? null : (
           <Pressable
             onPress={onClose}
@@ -308,19 +326,20 @@ const styles = StyleSheet.create({
   actionLabel: { fontSize: 15, fontWeight: "600" },
   hRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.sm },
   hActionFull: { flexBasis: "100%" },
+  hSticky: { marginTop: spacing.md, marginBottom: spacing.xs, flexWrap: "nowrap" },
   hAction: {
     flex: 1,
     minWidth: 0,
-    minHeight: 44,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
+    gap: 6,
     paddingHorizontal: spacing.sm,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
   },
-  hLabel: { fontSize: 14, fontWeight: "500", flexShrink: 1 },
+  hLabel: { fontSize: 14, fontWeight: "600", flexShrink: 1 },
   cancel: {
     marginTop: spacing.xs,
     minHeight: 48,

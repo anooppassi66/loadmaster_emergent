@@ -738,10 +738,23 @@ export default function TripsScreen() {
         </Wrap>
       );
     };
-    const pill = (text: string, tone: "brand" | "error", icon?: string) => (
-      <View style={[styles.detPill, tone === "error" && styles.detPillErr]}>
+    const pill = (text: string, tone: "brand" | "error" | "muted", icon?: string) => (
+      <View
+        style={[
+          styles.detPill,
+          tone === "error" && styles.detPillErr,
+          tone === "muted" && { backgroundColor: colors.surfaceTertiary },
+        ]}
+      >
         {icon ? <Ionicons name={icon as any} size={14} color={tone === "error" ? colors.error : colors.brand} /> : null}
-        <Text style={[styles.detPillText, tone === "error" && { color: colors.error }]} numberOfLines={1}>
+        <Text
+          style={[
+            styles.detPillText,
+            tone === "error" && { color: colors.error },
+            tone === "muted" && { color: colors.muted },
+          ]}
+          numberOfLines={1}
+        >
           {text}
         </Text>
       </View>
@@ -762,8 +775,10 @@ export default function TripsScreen() {
             id,
             icon,
             label,
-            field === "billPhoto" ? (
-              <View testID={`${id}-missing`}>{pill("No Slip", "error")}</View>
+            field === "billPhoto" || field === "podPhoto" ? (
+              <View testID={`${id}-missing`}>
+                {pill(field === "billPhoto" ? "No Slip" : "No POD", field === "billPhoto" ? "error" : "muted")}
+              </View>
             ) : (
               <Text testID={`${id}-missing`} style={[styles.detValue, { color: colors.muted }]}>—</Text>
             ),
@@ -848,7 +863,7 @@ export default function TripsScreen() {
         {createdInfo(t) ? (
           <View style={styles.detCreatedRow}>
             <Ionicons name="calendar-outline" size={13} color={colors.muted} />
-            <Text style={styles.detCreated} testID="trip-sheet-created">
+            <Text style={styles.detCreated} testID="trip-sheet-created" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {/^\d/.test(createdInfo(t)) ? `Created ${createdInfo(t)}` : `Created by ${createdInfo(t)}`}
             </Text>
           </View>
@@ -881,8 +896,7 @@ export default function TripsScreen() {
       const hasSale = Number(trip.quantity) > 0 && Number(trip.rate) > 0;
       actions.push({
         key: "approve",
-        label: hasSale ? "Approve" : "Add Sale Details",
-        fullWidth: true,
+        label: hasSale ? "Approve" : "Add Sale",
         ionicon: "checkmark-circle-outline",
         tone: "primary",
         testID: "trip-approve",
@@ -1330,10 +1344,10 @@ export default function TripsScreen() {
                 // Left status accent on every card (draft amber,
                 // approved green, in-flight blue, cancelled grey).
                 {
-                  borderLeftWidth: 3,
+                  borderLeftWidth: 4,
                   borderLeftColor: isDraft
                     ? colors.warning
-                    : item.status === "published"
+                    : item.status === "published" || item.status === "completed" || !item.status
                       ? colors.success
                       : item.status === "cancelled"
                         ? colors.muted
