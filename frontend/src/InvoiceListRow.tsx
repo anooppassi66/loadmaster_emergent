@@ -24,7 +24,8 @@ export function InvoiceListRow({ rec, ps, onMore, onPress }: Props) {
   const draft = !rec.voided && isDraftInvoice(rec);
   const total = Number(rec.total) || 0;
   const due = ps && ps.due > 0.5 && !rec.voided ? ps.due : 0;
-  const showDue = due > 0 && Math.abs(due - total) > 0.5;
+  const settled = ps ? ps.tone === "paid" : rec.status === "paid";
+  // Zoho style: full status sentence on its own line, "Due: ₹x" under the amount.
   const status = rec.voided
     ? { label: "VOID", fg: colors.muted }
     : draft
@@ -33,13 +34,14 @@ export function InvoiceListRow({ rec, ps, onMore, onPress }: Props) {
         ? ps.tone === "paid"
           ? { label: "PAID", fg: colors.success }
           : ps.tone === "overdue"
-            ? { label: "OVERDUE", fg: colors.error }
+            ? { label: ps.label, fg: colors.error }
             : ps.tone === "partial"
-              ? { label: "PARTIAL", fg: colors.warningStrong }
-              : { label: ps.label, fg: colors.onSurfaceSecondary }
+              ? { label: "PARTIALLY PAID", fg: colors.warningStrong }
+              : { label: ps.label, fg: colors.brandPrimary }
         : rec.status === "paid"
           ? { label: "PAID", fg: colors.success }
           : { label: "UNPAID", fg: colors.warningStrong };
+  const showDue = !rec.voided && !draft && !settled && due > 0;
   return (
     <Pressable
       testID={`qh-row-${rec.id}`}
@@ -49,29 +51,31 @@ export function InvoiceListRow({ rec, ps, onMore, onPress }: Props) {
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceSecondary }]}
       accessibilityRole="button"
     >
-      <View style={styles.main}>
-        <View style={styles.line}>
-          <Text style={styles.cust} numberOfLines={1}>
-            {rec.billToName || "—"}
+      <View style={styles.left}>
+        <Text style={styles.cust} numberOfLines={2}>
+          {rec.billToName || "—"}
+        </Text>
+        <Text style={styles.meta} numberOfLines={1}>
+          {rec.date ? `${formatDate(rec.date)}  •  ` : ""}
+          <Text testID={`qh-number-${rec.id}`} style={styles.meta}>{formatInvNo(rec.number)}</Text>
+        </Text>
+        <Text testID={`qh-status-${rec.id}`} style={[styles.status, { color: status.fg }]} numberOfLines={1}>
+          {status.label}
+        </Text>
+      </View>
+      <View style={styles.right}>
+        <Text
+          testID={`qh-amount-${rec.id}`}
+          style={[styles.amount, rec.voided && { textDecorationLine: "line-through", color: colors.muted }]}
+          numberOfLines={1}
+        >
+          {rs(total)}
+        </Text>
+        {showDue ? (
+          <Text style={styles.due} numberOfLines={1} testID={`qh-due-${rec.id}`}>
+            Due: {rs(due)}
           </Text>
-          <Text
-            testID={`qh-amount-${rec.id}`}
-            style={[styles.amount, rec.voided && { textDecorationLine: "line-through", color: colors.muted }]}
-            numberOfLines={1}
-          >
-            {rs(total)}
-          </Text>
-        </View>
-        <View style={styles.line}>
-          <Text style={styles.meta} numberOfLines={1}>
-            <Text testID={`qh-number-${rec.id}`} style={styles.meta}>{formatInvNo(rec.number)}</Text>
-            {rec.date ? ` · ${formatDate(rec.date)}` : ""}
-          </Text>
-          <Text testID={`qh-status-${rec.id}`} style={[styles.status, { color: status.fg }]} numberOfLines={1}>
-            {status.label}
-            {showDue ? <Text style={styles.dueText}>{` · ${rs(due)} due`}</Text> : null}
-          </Text>
-        </View>
+        ) : null}
       </View>
       {onMore ? (
         <Pressable
@@ -91,21 +95,22 @@ export function InvoiceListRow({ rec, ps, onMore, onPress }: Props) {
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 12,
+    alignItems: "flex-start",
+    gap: spacing.sm,
+    paddingTop: 14,
+    paddingBottom: 14,
     paddingLeft: spacing.lg,
-    paddingRight: 4,
-    minHeight: 60,
+    paddingRight: 2,
     backgroundColor: colors.surface,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  main: { flex: 1, minWidth: 0, gap: 4 },
-  line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-  cust: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: "600", color: colors.onSurface },
-  amount: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface },
-  meta: { flexShrink: 1, minWidth: 96, fontSize: 12.5, color: colors.muted },
-  status: { flexShrink: 1, fontSize: 11, fontWeight: "700", letterSpacing: 0.4, textAlign: "right" },
-  dueText: { fontSize: 11, fontWeight: "600", letterSpacing: 0, color: colors.onSurfaceSecondary },
-  moreBtn: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
+  left: { flex: 1, minWidth: 0, gap: 4 },
+  right: { alignItems: "flex-end", gap: 4, maxWidth: "42%" },
+  cust: { fontSize: 15, fontWeight: "600", color: colors.onSurface, lineHeight: 20 },
+  meta: { fontSize: 13, color: colors.muted },
+  status: { fontSize: 11.5, fontWeight: "700", letterSpacing: 0.3, marginTop: 2 },
+  amount: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface, lineHeight: 20 },
+  due: { fontSize: 12.5, color: colors.onSurfaceSecondary },
+  moreBtn: { width: 36, height: 36, marginTop: -8, alignItems: "center", justifyContent: "center" },
 });
