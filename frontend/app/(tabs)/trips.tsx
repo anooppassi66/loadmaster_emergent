@@ -1327,7 +1327,18 @@ export default function TripsScreen() {
               }}
               style={({ pressed }) => [
                 styles.card,
-                isDraft && styles.cardDraft,
+                // Left status accent on every card (draft amber,
+                // approved green, in-flight blue, cancelled grey).
+                {
+                  borderLeftWidth: 3,
+                  borderLeftColor: isDraft
+                    ? colors.warning
+                    : item.status === "published"
+                      ? colors.success
+                      : item.status === "cancelled"
+                        ? colors.muted
+                        : colors.brandPrimary,
+                },
                 Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null,
                 pressed && { opacity: 0.85 },
               ]}
@@ -1351,7 +1362,7 @@ export default function TripsScreen() {
                       </View>
                     ) : (
                       <Text numberOfLines={1} style={styles.amount}>
-                        {formatCurrency(displayAmount)}
+                        {money(displayAmount)}
                       </Text>
                     )}
                   </View>
@@ -2439,11 +2450,6 @@ const styles = StyleSheet.create({
   footLeft: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },
   footSep: { width: 1, height: 12, backgroundColor: colors.border },
   footTime: { flexShrink: 0, fontSize: 12, fontWeight: "600", color: colors.muted },
-  // Draft: white card + thin amber accent (Nov 2026 — no yellow fill).
-  cardDraft: {
-    borderLeftWidth: 3,
-    borderLeftColor: colors.warning,
-  },
   draftChip: {
     flexDirection: "row",
     alignItems: "center",
