@@ -508,6 +508,30 @@ export default function DriverDetailsScreen() {
   const vehNum = (vid?: string) =>
     vehicles.find((v) => v.id === vid)?.number || "";
 
+  // Balance from every month except the selected one — explains why the
+  // Pay button (lifetime due) can differ from this month's balance.
+  const otherMonthsDue = netOwedToDriver - monthBalance;
+  const rs = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const slipFile = () =>
+    `Salary-Slip-${(driver?.name || "").replace(/\s+/g, "_")}-${salaryMonth}.pdf`;
+  const slipArgs = () =>
+    driver ? { driver, monthKey: salaryMonth, attendance, paidThisMonth, advanceThisMonth } : null;
+  const onShareSlip = async () => {
+    const args = slipArgs();
+    if (!args || !driver) return;
+    await shareToWhatsApp({
+      html: buildSalarySlipHTML(args),
+      summary: buildSalarySlipSummary(args),
+      phone: driver.phone,
+      filename: slipFile(),
+    });
+  };
+  const onSlipPdf = async () => {
+    const args = slipArgs();
+    if (!args) return;
+    await sharePdf(buildSalarySlipHTML(args), slipFile());
+  };
+
   const avatar = pickAvatarColor(driver?.name || "?");
 
   const onDelete = async () => {
@@ -773,23 +797,36 @@ export default function DriverDetailsScreen() {
         <View style={styles.salaryCard}>
           <View style={styles.salaryHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.salaryTitle}>
-                {driverType === "rent" ? "Rent Earnings" : "Monthly Salary"}
-                {driver?.dutyType === "24h"
-                  ? "    🕛 24h"
-                  : driver?.dutyType === "night"
-                    ? "    🌙 Night"
-                    : driver?.dutyType === "day"
-                      ? "    ☀️ Day"
-                      : ""}
-              </Text>
+              <View style={styles.salaryTitleRow}>
+                <Text style={styles.salaryTitle}>
+                  {driverType === "rent" ? "Rent Earnings" : "Monthly Salary"}
+                </Text>
+                {driver?.dutyType ? (
+                  <View style={styles.dutyBadge} testID="driver-duty-badge">
+                    <Ionicons
+                      name={
+                        driver.dutyType === "24h"
+                          ? "time-outline"
+                          : driver.dutyType === "night"
+                            ? "moon-outline"
+                            : "sunny-outline"
+                      }
+                      size={12}
+                      color={colors.onSurfaceSecondary}
+                    />
+                    <Text style={styles.dutyBadgeText}>
+                      {driver.dutyType === "24h" ? "24h duty" : driver.dutyType === "night" ? "Night duty" : "Day duty"}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
               <Text style={styles.salarySubtitle}>
                 {driverType === "salaried"
                   ? salaryMonthly > 0
-                    ? `₹${salaryMonthly.toLocaleString("en-IN")}/mo  ₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${driver?.dutyType === "24h" ? " (24h: ÷ 15)" : ` (÷ ${daysInMonth})`}`
+                    ? `${rs(salaryMonthly)}/month  ·  ${formatCurrency(dailyRate)}/day${driver?.dutyType === "24h" ? " (÷ 15)" : ` (÷ ${daysInMonth})`}`
                     : "No monthly salary set"
                   : dailyRent > 0
-                    ? `₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day`
+                    ? `${formatCurrency(dailyRate)}/day`
                     : "No daily rent set"}
               </Text>
             </View>
@@ -808,12 +845,9 @@ export default function DriverDetailsScreen() {
                 onPress={() => id && router.push(`/add-driver?editId=${id}`)}
                 style={styles.editSalaryBtn}
                 hitSlop={8}
+                accessibilityLabel="Edit salary"
               >
-                <Ionicons
-                  name="pencil"
-                  size={14}
-                  color={colors.brandPrimary}
-                />
+                <Ionicons name="pencil-outline" size={15} color={colors.brandPrimary} />
               </Pressable>
             )}
           </View>
@@ -852,247 +886,128 @@ export default function DriverDetailsScreen() {
             })}
           </ScrollView>
 
-          {/* ---- This month breakdown ----
-              Clear, receipt-style vertical layout. Reads top-to-bottom:
-                Earned  −  Paid  −  Advance  =  Balance
-              Plus a plain-language sign-aware explanation. User
-              explicitly asked for a simple, confusion-free view
-              (Oct 2026 redesign). The old 2×2 grid is gone. */}
           <View style={styles.breakdownCard}>
-            <View style={styles.breakdownHeader}>
-              <Text style={styles.breakdownTitle}>This month</Text>
-              <Text style={styles.breakdownSub}>
-                {(() => {
-                  const [y, m] = salaryMonth.split("-").map(Number);
-                  return formatMonthYear(new Date(y, (m || 1) - 1, 1));
-                })()}
-              </Text>
-            </View>
-
-            <View style={styles.breakdownRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.breakdownLabel}>Earned</Text>
-                <Text style={styles.breakdownHint}>
-                  {Number.isInteger(presentDaysThisMonth)
-                    ? presentDaysThisMonth
-                    : presentDaysThisMonth.toFixed(1)}{" "}
-                  payable day
-                  {presentDaysThisMonth === 1 ? "" : "s"}
-                  {dailyRate > 0 ? ` × ${formatCurrency(dailyRate)}` : ""}
+            {[
+              {
+                key: "earned",
+                label: "Earned",
+                hint: `${Number.isInteger(presentDaysThisMonth) ? presentDaysThisMonth : presentDaysThisMonth.toFixed(1)} day${presentDaysThisMonth === 1 ? "" : "s"}${dailyRate > 0 ? ` × ${formatCurrency(dailyRate)}` : ""}`,
+                value: dailyRate > 0 ? rs(earnedThisMonth) : "—",
+                zero: dailyRate <= 0 || earnedThisMonth === 0,
+              },
+              { key: "paid", label: "Paid", hint: "Salary payments", value: `− ${rs(paidThisMonth)}`, zero: paidThisMonth === 0 },
+              { key: "advance", label: "Advance", hint: "Given this month", value: `− ${rs(advanceThisMonth)}`, zero: advanceThisMonth === 0 },
+            ].map((r) => (
+              <View key={r.key} style={styles.breakdownRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.breakdownLabel, r.zero && { color: colors.muted }]}>{r.label}</Text>
+                  <Text style={styles.breakdownHint}>{r.hint}</Text>
+                </View>
+                <Text
+                  testID={`driver-salary-${r.key}`}
+                  style={[styles.breakdownAmt, r.zero && styles.breakdownAmtZero]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.65}
+                >
+                  {r.value}
                 </Text>
               </View>
-              <Text
-                testID="driver-salary-earned"
-                style={[styles.breakdownAmt, { color: colors.brandPrimary }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.65}
-              >
-                +{dailyRate > 0 ? formatCurrency(earnedThisMonth) : "—"}
-              </Text>
-            </View>
-
-            <View style={styles.breakdownRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.breakdownLabel}>Paid</Text>
-                <Text style={styles.breakdownHint}>Salary payments</Text>
-              </View>
-              <Text
-                testID="driver-salary-paid"
-                style={[styles.breakdownAmt, { color: colors.success }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.65}
-              >
-                −{formatCurrency(paidThisMonth)}
-              </Text>
-            </View>
-
-            <View style={[styles.breakdownRow, styles.breakdownRowLast]}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.breakdownLabel}>Advance</Text>
-                <Text style={styles.breakdownHint}>
-                  Given during this month
-                </Text>
-              </View>
-              <Text
-                testID="driver-salary-advance"
-                style={[styles.breakdownAmt, { color: "#B45309" }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.65}
-              >
-                −{formatCurrency(advanceThisMonth)}
-              </Text>
-            </View>
+            ))}
 
             <View style={styles.breakdownDivider} />
 
             <View style={styles.breakdownRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.breakdownTotalLabel}>
-                  Balance for this month
-                </Text>
+                <Text style={styles.breakdownLabel}>This month balance</Text>
                 <Text style={styles.breakdownHint}>
                   {dailyRate <= 0
                     ? "Set a monthly salary to see this"
                     : monthBalance > 0
-                      ? "Still due to the driver this month"
+                      ? "Still due to the driver"
                       : monthBalance < 0
                         ? "Overpaid — adjusts from future earnings"
                         : "All settled for this month"}
                 </Text>
               </View>
-              <Text
-                testID="driver-salary-balance"
-                style={[
-                  styles.breakdownTotalAmt,
-                  {
-                    color:
-                      monthBalance > 0
-                        ? colors.error
-                        : monthBalance < 0
-                          ? "#B45309"
-                          : colors.success,
-                  },
-                ]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.6}
-              >
-                {dailyRate <= 0
-                  ? "—"
-                  : `${monthBalance < 0 ? "−" : ""}${formatCurrency(Math.abs(monthBalance))}`}
+              <Text testID="driver-salary-balance" style={styles.breakdownAmt} numberOfLines={1}>
+                {dailyRate <= 0 ? "—" : `${monthBalance < 0 ? "− " : ""}${rs(Math.abs(monthBalance))}`}
               </Text>
             </View>
+
+            {dailyRate > 0 && Math.round(otherMonthsDue) !== 0 ? (
+              <View style={styles.breakdownRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.breakdownLabel}>Other months</Text>
+                  <Text style={styles.breakdownHint}>
+                    {otherMonthsDue > 0 ? "Earlier balance still due" : "Extra paid in other months"}
+                  </Text>
+                </View>
+                <Text testID="driver-salary-other-months" style={styles.breakdownAmt} numberOfLines={1}>
+                  {`${otherMonthsDue < 0 ? "− " : ""}${rs(Math.abs(otherMonthsDue))}`}
+                </Text>
+              </View>
+            ) : null}
+
+            {dailyRate > 0 ? (
+              <View style={styles.totalPayRow}>
+                <Text style={styles.breakdownTotalLabel}>Total payable now</Text>
+                <Text
+                  testID="driver-salary-total-payable"
+                  style={styles.breakdownTotalAmt}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.6}
+                >
+                  {rs(netPayableNow)}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
-          {/* (Oct 2026) The "Net payable now" green box and the "% of
-              earned amount paid" progress bar were REMOVED per client
-              request — the signed "Balance for this month" row above
-              already tells the admin exactly what is due or overpaid,
-              so both were redundant/misleading (the bar clamped at 100%
-              even when 800%+ was paid). netPayableNow is still computed
-              below and used only to label the Pay button. */}
-
-          <View style={styles.paySalaryRow}>
-            <Pressable
-              testID="driver-pay-salary-btn"
-              onPress={() => {
-                // Close the sheet first — otherwise the pushed page opens
-                // UNDER the open modal and looks broken.
-                setSectionOpen(null);
-                router.push(
-                  `/add-expense?category=${encodeURIComponent(
-                    "Driver Salary",
-                  )}&driverId=${id}`,
-                );
-              }}
-              style={({ pressed }) => [
-                styles.paySalaryBtn,
-                { flex: 1 },
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Ionicons name="cash" size={16} color={colors.onBrand} />
-              <Text style={styles.paySalaryText}>
-                {netPayableNow > 0
-                  ? `Pay ${formatCurrency(netPayableNow)}`
-                  : "Pay Salary"}
-              </Text>
-            </Pressable>
-            <View style={{ width: spacing.sm }} />
-            <Pressable
-              testID="driver-give-advance-btn"
-              onPress={() => {
-                // Close the sheet first — see Pay Salary above.
-                setSectionOpen(null);
-                router.push(
-                  `/add-expense?category=${encodeURIComponent(
-                    "Driver Advance",
-                  )}&driverId=${id}`,
-                );
-              }}
-              style={({ pressed }) => [
-                styles.paySalaryBtn,
-                {
-                  flex: 1,
-                  backgroundColor: "#F59E0B",
-                },
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Ionicons name="wallet" size={16} color="#fff" />
-              <Text style={styles.paySalaryText}>Give Advance</Text>
-            </Pressable>
-          </View>
+          <Pressable
+            testID="driver-pay-salary-btn"
+            onPress={() => {
+              // Close the sheet first — otherwise the pushed page opens
+              // UNDER the open modal and looks broken.
+              setSectionOpen(null);
+              router.push(`/add-expense?category=${encodeURIComponent("Driver Salary")}&driverId=${id}`);
+            }}
+            style={({ pressed }) => [styles.paySalaryBtn, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="cash-outline" size={18} color={colors.onBrand} />
+            <Text style={styles.paySalaryText}>
+              {netPayableNow > 0 ? `Pay ${rs(netPayableNow)}` : "Pay Salary"}
+            </Text>
+          </Pressable>
 
           <View style={styles.slipRow}>
             <Pressable
-              testID="driver-slip-share-btn"
-              onPress={async () => {
-                if (!driver) return;
-                const html = buildSalarySlipHTML({
-                  driver,
-                  monthKey: salaryMonth,
-                  attendance,
-                  paidThisMonth,
-                  advanceThisMonth,
-                });
-                const summary = buildSalarySlipSummary({
-                  driver,
-                  monthKey: salaryMonth,
-                  attendance,
-                  paidThisMonth,
-                  advanceThisMonth,
-                });
-                await shareToWhatsApp({
-                  html,
-                  summary,
-                  phone: driver.phone,
-                  filename: `Salary-Slip-${driver.name.replace(/\s+/g, "_")}-${salaryMonth}.pdf`,
-                });
+              testID="driver-give-advance-btn"
+              onPress={() => {
+                setSectionOpen(null);
+                router.push(`/add-expense?category=${encodeURIComponent("Driver Advance")}&driverId=${id}`);
               }}
-              style={({ pressed }) => [
-                styles.slipBtn,
-                { backgroundColor: "#25D366" },
-                pressed && { opacity: 0.85 },
-              ]}
+              style={({ pressed }) => [styles.advanceBtn, pressed && { opacity: 0.85 }]}
             >
-              <Ionicons name="logo-whatsapp" size={16} color="#fff" />
-              <Text style={styles.slipBtnText}>Share Slip</Text>
+              <Ionicons name="wallet-outline" size={17} color={colors.brandPrimary} />
+              <Text style={styles.advanceBtnText}>Give Advance</Text>
             </Pressable>
-            <View style={{ width: spacing.sm }} />
+            <Pressable
+              testID="driver-slip-share-btn"
+              onPress={onShareSlip}
+              accessibilityLabel="Share salary slip on WhatsApp"
+              style={({ pressed }) => [styles.iconActBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="logo-whatsapp" size={20} color="#25D366" />
+            </Pressable>
             <Pressable
               testID="driver-slip-pdf-btn"
-              onPress={async () => {
-                if (!driver) return;
-                const html = buildSalarySlipHTML({
-                  driver,
-                  monthKey: salaryMonth,
-                  attendance,
-                  paidThisMonth,
-                  advanceThisMonth,
-                });
-                await sharePdf(
-                  html,
-                  `Salary-Slip-${driver.name.replace(/\s+/g, "_")}-${salaryMonth}.pdf`,
-                );
-              }}
-              style={({ pressed }) => [
-                styles.slipBtn,
-                {
-                  backgroundColor: colors.surface,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                },
-                pressed && { opacity: 0.85 },
-              ]}
+              onPress={onSlipPdf}
+              accessibilityLabel="Salary slip PDF"
+              style={({ pressed }) => [styles.iconActBtn, pressed && { opacity: 0.85 }]}
             >
-              <Ionicons name="document-text" size={16} color={colors.onSurface} />
-              <Text style={[styles.slipBtnText, { color: colors.onSurface }]}>
-                Salary PDF
-              </Text>
+              <Ionicons name="document-text-outline" size={19} color={colors.onSurface} />
             </Pressable>
           </View>
 
@@ -2254,16 +2169,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: spacing.md,
   },
+  salaryTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  dutyBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceTertiary,
+  },
+  dutyBadgeText: { fontSize: 11, fontWeight: "700", color: colors.onSurfaceSecondary },
   salaryTitle: {
     fontSize: 16,
-    fontWeight: "900",
+    fontWeight: "800",
     color: colors.onSurface,
     letterSpacing: -0.2,
   },
   salarySubtitle: {
-    fontSize: 12,
+    fontSize: 13,
     color: colors.muted,
-    marginTop: 2,
+    marginTop: 4,
     fontWeight: "600",
   },
   setSalaryBtn: {
@@ -2314,35 +2240,27 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
     marginBottom: spacing.md,
   },
-  breakdownHeader: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    marginBottom: spacing.sm,
-  },
-  breakdownTitle: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: colors.onSurface,
-    letterSpacing: 0.3,
-  },
-  breakdownSub: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.muted,
-  },
   breakdownRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: 8,
     gap: spacing.sm,
   },
-  breakdownRowLast: {
-    paddingBottom: 2,
+  breakdownAmtZero: { color: colors.muted, fontWeight: "600" },
+  totalPayRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandTertiary,
   },
   breakdownLabel: {
-    fontSize: 13,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "700",
     color: colors.onSurface,
   },
   breakdownHint: {
@@ -2354,7 +2272,8 @@ const styles = StyleSheet.create({
   breakdownAmt: {
     fontFamily: monoFont,
     fontSize: 15,
-    fontWeight: "900",
+    fontWeight: "700",
+    color: colors.onSurface,
     maxWidth: 150,
     textAlign: "right",
   },
@@ -2372,6 +2291,7 @@ const styles = StyleSheet.create({
     fontFamily: monoFont,
     fontSize: 18,
     fontWeight: "900",
+    color: colors.brandPrimary,
     maxWidth: 170,
     textAlign: "right",
   },
@@ -2381,37 +2301,43 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     backgroundColor: colors.brand,
-    paddingVertical: 12,
-    borderRadius: radius.pill,
-  },
-  paySalaryRow: {
-    flexDirection: "row",
-    alignItems: "stretch",
+    height: 48,
+    borderRadius: 12,
   },
   paySalaryText: {
     color: colors.onBrand,
-    fontWeight: "900",
-    fontSize: 14,
+    fontWeight: "800",
+    fontSize: 15,
     letterSpacing: 0.2,
   },
   slipRow: {
     flexDirection: "row",
+    gap: spacing.sm,
     marginTop: spacing.sm,
+    marginBottom: spacing.md,
   },
-  slipBtn: {
+  advanceBtn: {
     flex: 1,
+    height: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    paddingVertical: 10,
-    borderRadius: radius.pill,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.surface,
   },
-  slipBtnText: {
-    color: "#fff",
-    fontWeight: "800",
-    fontSize: 12.5,
-    letterSpacing: 0.2,
+  advanceBtnText: { fontSize: 14, fontWeight: "700", color: colors.brandPrimary },
+  iconActBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
   },
   historyWrap: {
     marginTop: spacing.lg,
