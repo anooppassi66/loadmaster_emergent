@@ -4835,3 +4835,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Assign Trip tile: blue count badge (99+ cap) on icon circle instead of dot.
 - Renamed 'Trip'/'Create New Trip' → 'Book Trip' (Quick Create tile, create-new-trip title + CTA, trip-overview FAB & hint).
 - Add Expense redesign: big Amount first, 4-col icon category grid (Driver Advance legacy-only + Give Advance link), Vehicle picker for Fuel/Service/Toll (vehicleId), Driver required for Salary, Date + Paid via (Cash/UPI/Bank → paymentMethod), primary Save, Recent 3 + View all, no emojis.
+- Receive Payment page (add-payment): title 'Receive Payment', Save Receipt (primary, 48px), neutral balance line, big Amount card 2nd, auto-open customer picker from Home with dues sorted, focus amount after pick, invoice list vertical radio rows, Date + Receipt No row, Reference/Note field (stored as 'Method ref'). Add Expense: Paid via icon chips, Save 48px, no web focus outline.
+
+## Jun 2026 — Receive Payment polish
+- Payment method chips: single horizontal swipe row, equal width, check + blue border on selected (add-payment + AdvanceMethodChips).
+- Oldest-first adjustment card: "How ₹X will be adjusted", Due → Paying → Left per row, total due before/after summary, no .00.

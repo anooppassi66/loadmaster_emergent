@@ -1,5 +1,5 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet } from "react-native";
 import { AppText as Text } from "./AppText";
 import { colors, spacing } from "./theme";
 
@@ -61,7 +61,13 @@ export function AdvanceMethodChips({
 }) {
   const selected = normalizeAdvanceMethod(value);
   return (
-    <View style={styles.row}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={styles.scroll}
+      contentContainerStyle={styles.row}
+    >
       {ADVANCE_METHODS.map((m) => {
         const on = selected === m;
         return (
@@ -84,15 +90,18 @@ export function AdvanceMethodChips({
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.sm },
+  scroll: { flexGrow: 0, marginBottom: spacing.sm },
+  row: { flexDirection: "row", gap: spacing.sm, paddingRight: spacing.sm },
   chip: {
+    width: 132,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 6,
     height: 44,
     paddingHorizontal: spacing.md,

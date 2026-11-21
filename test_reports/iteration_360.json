@@ -1,0 +1,30 @@
+{
+  "summary": "Ran only the checks that hadn't been tested yet for Receive Payment and Add Expense, as Ravi (admin), on mobile web. All 5 passed. 1) INV-905 tap -> amount 5000. Oldest first with 6000 -> preview shows Opening Balance ₹1,000 Paid, DC T97387 ₹3,000 Paid, INV-905 ₹2,000 of ₹5,000 Partial. 2) Saved receipt #047 via PhonePe (there is no 'UPI' payment method; PhonePe is the UPI option) with Reference UTR123. Ledger meta shows 'PhonePe • UTR123'. Received Payments shows '21 Nov 2026 • PhonePe • #047' with 'UTR123' below. Edit prefilled Reference 'UTR123', amount 6000, #047 and PhonePe selected. Deleted it from the ledger row sheet and confirmed it is gone on the backend. 3) Opened from the customer ledger (customerId param): customer picker did NOT auto-open, customer and balance prefilled. 4) At 340px Receive Payment has no horizontal overflow (docW=340). Date (x29-147) and Receipt No (x205-311) fit on one row. Save is 48px. 5) At 340px Add Expense Paid via chips Cash/UPI/Bank each 49x52 with icons, no overflow; Save is 48px. Saved a TEST Office ₹11 expense (UPI); backend shows paymentMethod=UPI. Deleted it from the UI and it is gone on the backend. Cleanup done: customer, trip and 2 invoices deleted (all 200), payment_serials 47 removed, payser counter reset to 46 (next-serial now #047).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Receive Payment method chips at 340px", "issue": "The 'PhonePe' chip label is cut off to 'Phone...' (3 chips per row, each ~97px wide). Shrink the font/padding or shorten the label.", "testID": "add-payment-method-phonepe", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Edit Receipt", "issues": ["The balance line shows the balance with the payment being edited already counted (₹5,509.50), but the Apply-to list and preview leave that payment out (INV-905 ₹5,000 due). Could confuse users; consider showing the balance without this payment in edit mode."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter350_auto_apply_helper.py"],
+  "action_items": [
+    "(low) Fix the 'PhonePe' chip label being cut off at 340px on Receive Payment (add-payment.tsx methodChip/methodLabel).",
+    "(low, optional) In Edit Receipt, make the balance line match the Apply-to list (leave out the payment being edited).",
+    "(low) add-payment.tsx (730 lines) and add-expense.tsx (847 lines) are over 700 lines; consider splitting."
+  ],
+  "critical_code_review_comments": [
+    "add-payment.tsx: there is no 'UPI' payment method; UPI is covered by the PhonePe/GPay chips. Fine if intended.",
+    "add-payment.tsx: the note is saved as `${method} ${ref}` and edit mode strips the method prefix. Round-trip works (UTR123)."
+  ],
+  "updated_files": ["/app/test_reports/iteration_360.json"],
+  "success_rate": {"backend": "n/a", "frontend": "100% (5/5 requested checks)"},
+  "seed_data_creation": "Created and deleted: payment mwq7beqb-6rdmhhh (#047) and expense mwq7feo3-12524e3. Ran the iter350 cleanup for test-aa-252797387, trip-testaa2797387 and inv-testaa27973870/1. Mongo: deleted payment_serials '3ae13683-...:47' and set counters payser:3ae13683-0cc5-44f7-bd6e-45fb36e642ac seq=46.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi adminId 3ae13683-0cc5-44f7-bd6e-45fb36e642ac. Ledger delete: tap ledger-row-<id> -> row-delete -> confirm-delete-row-btn (wait ~8s for the Undo window). Expense delete: expense-row-<id> -> expense-delete -> expense-confirm-delete-btn. Expense category testIDs use the key, e.g. expense-cat-Office. All TEST_AutoApply data has been removed."
+}

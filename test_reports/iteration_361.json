@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test of the Receive Payment (/add-payment) redesign + AdvanceMethodChips at 390x844, logged in as admin Ravi (9666505054). No customer named 'Ravi' exists in this tenant, so I used Twins (opening balance ₹50K, ₹45K still due, plus 11 trips, total ₹2,21,367) and Avanthika (₹1,32,700.80, paise case). Everything requested works. Balance due shows without .00 (₹2,21,367). Entering 200 shows the 'How ₹200 will be adjusted' card with the full 'Opening Balance' label, a Partial tag and Due ₹45,000 → Paying ₹200 → Left ₹44,800. The summary shows Total due now ₹2,21,367 and Due after this payment ₹2,21,167. With 60000 the card shows Opening Balance Paid (₹45,000) and DC 9771 Partial (₹15,000 paid, ₹5,175 left). With 250000 it lists every trip as Paid, plus 'Extra saved as advance ₹28,633' and 'Advance after this payment ₹28,633', which matches 250000 − 221367. Paise show only when present (₹200.50, ₹1,32,700.80). Payment method chips: 5 chips, each 112x44, all at the same y (one row). The scroll area is 600px wide inside a 358px view and scrolls horizontally. 'PhonePe' is not cut off. Only the selected chip has the blue border (rgb(37,99,235)), a check-circle icon and aria-selected=true. Saving a ₹1 PhonePe TEST payment worked: POST /api/payments returned 200, the app went to the customer ledger and the row showed 'PhonePe • TEST_chip_iter361'. That payment was then deleted. AdvanceMethodChips, checked in the supervisor-balance Edit transaction and Collect from Supervisor (settle) popups for supervisor Gopi after giving a TEST ₹1 advance: one row of 8 chips, scrolls horizontally, selection moves the blue border and check icon correctly. The TEST advance was deleted afterwards.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Give Advance popup (supervisor-advances.tsx:964-1010)", "issues": ["Payment Method is still a dropdown list (give-advance-method → advance-method-*), not the new single-row chip style. This conflicts with the user's request for the same style on all payment pages. AdvanceMethodChips is only used in the supervisor-balance Edit/Settle popups and the supervisor-advances settle popup."]},
+      {"screen": "AdvanceMethodChips (src/AdvanceMethodChips.tsx:101)", "issues": ["The chip uses minWidth:112, not a fixed width, so chips are not all the same size. 'Google Pay' renders at 118px and 'Bank Transfer' at 134px, the rest at 112px. The user asked for equal-size chips (add-payment uses a fixed width:112)."]},
+      {"screen": "Other payment-mode pickers", "issues": ["src/PaymentFields.tsx:124 (Payment Mode in payments.tsx 'mark paid' and users.tsx subscription) and add-expense.tsx:418 (PAID_VIA Cash/UPI/Bank) still use the old wrap-row chips with no check icon. They do not match the new style."]},
+      {"screen": "Receive Payment customer picker", "issues": ["The due hints in the picker still show .00 (e.g. '₹2,21,367.00 due'; formatCurrency at add-payment.tsx:626), while the Balance due line on the form now drops .00. The two are inconsistent."]},
+      {"screen": "Receive Payment method row", "issues": ["At 390px only about 3 chips are visible (Cash, PhonePe, GPay). Cheque peeks in by about 14px, Bank is fully hidden, and there is no scroll indicator. This is usable, but it is weak at showing that the row scrolls."]},
+      {"screen": "How ₹X will be adjusted card", "issues": ["A large amount lists every trip (13+ cards), which makes the page very long. Consider collapsing to the first N rows plus 'and K more'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: switch the Give Advance popup Payment Method (supervisor-advances.tsx ~964) from the dropdown to <AdvanceMethodChips> so every payment page uses the same style.",
+    "Optional: change AdvanceMethodChips chip minWidth:112 to a fixed width (e.g. 120, which fits 'Bank Transfer' at fontSize 13 with numberOfLines=1) so all chips are the same size.",
+    "Optional: use the same no-.00 rs() formatting for the customer picker due hints on add-payment.",
+    "Optional: align PaymentFields.tsx and add-expense PAID_VIA chips with the new single-row check-icon style."
+  ],
+  "critical_code_review_comments": [
+    "autoApply.ts: trips with before.due < 0.5 are skipped, but their small payment share is not added to `used`, so 'advance' could be overstated by a few paise in edge cases. Minor.",
+    "supervisor-balance/[id].tsx:393: openAddAdvance() is defined but never called, so the 'Add Advance' modal (adv-method-* chips) on that page is unreachable dead code.",
+    "add-payment.tsx is 782 lines (>700). Consider extracting the plan card and method chips into components."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested checks passed"},
+  "seed_data_creation": "Created and then deleted: payment mwq85316-hw9npyu (Twins, ₹1, PhonePe, note TEST_chip_iter361; receipt #047 is now consumed because serials are never recycled) and supervisor advance L:mwq87hb2-rujkl50 (Gopi, ₹1, given by TEST_iter361). Both were deleted by id and confirmed gone.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login (the root URL shows registration). Ravi's customers: Twins (mvlxy911-bn785vg, opening ₹50K), Avanthika, Raky. There is no customer named Ravi. Supervisor Gopi id mvqhp4a5-dq5zcby (use /supervisor-balance/<id>). Give an advance from /supervisor-advances btn-give-advance-<id> to get pay-edit-*/advsec-settle-* rows that open the AdvanceMethodChips popups (edit-mode-*, settle-method-*). Delete with pay-del-<id> → pay-del-confirm. Payments can be deleted via DELETE /api/payments/<id> with the Bearer token from localStorage gsm_session_token.",
+  "rca_of_issue": ""
+}

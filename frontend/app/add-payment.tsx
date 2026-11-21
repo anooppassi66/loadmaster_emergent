@@ -7,6 +7,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  TextInput,
   StyleSheet,
   View,
 } from "react-native";
@@ -15,7 +16,6 @@ import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import {
   addPayment,
-  formatCurrency,
   getAllCustomerBalances,
   getMyAdminScope,
   getCustomer,
@@ -66,6 +66,10 @@ export default function AddPaymentScreen() {
   const params = useLocalSearchParams<{ customerId?: string; editId?: string; amount?: string; note?: string; invoiceId?: string }>();
   const editing = !!params.editId;
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [refNote, setRefNote] = useState("");
+  const [dues, setDues] = useState<Record<string, number>>({});
+  const amountRef = useRef<TextInput>(null);
+  const autoOpenedRef = useRef(false);
   const [customerId, setCustomerId] = useState<string | null>(
     params.customerId || null,
   );
@@ -123,6 +127,14 @@ export default function AddPaymentScreen() {
   const load = useCallback(async () => {
     const cs = await listCustomers();
     setCustomers(cs);
+    getAllCustomerBalances()
+      .then((bs) => setDues(Object.fromEntries(bs.map((b) => [b.customer.id, b.net]))))
+      .catch(() => {});
+    // Opened from Home → Receive (no customer yet): open the picker at once.
+    if (!params.customerId && !params.editId && !autoOpenedRef.current) {
+      autoOpenedRef.current = true;
+      setTimeout(() => setShowCust(true), 250);
+    }
     const newCust = consumeLastAdded("customer");
     // A + Payment for a specific customer ignores hints from elsewhere.
     if (newCust && cs.some((x) => x.id === newCust) && !(params.customerId && !pickedFromHereRef.current)) {
@@ -145,6 +157,13 @@ export default function AddPaymentScreen() {
       setCustomerId(p.customerId);
       setAmount(String(p.amount));
       setMethod((p.method as PaymentMethod) || "Cash");
+      // Reference = note minus the leading method label.
+      {
+        const n = (p.note || "").trim();
+        const m = (p.method || "").trim();
+        const rest = m && n.toLowerCase().startsWith(m.toLowerCase()) ? n.slice(m.length).trim() : n === m ? "" : n;
+        setRefNote(rest.replace(/^[•·\-:,\s]+/, ""));
+      }
       setDateText(isoToDateText(p.date));
       setReceiptNo(p.receiptNo || "");
       setReceiptNoEdited(true); // keep the stored serial — don't auto-regenerate
@@ -197,6 +216,11 @@ export default function AddPaymentScreen() {
     () => (ledger ? previewAutoApply(ledger.c, ledger.trips, ledger.pays, ledger.inv, 1e12, todayKey).rows[0] : undefined),
     [ledger, todayKey],
   );
+  /** ₹ amount without ".00" (paise shown only when present). */
+  const rs = (n: number) => {
+    const v = Math.round(Math.abs(n) * 100) / 100;
+    return `₹${v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
+  };
   const fmtAmt = (n: number) => {
     const v = Math.round(n * 100) / 100;
     return Number.isInteger(v) ? String(v) : v.toFixed(2);
@@ -317,7 +341,8 @@ export default function AddPaymentScreen() {
           customerId: customerId!,
           amount: a,
           method,
-          note: method, // keep note in sync with method label for ledger display
+          // Method label first (ledger display), then the optional reference.
+          note: refNote.trim() ? `${method} ${refNote.trim()}` : method,
           date: iso!,
           receiptNo: finalReceipt || null,
           invoiceId: invoiceId || null,
@@ -333,7 +358,7 @@ export default function AddPaymentScreen() {
           customerId: customerId!,
           amount: a,
           method,
-          note: params.note || method,
+          note: refNote.trim() ? `${method} ${refNote.trim()}` : params.note || method,
           date: iso!,
           invoiceId: invoiceId || undefined,
           receiptNo: finalReceipt || undefined,
@@ -362,8 +387,8 @@ export default function AddPaymentScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title={editing ? "Edit Payment" : "Add Payment"}
-        subtitle={editing ? "Update payment details" : "Record received amount"}
+        title={editing ? "Edit Receipt" : "Receive Payment"}
+        subtitle={editing ? "Update payment details" : "Record money received from a customer"}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -383,72 +408,41 @@ export default function AddPaymentScreen() {
             error={errors.customer}
           />
           {customerId && custBal !== null ? (
-            <View
-              testID="add-payment-cust-balance"
-              style={[
-                styles.balRow,
-                { backgroundColor: custBal > 0.004 ? colors.errorBg : colors.successBg },
-              ]}
-            >
-              <Ionicons
-                name={custBal > 0.004 ? "alert-circle-outline" : "checkmark-circle-outline"}
-                size={16}
-                color={custBal > 0.004 ? colors.error : colors.successStrong}
-              />
-              <Text style={[styles.balText, { color: custBal > 0.004 ? colors.error : colors.successStrong }]}>
-                {custBal > 0.004
-                  ? `Balance due ${formatCurrency(custBal)}`
-                  : custBal < -0.004
-                    ? `Advance ${formatCurrency(-custBal)}`
-                    : "No balance due"}
-              </Text>
-            </View>
+            <Text testID="add-payment-cust-balance" style={styles.balLine}>
+              {custBal > 0.004 ? "Balance due " : custBal < -0.004 ? "Advance " : "No balance due"}
+              {Math.abs(custBal) > 0.004 ? (
+                <Text style={styles.balAmt}>{rs(Math.abs(custBal))}</Text>
+              ) : null}
+            </Text>
+          ) : !customerId ? (
+            <Text style={styles.startHint} testID="add-payment-start-hint">Select a customer to start</Text>
           ) : null}
-          <DateField
-            testID="add-payment-date"
-            label="Date"
-            value={dateText}
-            onChange={setDateText}
-          />
-          <Field
-            testID="add-payment-receipt-no"
-            label="Serial No"
-            placeholder="Auto after customer"
-            value={receiptNo}
-            onChangeText={(t) => {
-              setReceiptNo(t);
-              setReceiptNoEdited(true);
-              if (errors.receipt)
-                setErrors((p) => ({ ...p, receipt: undefined }));
-            }}
-            autoCapitalize="characters"
-            error={errors.receipt}
-            mono
-          />
-          <Field
-            testID="add-payment-amount"
-            label="Amount (₹)"
-            placeholder="0.00"
-            value={amount}
-            onChangeText={(t) => {
-              setAmount(t);
-              if (errors.amount) setErrors((p) => ({ ...p, amount: undefined }));
-            }}
-            keyboardType="decimal-pad"
-            mono
-            style={{ fontWeight: "700" }}
-            error={errors.amount}
-          />
+          <View style={[!customerId && !editing ? styles.dimmed : null]} pointerEvents={!customerId && !editing ? "none" : "auto"}>
+          <View style={styles.amountCard}>
+            <Text style={styles.amountLabel}>Amount received</Text>
+            <View style={styles.amountRow}>
+              <Text style={styles.amountRs}>₹</Text>
+              <TextInput
+                ref={amountRef}
+                testID="add-payment-amount"
+                value={amount}
+                onChangeText={(t) => {
+                  setAmount(t.replace(/[^\d.]/g, ""));
+                  if (errors.amount) setErrors((p) => ({ ...p, amount: undefined }));
+                }}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor={colors.muted}
+                style={[styles.amountInput, Platform.OS === "web" ? ({ outlineWidth: 0, outlineStyle: "none" } as any) : null]}
+              />
+            </View>
+            {errors.amount ? <Text style={styles.fieldErr}>{errors.amount}</Text> : null}
+          </View>
 
           {pendingInv.length ? (
             <>
               <Text style={styles.groupLabel}>APPLY PAYMENT TO</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.invRow}
-                keyboardShouldPersistTaps="handled"
-              >
+              <View style={styles.invList}>
                 {[{ id: "", label: "Oldest first", due: -1 }, ...pendingInv].map((inv) => {
                   const active = (invoiceId || "") === inv.id;
                   // In "Oldest first" mode, invoices receiving money are highlighted too.
@@ -467,9 +461,14 @@ export default function AddPaymentScreen() {
                           setAmount(Number.isInteger(v) ? String(v) : v.toFixed(2));
                         }
                       }}
-                      style={[styles.invChip, active && styles.invChipOn, autoHit && styles.invChipAuto]}
+                      style={[styles.invItem, active && styles.invChipOn, autoHit && styles.invChipAuto]}
                     >
-                      <Text style={[styles.invChipTitle, (active || autoHit) && { color: colors.brandPrimary }]}>
+                      <Ionicons
+                        name={active ? "radio-button-on" : "radio-button-off"}
+                        size={20}
+                        color={active ? colors.brandPrimary : colors.borderStrong}
+                      />
+                      <Text style={[styles.invChipTitle, { flex: 1 }, (active || autoHit) && { color: colors.brandPrimary }]}>
                         {inv.label}
                       </Text>
                       <Text style={styles.invChipSub}>
@@ -478,41 +477,73 @@ export default function AddPaymentScreen() {
                     </Pressable>
                   );
                 })}
-              </ScrollView>
+              </View>
             </>
           ) : null}
           {autoPlan && (autoPlan.rows.some((r) => r.applied > 0.004) || autoPlan.advance > 0.004) ? (
             <View style={styles.planCard} testID="add-payment-auto-plan">
-              <Text style={styles.planTitle}>Applied to (oldest first)</Text>
+              <Text style={styles.planTitle}>How {rs(amtNum)} will be adjusted</Text>
               {autoPlan.rows
                 .filter((r) => r.applied > 0.004)
                 .map((r) => {
                   const full = r.applied + 0.005 >= r.due;
+                  const left = Math.max(0, r.due - r.applied);
                   return (
-                    <View key={r.id} style={styles.planRow} testID={`add-payment-plan-${r.id}`}>
-                      <Text style={styles.planLabel} numberOfLines={1}>{r.label}</Text>
-                      <Text style={styles.planAmt}>
-                        {formatCurrency(r.applied)}
-                        {full ? "" : ` of ${formatCurrency(r.due)}`}
-                      </Text>
-                      <Text style={[styles.planTag, full ? styles.planTagPaid : styles.planTagPart]}>
-                        {full ? "Paid" : "Partial"}
-                      </Text>
+                    <View key={r.id} style={styles.planItem} testID={`add-payment-plan-${r.id}`}>
+                      <View style={styles.planRow}>
+                        <Text style={styles.planLabel}>{r.label}</Text>
+                        <Text style={[styles.planTag, full ? styles.planTagPaid : styles.planTagPart]}>
+                          {full ? "Paid" : "Partial"}
+                        </Text>
+                      </View>
+                      <View style={styles.planCols}>
+                        <View style={styles.planCol}>
+                          <Text style={styles.planColLbl}>Due</Text>
+                          <Text style={styles.planColVal}>{rs(r.due)}</Text>
+                        </View>
+                        <Ionicons name="arrow-forward" size={14} color={colors.muted} />
+                        <View style={styles.planCol}>
+                          <Text style={styles.planColLbl}>Paying</Text>
+                          <Text style={[styles.planColVal, { color: colors.brandPrimary }]}>{rs(r.applied)}</Text>
+                        </View>
+                        <Ionicons name="arrow-forward" size={14} color={colors.muted} />
+                        <View style={styles.planCol}>
+                          <Text style={styles.planColLbl}>Left</Text>
+                          <Text style={styles.planColVal}>{rs(left)}</Text>
+                        </View>
+                      </View>
                     </View>
                   );
                 })}
               {autoPlan.advance > 0.004 ? (
-                <View style={styles.planRow} testID="add-payment-plan-advance">
-                  <Text style={styles.planLabel}>Extra → Advance</Text>
-                  <Text style={styles.planAmt}>{formatCurrency(autoPlan.advance)}</Text>
-                  <Text style={[styles.planTag, styles.planTagPart]}>Advance</Text>
+                <View style={[styles.planItem, styles.planRow]} testID="add-payment-plan-advance">
+                  <Text style={styles.planLabel}>Extra saved as advance</Text>
+                  <Text style={styles.planAmtStrong}>{rs(autoPlan.advance)}</Text>
+                </View>
+              ) : null}
+              {custBal !== null ? (
+                <View style={styles.planSummary} testID="add-payment-plan-summary">
+                  <View style={styles.planSumRow}>
+                    <Text style={styles.planSumLbl}>Total due now</Text>
+                    <Text style={styles.planSumVal}>{rs(Math.max(0, custBal))}</Text>
+                  </View>
+                  <View style={styles.planSumRow}>
+                    <Text style={styles.planSumLbl}>{custBal - amtNum < -0.004 ? "Advance after this payment" : "Due after this payment"}</Text>
+                    <Text style={[styles.planSumVal, styles.planSumStrong]}>{rs(Math.abs(custBal - amtNum))}</Text>
+                  </View>
                 </View>
               ) : null}
             </View>
           ) : null}
 
           <Text style={[styles.groupLabel, { marginTop: spacing.md }]}>PAYMENT METHOD</Text>
-          <View style={styles.methodGrid}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.methodGrid}
+            keyboardShouldPersistTaps="handled"
+            testID="add-payment-method-scroll"
+          >
             {PAYMENT_METHODS.map((m) => {
               const active = method === m;
               const meta = METHOD_META[m];
@@ -532,25 +563,51 @@ export default function AddPaymentScreen() {
                     size={18}
                     color={active ? colors.brandPrimary : colors.onSurfaceSecondary}
                   />
-                  <Text
-                    style={[styles.methodLabel, active && styles.methodLabelOn]}
-                    numberOfLines={1}
-                  >
+                  <Text style={[styles.methodLabel, active && styles.methodLabelOn]} numberOfLines={1}>
                     {meta.short}
                   </Text>
                 </Pressable>
               );
             })}
+          </ScrollView>
+          <View style={styles.dateRow}>
+            <View style={{ flex: 1 }}>
+              <DateField testID="add-payment-date" label="Date" value={dateText} onChange={setDateText} />
+            </View>
+            <View style={{ flex: 0.8 }}>
+              <Field
+                testID="add-payment-receipt-no"
+                label="Receipt No"
+                placeholder="Auto"
+                value={receiptNo}
+                onChangeText={(t) => {
+                  setReceiptNo(t);
+                  setReceiptNoEdited(true);
+                  if (errors.receipt) setErrors((p) => ({ ...p, receipt: undefined }));
+                }}
+                autoCapitalize="characters"
+                error={errors.receipt}
+              />
+            </View>
+          </View>
+          <Field
+            testID="add-payment-ref"
+            label="Reference / Note (optional)"
+            placeholder="UTR, cheque no, remarks"
+            value={refNote}
+            onChangeText={setRefNote}
+          />
           </View>
         </KeyboardAwareScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-payment-save"
-            label={editing ? "Update Payment" : "Save Payment"}
+            label={editing ? "Update Receipt" : "Save Receipt"}
             onPress={onSave}
             disabled={saving}
-            variant="success"
+            variant="primary"
             fullWidth
+            singleLine
           />
         </View>
       </KeyboardAvoidingView>
@@ -559,10 +616,19 @@ export default function AddPaymentScreen() {
         visible={showCust}
         onClose={() => setShowCust(false)}
         title="Select Customer"
-        options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c) }))}
+        options={[...customers]
+          .sort((x, y) => (dues[y.id] || 0) - (dues[x.id] || 0))
+          .map((c) => ({
+            id: c.id,
+            label: c.name,
+            badge: customerBadge(c),
+            hint: (dues[c.id] || 0) > 0.004 ? `${rs(dues[c.id])} due` : undefined,
+          }))}
         onSelect={(id) => {
           setCustomerId(id);
           setErrors((e) => ({ ...e, customer: undefined }));
+          // Straight to the amount once the customer is known.
+          setTimeout(() => amountRef.current?.focus(), 350);
         }}
         emptyText="No customers yet"
         onAddNew={() => {
@@ -614,16 +680,37 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     letterSpacing: 0.8,
   },
-  invRow: { gap: spacing.sm, paddingBottom: spacing.xs },
-  invChip: {
-    minWidth: 104,
+  invList: { gap: spacing.sm },
+  invItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: 52,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
     borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  balLine: { fontSize: 13, color: colors.onSurfaceSecondary, marginTop: -8, marginBottom: spacing.md },
+  balAmt: { fontWeight: "700", color: colors.onSurface },
+  startHint: { fontSize: 13, color: colors.muted, marginTop: -8, marginBottom: spacing.md },
+  dimmed: { opacity: 0.45 },
+  amountCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  amountLabel: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  amountRow: { flexDirection: "row", alignItems: "center", marginTop: 4 },
+  amountRs: { fontSize: 28, fontWeight: "700", color: colors.onSurface, marginRight: 6 },
+  amountInput: { flex: 1, minWidth: 0, fontSize: 28, fontWeight: "700", color: colors.onSurface, paddingVertical: 4 },
+  fieldErr: { color: colors.error, fontSize: 12, fontWeight: "600", marginTop: 4 },
+  dateRow: { flexDirection: "row", gap: spacing.md, marginTop: spacing.lg },
   invChipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
   invChipAuto: { borderColor: colors.brandPrimary, borderStyle: "dashed" },
   planCard: {
@@ -635,10 +722,28 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     gap: 6,
   },
-  planTitle: { fontSize: 12, fontWeight: "600", color: colors.muted, marginBottom: 2 },
-  planRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 28 },
-  planLabel: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "600", color: colors.onSurface },
-  planAmt: { flexShrink: 0, fontSize: 12.5, fontWeight: "500", color: colors.onSurface },
+  planTitle: { fontSize: 13, fontWeight: "700", color: colors.onSurface, marginBottom: 2 },
+  planItem: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 6,
+  },
+  planRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 24 },
+  planLabel: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: "600", color: colors.onSurface },
+  planAmtStrong: { flexShrink: 0, fontSize: 13, fontWeight: "700", color: colors.onSurface },
+  planCols: { flexDirection: "row", alignItems: "center", gap: 6 },
+  planCol: { flex: 1, minWidth: 0 },
+  planColLbl: { fontSize: 11, fontWeight: "500", color: colors.muted },
+  planColVal: { fontSize: 13, fontWeight: "600", color: colors.onSurface, marginTop: 1 },
+  planSummary: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm, marginTop: 2, gap: 4 },
+  planSumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  planSumLbl: { fontSize: 12.5, color: colors.onSurfaceSecondary },
+  planSumVal: { fontSize: 13, fontWeight: "600", color: colors.onSurface },
+  planSumStrong: { fontWeight: "800" },
   planTag: { fontSize: 11, fontWeight: "700", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   planTagPaid: { color: colors.success, backgroundColor: colors.successBg },
   planTagPart: { color: colors.onSurfaceSecondary, backgroundColor: colors.surfaceTertiary },
@@ -646,12 +751,11 @@ const styles = StyleSheet.create({
   invChipSub: { fontSize: 11.5, fontWeight: "600", color: colors.muted, marginTop: 2 },
   methodGrid: {
     flexDirection: "row",
-    flexWrap: "wrap",
     gap: spacing.sm,
+    paddingRight: spacing.sm,
   },
   methodChip: {
-    flexGrow: 1,
-    flexBasis: "30%",
+    width: 100,
     height: 44,
     flexDirection: "row",
     alignItems: "center",
@@ -673,15 +777,4 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   methodLabelOn: { color: colors.brandPrimary, fontWeight: "600" },
-  balRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: -spacing.xs,
-    marginBottom: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 10,
-  },
-  balText: { fontSize: 13, fontWeight: "600" },
 });

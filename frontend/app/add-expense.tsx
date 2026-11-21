@@ -55,6 +55,7 @@ const CATEGORIES: { key: string; label: string; icon: string; legacy?: boolean }
 const VEHICLE_CATS = ["Fuel", "Vehicle Service", "Toll"];
 const DRIVER_CATS = ["Driver Salary", "Driver Advance"];
 const PAID_VIA = ["Cash", "UPI", "Bank"];
+const PAID_ICON: Record<string, string> = { Cash: "cash-outline", UPI: "phone-portrait-outline", Bank: "business-outline" };
 
 function defaultDate() {
   const d = new Date();
@@ -340,7 +341,7 @@ export default function AddExpenseScreen() {
                 placeholder="0"
                 placeholderTextColor={colors.muted}
                 autoFocus={!editing && !params.amount}
-                style={[styles.amountInput, Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null]}
+                style={[styles.amountInput, Platform.OS === "web" ? ({ outlineWidth: 0, outlineStyle: "none" } as any) : null]}
               />
             </View>
             {error?.amount ? <Text style={styles.fieldErr}>{error.amount}</Text> : null}
@@ -421,6 +422,11 @@ export default function AddExpenseScreen() {
                       onPress={() => setPaidVia(m)}
                       style={[styles.paidChip, paidVia === m && styles.paidChipOn]}
                     >
+                      <Ionicons
+                        name={(paidVia === m ? "checkmark-circle" : PAID_ICON[m]) as any}
+                        size={16}
+                        color={paidVia === m ? colors.brandPrimary : colors.onSurfaceSecondary}
+                      />
                       <Text style={[styles.paidText, paidVia === m && styles.paidTextOn]}>{m}</Text>
                     </Pressable>
                   ))}
@@ -575,6 +581,7 @@ export default function AddExpenseScreen() {
             disabled={saving}
             variant="primary"
             fullWidth
+            singleLine
           />
         </View>
       </KeyboardAvoidingView>
@@ -714,7 +721,7 @@ const styles = StyleSheet.create({
   dateRow: { flexDirection: "row", gap: spacing.md },
   paidLabel: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary, marginBottom: spacing.sm, letterSpacing: 0.2 },
   paidRow: { flexDirection: "row", gap: 6 },
-  paidChip: { flex: 1, minHeight: 52, borderRadius: 8, borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  paidChip: { flex: 1, minHeight: 52, gap: 2, borderRadius: 8, borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   paidChipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
   paidText: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
   paidTextOn: { color: colors.brandPrimary, fontWeight: "700" },
