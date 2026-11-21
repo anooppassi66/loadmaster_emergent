@@ -886,6 +886,40 @@ export default function HomeScreen() {
                 iconColor={colors.brand}
               />
             ) : null}
+            {hasAccess(me, "canAddCustomer") ? (
+              <ActionTile
+                testID="home-action-add-customer"
+                compact
+                iconSet="mdi"
+                iconName="account-plus-outline"
+                label="Customer"
+                onPress={() => router.push("/add-customer")}
+                iconColor={colors.brand}
+              />
+            ) : null}
+            {hasAccess(me, "canAccessExpenses") ? (
+              <ActionTile
+                testID="home-action-purchase-bill"
+                compact
+                iconSet="mdi"
+                iconName="file-document-plus-outline"
+                label="Purchase"
+                onPress={() => router.push("/add-purchase-bill")}
+                iconColor={colors.brand}
+              />
+            ) : null}
+            {hasAccess(me, "canAccessTrips") ? (
+              <ActionTile
+                testID="home-action-trip-overview"
+                compact
+                iconSet="mdi"
+                iconName="clipboard-account-outline"
+                label="Assign Trip"
+                onPress={() => router.push("/trip-overview")}
+                iconColor={colors.brand}
+                dot={newTripCount > 0}
+              />
+            ) : null}
             <ActionTile
               testID="home-action-more"
               iconSet="ion"
@@ -893,7 +927,6 @@ export default function HomeScreen() {
               label="More"
               onPress={() => setMoreOpen(true)}
               iconColor={colors.brand}
-              dot={newTripCount > 0}
               compact
             />
           </View>
@@ -1119,16 +1152,6 @@ export default function HomeScreen() {
         actions={[
           ...(hasAccess(me, "canAccessTrips")
             ? [
-                {
-                  key: "assign",
-                  label: newTripCount > 0 ? `Assign Trip (${newTripCount} new)` : "Assign Trip",
-                  ionicon: "clipboard-outline",
-                  tone: "brand" as const,
-                  testID: "home-action-trip-overview",
-                  section: "TRIPS",
-                  hint: "Send a trip to a driver",
-                  onPress: () => router.push("/trip-overview"),
-                },
                 {
                   key: "add-trip",
                   label: "Add Trip (manual entry)",
@@ -1384,7 +1407,7 @@ function ActionTile({
 }: {
   /** Small neutral "something pending" dot (instead of a red count). */
   dot?: boolean;
-  /** 5-per-row single-line tile (admin Quick Create). */
+  /** 4-per-row tile (admin Quick Create, 2 rows). */
   compact?: boolean;
   /** 3-per-row tile (supervisor Quick Actions). */
   threeCol?: boolean;
@@ -1952,9 +1975,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.lg,
+    rowGap: spacing.lg,
   },
-  actionTileCompact: { width: "20%", minHeight: 84, paddingHorizontal: 0, paddingVertical: spacing.sm, gap: 8 },
+  actionTileCompact: { width: "25%", minHeight: 84, paddingHorizontal: 2, paddingVertical: spacing.sm, gap: 8 },
   actionIconCompact: { width: 52, height: 52, borderRadius: 26 },
   actionIconPressed: { backgroundColor: colors.brandSecondary },
   actionLabelCompact: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
@@ -1970,7 +1994,7 @@ const styles = StyleSheet.create({
     borderColor: colors.surface,
   },
   actionTileThree: { width: "33.333%", paddingVertical: 12, paddingHorizontal: 6 },
-  supGrid: { paddingVertical: 4 },
+  supGrid: { paddingVertical: 4, rowGap: 0 },
   invShortcut: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
   actionTile: {
     width: "25%",

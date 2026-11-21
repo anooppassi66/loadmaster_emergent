@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the Quick Create 4x2 grid, run as Admin Ravi at 390, 360, 340 and 320px, plus a temporary TEST_ supervisor. Everything passed except one regression: the supervisor Quick Actions grid now has 16px row gaps. (1) Layout: at every width there are exactly 2 rows of 4 (row y 425 and 533) with equal widths: 89px at 390, 81.5px at 360, 76.5px at 340 and 71.5px at 320. Tile height is 92px. The card has 16px top and bottom padding and a 16px row gap. Every label fits (scrollWidth == clientWidth), including 'Assign Trip' (69px) and 'Customer' (63px). Labels are 13px Inter-Medium #334155, and 12px at 340px and below. There is no horizontal scroll (docW equals the viewport). All 8 icons render, with 52px circles. (2) All tiles navigate correctly: Trip -> /create-new-trip, Receive -> /add-payment, Invoice -> /quote?type=invoice, Expense -> /add-expense, Customer -> /add-customer, Purchase -> /add-purchase-bill, Assign Trip -> /trip-overview, More -> home-more-sheet. (3) Dot: with real data there is no dot anywhere. Ravi's 13 new/loading trips are all deleted:true, so they are correctly excluded. With a 'new' trip mocked in-browser via /api/sync, home-action-trip-overview-dot appears: 10x10, #2563EB, white 2px border, 4px inset. There is no home-action-more-dot and no red badge. (4) The More sheet no longer contains Assign Trip. It has Add Trip (manual entry) -> /add-trip, Drivers, Give Advance, Invoices -> /invoices, and All Settings & Reports. (5) The supervisor grid still has 9 tiles at 118.7x90 in 3 columns, but it now inherits rowGap 16 from actionsGrid: row pitch is 106px instead of 90 and grid height is 312px instead of about 278. (6) Section spacing is consistent: Quick Create, Recent Payments, Top Dues and Today all use paddingTop 28. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Supervisor Quick Actions grid", "issue": "Regression: styles.actionsGrid now has rowGap: spacing.lg (16), and supGrid only overrides paddingVertical, so the supervisor 3-col grid has 16px gaps between rows. Row pitch went from 90 to 106 and grid height from about 278 to 312. Reference: /app/frontend/app/(tabs)/index.tsx:1979 and :1997", "testID": "home-sup-*", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter353_sup_helper.py"],
+  "action_items": [
+    "Change supGrid to { paddingVertical: 4, rowGap: 0 }, or move rowGap: spacing.lg into a Quick Create-only style, so the supervisor grid goes back to having no row gaps (index.tsx:1997)."
+  ],
+  "critical_code_review_comments": [
+    "Grid tiles are permission-gated individually. A role missing a perm (e.g. canAddCustomer) will leave a gap and the More tile will shift into row 2's earlier slot. That is acceptable but not 'symmetrical' as the comment claims.",
+    "index.tsx is 2363 lines, well over 700. Split ActionTile, the sheets and the styles into separate modules.",
+    "The ActionTile prop doc still says 'compact: 5-per-row' but it is now 4-per-row (stale comment)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "94% (1 regression in supervisor grid spacing)"},
+  "seed_data_creation": "Created TEST_Sup353 (id ec38b921-f08c-4099-be94-8605ae139adf, phone 9277147580) under Ravi via the helper and deleted it afterwards (200 ok). The new-trip dot was mocked in-browser only, with no DB writes.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login uses POST /api/signin. Ravi's sync has 13 new/loading trips, but all are deleted:true. To mock the dot, intercept /api/sync and append a copy of a non-deleted 'published' trip with status 'new'. Use iter353_sup_helper.py create/delete for the supervisor (it reads EXPO_PUBLIC_BACKEND_URL)."
+}
