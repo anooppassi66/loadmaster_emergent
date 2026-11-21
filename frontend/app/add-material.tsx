@@ -1,4 +1,3 @@
-import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useCallback, useState } from "react";
@@ -10,20 +9,18 @@ import {
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { useSafeAreaInsets } from "../src/safeArea";
 import { addMaterial, deleteMaterial, listMaterials, updateMaterial } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import type { Material } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ListSkeleton } from "../src/ListSkeleton";
 import { colors, radius, spacing } from "../src/theme";
-import { Button, Field } from "../src/ui";
+import { Button, EmptyState, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 import { appAlert } from "../src/ActionPopup";
 
 export default function AddMaterialScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const toast = useToast();
   const params = useLocalSearchParams<{ pickerReturn?: string }>();
   const pickerReturn = params.pickerReturn === "1";
@@ -131,12 +128,12 @@ export default function AddMaterialScreen() {
       >
         <KeyboardAwareScrollView
           bottomOffset={120}
-          contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120 }}
+          contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}
           keyboardShouldPersistTaps="handled"
         >
           <Field
             testID="add-material-name"
-            label="Material Name"
+            label="Material Name *"
             icon="cube-outline"
             placeholder="Material or product name"
             value={name}
@@ -149,7 +146,7 @@ export default function AddMaterialScreen() {
           />
           <Field
             testID="add-material-hsn"
-            label="HSN Code (Optional)"
+            label="HSN Code"
             icon="barcode-outline"
             placeholder="Enter HSN Code"
             value={hsn}
@@ -158,7 +155,7 @@ export default function AddMaterialScreen() {
           />
           <Field
             testID="add-material-desc"
-            label="Description (Optional)"
+            label="Description"
             icon="document-text-outline"
             placeholder="Enter material description"
             value={desc}
@@ -183,113 +180,93 @@ export default function AddMaterialScreen() {
           ) : null}
           {null}
 
-          <Text style={styles.section}>SAVED MATERIALS ({items.length})</Text>
+          <Text style={styles.section}>SAVED MATERIALS · {items.length}</Text>
           {!firstLoadDone && items.length === 0 ? (
             <ListSkeleton rows={3} />
           ) : items.length === 0 ? (
-            <Text style={styles.emptyText}>No materials yet</Text>
+            <EmptyState
+              testID="materials-empty"
+              icon="cube-outline"
+              title="No materials yet"
+              subtitle="Add your first material above."
+            />
           ) : (
             items.map((m) => (
-              <View key={m.id} style={styles.row} testID={`material-row-${m.id}`}>
+              <View
+                key={m.id}
+                style={[styles.row, editingId === m.id && styles.rowEditing]}
+              >
+                <Pressable
+                  testID={`material-row-${m.id}`}
+                  onPress={() => onEdit(m)}
+                  style={({ pressed }) => [styles.rowMain, pressed && { opacity: 0.7 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${m.name}`}
+                >
                 <View style={styles.iconWrap}>
-                  <Ionicons name="cube-outline" size={18} color={colors.brandPrimary} />
+                  <Ionicons name="cube-outline" size={20} color={colors.brand} />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowText}>{m.name}</Text>
-                  {m.hsn ? (
-                    <Text style={styles.rowHsn}>HSN {m.hsn}</Text>
-                  ) : null}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.rowText} numberOfLines={1}>{m.name}</Text>
+                  {m.hsn ? <Text style={styles.rowHsn}>HSN {m.hsn}</Text> : null}
                   {m.description ? (
                     <Text style={styles.rowHsn} numberOfLines={2}>{m.description}</Text>
                   ) : null}
                 </View>
-                <Pressable
-                  testID={`material-edit-${m.id}`}
-                  onPress={() => onEdit(m)}
-                  style={styles.editBtn}
-                >
-                  <Text style={styles.editBtnText}>Edit</Text>
                 </Pressable>
                 <Pressable
                   testID={`material-delete-${m.id}`}
                   onPress={() => onDelete(m.id)}
-                  style={styles.delBtn}
+                  style={({ pressed }) => [styles.delBtn, pressed && { opacity: 0.6 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${m.name}`}
                 >
-                  <Text style={styles.delBtnText}>Remove</Text>
+                  <Ionicons name="trash-outline" size={20} color={colors.muted} />
                 </Pressable>
               </View>
             ))
           )}
         </KeyboardAwareScrollView>
-        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
-          <Button singleLine
-            testID="add-material-done"
-            label="Done"
-            onPress={() => router.back()}
-            fullWidth
-          />
-        </View>
       </KeyboardAvoidingView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  footer: { ...footerBar, },
-  error: { color: colors.error, marginTop: spacing.sm },
   section: {
-    color: colors.muted,
-    fontWeight: "800",
-    fontSize: 11,
+    fontSize: 12,
+    fontWeight: "700",
     letterSpacing: 0.8,
+    color: colors.onSurfaceSecondary,
     marginTop: spacing.xl,
-    marginBottom: spacing.sm,
-  },
-  emptyText: {
-    color: colors.muted,
-    textAlign: "center",
-    padding: spacing.lg,
+    marginBottom: spacing.md,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    padding: spacing.md,
+    paddingVertical: spacing.md,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.md,
     marginBottom: spacing.sm,
   },
+  rowMain: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: spacing.md },
+  rowEditing: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
   iconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.brandTertiary,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surfaceTertiary,
     alignItems: "center",
     justifyContent: "center",
   },
-  rowText: { color: colors.onSurface, fontSize: 15, fontWeight: "600" },
-  rowHsn: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: "600",
-    marginTop: 2,
-  },
-  editBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: radius.sm,
-    backgroundColor: colors.brandTertiary,
-  },
-  editBtnText: { color: colors.brand, fontWeight: "700", fontSize: 12 },
-  cancelEdit: { alignSelf: "center", marginTop: spacing.sm },
-  cancelEditText: { color: colors.muted, fontWeight: "700", fontSize: 12 },
-  delBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: radius.sm,
-    backgroundColor: colors.errorBg,
-  },
-  delBtnText: { color: colors.error, fontWeight: "700", fontSize: 12 },
+  rowText: { color: colors.brand, fontSize: 15, fontWeight: "700" },
+  rowHsn: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  cancelEdit: { alignSelf: "center", marginTop: spacing.sm, minHeight: 36, justifyContent: "center" },
+  cancelEditText: { color: colors.muted, fontWeight: "700", fontSize: 13 },
+  delBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 });

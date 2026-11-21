@@ -4851,3 +4851,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Add Trip: 'Optional' tags removed from fields (only PURCHASE card title keeps it); required = *.
 - Add Trip: removed swap button and Purchase/Sale info icons (and their popups).
 - Vehicles page: icon rows, navy mono number, 'N trips this month', grey trash icon, no Done button, EmptyState.
+- Materials page: Vehicles-style rows (navy icon, tap row = edit w/ highlight, grey trash), 'Material Name *', no (Optional), no Done, EmptyState.
