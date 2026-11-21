@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the Assign Trip count badge on the Quick Create grid, run as Admin Ravi and a temporary TEST_ supervisor. All 4 requested checks PASS and there were no page errors. New/loading trips were mocked in-browser only, by intercepting /api/sync in a fresh browser context for each scenario. (1) N=3 at 390px: home-action-trip-overview-badge shows '3'. It is 20x20, background rgb(37,99,235), white 10px Inter-Bold text, 2px white border, 10px radius. It sits 4px above and 8px right of the 52px icon circle's top-right corner (badge 253.5-273.5 x 537-557; icon 213.5-265.5 x 541-593). No ancestor clips it, and it stays inside the tile (tile right edge 284). Its bottom (557) is 44px above the label top (601), so there is no overlap. 'Assign Trip' fits without truncation. At 320px the badge is 209.8-229.8 inside a tile whose right edge is 231.5: no clipping, no horizontal scroll (docW 320). (2) N=0: no badge anywhere, 0 '-dot' elements, no home-action-more-badge. (3) N=150: shows '99+' at 35x20, inside the tile at both 390px (right edge 273.5 vs tile 284) and 320px (right edge 229.8 vs tile 231.5). (4) Supervisor grid: computed rowGap is 0px and padding 4px. Rows start at y 209, 299 and 389 (90px apart, not 106). The 9 tiles are 118.7x90 and the grid is 280px tall. The old red home-sup-trip-overview-badge still shows ('4' with 4 mocked trips). The TEST_ supervisor was deleted afterwards (200).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supervisor Home", "issues": ["The non-compact supervisor badge (tileBadge) has no '99+' cap. It shows the raw count, unlike the new compact badge. Minor inconsistency."]},
+      {"screen": "Admin Home 320px (pre-existing, not in scope)", "issues": ["The BOS Outstanding value is cut off with an ellipsis: '₹3,54,067.…'"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter353_sup_helper.py", "/app/.screenshots/tile_3_390.jpeg", "/app/.screenshots/tile_3_320.jpeg", "/app/.screenshots/tile_150_390.jpeg", "/app/.screenshots/adm_150_320.jpeg", "/app/.screenshots/sup_4_390.jpeg"],
+  "action_items": [
+    "Optional: apply the same '99+' cap to the non-compact tileBadge (index.tsx ~line 1488).",
+    "Optional cleanup: the `dot` prop and the styles.tileDot style in ActionTile are now unused dead code."
+  ],
+  "critical_code_review_comments": [
+    "The ActionTile badge check `badge && badge > 0` is fine for numbers. The `dot` prop is no longer passed by any call site, so it is dead code."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "A temporary TEST_Sup353 supervisor (id e7cb6978-ceba-46da-8045-3492596b60ea) was created under Ravi and deleted afterwards. Trips were mocked in-browser only, with no DB writes.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To mock the badge, intercept **/api/sync in a NEW browser context (page.context.browser.new_context) and append copies of a non-deleted trip with status 'new' or 'loading' and unique ids. PNG screenshots do not accept quality, so use .jpeg. Run the supervisor helper with EXPO_PUBLIC_BACKEND_URL set; it writes /tmp/iter353_sup.json."
+}

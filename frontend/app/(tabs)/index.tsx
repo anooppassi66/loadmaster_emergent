@@ -917,7 +917,7 @@ export default function HomeScreen() {
                 label="Assign Trip"
                 onPress={() => router.push("/trip-overview")}
                 iconColor={colors.brand}
-                dot={newTripCount > 0}
+                badge={newTripCount}
               />
             ) : null}
             <ActionTile
@@ -1403,10 +1403,7 @@ function ActionTile({
   badge,
   compact,
   threeCol,
-  dot,
 }: {
-  /** Small neutral "something pending" dot (instead of a red count). */
-  dot?: boolean;
   /** 4-per-row tile (admin Quick Create, 2 rows). */
   compact?: boolean;
   /** 3-per-row tile (supervisor Quick Actions). */
@@ -1476,9 +1473,13 @@ function ActionTile({
         ]}
       >
         <IconCmp name={iconName as any} size={compact ? 24 : 22} color={disabled ? colors.muted : iconColor} />
-        {dot ? <View style={styles.tileDot} testID={testID ? `${testID}-dot` : undefined} /> : null}
+        {compact && badge && badge > 0 ? (
+          <View style={styles.tileCount} testID={testID ? `${testID}-badge` : undefined}>
+            <Text style={styles.tileCountText}>{badge > 99 ? "99+" : badge}</Text>
+          </View>
+        ) : null}
       </View>
-      {badge && badge > 0 ? (
+      {!compact && badge && badge > 0 ? (
         <View style={styles.tileBadge} testID={testID ? `${testID}-badge` : undefined}>
           <Text style={styles.tileBadgeText}>{badge}</Text>
         </View>
@@ -1982,17 +1983,22 @@ const styles = StyleSheet.create({
   actionIconCompact: { width: 52, height: 52, borderRadius: 26 },
   actionIconPressed: { backgroundColor: colors.brandSecondary },
   actionLabelCompact: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
-  tileDot: {
+  // Count pinned to the icon circle (Quick Create) — brand blue, not alarm red.
+  tileCount: {
     position: "absolute",
-    top: 4,
-    right: 4,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    top: -4,
+    right: -8,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
     backgroundColor: colors.brandPrimary,
     borderWidth: 2,
     borderColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
   },
+  tileCountText: { color: colors.onBrandPrimary, fontSize: 10, fontWeight: "700", lineHeight: 12 },
   actionTileThree: { width: "33.333%", paddingVertical: 12, paddingHorizontal: 6 },
   supGrid: { paddingVertical: 4, rowGap: 0 },
   invShortcut: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
