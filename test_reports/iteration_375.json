@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend testing (390x844, plus one desktop 1920x1080 run) of the supervisor Add Customer page, using supervisor TEST_Sup375 (9000037501/1234, gsm:device_id=e2e-test-device-1). The BLANK SCREEN DID NOT REPRODUCE in 15+ entry paths. The form (add-customer-name visible) rendered every time with no console errors or page errors. Paths tested: cold load of /add-customer before login (goes to /register-admin, expected after localStorage.clear); page.goto after login, including 1.2s after login; F5 reload twice; back/forward/back; window.location.href; the bottom tab 'Add Customer' (once, then 3x tab→back loops); Create Trip quick action → customer picker → '+ Add New' (?pickerReturn=1); Add Trip tab → customer picker → '+ Add New', then reload on ?pickerReturn=1; a new tab opened cold with an existing session; ?type=gst; 6x CPU throttle plus a slow network, checked at 5s and 20s; desktop viewport; and Ravi logging in, opening /add-customer and signing out, then the supervisor logging in on the same tab (tab, goto and reload). Supervisor Home Quick Actions has no 'Add Customer' tile; the bottom tab is the only entry there. The MATERIAL RATES FOR THIS CUSTOMER section is hidden for the supervisor on every path (count=0) and still shown for admin Ravi (M.Sand, 20MM… inputs). The supervisor created TEST_SupCust375 (phone 9000037599), which was persisted with materialRates {}. Cleanup via Ravi's API: the customer was deleted (200, no cascade), and supervisor 1a762609-783a-492e-8ce3-e0e107c75790 was deleted (200). The supervisor is gone from /api/users and can no longer sign in. Ravi's customer count is back to 3.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "The response includes the user's own pinHash, plus trustedDevices and deviceRefreshToken. pinHash should never be sent to the client."},
+      {"endpoint": "GET /api/customers (supervisor)", "issue": "materialRates (customer-specific sale prices) is returned to supervisors. The UI hides it, but the API does not strip it, so sale prices hidden from supervisors are still visible over the API."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter375_helper.py"],
+  "action_items": [
+    "Optional: strip pinHash from the /api/signin (and session/restore) responses.",
+    "Optional: strip customer.materialRates from customer responses for supervisor and driver sessions, to match the hidden UI section.",
+    "Optional: on a supervisor save after a reload (no back stack), add-customer.tsx:265 calls router.replace('/customers'). AuthGate then bounces this to /(tabs), which is a blocked route for supervisors. Replace directly to '/(tabs)' for supervisors."
+  ],
+  "critical_code_review_comments": [
+    "add-customer.tsx:539 `mats.length && role !== supervisor/driver ? … : null` is correct: the ternary wraps the whole && expression, so a bare 0 is never rendered.",
+    "_layout.tsx:307: 'add-customer' is allowed only when perms.canAddCustomer !== false. A supervisor with canAddCustomer=false is redirected to /(tabs) and does not see a blank screen. The only blank-looking states in the code are the AuthGate `!ready` placeholder (_layout.tsx:361) and the 3s font fallback (_layout.tsx:404-437). Both are a plain background that clears within about 3s. A screen still blank after 5s in iteration_372 is most likely a transient bundle/Metro reload or a stale state of the test session, not a code defect. It could not be reproduced.",
+    "In supervisor edit mode (/add-customer?editId=…, only reachable by URL), the hidden matRates are still loaded and sent back, so the admin-set rates are kept. This is OK.",
+    "add-customer.tsx is 710 lines, just over the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/iter375_helper.py"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_SupCust375 (id mwqtd007-lr7h0e2) as the supervisor and deleted it afterwards. Deleted supervisor TEST_Sup375 (id 1a762609-783a-492e-8ce3-e0e107c75790) as requested. No other data was touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "TEST_Sup375 is deleted, so there is again no standing supervisor. Create a TEST_ supervisor under Ravi via POST /api/users if needed. The sign-in endpoint is POST /api/signin {phone,pin,deviceId}, and the response holds sessionToken at the top level. In the supervisor UI, /add-customer is a stack screen with no tab bar, so use go_back rather than tab-index from there.",
+  "rca_of_issue": "Not reproducible. I tried 15+ entry paths, throttling, a cold new tab and a user switch, and all rendered correctly with zero console errors."
+}

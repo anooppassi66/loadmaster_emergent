@@ -261,7 +261,8 @@ export default function AddCustomerScreen() {
       }
       customerDraft.clear();
       if (router.canGoBack()) router.back();
-      else router.replace("/customers");
+      // Supervisors can't open the Customers list — send them Home instead.
+      else router.replace(me?.role === "supervisor" ? "/" : "/customers");
     } catch (err: any) {
       toast.show(err?.message || "Couldn't save customer. Please try again.", "error");
     } finally {
@@ -535,7 +536,8 @@ export default function AddCustomerScreen() {
           </View>
           <View style={{ flex: 1 }} />
           </View>
-          {mats.length ? (
+          {/* Sale prices are hidden from supervisors / drivers. */}
+          {mats.length && me?.role !== "supervisor" && me?.role !== "driver" ? (
             <View testID="customer-material-rates">
               <Text style={styles.ratesTitle}>MATERIAL RATES FOR THIS CUSTOMER</Text>
               <Text style={styles.ratesHint}>

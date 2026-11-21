@@ -4854,3 +4854,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Materials page: Vehicles-style rows (navy icon, tap row = edit w/ highlight, grey trash), 'Material Name *', no (Optional), no Done, EmptyState.
 - Material default purchase/sale rates (Materials page) + customer-wise sale rate per material (Add/Edit Customer). Add Trip auto-fills empty rates (customer > material), hint text; never overwrites typed/edited values.
 - Quote/Invoice line: picking a material fills empty Rate with customer rate > material saleRate. Add Trip: amber 'Saved rate ₹X' warning when typed sale rate differs.
+- Add Customer: material-rates section hidden for supervisor/driver; supervisor save-after-refresh goes Home. Supervisor blank page not reproducible (iteration_375).
