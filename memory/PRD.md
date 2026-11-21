@@ -4850,3 +4850,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Label standard: theme fieldLabelStyle (13/600/onSurface/mb6) for Field/SelectRow/DateField/photo fields + 12 screen-level label styles. Multiline Field auto-grows (onContentSizeChange, max 240).
 - Add Trip: 'Optional' tags removed from fields (only PURCHASE card title keeps it); required = *.
 - Add Trip: removed swap button and Purchase/Sale info icons (and their popups).
+- Vehicles page: icon rows, navy mono number, 'N trips this month', grey trash icon, no Done button, EmptyState.

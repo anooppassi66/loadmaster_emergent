@@ -337,6 +337,8 @@ export async function addVehicle(number: string): Promise<Vehicle> {
     id: uid(),
     adminId: scope,
     number: number.trim().toUpperCase(),
+    // Needed so a just-added vehicle sorts newest-first before the next sync.
+    createdAt: new Date().toISOString(),
   };
   list.push(v);
   await writeList(K.vehicles, list);

@@ -52,6 +52,7 @@ export type Vehicle = {
   id: string;
   adminId?: string | null;
   number: string;
+  createdAt?: string;
 };
 
 /**

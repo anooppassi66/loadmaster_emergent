@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only test of the /add-vehicle redesign. Logged in as Ravi at 390x844. Passed: the visual redesign (white 12px-radius cards with a 1px border, a 40px grey circle bus-outline icon, the number in navy rgb(26,54,93) 15px Inter-Bold, a grey 12px 'N trips this month' line, and a grey 44x44 trash-outline button); the 'SAVED VEHICLES · N' title, 12px Inter-Bold grey, with N matching the row count; no yellow plate, red Remove pill or Done button; the empty-Add validation 'Vehicle number is required' with a red field; the delete confirm popup (Cancel/Delete) with the 'Vehicle deleted.' toast and the row removed; the pickerReturn flow (Add Trip, then Select Vehicle, then '+ Add New Vehicle', then /add-vehicle?pickerReturn=1, then save, which returns to /add-trip with TESTVEH02 selected); and trip counts, checked against /api/trips (19 trips, none in Nov 2026, so every row showing 0 is correct; TS31TA0524's trips are all in Oct). FAILED: a newly added vehicle appears at the BOTTOM of the list, not the top. It only moves to the top after a later sync or reload.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Vehicles list ordering after Add", "issue": "A newly added vehicle shows up LAST, not first. The cause is that addVehicle() in /app/frontend/src/store.ts:333-345 builds the local Vehicle without a createdAt field. add-vehicle.tsx:40-42 sorts by (createdAt || '') in descending order, so the new item's empty string sorts last. Once the server copy, which has createdAt, is pulled on a later load, the vehicle moves to the top. Reproduced twice: TESTVEH01 was at the bottom right after adding and at the top after a reload, and TESTVEH02 was at the bottom right after adding.", "testID": "add-vehicle-save / vehicle-row-*", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/add-vehicle", "issues": ["The number is not actually monospace. monoFont is a deprecated alias for 'Inter' (src/theme.ts:110), so the number renders in Inter-Bold with letterSpacing 1. That is acceptable if it was intended, but it does not match the 'monospace' wording in the spec."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/vehicles_page_test.py"],
+  "action_items": [
+    "In src/store.ts addVehicle(), add createdAt: new Date().toISOString() (and updatedAt) to the local Vehicle object so that a new vehicle appears at the top straight after Add. Check whether addMaterial/addCustomer etc. have the same gap if their screens sort by createdAt."
+  ],
+  "critical_code_review_comments": [
+    "add-vehicle.tsx onSave has no try/catch around addVehicle(). If the local write throws, no error toast appears. Low risk because the write is local-first.",
+    "The month count uses new Date(t.date) with local getMonth(). Trip dates are stored as UTC ISO strings for IST midnight (e.g. 2026-10-23T18:30:00.000Z), so the count is correct for devices on IST.",
+    "load() is called again after add/delete and re-reads listTrips() every time. That is fine at current data sizes."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "86% (6/7 checks; the ordering of a new vehicle failed)"},
+  "seed_data_creation": "Created TESTVEH01 (mwqra7xa-ec9ku56) and TESTVEH02 (mwqrbn2g-nj59aiz) and deleted both through the UI (soft-deleted in the DB). DATA INCIDENT, ALREADY FIXED: because of the ordering bug, the test's 'delete first row' step soft-deleted Ravi's real vehicle TS08UJ7419 (mvc3vw3x-tdb0m4i). It was restored within about 30 seconds in the DB ($unset deleted, updatedAt bumped), and the UI shows it again. Ravi's 4 real vehicles are all active.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login helper: exec(open('/app/tests/ml_login.py').read(), G); await G['login'](page). Do not delete rows[0] blindly. Locate TEST rows with page.locator('[data-testid^=\"vehicle-row-\"]', has_text='TESTVEH01'). Ravi has no trips in the current month, so a nonzero count is untested; creating a TEST trip with a vehicle would be needed. The empty state (vehicles-empty) was not tested because Ravi has real vehicles.",
+  "rca_of_issue": "New vehicle at the bottom: store.addVehicle() leaves out createdAt, and the screen sorts by createdAt descending with '' as the fallback. Fix: set createdAt on the client when the vehicle is created."
+}
