@@ -107,17 +107,10 @@ export function PurchaseQuantityCard({purchaseQty,
           {variant === "section" ? (
             <Text style={styles.sectionHead}>Purchase</Text>
           ) : (
-          <View
-            style={[
-              styles.groupBadge,
-              {
-                backgroundColor: colors.warning,
-                marginBottom: 0,
-              },
-            ]}
-          >
-            <Text style={styles.groupBadgeText}>PURCHASE QUANTITY</Text>
-          </View>
+          <Text style={styles.cardTitle}>
+            PURCHASE
+            {required ? null : <Text style={styles.optionalTag}>  Optional</Text>}
+          </Text>
           )}
           {/* ⓘ — moved OUT of the badge so it sits clearly beside the
               title, exactly like the SALE QUANTITY header (same 18px
@@ -126,7 +119,7 @@ export function PurchaseQuantityCard({purchaseQty,
           <Pressable
             testID="purchase-info-icon"
             onPress={() => setShowPurchaseInfo((v) => !v)}
-            hitSlop={10}
+            hitSlop={13}
             accessibilityRole="button"
             accessibilityLabel="Purchase quantity details"
             style={{ marginLeft: 8 }}
@@ -153,7 +146,8 @@ export function PurchaseQuantityCard({purchaseQty,
         <View style={{ flex: 1 }}>
           <MultiPhotoField
             testID="add-trip-purchase-photos"
-            label="Purchase Photos (Optional)"
+            label="Purchase Photos"
+            optional
             titlePrefix="Purchase Photo"
             showTags={false}
             titleCase={variant === "section"}
@@ -168,7 +162,9 @@ export function PurchaseQuantityCard({purchaseQty,
             testID="add-trip-purchase-qty"
             icon={withIcons ? "scale-outline" : undefined}
             label={required ? "Quantity *" : "Quantity"}
-            placeholder="0.00"
+            optional={!required}
+            height={withIcons ? 48 : undefined}
+            placeholder="0"
             value={purchaseQty}
             // Plain entry — exactly what the user types (2 → 2, 33900 → 33900).
             onChangeText={onChangePurchaseQty}
@@ -184,7 +180,9 @@ export function PurchaseQuantityCard({purchaseQty,
             testID="add-trip-purchase-rate"
             icon={withIcons ? "pricetag-outline" : undefined}
             label={required ? "Rate (₹) *" : "Rate (₹)"}
-            placeholder="0.00"
+            optional={!required}
+            height={withIcons ? 48 : undefined}
+            placeholder="0"
             value={purchaseRate}
             onChangeText={onChangePurchaseRate}
             keyboardType="decimal-pad"
@@ -195,17 +193,17 @@ export function PurchaseQuantityCard({purchaseQty,
         </View>
       </View>
       {variant === "section" ? null : (
-      <View style={[styles.totalPill, { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" }]}>
-        <Text style={[styles.totalPillLabel, { color: "#92400E" }]}>
+      <View style={[styles.totalPill, { backgroundColor: colors.surfaceTertiary, borderColor: colors.border }]}>
+        <Text style={[styles.totalPillLabel, { color: colors.onSurfaceSecondary }]}>
           Total Cost
         </Text>
         <Text
           testID="add-trip-purchase-amount"
-          style={[styles.totalPillValue, { color: "#92400E", flexShrink: 1 }]}
+          style={[styles.totalPillValue, { color: colors.brand, flexShrink: 1 }]}
           numberOfLines={1}
           adjustsFontSizeToFit
         >
-          {formatCurrency(purchaseAmount)}
+          {formatCurrency(purchaseAmount).replace(/\.00$/, "")}
         </Text>
       </View>
       )}
@@ -263,21 +261,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: spacing.sm,
-  },
-  groupBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
     marginBottom: spacing.md,
   },
-  groupBadgeText: {
-    color: "#fff",
-    fontSize: 10.5,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-  },
+  cardTitle: { fontSize: 12, fontWeight: "700", letterSpacing: 0.8, color: colors.onSurfaceSecondary },
+  optionalTag: { fontSize: 12, fontWeight: "500", letterSpacing: 0, color: colors.muted },
   groupHint: {
     color: colors.muted,
     fontSize: 12,

@@ -181,6 +181,7 @@ export function DateField({
   error,
   icon,
   compact,
+  height,
 }: {
   label: string;
   value: string;
@@ -194,6 +195,8 @@ export function DateField({
   icon?: string;
   /** Registration-style box (tight side-by-side rows). */
   compact?: boolean;
+  /** Fixed box height (e.g. 48 on long forms). */
+  height?: number;
 }) {
   const pro = !!icon || !!compact;
   return (
@@ -214,7 +217,7 @@ export function DateField({
           testID={testID}
           icon={icon}
           hasError={!!error}
-          style={pro ? s.proBox : null}
+          style={[pro ? s.proBox : null, height ? { minHeight: height, height } : null]}
         />
       )}
       {error ? (

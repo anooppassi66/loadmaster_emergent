@@ -29,6 +29,7 @@ export function MultiPhotoField({
   testID,
   showTags = true,
   titleCase = false,
+  optional = false,
 }: {
   label: string;
   items: PodItem[];
@@ -40,6 +41,8 @@ export function MultiPhotoField({
   showTags?: boolean;
   /** Title Case label instead of the default ALL CAPS caption. */
   titleCase?: boolean;
+  /** Small grey "Optional" tag beside the label. */
+  optional?: boolean;
 }) {
   const [viewAt, setViewAt] = useState<number | null>(null);
   const values = items.map((x) => x.uri);
@@ -70,6 +73,7 @@ export function MultiPhotoField({
       <View style={s.head}>
         <Text style={[s.label, titleCase ? s.labelTitle : null]} numberOfLines={1}>
           {label}
+          {optional ? <Text style={s.optionalTag}>  Optional</Text> : null}
         </Text>
         <Text style={s.count} testID={testID ? `${testID}-count` : undefined}>
           {values.length} / {max}
@@ -159,6 +163,7 @@ const s = StyleSheet.create({
     letterSpacing: 0.3,
   },
   labelTitle: { textTransform: "none", fontSize: 12.5, fontWeight: "500", letterSpacing: 0 },
+  optionalTag: { fontSize: 12, fontWeight: "500", color: colors.muted, textTransform: "none", letterSpacing: 0 },
   count: { fontSize: 12, fontWeight: "800", color: colors.muted },
   grid: {
     flexDirection: "row",

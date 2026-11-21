@@ -108,9 +108,13 @@ type FieldProps = TextInputProps & {
   prefix?: string;
   /** Dense 46px variant for bottom-sheet forms. */
   compact?: boolean;
+  /** Small grey "Optional" tag beside the label. */
+  optional?: boolean;
+  /** Fixed input box height (e.g. 48 on long forms). */
+  height?: number;
 };
 
-export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, icon, prefix, compact, ...rest }: FieldProps) {
+export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, icon, prefix, compact, optional, height, ...rest }: FieldProps) {
   // Focus ring (design review, Oct 2026): a 1.5px brand-blue border while
   // the field is active so the user can tell which box they're typing in,
   // even outdoors in glare. Error state still wins over the focus ring.
@@ -121,13 +125,17 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
           full line-height and double-spaced forms that draw their own
           label row (e.g. Add Driver → Monthly Salary). */}
       {label ? (
-        <Text style={[s.fieldLabel, icon ? s.proLabel : null, compact ? s.compactLabel : null, labelStyle]}>{label}</Text>
+        <Text style={[s.fieldLabel, icon ? s.proLabel : null, compact ? s.compactLabel : null, labelStyle]}>
+          {label}
+          {optional ? <Text style={s.optionalTag}>  Optional</Text> : null}
+        </Text>
       ) : null}
       <View
         style={[
           s.fieldInputWrap,
           icon ? s.proInputWrap : null,
           compact ? s.compactInputWrap : null,
+          height ? { minHeight: height, height } : null,
           inputWrapStyle,
           focused && !error ? s.fieldInputWrapFocused : null,
           error
@@ -187,12 +195,19 @@ type SelectRowProps = {
   compact?: boolean;
   /** Show a lock icon on locked rows (opt-in; default shows none). */
   showLock?: boolean;
+  /** Small grey "Optional" tag beside the label. */
+  optional?: boolean;
+  /** Fixed row height (e.g. 48 on long forms). */
+  height?: number;
 };
 
-export function SelectRow({ label, value, placeholder, onPress, testID, error, locked, icon, compact, showLock }: SelectRowProps) {
+export function SelectRow({ label, value, placeholder, onPress, testID, error, locked, icon, compact, showLock, optional, height }: SelectRowProps) {
   return (
     <View style={[s.fieldWrap, icon ? s.proWrap : null, compact ? s.compactWrap : null]}>
-      <Text style={[s.fieldLabel, icon ? s.proLabel : null, compact ? s.compactLabel : null]}>{label}</Text>
+      <Text style={[s.fieldLabel, icon ? s.proLabel : null, compact ? s.compactLabel : null]}>
+        {label}
+        {optional ? <Text style={s.optionalTag}>  Optional</Text> : null}
+      </Text>
       <Pressable
         testID={testID}
         onPress={locked ? undefined : onPress}
@@ -200,6 +215,7 @@ export function SelectRow({ label, value, placeholder, onPress, testID, error, l
           s.fieldInputWrap,
           icon ? s.proInputWrap : null,
           compact ? s.compactInputWrap : null,
+          height ? { minHeight: height, height } : null,
           locked && showLock ? { backgroundColor: colors.surfaceSecondary } : null,
           {
             opacity: pressed && !locked ? 0.85 : 1,
@@ -393,6 +409,7 @@ const s = StyleSheet.create({
     paddingLeft: spacing.lg,
   },
   proIcon: { marginRight: spacing.sm },
+  optionalTag: { fontSize: 12, fontWeight: "500", color: colors.muted, letterSpacing: 0 },
   // Multiline inputs: icon lines up with the FIRST text line, not the middle.
   proIconTop: { alignSelf: "flex-start", marginTop: 15 },
   fieldInputWrapFocused: {

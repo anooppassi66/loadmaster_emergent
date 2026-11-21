@@ -454,7 +454,7 @@ const s = StyleSheet.create({
     gap: spacing.sm,
     borderWidth: 1,
     borderStyle: "dashed",
-    borderColor: colors.borderStrong,
+    borderColor: colors.brand,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     paddingVertical: 18,

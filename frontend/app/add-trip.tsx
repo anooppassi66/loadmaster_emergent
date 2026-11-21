@@ -1320,11 +1320,14 @@ export default function AddTripScreen() {
             scrollY.current = ev.nativeEvent.contentOffset.y;
           }}
           scrollEventThrottle={32}
-          contentContainerStyle={{ padding: spacing.lg, paddingBottom: 160 }}
+          contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}
           keyboardShouldPersistTaps="handled"
         >
+          <View style={[styles.groupCard, styles.fieldCard]}>
+          <Text style={styles.cardTitle}>TRIP DETAILS</Text>
           <View ref={anchorRef("customer")} collapsable={false} />
           <SelectRow
+            height={48}
             testID="add-trip-customer"
             icon="person-outline"
             label="Customer *"
@@ -1343,6 +1346,7 @@ export default function AddTripScreen() {
           <View style={styles.dcRow}>
             <View style={styles.dcCol}>
               <DateField
+                height={48}
                 testID="add-trip-date"
                 icon="calendar-outline"
                 label="DC Date *"
@@ -1360,7 +1364,8 @@ export default function AddTripScreen() {
               <Field
                 testID="add-trip-dcno"
                 icon="document-text-outline"
-                label="DC / No"
+                label="DC No"
+                height={48}
                 placeholder="Auto"
                 value={dcNo}
                 onChangeText={(v) => {
@@ -1390,6 +1395,7 @@ export default function AddTripScreen() {
               under Driver once a driver is selected. */}
           <View ref={anchorRef("material")} collapsable={false} />
           <SelectRow
+            height={48}
             testID="add-trip-material"
             icon="cube-outline"
             label="Material *"
@@ -1399,6 +1405,10 @@ export default function AddTripScreen() {
             error={errors.material}
             locked={isLoadingStep}
           />
+          </View>
+          {canVehicles || showDriverSection ? (
+          <View style={[styles.groupCard, styles.fieldCard]}>
+          <Text style={styles.cardTitle}>VEHICLE & DRIVER</Text>
           {/* Vehicle — OPTIONAL single picker field (client request,
               Oct 2026 — Add Trip page ONLY). No side ➕ button: a new
               number is created from inside the dropdown itself — typing
@@ -1409,8 +1419,10 @@ export default function AddTripScreen() {
             testID="add-trip-vehicle"
             icon="bus-outline"
             label="Vehicle"
+            optional
+            height={48}
             value={vehNum}
-            placeholder="Select vehicle (optional)"
+            placeholder="Select vehicle"
             onPress={() => setShowVeh(true)}
             error={errors.vehicle}
           />
@@ -1418,6 +1430,7 @@ export default function AddTripScreen() {
           <View ref={anchorRef("driver")} collapsable={false} />
           {showDriverSection ? (
             <SelectRow
+            height={48}
             testID="add-trip-driver"
             icon="id-card-outline"
             label="Driver *"
@@ -1439,11 +1452,9 @@ export default function AddTripScreen() {
               <Field
                 testID="add-trip-allowance"
                 icon="cash-outline"
-                label={
-                  driverName
-                    ? `Bhatta for ${driverName} (optional)`
-                    : "Bhatta (optional)"
-                }
+                label={driverName ? `Bhatta for ${driverName}` : "Bhatta"}
+                optional
+                height={48}
                 placeholder="Enter amount"
                 value={driverAllowance}
                 onChangeText={(v) => {
@@ -1458,14 +1469,18 @@ export default function AddTripScreen() {
               </View>
             </View>
           ) : null}
+          </View>
+          ) : null}
+          <View style={[styles.groupCard, styles.fieldCard]}>
+          <Text style={styles.cardTitle}>ROUTE</Text>
           {/* --- Route & distance section — Loading Point, Site Location
               and Distance inside one bordered container (like the Purchase
               Quantity card). Delivery coords auto-fill from the customer's
               saved site pin, so there's no separate Delivery Location
               input. ------------------------------------------- */}
           {!isSupplier ? (
-          <View style={styles.groupCard}>
-            <View style={[styles.gpsRow, { marginBottom: 0 }]}>
+          <View style={{ marginBottom: spacing.md }}>
+            <View style={styles.gpsRow}>
               <View style={styles.gpsCol}>
                 <Text style={styles.gpsLabel}>
                   Loading Point
@@ -1501,7 +1516,7 @@ export default function AddTripScreen() {
                 ]}
                 hitSlop={6}
               >
-                <Ionicons name="swap-horizontal" size={18} color="#B45309" />
+                <Ionicons name="swap-vertical" size={18} color={colors.brand} />
               </Pressable>
 
               <View style={styles.gpsCol}>
@@ -1607,6 +1622,7 @@ export default function AddTripScreen() {
           {siteTyped ? (
             <View>
               <Field
+                height={48}
                 testID="add-trip-site"
                 icon="business-outline"
                 label="Site Location *"
@@ -1638,6 +1654,7 @@ export default function AddTripScreen() {
             </View>
           ) : (
             <SelectRow
+              height={48}
               testID="add-trip-site"
               icon="business-outline"
               label="Site Location *"
@@ -1648,6 +1665,7 @@ export default function AddTripScreen() {
               locked={isLoadingStep}
             />
           )}
+          </View>
           {/* Load expenses (Jun 2026) — "+ Add Expenses" opens the
               existing Expenses page linked to this load; the total of the
               linked entries is deducted once from Net Profit. */}
@@ -1658,7 +1676,7 @@ export default function AddTripScreen() {
                 style={[styles.expTotal, totalExpenses === 0 && { color: colors.muted }]}
                 testID="add-trip-expenses-total"
               >
-                Total {formatCurrency(totalExpenses)}
+                Total {formatCurrency(totalExpenses).replace(/\.00$/, "")}
                 {tripExpenses.count > 0 ? ` · ${tripExpenses.count}` : ""}
               </Text>
             </View>
@@ -1679,7 +1697,7 @@ export default function AddTripScreen() {
               }
               style={({ pressed }) => [styles.addExpBtn, pressed && { opacity: 0.8 }]}
             >
-              <Ionicons name="add-circle-outline" size={18} color={colors.brandPrimary} />
+              <Ionicons name="add-circle-outline" size={18} color={colors.brand} />
               <Text style={styles.addExpText}>Add Expenses</Text>
             </Pressable>
           </View>
@@ -1786,16 +1804,14 @@ export default function AddTripScreen() {
           {hideSale || isDraftEdit ? null : (
           <View style={styles.groupCard}>
             <View style={styles.saleBadgeRow}>
-              <View style={[styles.groupBadge, { backgroundColor: colors.success }]}>
-                <Text style={styles.groupBadgeText}>SALE QUANTITY</Text>
-              </View>
+              <Text style={[styles.cardTitle, { marginBottom: 0 }]}>SALE</Text>
               {/* Bill Type ⓘ — opens the details popup. The Bill Type itself
                   is inherited from the customer's Customer Type (New Customer
                   page); intentionally no text label shown here. */}
               <Pressable
                 testID="bill-type-info"
                 onPress={() => setShowBillTypeInfo(true)}
-                hitSlop={10}
+                hitSlop={13}
                 accessibilityRole="button"
                 accessibilityLabel="Bill Type details"
                 style={styles.saleInfoIcon}
@@ -1870,7 +1886,8 @@ export default function AddTripScreen() {
                   testID="add-trip-qty"
                   icon="scale-outline"
                   label="Quantity *"
-                  placeholder="0.00"
+                  height={48}
+                  placeholder="0"
                   value={qty}
                   onChangeText={(v) => {
                     setQty(v);
@@ -1890,7 +1907,8 @@ export default function AddTripScreen() {
                   testID="add-trip-rate"
                   icon="pricetag-outline"
                   label="Rate (₹) *"
-                  placeholder="0.00"
+                  height={48}
+                  placeholder="0"
                   value={rate}
                   onChangeText={(v) => {
                     setRate(v);
@@ -1903,12 +1921,12 @@ export default function AddTripScreen() {
                 />
               </View>
             </View>
-            <View style={[styles.totalPill, { backgroundColor: "#DCFCE7", borderColor: "#86EFAC" }]}>
-              <Text style={[styles.totalPillLabel, { color: colors.success }]}>
+            <View style={[styles.totalPill, { backgroundColor: colors.surfaceTertiary, borderColor: colors.border }]}>
+              <Text style={[styles.totalPillLabel, { color: colors.onSurfaceSecondary }]}>
                 Total Amount
               </Text>
-              <Text testID="add-trip-amount" style={[styles.totalPillValue, { color: colors.success }]}>
-                {formatCurrency(saleAmount)}
+              <Text testID="add-trip-amount" style={[styles.totalPillValue, { color: colors.brand }]}>
+                {formatCurrency(saleAmount).replace(/\.00$/, "")}
               </Text>
             </View>
             {/* Net Profit = Sale Amount − Purchase Cost − Trip Expenses. Live:
@@ -1938,7 +1956,7 @@ export default function AddTripScreen() {
                   </View>
                   <Text testID="add-trip-net-profit-value" style={[styles.totalPillValue, { color: tone }]}>
                     {loss ? "−" : ""}
-                    {formatCurrency(Math.abs(profit))}
+                    {formatCurrency(Math.abs(profit)).replace(/\.00$/, "")}
                   </Text>
                 </View>
               );
@@ -1949,7 +1967,8 @@ export default function AddTripScreen() {
             <View style={{ marginTop: spacing.md }}>
               <MultiPhotoField
                 testID="add-trip-pod-photo"
-                label="POD Photos (Optional)"
+                label="POD Photos"
+                optional
                 titlePrefix="POD"
                 items={podItems}
                 onChange={setPodItems}
@@ -2327,11 +2346,11 @@ const styles = StyleSheet.create({
     marginTop: 6,
     marginHorizontal: spacing.sm,
   },
+  // Route pickers stacked (2 rows) so the full place name shows.
   gpsRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-    marginBottom: spacing.sm,
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: 4,
   },
   dcRow: {
     flexDirection: "row",
@@ -2344,7 +2363,6 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   gpsCol: {
-    flex: 1,
     minWidth: 0,
   },
   gstDcNote: {
@@ -2385,7 +2403,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    height: 44,
+    height: 48,
     paddingHorizontal: spacing.sm + 2,
     borderWidth: 1,
     borderColor: colors.border,
@@ -2405,12 +2423,13 @@ const styles = StyleSheet.create({
     fontFamily: undefined as any,
   },
   swapBtn: {
-    width: 34,
-    height: 44,
+    alignSelf: "flex-end",
+    width: 44,
+    height: 32,
     borderRadius: radius.md,
-    backgroundColor: "#FEF3C7",
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#FDE68A",
+    borderColor: colors.brand,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2507,19 +2526,10 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.lg,
   },
-  groupBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    marginBottom: spacing.md,
-  },
-  groupBadgeText: {
-    color: "#fff",
-    fontSize: 10.5,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-  },
+  // One section-title style for every card on this page (no colour pills).
+  cardTitle: { fontSize: 12, fontWeight: "700", letterSpacing: 0.8, color: colors.onSurfaceSecondary, marginBottom: spacing.md },
+  // Cards that end with a field: the field's own 12px margin is the bottom gap.
+  fieldCard: { paddingBottom: spacing.xs },
   totalPill: {
     borderWidth: 1,
     borderRadius: 12,
@@ -2537,7 +2547,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: spacing.sm,
   },
-  expTitle: { fontSize: 12, fontWeight: "900", letterSpacing: 0.8, color: colors.onSurfaceSecondary },
+  expTitle: { fontSize: 12, fontWeight: "700", letterSpacing: 0.8, color: colors.onSurfaceSecondary },
   expTotal: { fontSize: 13, fontWeight: "800", color: colors.error },
   addExpBtn: {
     flexDirection: "row",
@@ -2548,10 +2558,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderStyle: "dashed",
-    borderColor: colors.brandPrimary,
-    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brand,
+    backgroundColor: colors.surface,
   },
-  addExpText: { fontSize: 14, fontWeight: "800", color: colors.brandPrimary },
+  addExpText: { fontSize: 14, fontWeight: "800", color: colors.brand },
   totalPillValue: {
     fontFamily: monoFont,
     fontWeight: "800",
@@ -2565,11 +2575,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    marginBottom: spacing.md,
   },
   saleInfoIcon: {
     // Aligns the ⓘ vertically with the badge (which carries the
     // marginBottom that separates the row from the fields below).
-    marginBottom: spacing.md,
+    marginBottom: 0,
   },
   infoBackdrop: {
     flex: 1,

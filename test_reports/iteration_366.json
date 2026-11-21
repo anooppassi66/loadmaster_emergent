@@ -1,0 +1,48 @@
+{
+  "summary": "Frontend-only check of the Add Trip UI polish (/add-trip), logged in as Ravi on a 390x844 viewport. All requested items PASS. Cards: TRIP DETAILS, VEHICLE & DRIVER, ROUTE, EXPENSES, PURCHASE (with a grey 'Optional' tag) and SALE are all white cards with the same title style (12px Inter-Bold, rgb(51,65,85), 0.8 letter spacing) and no colour pills. Total Amount and Total Cost boxes have a light grey background rgb(241,245,249) with a navy amount rgb(26,54,93). Net Profit text is green rgb(22,163,74) and turns red rgb(220,38,38) with a minus sign on a loss. The Swap button has a white background with a navy outline. Route pickers are stacked in 2 rows. Placeholders are '0', and totals show ₹0, ₹4,000, ₹5,000, ₹1,000 with no .00. A grey 'Optional' tag appears on Vehicle, Bhatta for <driver>, Purchase Photos, Purchase Quantity, Purchase Rate and POD Photos. Add Expenses and Add Photos have a white background with a dashed navy border. The DC No label is correct. Every requested field (customer, date, dcno, material, vehicle, driver, allowance, site, qty, rate, purchase qty, purchase rate) is 48px tall. About 40px of empty space is left at the bottom. Save flow: Twins + M.Sand + driver Sand + typed site 'TEST_AddTrip Polish 366' + purchase 10x400 (sale qty copied over as 10) + sale rate 500 showed Total Cost ₹4,000, Total Amount ₹5,000 and Net Profit ₹1,000 in green. The 'Trip Added Successfully!' modal appeared. The trip was stored with qty 10, rate 500, amount 5000, purchase 10/400 and DC No 1083. The Edit Trip page (?editId) loaded every value correctly and shows the 'Update Trip' button. Swap with no locations set shows the toast 'Set both locations before swapping'. The purchase info icon shows and hides its note. The bill-type info icon opens its popup and 'Got it' closes it. Saving an empty form shows 6 inline errors and red borders on customer and material. Regression: the Loading sheet in Trip Overview (Start Trip on a TEST trip in 'new' status) renders the Purchase section (Title Case 'Purchase', info icon, Quantity * and Rate *, Pay Now, Start Trip). Both TEST trips were deleted by id; the delete is a soft delete. Only cosmetic issues found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/trips/{id}/assign-dc", "issue": "Race on Add Trip save: the first assign-dc call returns 404 'trip not found' because it fires before the trip POST is stored; the retry gets 200. Harmless but adds console noise. Source: /app/frontend/src/api.ts:529. Backend log shows 404 then 200 for tmwqkf3pdnc1ckh."},
+      {"endpoint": "POST /api/signin", "issue": "The response includes pinHash and deviceRefreshToken in the user object sent to the client. Existing issue, not part of this task; a security concern."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Trip (/add-trip)", "issues": [
+        "Gap from card title to first label is not the same everywhere: TRIP DETAILS, VEHICLE & DRIVER and ROUTE = 12px; PURCHASE = 8px (PurchaseQuantityCard unitRow marginBottom spacing.sm, cardTitle has no marginBottom); SALE = 15px (the title's marginBottom 12 sits inside a centred row with the info icon).",
+        "Net Profit box background is a green tint rgb(240,253,244), not the light grey used by the other Total boxes. Only the text colour is green or red. Check whether this matches 'all Total boxes light grey bg'.",
+        "Info icons (bill-type-info, purchase-info-icon) are 18x20 with hitSlop 10, so the tap area is about 38x40, under 44. Swap button is 44x32 visually; hitSlop 6 brings it to 44x44, which is OK.",
+        "After a failed save the page scrolls to the Customer field and the TRIP DETAILS title is hidden under the header (cosmetic).",
+        "ROUTE card has two 'Site Location' labels (the map pin picker and the required 'Site Location *' picker), which can confuse users. Existing issue.",
+        "Payment Type section (supervisor only) still uses formatCurrency with .00 for Balance and the hint text (add-trip.tsx:1738, 1786-1795). This does not match the no-.00 change."
+      ]},
+      {"screen": "Trip Overview > Loading sheet (StartTripSheet)", "issues": [
+        "Footer Total Cost still shows '₹0.00' (with .00), unlike the Add Trip totals. Not part of this task; noting the mismatch.",
+        "'Purchase Photos' now shows the grey 'Optional' tag here as well, because PurchaseQuantityCard always passes optional to MultiPhotoField. Fine because photos are optional; mentioning it as a change on a shared component."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/ravi_trips_helper.py", "/app/tests/create_new_trip_366.py"],
+  "action_items": [
+    "(Optional polish) Make the PURCHASE title gap 12px (add marginBottom spacing.xs to unitRow or the title) and the SALE title gap 12px (move marginBottom from the title Text to saleBadgeRow) so all cards match.",
+    "(Optional) Decide whether the Net Profit box should also use the light grey background (surfaceTertiary) with only green or red text.",
+    "(Optional) Increase hitSlop on bill-type-info and purchase-info-icon to 13 or more to reach a 44px tap area.",
+    "(Optional) Remove the trailing .00 in the Payment Type balance/hint and in the Loading sheet footer total, for consistency.",
+    "(Low) Fix the assign-dc race on Add Trip save (the first call returns 404 before the trip is stored)."
+  ],
+  "critical_code_review_comments": [
+    "Field and SelectRow 'height' applies height and minHeight to the input wrapper. Safe for single-line inputs, but it would clip multiline content if used on a multiline Field later.",
+    ".replace(/\\.00$/, '') on formatCurrency output is repeated 5 times; a formatCurrencyShort helper in store would avoid duplicating it.",
+    "add-trip.tsx is 2700+ lines and should be split into section components (TripDetailsCard, VehicleDriverCard, RouteCard, SaleCard)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested checks pass (minor cosmetic notes only)"},
+  "seed_data_creation": "Created TEST trip tmwqkf3pdnc1ckh via the Add Trip UI and TEST trip test366-1795275149 via POST /api/trips (status new, to reach the Loading sheet). Both deleted by id with DELETE /api/trips/<id> (soft delete). No system_notifications referenced them.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: open /login, set localStorage gsm:device_id=e2e-test-device-1, then reload and log in as Ravi 9666505054 / 2288. Wait about 7s before opening /add-trip and 4s more for the pickers to fill. Picker options: picker-option-<id>. Customer Twins = mvlxy911-bn785vg; material M.Sand = mtwjs5lg-bfzvv52; driver Sand = mv25g46y-dbcc6lx; site uses picker-option-__type_new__ and then fill add-trip-site. Save Trip has no testID; use get_by_text('Save Trip'). Ravi has no trips in 'new' or 'loading' status by default. To reach the Loading sheet, run /app/tests/create_new_trip_366.py (it copies a deleted TEST trip template) and then click trip-loading-<id> on /trip-overview. The DELETE /api/trips endpoint is a soft delete (deleted:true); filter on deleted when listing via /api/sync. Sign-in token is in the sessionToken field of the POST /api/signin response."
+}
