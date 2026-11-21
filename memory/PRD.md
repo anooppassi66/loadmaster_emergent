@@ -4858,4 +4858,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Add Trip: one-tap 'Save ₹X for <customer>' link next to rate warning (admins only) → updates customer.materialRates.
 
 ## Drivers page merge (Jun 2026)
-- Driver Performance merged into Drivers tab: attendance card (Present/Absent/Half), period chips (default This Month), profit summary, sort (Profit/Trips/Revenue/Name), 2-line driver rows. Money hidden from Supervisors. driver-performance.tsx deleted; Home sheet shortcut now opens Drivers tab.
+- Driver Performance merged into Drivers tab: slim one-line attendance (Present · Absent · Half · Not marked), period dropdown in summary card (default This Month), compact profit summary, Sort dropdown beside title, 2-line driver rows. Money hidden from Supervisors. driver-performance.tsx deleted; Home sheet shortcut now opens Drivers tab.

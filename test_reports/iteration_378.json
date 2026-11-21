@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend test of the redesigned Drivers tab, run as Admin Ravi (9666505054/2288) at 390x844 and 375x667, plus 390x560 to force scrolling. PASSING: (1) drivers-mark-attendance reads 'Today 1 Present · 0 Absent · 0 Half · 1 Not marked' plus a Mark link. drivers-stat-present/absent/half are present and nothing is clipped. Tapping it opens /attendance. (2) drivers-period-btn defaults to 'This Month' and opens drivers-period-sheet with all 6 options. Today, This Week and Last Week show ₹0 (correct, since the trips are in Oct 2026). All Time shows ₹67,915 profit, 22% margin, Revenue ₹3,09,068, Costs ₹2,41,153 and 19 trips. Custom opens drivers-custom-range-modal. From 31-10-2026 with To 01-10-2026 shows drivers-range-error 'From date must be before To date', the modal stays open and the label stays 'This Month'. A valid 25-10-2026 – 25-10-2026 range applies, shows ₹54,296, 30% margin and 10 trips, and the label shows the dates. Reopening the modal pre-fills the last range. (3) drivers-summary is a single line under the big profit and margin, with no grey tiles. (4) 'All Drivers (2)' and 'Sort: Profit ▾' sit in one row. drivers-sort-sheet works and the label updates: Trips, Revenue and Name put Ramesh first, Profit puts Sand first. (5) Rows show the profit on the right ('—' when there are 0 trips), phone · trips, and a green dot with 'Present' for Sand. drivers-mark-today-<id> opens /attendance and does not also trigger the row tap. Tapping a row opens /driver/<id>. (6) drivers-add-btn opens /add-driver. When scrolled, the FAB collapses to a circle and does not overlap the last row. (7) No page errors. MINOR issues found: the attendance line wraps to 2 lines at 390 and 375, with the '1' of 'Not marked' left orphaned at the end of line 1. A long custom-range label is truncated. The range error stays on screen after the dates are fixed. Disabled drivers (dim and sort to bottom) could not be tested in the UI because Ravi has no disabled drivers; the code looks correct. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Attendance line", "issue": "Not a single line: at 390 and 375 wide it wraps to 2 lines. The number '1' stays at the end of line 1 and 'Not marked' drops to line 2, which looks broken. Fix: join value and label with a non-breaking space (\\u00A0) so each value/label pair stays together, and/or shorten the separators (they are currently '  ·  ' with double spaces) or use 'Unmarked'. Reference: app/(tabs)/drivers.tsx:192-212", "testID": "drivers-mark-attendance", "priority": "MEDIUM"},
+      {"component": "Period dropdown label", "issue": "A custom range label such as '01-01-2025 – 31-12-2026' is cut to '01-01-2025 – 31-12-20…' (maxWidth 60%). Use a shorter format such as '01 Jan 25 – 31 Dec 26' or 'DD/MM–DD/MM'. Reference: drivers.tsx:166-169, 514", "testID": "drivers-period-btn", "priority": "LOW"},
+      {"component": "Custom range modal", "issue": "drivers-range-error stays visible after the user corrects the dates; it is only cleared when the modal is reopened. Clear rangeError in the DateField onChange handlers. Reference: drivers.tsx:365,372", "testID": "drivers-range-error", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Drivers", "issues": ["The 'Mark today' link is visually small: 66x15 px, rising to about 44 px with hitSlop 14. Acceptable.", "If a driver has expenses but 0 trips in the selected period, the row shows '—' while the summary Costs still includes those expenses, so the row does not add up to the total. Consider showing −₹X when expenses > 0."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Keep the attendance summary on one line at 375–390 width: use non-breaking spaces between each number and its label, and tighten the separators so it fits.",
+    "Shorten the custom-range label format so it is not truncated in drivers-period-btn.",
+    "Clear rangeError when the From or To DateField changes.",
+    "Optional: a driver row with 0 trips but expenses shows '—'; show the negative net so rows match the totals."
+  ],
+  "critical_code_review_comments": [
+    "notMarked = rows.length - todayAtt.length counts disabled drivers, which cannot be marked (their row hides 'Mark today'). It also undercounts if attendance exists for deleted drivers. Compute it from active drivers only, e.g. rows.filter(r => !r.driver.disabled && !statusOf(r.driver.id)).length.",
+    "The 'today', 'thisWeek' and 'month' ranges use toISO = now, so trips dated later today or later this month are excluded.",
+    "drivers.tsx is 573 lines; it would be better to move DriverRow and the custom range modal into separate components."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "92%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "In the DateField the TextInput carries the testID directly (input[data-testid=drivers-range-from]). Type digits only, e.g. keyboard.type('25102026'); fill() on the hidden -cal-input fails. Ravi has drivers Sand mv25g46y-dbcc6lx (Present today, 8 trips) and Ramesh mv4yn6ii-042nagj (11 trips). Ravi has no disabled drivers. The system date is Nov 2026.",
+  "rca_of_issue": ""
+}
