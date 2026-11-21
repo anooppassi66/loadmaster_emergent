@@ -1,5 +1,4 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
-import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -17,7 +16,6 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import {
   addDriver,
   addUser,
-  deleteDriver,
   getDriver,
   getCurrentUser,
   listDrivers,
@@ -37,7 +35,6 @@ import {
   pickPhoneContact,
 } from "../src/pickPhoneContact";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import * as Clipboard from "expo-clipboard";
 
 type DType = "salaried" | "rent";
 type DutyType = "24h" | "day" | "night";
@@ -92,22 +89,6 @@ export default function AddDriverScreen() {
     { enabled: !editing },
   );
   const [linkedUserId, setLinkedUserId] = useState<string | null>(null);
-  // "Enable Login" quick sheet — turns an EXISTING normal driver into a
-  // login-enabled one straight from the Saved Drivers list (no full edit
-  // form, no re-adding the driver).
-  const [enableLoginFor, setEnableLoginFor] = useState<Driver | null>(null);
-  const [elPin, setElPin] = useState("");
-  const [elPhone, setElPhone] = useState("");
-  const [elError, setElError] = useState<string | null>(null);
-  const [elBusy, setElBusy] = useState(false);
-  useLoadingPopup(elBusy, "Enabling login...");
-  // PIN reveal popup — shown ONCE after enabling so the admin can note
-  // or copy the PIN and share it with the driver.
-  const [pinReveal, setPinReveal] = useState<{
-    name: string;
-    phone: string;
-    pin: string;
-  } | null>(null);
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
@@ -262,6 +243,7 @@ export default function AddDriverScreen() {
     //   3) if loginEnabled + linkedUserId → updateUser (name/phone/pin)
     //   4) if !loginEnabled + linkedUserId → disable the linked user
     let savedDriverId: string;
+    try {
     if (editing && params.editId) {
       await updateDriver(params.editId, {
         name,
@@ -300,6 +282,11 @@ export default function AddDriverScreen() {
       });
       createdDriverIdRef.current = created.id;
       savedDriverId = created.id;
+    }
+    } catch (err: any) {
+      savingRef.current = false;
+      toast.error(err?.message || "Could not save driver. Please try again.");
+      return;
     }
 
     // ------- Handle the linked User row (create / update / disable) --
@@ -358,97 +345,15 @@ export default function AddDriverScreen() {
         : "Driver added successfully",
     );
     driverDraft.clear();
-    if (pickerReturn) {
-      setLastAdded("driver", savedDriverId);
-      router.back();
-      return;
-    }
-    setName("");
-    setPhone("");
-    setDriverType("salaried");
-    setSalary("");
-    setRent("");
-    setLoginEnabled(false);
-    setLoginPin("");
-    setLinkedUserId(null);
-    createdDriverIdRef.current = null;
-    savingRef.current = false;
-    load();
-  };
-
-  const onDelete = (id: string) => {
-    appAlert("Remove driver?", "Trips remain, but this driver will no longer be linked.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Remove",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await deleteDriver(id);
-            toast.success("Driver deleted.");
-            load();
-          } catch (e: any) {
-            toast.error(e?.message || "Could not delete driver.");
-          }
-        },
-      },
-    ]);
-  };
-
-  // --- Enable Login quick sheet -------------------------------------
-  const openEnableLogin = (d: Driver) => {
-    setEnableLoginFor(d);
-    setElPhone(d.phone || "");
-    setElPin("");
-    setElError(null);
-  };
-
-  const onEnableLoginConfirm = async () => {
-    const d = enableLoginFor;
-    if (!d || elBusy) return;
-    const ph = elPhone.trim();
-    if (!/^\d{10}$/.test(ph)) {
-      setElError("Enter a 10-digit phone — the driver signs in with it");
-      return;
-    }
-    if (!/^\d{4}$/.test(elPin)) {
-      setElError("Set a 4-digit PIN");
-      return;
-    }
-    setElBusy(true);
-    setElError(null);
-    try {
-      const me = await getCurrentUser();
-      const adminScopeId = me?.role === "supervisor" ? me?.createdBy : me?.id;
-      const createdUser = await addUser({
-        name: d.name.trim(),
-        phone: ph,
-        pin: elPin,
-        role: "driver",
-        createdBy: adminScopeId || null,
-        driverId: d.id,
-      });
-      await updateDriver(d.id, {
-        userId: createdUser.id,
-        loginEnabled: true,
-        // Persist the phone onto the driver row too if it was empty.
-        ...(d.phone ? {} : { phone: ph }),
-      });
-      setPinReveal({ name: d.name, phone: ph, pin: elPin });
-      setEnableLoginFor(null);
-      load();
-    } catch (err: any) {
-      setElError(String(err?.message || "Could not enable login"));
-    } finally {
-      setElBusy(false);
-    }
+    if (pickerReturn) setLastAdded("driver", savedDriverId);
+    router.back();
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title={editing ? "Edit Driver" : "Drivers"}
-        subtitle={editing ? "Update driver details" : "Manage your drivers"}
+        title={editing ? "Edit Driver" : "Add Driver"}
+        subtitle={editing ? "Update driver details" : "Enter driver details"}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -459,6 +364,8 @@ export default function AddDriverScreen() {
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120 }}
           keyboardShouldPersistTaps="handled"
         >
+          <View style={styles.card}>
+          <Text style={styles.cardTitle}>Basic details</Text>
           <Field
             testID="add-driver-name"
             icon="person-outline"
@@ -475,7 +382,7 @@ export default function AddDriverScreen() {
           <Field
             testID="add-driver-phone"
             icon="call-outline"
-            label="Phone (optional)"
+            label="Phone"
             placeholder="10-digit mobile number"
             value={phone}
             onChangeText={(t) => {
@@ -498,14 +405,14 @@ export default function AddDriverScreen() {
                 accessibilityLabel="Pick from Contacts"
                 hitSlop={8}
               >
-                <Ionicons name="person-circle" size={22} color="#FFFFFF" />
+                <Ionicons name="person-add-outline" size={18} color={colors.brand} />
               </Pressable>
             }
           />
           <Field
             testID="add-driver-upi"
             icon="wallet-outline"
-            label="UPI ID (optional)"
+            label="UPI ID"
             placeholder="Enter UPI ID"
             value={upiId}
             onChangeText={(t) => {
@@ -519,6 +426,10 @@ export default function AddDriverScreen() {
             error={errors.upiId}
           />
 
+          </View>
+
+          <View style={styles.card}>
+          <Text style={styles.cardTitle}>Pay & Duty</Text>
           {/* Driver Type toggle */}
           <Text style={styles.fieldLabel}>Driver type</Text>
           <View style={styles.typeRow}>
@@ -541,7 +452,7 @@ export default function AddDriverScreen() {
               <Text
                 style={[
                   styles.typeChipHint,
-                  driverType === "salaried" && { color: colors.onBrand },
+                  driverType === "salaried" && styles.typeChipHintActive,
                 ]}
               >
                 Monthly salary
@@ -566,7 +477,7 @@ export default function AddDriverScreen() {
               <Text
                 style={[
                   styles.typeChipHint,
-                  driverType === "rent" && { color: colors.onBrand },
+                  driverType === "rent" && styles.typeChipHintActive,
                 ]}
               >
                 Per-day rent
@@ -579,9 +490,9 @@ export default function AddDriverScreen() {
           <View style={styles.typeRow}>
             {(
               [
-                ["24h", "24 Hours Duty", "🕛"],
-                ["day", "Day Duty", "☀️"],
-                ["night", "Night Duty", "🌙"],
+                ["24h", "24 Hours", "time-outline"],
+                ["day", "Day", "sunny-outline"],
+                ["night", "Night", "moon-outline"],
               ] as [DutyType, string, string][]
             ).map(([key, label, icon]) => (
               <Pressable
@@ -595,14 +506,11 @@ export default function AddDriverScreen() {
                 ]}
               >
                 <View style={styles.dutyChipInner}>
-                  <Text
-                    style={[
-                      styles.dutyIcon,
-                      dutyType === key && styles.typeChipTextActive,
-                    ]}
-                  >
-                    {icon}
-                  </Text>
+                  <Ionicons
+                    name={icon as any}
+                    size={15}
+                    color={dutyType === key ? colors.brand : colors.onSurfaceSecondary}
+                  />
                   <Text
                     style={[
                       styles.dutyChipText,
@@ -678,6 +586,8 @@ export default function AddDriverScreen() {
             </>
           )}
 
+          </View>
+
           {/* ----------------- Driver Login section -----------------
               Optional per-driver toggle. When ON a User row is
               maintained so the driver can sign in on their own phone
@@ -695,10 +605,9 @@ export default function AddDriverScreen() {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.loginTitle}>Enable Driver Login</Text>
+                  <Text style={styles.loginTitle}>App Login</Text>
                   <Text style={styles.loginHint}>
-                    Let this driver sign in on their own phone and see their
-                    assigned trips.
+                    Driver signs in on own phone to see assigned trips
                   </Text>
                 </View>
               </View>
@@ -715,10 +624,12 @@ export default function AddDriverScreen() {
                 }}
                 trackColor={{ false: colors.border, true: colors.brand }}
                 thumbColor="#FFFFFF"
+                {...({ activeThumbColor: "#FFFFFF" } as any)}
               />
             </View>
             {loginEnabled ? (
               <>
+                <View style={{ height: spacing.md }} />
                 <Field
                   testID="add-driver-login-pin"
                   icon="lock-closed-outline"
@@ -753,139 +664,15 @@ export default function AddDriverScreen() {
             ) : null}
           </View>
 
-          <Button
-            testID="add-driver-save"
-            label={editing ? "Save Changes" : "+ Add Driver"}
-            onPress={onSave}
-            variant="secondary"
-            fullWidth
-          />
 
-          {!editing && (
-            <>
-              <Text style={styles.section}>SAVED DRIVERS ({items.length})</Text>
-              {items.length === 0 ? (
-                <Text style={styles.emptyText}>No drivers yet</Text>
-              ) : (
-                items.map((d) => {
-                  const type: DType = (d.driverType as DType) || "salaried";
-                  return (
-                    <Pressable
-                      key={d.id}
-                      style={styles.row}
-                      testID={`driver-row-${d.id}`}
-                      onPress={() => router.push(`/driver/${d.id}` as any)}
-                    >
-                      <View style={styles.avatar}>
-                        <Text style={styles.avatarText}>
-                          {d.name.charAt(0).toUpperCase()}
-                        </Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.nameRow}>
-                          <Text style={styles.rowName}>{d.name}</Text>
-                          <View
-                            style={[
-                              styles.typeBadge,
-                              type === "rent"
-                                ? { backgroundColor: "#FEF3C7" }
-                                : { backgroundColor: colors.brandSecondary },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.typeBadgeText,
-                                {
-                                  color:
-                                    type === "rent"
-                                      ? "#B45309"
-                                      : colors.onBrandSecondary,
-                                },
-                              ]}
-                            >
-                              {type === "rent" ? "RENT" : "SALARIED"}
-                            </Text>
-                          </View>
-                          {d.loginEnabled && d.userId ? (
-                            <View
-                              style={[
-                                styles.typeBadge,
-                                { backgroundColor: "#DCFCE7" },
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.typeBadgeText,
-                                  { color: "#166534" },
-                                ]}
-                              >
-                                LOGIN
-                              </Text>
-                            </View>
-                          ) : null}
-                        </View>
-                        <View style={styles.metaRow}>
-                          {d.phone ? (
-                            <Text style={styles.rowPhone}>{d.phone}</Text>
-                          ) : null}
-                          {type === "salaried" &&
-                          typeof d.monthlySalary === "number" &&
-                          d.monthlySalary > 0 ? (
-                            <Text style={styles.rowSalary}>
-                              ₹{d.monthlySalary.toLocaleString("en-IN")}/mo
-                            </Text>
-                          ) : null}
-                          {type === "rent" &&
-                          typeof d.dailyRent === "number" &&
-                          d.dailyRent > 0 ? (
-                            <Text style={styles.rowSalary}>
-                              ₹{d.dailyRent.toLocaleString("en-IN")}/day
-                            </Text>
-                          ) : null}
-                          {!(d.loginEnabled && d.userId) ? (
-                            <Pressable
-                              testID={`driver-enable-login-${d.id}`}
-                              onPress={() => openEnableLogin(d)}
-                              hitSlop={6}
-                              style={({ pressed }) => [
-                                styles.enableLoginBtn,
-                                pressed && { opacity: 0.8 },
-                              ]}
-                            >
-                              <Ionicons
-                                name="key-outline"
-                                size={11}
-                                color={colors.brandPrimary}
-                              />
-                              <Text style={styles.enableLoginText}>
-                                Enable Login
-                              </Text>
-                            </Pressable>
-                          ) : null}
-                        </View>
-                      </View>
-                      <Pressable
-                        testID={`driver-delete-${d.id}`}
-                        onPress={() => onDelete(d.id)}
-                        style={styles.delBtn}
-                        hitSlop={6}
-                      >
-                        <Text style={styles.delBtnText}>Remove</Text>
-                      </Pressable>
-                    </Pressable>
-                  );
-                })
-              )}
-            </>
-          )}
         </KeyboardAwareScrollView>
         <View
           style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}
         >
           <Button singleLine
-            testID="add-driver-done"
-            label="Done"
-            onPress={() => router.back()}
+            testID="add-driver-save"
+            label={editing ? "Save Changes" : "Save Driver"}
+            onPress={onSave}
             fullWidth
           />
         </View>
@@ -914,10 +701,10 @@ export default function AddDriverScreen() {
               <Text style={styles.salaryPreviewTitle}>
                 Monthly Salary
                 {dutyType === "24h"
-                  ? "    🕛 24h"
+                  ? "  ·  24h"
                   : dutyType === "night"
-                    ? "    🌙 Night"
-                    : "    ☀️ Day"}
+                    ? "  ·  Night"
+                    : "  ·  Day"}
               </Text>
               <Text style={styles.salaryPreviewSub}>
                 {Number(salary) > 0
@@ -961,206 +748,24 @@ export default function AddDriverScreen() {
         </Pressable>
       </Modal>
 
-      {/* Enable Login sheet — convert an existing normal driver into a
-          login-enabled one without re-adding them. Phone comes from the
-          driver row (editable when missing); PIN can be generated. */}
-      <Modal
-        avoidKeyboard
-        statusBarTranslucent
-        navigationBarTranslucent
-        visible={enableLoginFor !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEnableLoginFor(null)}
-      >
-        <Pressable
-          style={styles.infoBackdrop}
-          onPress={() => setEnableLoginFor(null)}
-        >
-          <Pressable style={styles.infoCard} onPress={() => {}}>
-            <View style={styles.elHeader}>
-              <Ionicons
-                name="key"
-                size={16}
-                color={colors.brandPrimary}
-              />
-              <Text style={styles.elTitle}>
-                Enable Login{enableLoginFor ? ` — ${enableLoginFor.name}` : ""}
-              </Text>
-            </View>
-            <Text style={styles.infoText}>
-              The driver signs in with this phone + PIN and sees their
-              assigned trips.
-            </Text>
-            <Field
-              testID="enable-login-phone"
-              icon="call-outline"
-              label="Sign-in Phone"
-              placeholder="10-digit mobile number"
-              value={elPhone}
-              onChangeText={(t) => {
-                setElPhone(t.replace(/[^\d]/g, "").slice(0, 10));
-                setElError(null);
-              }}
-              keyboardType="number-pad"
-              maxLength={10}
-              mono
-              locked={!!enableLoginFor?.phone}
-              error={undefined}
-            />
-            <Field
-              testID="enable-login-pin"
-              icon="lock-closed-outline"
-              label="4-Digit PIN"
-              placeholder="e.g. 4521"
-              value={elPin}
-              onChangeText={(t) => {
-                setElPin(t.replace(/[^\d]/g, "").slice(0, 4));
-                setElError(null);
-              }}
-              keyboardType="number-pad"
-              maxLength={4}
-              mono
-              right={
-                <Pressable
-                  testID="enable-login-generate"
-                  onPress={() => {
-                    setElPin(String(Math.floor(1000 + Math.random() * 9000)));
-                    setElError(null);
-                  }}
-                  hitSlop={8}
-                  style={({ pressed }) => [
-                    styles.elGenBtn,
-                    pressed && { opacity: 0.8 },
-                  ]}
-                >
-                  <Ionicons
-                    name="refresh"
-                    size={13}
-                    color={colors.brandPrimary}
-                  />
-                  <Text style={styles.elGenText}>Generate</Text>
-                </Pressable>
-              }
-            />
-            {elError ? (
-              <Text style={styles.elError}>{elError}</Text>
-            ) : null}
-            <Pressable
-              testID="enable-login-confirm"
-              onPress={onEnableLoginConfirm}
-              disabled={elBusy}
-              style={({ pressed }) => [
-                styles.infoCloseBtn,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Text style={styles.infoCloseText}>
-                {"Enable Login"}
-              </Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* PIN reveal — shown ONCE after enabling so the admin can copy the
-          PIN and share it with the driver (same pattern as My Profile →
-          Regenerate). */}
-      <Modal
-        statusBarTranslucent
-        navigationBarTranslucent
-        transparent
-        visible={pinReveal !== null}
-        animationType="fade"
-        onRequestClose={() => setPinReveal(null)}
-      >
-        <Pressable
-          style={styles.infoBackdrop}
-          onPress={() => setPinReveal(null)}
-        >
-          <Pressable style={styles.infoCard} onPress={() => {}}>
-            <View style={styles.elHeader}>
-              <Ionicons name="key" size={16} color={colors.brandPrimary} />
-              <Text style={styles.elTitle}>Login enabled</Text>
-            </View>
-            <Text style={styles.infoText}>
-              {pinReveal?.name} can now sign in with phone{" "}
-              {pinReveal?.phone} and this PIN:
-            </Text>
-            <Text style={styles.elPinBig}>{pinReveal?.pin || ""}</Text>
-            <View style={styles.elBtnRow}>
-              <Pressable
-                testID="enable-login-copy-pin"
-                onPress={async () => {
-                  if (pinReveal) {
-                    await Clipboard.setStringAsync(pinReveal.pin);
-                    toast.success("PIN copied");
-                  }
-                }}
-                style={({ pressed }) => [
-                  styles.elGhostBtn,
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Ionicons
-                  name="copy-outline"
-                  size={14}
-                  color={colors.brandPrimary}
-                />
-                <Text style={styles.elGhostText}>Copy</Text>
-              </Pressable>
-              <Pressable
-                testID="enable-login-done"
-                onPress={() => setPinReveal(null)}
-                style={({ pressed }) => [
-                  styles.infoCloseBtn,
-                  { flex: 1, marginTop: 0 },
-                  pressed && { opacity: 0.9 },
-                ]}
-              >
-                <Text style={styles.infoCloseText}>Done</Text>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   footer: { ...footerBar, },
-  phoneRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: spacing.sm,
-  },
   contactBtn: {
     // Icon-only circular button that sits inside the phone Field's
     // right slot.
     alignItems: "center",
     justifyContent: "center",
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.brandPrimary,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     marginLeft: spacing.xs,
-  },
-  contactBtnText: {
-    display: "none",
-  },
-  section: {
-    color: colors.muted,
-    fontWeight: "800",
-    fontSize: 11,
-    letterSpacing: 0.8,
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
-  },
-  emptyText: {
-    color: colors.muted,
-    textAlign: "center",
-    padding: spacing.lg,
   },
   fieldLabel: { ...fieldLabelStyle, marginTop: spacing.sm },
   typeRow: {
@@ -1179,17 +784,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   typeChipActive: {
-    backgroundColor: colors.brand,
+    backgroundColor: colors.brandTertiary,
     borderColor: colors.brand,
   },
+  typeChipHintActive: { color: colors.brand },
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  cardTitle: { fontSize: 15, fontWeight: "800", color: colors.onSurface, marginBottom: spacing.md },
   typeChipText: {
     fontSize: 14,
     fontWeight: "900",
     color: colors.onSurface,
   },
-  typeChipTextActive: { color: colors.onBrand },
+  typeChipTextActive: { color: colors.brand },
   // Duty chips — three across, icon + label perfectly centered
   dutyChip: {
+    minHeight: 48,
     paddingVertical: 10,
     paddingHorizontal: 6,
     justifyContent: "center",
@@ -1201,12 +817,8 @@ const styles = StyleSheet.create({
     gap: 4,
     flexWrap: "nowrap",
   },
-  dutyIcon: {
-    fontSize: 13,
-    lineHeight: 16,
-  },
   dutyChipText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "800",
     color: colors.onSurface,
     textAlign: "center",
@@ -1280,85 +892,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
   },
-  // "Enable Login" quick pill on driver rows + its sheet styles.
-  enableLoginBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.brandPrimary,
-    backgroundColor: colors.brandTertiary,
-  },
-  enableLoginText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.brandPrimary,
-  },
-  elHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: spacing.sm,
-  },
-  elTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: colors.onSurface,
-  },
-  elError: {
-    color: colors.error,
-    fontSize: 12,
-    fontWeight: "700",
-    marginTop: -spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  elGenBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.sm,
-    backgroundColor: colors.brandTertiary,
-  },
-  elGenText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.brandPrimary,
-  },
-  elPinBig: {
-    fontFamily: monoFont,
-    fontSize: 32,
-    fontWeight: "700",
-    letterSpacing: 8,
-    textAlign: "center",
-    color: colors.onSurface,
-    marginVertical: spacing.md,
-  },
-  elBtnRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  elGhostBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.brandPrimary,
-  },
-  elGhostText: {
-    color: colors.brandPrimary,
-    fontSize: 14,
-    fontWeight: "800",
-  },
   typeChipHint: {
     fontSize: 10,
     color: colors.muted,
@@ -1373,72 +906,13 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     marginLeft: 4,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    marginBottom: spacing.sm,
-  },
-  nameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    flexWrap: "wrap",
-  },
-  typeBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  typeBadgeText: {
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.5,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.brandSecondary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { color: colors.onBrandSecondary, fontWeight: "800" },
-  rowName: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
-  metaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 2,
-    flexWrap: "wrap",
-  },
-  rowPhone: { fontSize: 12, color: colors.muted },
-  rowSalary: {
-    fontSize: 12,
-    fontFamily: monoFont,
-    color: colors.brandPrimary,
-    fontWeight: "800",
-  },
-  delBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: radius.sm,
-    backgroundColor: colors.errorBg,
-  },
-  delBtnText: { color: colors.error, fontWeight: "700", fontSize: 12 },
   loginCard: {
-    marginTop: spacing.sm,
     marginBottom: spacing.md,
     padding: spacing.md,
-    backgroundColor: colors.brandTertiary,
-    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.brandSecondary,
+    borderColor: colors.border,
   },
   loginHeader: {
     flexDirection: "row",
@@ -1455,11 +929,9 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.brandTertiary,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
   },
   loginTitle: {
     fontSize: 14,

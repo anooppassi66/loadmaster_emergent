@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend test of the polished Add Driver page, run as Admin Ravi (9666505054/2288) at 375x667. All 8 requested items PASS. (1) drivers-add-btn opens /add-driver. The header reads 'Add Driver' / 'Enter driver details', and edit mode reads 'Edit Driver' / 'Update driver details'. (2) The Phone and UPI ID labels have no '(optional)'. (3) The duty chips show outline Ionicons (time/sunny/moon) with '24 Hours' / 'Day' / 'Night' on one line, each chip 100x48 with no wrapping. No emojis on the page. (4) A selected chip has a light blue background rgb(239,246,255) with a navy border rgb(26,54,93), and unselected chips are white with a grey border. This was checked for the 24h/day/night and salaried/rent chips. (5) There is exactly one footer button, add-driver-save, labelled 'Save Driver' (or 'Save Changes' in edit mode). (6) The SAVED DRIVERS list is gone. (7) The contact picker is a 36x36 icon button. (8) The cards Basic details, Pay & Duty and App Login are all shown. Validation works: empty name gives 'Driver name is required' and 'Monthly salary is required'. Phone 12345 gives 'Phone must be exactly 10 digits'. Phone 9000000017 (Sand) gives 'A driver with this phone number already exists'. Rent shows the Daily Rent field and hides salary. 24h shows the salary ÷ 15 hint. The login toggle shows and hides add-driver-login-pin, and saving with an empty PIN or phone shows both login errors. Created TEST_Driver UI (salary 15000): the toast 'Driver added successfully' appears, the app goes back to /drivers, and the driver is listed (All Drivers 3). Reopening Add Driver gives an empty form, so the draft is cleared. Edit from the driver menu: the fields are prefilled, phone and salary were changed to 16000, and saving gives the toast 'Driver updated' and goes back to /driver/<id>, showing ₹16,000/mo. Editing your own phone does not raise a false duplicate error. Opening /add-driver?editId=<id> directly loads Edit mode with the saved values. Deleted the driver via driver-menu-btn → driver-delete → driver-confirm-delete-btn, and the list is back to 2 drivers. No page errors. No deprecated Expo packages.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Driver", "issues": [
+        "The contact picker (add-driver-pick-contact) is a filled light-blue circle with no border. Only the icon is outline, so it is not really an 'outline-style' button. Add a 1px brand border with a transparent or white background if a true outline was meant.",
+        "Web only: the App Login Switch thumb shows teal (#009688, the react-native-web default activeThumbColor) when ON, not white. Pass activeThumbColor='#FFFFFF' for the web preview."
+      ]},
+      {"screen": "Drivers tab", "issues": ["With 3 drivers and no scrolling, the expanded 'Add Driver' FAB (y 512-560) touches or overlaps the last row's 'Mark today' link (about y 500-513) at 375x667. Add more bottom padding to the list."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "add-driver.tsx onSave: wrap addDriver/updateDriver in try/catch. Right now an API failure leaves savingRef.current=true, so the Save button stops working with no error toast. Also show a loading or disabled state on add-driver-save while saving.",
+    "Optional: give the contact picker a true outline style (border, no fill) and set Switch activeThumbColor for web."
+  ],
+  "critical_code_review_comments": [
+    "add-driver.tsx:245-284: the driver writes have no error handling, so savingRef is never reset on failure. The double-tap guard then locks the form.",
+    "add-driver.tsx:288: effectiveLoginEnabled is a 'let' but is never reassigned, so it is dead state.",
+    "add-driver.tsx is 960 lines (>700). Consider moving the salary info modal and its styles into a component."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_Driver UI (id mwqwell3-4gfnnt0) under Ravi and deleted it in the UI. Nothing is left over.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Go straight to /login (the root URL shows the registration screen). After login, goto /drivers. Ravi has 2 drivers: Sand 9000000017 (use this phone for the duplicate check) and Ramesh 6464648848. Edit is reached via driver-menu-btn → driver-edit, and delete via driver-delete → driver-confirm-delete-btn. Creating a login-enabled driver (which creates a user row) was not tested; only the PIN field toggle and its validation were.",
+  "rca_of_issue": ""
+}

@@ -4859,3 +4859,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Drivers page merge (Jun 2026)
 - Driver Performance merged into Drivers tab: slim one-line attendance (Present · Absent · Half · Not marked), period dropdown in summary card (default This Month), compact profit summary, Sort dropdown beside title, 2-line driver rows. Money hidden from Supervisors. driver-performance.tsx deleted; Home sheet shortcut now opens Drivers tab.
+- Add Driver page polished (Jun 2026): header "Add Driver", 3 white cards (Basic details / Pay & Duty / App Login), outline duty icons, light selected chips, single footer "Save Driver" → goes back; Saved Drivers list removed (Drivers tab is the list).

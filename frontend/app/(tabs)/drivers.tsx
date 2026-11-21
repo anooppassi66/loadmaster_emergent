@@ -185,7 +185,7 @@ export default function DriversScreen() {
       <ScreenHeader title="Drivers" />
 
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 140 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 168 }}
         onScroll={fab.onScroll}
         scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
