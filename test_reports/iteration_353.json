@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the Quick Create (Home) redesign, run as Admin Ravi at 390px, 340px and 320px, plus a TEST_ supervisor. All required items passed except one: at 340px each tile is 61.2px wide, below the requested 64px. (1) Layout: the 5 tiles sit in one row with equal widths: 71.2x92 at 390px, 61.2x92 at 340px (under 64 wide) and 57.2x92 at 320px. Labels Trip/Receive/Invoice/Expense/More are fully shown at 390 and 340 (scrollWidth == clientWidth). There is no page overflow (docW equals the viewport). Labels are 13px Inter-Medium (500) in #334155. Icon circles are 52x52 (#EFF6FF) with 24px glyphs, and all 5 glyphs render: MDI f19bc/f1890/f09ee/f1260 and Ionicons grid f356. The card has 12px top and bottom padding. (2) Navigation passes for every tile: Trip -> /create-new-trip, Receive -> /add-payment, Invoice -> /quote?type=invoice, Expense -> /add-expense, More -> opens home-more-sheet. (3) The More sheet has a SALES > 'Invoices' row (home-invoices-shortcut, 356x52) that opens /invoices. (4) The Quick Create header row has a single child, 'Quick Create', and no Invoices link. (5) Dot: with real data (no new/loading trips) there is no dot and no badge. With a 'new' trip mocked in-browser via /api/sync, home-action-more-dot appears: 10x10, #2563EB, white 2px border, 4px inset at top-right of the icon circle. No red home-action-more-badge appears, and the sheet shows 'Assign Trip (1 new)'. (6) Pressed state: while held, the icon circle changes from #EFF6FF to #DBEAFE and tile opacity stays 1. Releasing outside the tile does not navigate. (7) Supervisor Quick Actions are unchanged: 9 tiles at 118.7x90 in 3 columns, 44px icon circles, 22px glyphs, 13px Inter-Bold #0F172A labels, 4px grid padding, no page errors. (8) Spacing: Quick Create card bottom -> Recent Payments card top is 68px, the same as Recent Payments -> Top Dues (68px), so they are consistent. The gap above Quick Create is tighter: Setup banner bottom -> Quick Create card top is 56px, because section paddingTop is 16 while other sections use sectionGap 28.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Quick Create tiles at 340px", "issue": "Tile width is 61.2px (306px inner card / 5), below the requested 64px tap target. Height is 92px, which is fine. At 390px the width is 71.2px (OK).", "testID": "home-action-*", "priority": "LOW"},
+      {"component": "Quick Create label at 320px", "issue": "'Expense' is cut to 'Expen…' (scrollWidth 55 > clientWidth 53). adjustsFontSizeToFit does nothing on web. This is outside the requested 340/390 widths.", "testID": "home-action-expenses", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (admin)", "issues": ["Gap above the Quick Create section is 16px (section paddingTop; banner bottom 340 -> header row 356; card-to-card 56px). Later sections use sectionGap 28px (card-to-card 68px). Below Quick Create the spacing is consistent (68px = 68px)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter353_sup_helper.py"],
+  "action_items": [
+    "Optional: to meet 64px wide tiles at 340px, reduce the Quick Create section horizontal padding, or drop the card border/side padding so the inner width reaches about 320px. Alternatively, accept 61px (still above 44pt).",
+    "Optional: apply styles.sectionGap (28px) to the Quick Create section so the gap above it matches the other sections (it is 16px now).",
+    "Optional: at 320px, shrink the compact label font (e.g. 12px when width < 330) so 'Expense' is not truncated on web."
+  ],
+  "critical_code_review_comments": [
+    "The tile dot uses newTripCount, which comes from listTrips() scoped by admin. Mocking confirmed it updates correctly after sync.",
+    "actionsGrid paddingVertical changed from 8 to 12 and is shared with the supervisor grid. supGrid (4px) still overrides it, so the supervisor grid is unaffected (verified).",
+    "index.tsx is 2336 lines, well over 700. Consider splitting ActionTile, the sheets and the styles into modules."
+  ],
+  "updated_files": ["/app/backend/tests/iter353_sup_helper.py (new helper, test-only)"],
+  "success_rate": {"backend": "N/A", "frontend": "95%"},
+  "seed_data_creation": "Created TEST_Sup353 (id 69c1b663-20d8-4d0d-85cb-9ea8060a3f77) under Ravi and deleted it afterwards (200 ok). The new-trip dot state was mocked in-browser only; nothing was written to the DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login uses POST /api/signin {phone,pin}. To mock the More dot, intercept /api/sync and append a copy of a trip whose status is 'published' or 'completed' (it has Ravi's adminId; the first trip in the list may belong to another scope and gets filtered out) with status 'new'. Use iter353_sup_helper.py create/delete for a temporary supervisor."
+}

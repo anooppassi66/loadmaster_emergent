@@ -3,10 +3,12 @@ import { fmtDate } from "../../src/dateFormat";
 import { paymentMetaLine } from "../../src/paymentMeta";
 import { EmptyScene, HomeToday } from "../../src/HomeToday";
 import { setStatusBarStyle } from "expo-status-bar";
+import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Image,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -835,23 +837,9 @@ export default function HomeScreen() {
             Each visible tile checks its permission gate first; hidden
             tiles are silently skipped so the grid stays symmetrical
             for any role. */}
-        <View style={styles.section}>
+        <View style={[styles.section, styles.sectionGap]}>
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Quick Create</Text>
-            {hasAccess(me, "canAccessQuotesInvoices") ? (
-              <Pressable
-                testID="home-invoices-shortcut"
-                onPress={() => router.push("/invoices")}
-                hitSlop={8}
-                style={styles.invShortcut}
-                accessibilityRole="link"
-                accessibilityLabel="Open invoices list"
-              >
-                <Ionicons name="documents-outline" size={15} color={colors.brandPrimary} />
-                <Text style={styles.link}>Invoices</Text>
-                <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} />
-              </Pressable>
-            ) : null}
           </View>
           <View style={styles.actionsGrid}>
             {hasAccess(me, "canAccessTrips") ? (
@@ -859,7 +847,7 @@ export default function HomeScreen() {
                 testID="home-action-create-new-trip"
                 compact
                 iconSet="mdi"
-                iconName="clipboard-plus-outline"
+                iconName="truck-plus-outline"
                 label="Trip"
                 onPress={() => router.push("/create-new-trip")}
                 iconColor={colors.brand}
@@ -869,9 +857,9 @@ export default function HomeScreen() {
               <ActionTile
                 testID="home-action-record-payment"
                 compact
-                iconSet="ion"
-                iconName="cash-outline"
-                label="Payment"
+                iconSet="mdi"
+                iconName="hand-coin-outline"
+                label="Receive"
                 onPress={() => router.push("/add-payment")}
                 iconColor={colors.brand}
               />
@@ -880,8 +868,8 @@ export default function HomeScreen() {
               <ActionTile
                 testID="home-action-new-invoice"
                 compact
-                iconSet="ion"
-                iconName="document-text-outline"
+                iconSet="mdi"
+                iconName="file-document-outline"
                 label="Invoice"
                 onPress={() => router.push("/quote?type=invoice")}
                 iconColor={colors.brand}
@@ -892,7 +880,7 @@ export default function HomeScreen() {
                 testID="home-action-expenses"
                 compact
                 iconSet="mdi"
-                iconName="receipt-text-outline"
+                iconName="cash-minus"
                 label="Expense"
                 onPress={() => router.push("/add-expense")}
                 iconColor={colors.brand}
@@ -905,7 +893,7 @@ export default function HomeScreen() {
               label="More"
               onPress={() => setMoreOpen(true)}
               iconColor={colors.brand}
-              badge={newTripCount}
+              dot={newTripCount > 0}
               compact
             />
           </View>
@@ -1181,6 +1169,20 @@ export default function HomeScreen() {
                 },
               ]
             : []),
+          ...(hasAccess(me, "canAccessQuotesInvoices")
+            ? [
+                {
+                  key: "invoices",
+                  label: "Invoices",
+                  ionicon: "documents-outline",
+                  tone: "brand" as const,
+                  testID: "home-invoices-shortcut",
+                  section: "SALES",
+                  hint: "See all invoices and their status",
+                  onPress: () => router.push("/invoices"),
+                },
+              ]
+            : []),
           ...(isSupplier && hasAccess(me, "canAccessQuotesInvoices")
             ? [
                 {
@@ -1378,7 +1380,10 @@ function ActionTile({
   badge,
   compact,
   threeCol,
+  dot,
 }: {
+  /** Small neutral "something pending" dot (instead of a red count). */
+  dot?: boolean;
   /** 5-per-row single-line tile (admin Quick Create). */
   compact?: boolean;
   /** 3-per-row tile (supervisor Quick Actions). */
@@ -1404,6 +1409,8 @@ function ActionTile({
 }) {
   const IconCmp: any = iconSet === "ion" ? Ionicons : MaterialCommunityIcons;
   const toast = useToast();
+  // Very narrow phones (<= 340px): 12px labels so "Expense" fits.
+  const narrow = useWindowDimensions().width <= 340;
   // `bgColor` is intentionally unread — the new tile draws a solid
   // coloured square around a white icon glyph, so the pastel
   // background prop is no longer needed. Kept in the signature so
@@ -1418,27 +1425,35 @@ function ActionTile({
       );
       return;
     }
+    if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
     onPress();
   };
   return (
     <Pressable
       testID={testID}
       onPress={handlePress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [
         styles.actionTile,
         compact && styles.actionTileCompact,
         threeCol && styles.actionTileThree,
-        pressed && !disabled ? { opacity: 0.7 } : null,
+        pressed && !disabled && !compact ? { opacity: 0.7 } : null,
         disabled ? styles.actionTileDisabled : null,
       ]}
     >
+      {({ pressed }) => (
+      <>
       <View
         style={[
           styles.actionIcon,
+          compact && styles.actionIconCompact,
+          compact && pressed && !disabled ? styles.actionIconPressed : null,
           disabled ? { backgroundColor: colors.surfaceTertiary } : null,
         ]}
       >
-        <IconCmp name={iconName as any} size={22} color={disabled ? colors.muted : iconColor} />
+        <IconCmp name={iconName as any} size={compact ? 24 : 22} color={disabled ? colors.muted : iconColor} />
+        {dot ? <View style={styles.tileDot} testID={testID ? `${testID}-dot` : undefined} /> : null}
       </View>
       {badge && badge > 0 ? (
         <View style={styles.tileBadge} testID={testID ? `${testID}-badge` : undefined}>
@@ -1448,6 +1463,8 @@ function ActionTile({
       <Text
         style={[
           styles.actionLabel,
+          compact && styles.actionLabelCompact,
+          compact && narrow ? { fontSize: 12 } : null,
           disabled ? styles.actionLabelDisabled : null,
         ]}
         numberOfLines={compact || threeCol ? 1 : 2}
@@ -1456,6 +1473,8 @@ function ActionTile({
       >
         {label}
       </Text>
+      </>
+      )}
     </Pressable>
   );
 }
@@ -1933,9 +1952,23 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
   },
-  actionTileCompact: { width: "20%" },
+  actionTileCompact: { width: "20%", minHeight: 84, paddingHorizontal: 0, paddingVertical: spacing.sm, gap: 8 },
+  actionIconCompact: { width: 52, height: 52, borderRadius: 26 },
+  actionIconPressed: { backgroundColor: colors.brandSecondary },
+  actionLabelCompact: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  tileDot: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.brandPrimary,
+    borderWidth: 2,
+    borderColor: colors.surface,
+  },
   actionTileThree: { width: "33.333%", paddingVertical: 12, paddingHorizontal: 6 },
   supGrid: { paddingVertical: 4 },
   invShortcut: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
