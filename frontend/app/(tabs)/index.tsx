@@ -848,7 +848,7 @@ export default function HomeScreen() {
                 compact
                 iconSet="mdi"
                 iconName="truck-plus-outline"
-                label="Trip"
+                label="Book Trip"
                 onPress={() => router.push("/create-new-trip")}
                 iconColor={colors.brand}
               />

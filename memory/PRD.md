@@ -4833,3 +4833,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Home Quick Create polish: header Invoices link moved into More sheet (SALES); labels Trip/Receive/Invoice/Expense/More 13px/500; distinct MDI icons (truck-plus, hand-coin, file-document, cash-minus); 52px circles, pressed bg + haptics; More shows neutral blue dot instead of red count.
 - Quick Create now 4-col × 2 rows: Trip, Receive, Invoice, Expense / Customer, Purchase, Assign Trip (blue dot for new trips), More. Assign removed from More sheet.
 - Assign Trip tile: blue count badge (99+ cap) on icon circle instead of dot.
+- Renamed 'Trip'/'Create New Trip' → 'Book Trip' (Quick Create tile, create-new-trip title + CTA, trip-overview FAB & hint).

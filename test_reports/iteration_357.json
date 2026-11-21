@@ -1,0 +1,22 @@
+{
+  "summary": "Read-only retest of the 'Trip' -> 'Book Trip' rename as Admin Ravi (9666505054/2288). All checks pass. Home Quick Create tile reads 'Book Trip' on one line with no truncation at 390px (tile 89px wide, text 59px, scrollWidth == clientWidth) and at 320px (tile 72px wide, text 55px). The grid stays 4x2 with equal widths at both sizes. Tapping the tile opens /create-new-trip: the header title and CTA both read 'Book Trip'. With 2 material rows (1 load each) the CTA reads 'Book 2 Trips'. Stepping row 1 to 2 loads gives 'Book 3 Trips', and going back to 1 load gives 'Book Trip'. On Trip Overview the FAB reads 'Book Trip' and the empty-state hint reads 'Tap Book Trip below to add one.'. Tapping the FAB opens /create-new-trip. The string 'Create New Trip' does not appear anywhere in the UI. No trips were saved.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (320px)", "issues": ["Pre-existing, out of scope: the BOS Outstanding card value is cut off as '₹3,54,067....' at 320px width."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": ["'Book Trip' is present at (tabs)/index.tsx:851, create-new-trip.tsx:289 and 481-482, and trip-overview.tsx:462 and 554, and it shows in the live UI."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (4/4 requested checks)"},
+  "seed_data_creation": "None in the DB. Ravi has no materials, so 2 TEST_ materials were written to the browser's localStorage key gsm:materials only, then removed. All non-GET /api requests were blocked during the test, so nothing was pushed to the server. The only blocked request was an app-initiated POST /api/payments/backfill-serials.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in at /login. Ravi has 0 materials, so the multi-row CTA can only be checked by injecting materials into localStorage gsm:materials with adminId '3ae13683-0cc5-44f7-bd6e-45fb36e642ac', with page.route blocking non-GET /api requests. A second row cannot reuse the same material: it shows the toast 'already added'.",
+  "rca_of_issue": "iteration_356 failed only because it ran before the edits landed. The code and UI now match."
+}

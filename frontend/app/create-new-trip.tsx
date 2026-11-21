@@ -286,7 +286,7 @@ export default function CreateNewTripScreen() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
-        title="Create New Trip"
+        title="Book Trip"
         subtitle="Quick booking — loading details later"
         onBack={() => router.back()}
       />
@@ -478,8 +478,8 @@ export default function CreateNewTripScreen() {
             <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
             <Text style={styles.ctaText}>
               {totalTrips <= 1
-                  ? "Create New Trip"
-                  : `Create ${totalTrips} Trips`}
+                  ? "Book Trip"
+                  : `Book ${totalTrips} Trips`}
             </Text>
           </Pressable>
         </KeyboardAwareScrollView>
