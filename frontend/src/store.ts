@@ -205,6 +205,7 @@ export async function addCustomer(input: {
   openingBalance?: number;
   advancePayment?: number;
   creditDays?: number | null;
+  materialRates?: Record<string, number> | null;
   /**
    * Super admin only: explicitly place this customer under the given Admin's
    * tenant. Ignored for admin/supervisor callers (they always write into
@@ -231,6 +232,7 @@ export async function addCustomer(input: {
     openingBalance: input.openingBalance || undefined,
     advancePayment: input.advancePayment || undefined,
     ...(input.creditDays != null ? { creditDays: input.creditDays } : {}),
+    ...(input.materialRates ? { materialRates: input.materialRates } : {}),
     createdAt: new Date().toISOString(),
   };
   list.push(c);
@@ -273,7 +275,12 @@ export async function listMaterials(): Promise<Material[]> {
 async function listAllMaterialsRaw(): Promise<Material[]> {
   return readList<Material>(K.materials);
 }
-export async function addMaterial(name: string, hsn?: string, description?: string): Promise<Material> {
+export async function addMaterial(
+  name: string,
+  hsn?: string,
+  description?: string,
+  rates?: { purchaseRate?: number | null; saleRate?: number | null },
+): Promise<Material> {
   const list = await listAllMaterialsRaw();
   const scope = await getMyAdminScope();
   const m: Material = {
@@ -282,6 +289,10 @@ export async function addMaterial(name: string, hsn?: string, description?: stri
     name: name.trim(),
     hsn: (hsn || "").trim() || undefined,
     description: (description || "").trim() || undefined,
+    purchaseRate: rates?.purchaseRate ?? null,
+    saleRate: rates?.saleRate ?? null,
+    // So a just-added material sorts newest-first before the next sync.
+    createdAt: new Date().toISOString(),
   };
   list.push(m);
   await writeList(K.materials, list);
@@ -290,7 +301,7 @@ export async function addMaterial(name: string, hsn?: string, description?: stri
 }
 export async function updateMaterial(
   id: string,
-  patch: { name?: string; hsn?: string; description?: string },
+  patch: { name?: string; hsn?: string; description?: string; purchaseRate?: number | null; saleRate?: number | null },
 ): Promise<void> {
   const list = await listAllMaterialsRaw();
   const next = list.map((m) =>
@@ -300,6 +311,8 @@ export async function updateMaterial(
           ...(patch.name != null ? { name: patch.name.trim() } : {}),
           ...(patch.hsn != null ? { hsn: patch.hsn.trim() || undefined } : {}),
           ...(patch.description != null ? { description: patch.description.trim() || undefined } : {}),
+          ...(patch.purchaseRate !== undefined ? { purchaseRate: patch.purchaseRate } : {}),
+          ...(patch.saleRate !== undefined ? { saleRate: patch.saleRate } : {}),
         }
       : m,
   );
@@ -310,6 +323,8 @@ export async function updateMaterial(
       name: updated.name,
       hsn: updated.hsn ?? null,
       description: updated.description ?? null,
+      purchaseRate: updated.purchaseRate ?? null,
+      saleRate: updated.saleRate ?? null,
     });
 }
 export async function deleteMaterial(id: string): Promise<void> {

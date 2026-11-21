@@ -18,15 +18,29 @@ import { colors, radius, spacing } from "../src/theme";
 import { Button, EmptyState, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 import { appAlert } from "../src/ActionPopup";
+import { useAuth } from "../src/auth";
 
 export default function AddMaterialScreen() {
   const router = useRouter();
   const toast = useToast();
+  // Supervisors never see sale prices (same rule as Add Trip).
+  const { user: me } = useAuth();
+  const canSeeSale = me?.role !== "supervisor" && me?.role !== "driver";
   const params = useLocalSearchParams<{ pickerReturn?: string }>();
   const pickerReturn = params.pickerReturn === "1";
   const [name, setName] = useState("");
   const [hsn, setHsn] = useState("");
   const [desc, setDesc] = useState("");
+  const [buyRate, setBuyRate] = useState("");
+  const [sellRate, setSellRate] = useState("");
+  const num = (v: string) => (v.trim() && !isNaN(parseFloat(v)) ? parseFloat(v) : null);
+  const clearForm = () => {
+    setName("");
+    setHsn("");
+    setDesc("");
+    setBuyRate("");
+    setSellRate("");
+  };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [items, setItems] = useState<Material[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -60,16 +74,23 @@ export default function AddMaterialScreen() {
     if (editingId) {
       // Edit mode — update name + HSN in place so existing trip links
       // (which reference the material id) stay intact.
-      await updateMaterial(editingId, { name, hsn, description: desc });
+      await updateMaterial(editingId, {
+        name,
+        hsn,
+        description: desc,
+        purchaseRate: num(buyRate),
+        ...(canSeeSale ? { saleRate: num(sellRate) } : {}),
+      });
       toast.success("Material updated");
       setEditingId(null);
-      setName("");
-      setHsn("");
-      setDesc("");
+      clearForm();
       load();
       return;
     }
-    const created = await addMaterial(name, hsn, desc);
+    const created = await addMaterial(name, hsn, desc, {
+      purchaseRate: num(buyRate),
+      saleRate: num(sellRate),
+    });
     toast.success("Material added successfully");
     if (pickerReturn) {
       // Called from a picker (e.g., Add Trip → "+ Add New"). Return the fresh
@@ -78,9 +99,7 @@ export default function AddMaterialScreen() {
       router.back();
       return;
     }
-    setName("");
-    setHsn("");
-    setDesc("");
+    clearForm();
     load();
   };
 
@@ -89,14 +108,14 @@ export default function AddMaterialScreen() {
     setName(m.name);
     setHsn(m.hsn || "");
     setDesc(m.description || "");
+    setBuyRate(m.purchaseRate != null ? String(m.purchaseRate) : "");
+    setSellRate(m.saleRate != null ? String(m.saleRate) : "");
     setError(null);
   };
 
   const onCancelEdit = () => {
     setEditingId(null);
-    setName("");
-    setHsn("");
-    setDesc("");
+    clearForm();
     setError(null);
   };
 
@@ -109,6 +128,7 @@ export default function AddMaterialScreen() {
         onPress: async () => {
           try {
             await deleteMaterial(id);
+            if (editingId === id) onCancelEdit();
             toast.success("Material deleted.");
             load();
           } catch (e: any) {
@@ -161,6 +181,33 @@ export default function AddMaterialScreen() {
             value={desc}
             onChangeText={(t) => setDesc(t.slice(0, 120))}
           />
+          {/* Default rates — auto-fill new trips (editable per trip). */}
+          <View style={{ flexDirection: "row", gap: spacing.md }}>
+            <View style={{ flex: 1 }}>
+              <Field
+                testID="add-material-buy-rate"
+                label="Purchase Rate (₹)"
+                icon="pricetag-outline"
+                placeholder="0"
+                value={buyRate}
+                onChangeText={(t) => setBuyRate(t.replace(/[^0-9.]/g, ""))}
+                keyboardType="decimal-pad"
+              />
+            </View>
+            {canSeeSale ? (
+            <View style={{ flex: 1 }}>
+              <Field
+                testID="add-material-sell-rate"
+                label="Sale Rate (₹)"
+                icon="pricetag-outline"
+                placeholder="0"
+                value={sellRate}
+                onChangeText={(t) => setSellRate(t.replace(/[^0-9.]/g, ""))}
+                keyboardType="decimal-pad"
+              />
+            </View>
+            ) : <View style={{ flex: 1 }} />}
+          </View>
           <Button
             testID="add-material-save"
             label={editingId ? "Update Material" : "+ Add Material"}
@@ -209,6 +256,14 @@ export default function AddMaterialScreen() {
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.rowText} numberOfLines={1}>{m.name}</Text>
                   {m.hsn ? <Text style={styles.rowHsn}>HSN {m.hsn}</Text> : null}
+                  {m.purchaseRate != null || (canSeeSale && m.saleRate != null) ? (
+                    <Text style={styles.rowHsn} testID={`material-rates-${m.id}`}>
+                      {[
+                        m.purchaseRate != null ? `Buy ₹${m.purchaseRate.toLocaleString("en-IN")}` : null,
+                        canSeeSale && m.saleRate != null ? `Sell ₹${m.saleRate.toLocaleString("en-IN")}` : null,
+                      ].filter(Boolean).join(" · ")}
+                    </Text>
+                  ) : null}
                   {m.description ? (
                     <Text style={styles.rowHsn} numberOfLines={2}>{m.description}</Text>
                   ) : null}

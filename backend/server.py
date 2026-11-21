@@ -526,6 +526,8 @@ class Customer(BaseModel):
     followUp: Optional[bool] = False
     followUpAt: Optional[str] = None
     followUpNote: Optional[str] = ""
+    # Customer-specific sale rate per material id (overrides Material.saleRate).
+    materialRates: Optional[Dict[str, float]] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
@@ -537,6 +539,8 @@ class Material(BaseModel):
     hsn: Optional[str] = None  # GST HSN/SAC code — auto-fills invoice line items
     description: Optional[str] = None  # auto-fills invoice line description
     unit: Optional[str] = "unit"
+    purchaseRate: Optional[float] = None  # default buy rate — auto-fills new trips
+    saleRate: Optional[float] = None  # default sell rate — auto-fills new trips
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

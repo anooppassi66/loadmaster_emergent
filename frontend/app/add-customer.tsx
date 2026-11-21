@@ -17,6 +17,7 @@ import {
   getCustomer,
   listAdmins,
   updateCustomer,
+  listMaterials,
 } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import { ScreenHeader } from "../src/ScreenHeader";
@@ -26,7 +27,7 @@ import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
 import { useAuth } from "../src/auth";
-import type { User } from "../src/types";
+import type { Material, User } from "../src/types";
 import {
   openAppSettings,
   PermissionSettingsError,
@@ -134,6 +135,12 @@ export default function AddCustomerScreen() {
   const [admins, setAdmins] = useState<User[]>([]);
   const [ownerAdminId, setOwnerAdminId] = useState<string | null>(null);
   const [creditDays, setCreditDays] = useState("");
+  // Customer-specific sale rate per material (beats the material's own rate).
+  const [mats, setMats] = useState<Material[]>([]);
+  const [matRates, setMatRates] = useState<Record<string, string>>({});
+  useEffect(() => {
+    listMaterials().then(setMats);
+  }, []);
   const [showOwnerPicker, setShowOwnerPicker] = useState(false);
 
   useEffect(() => {
@@ -156,6 +163,11 @@ export default function AddCustomerScreen() {
       setOpening(c.openingBalance != null ? String(c.openingBalance) : "");
       setAdvance(c.advancePayment != null ? String(c.advancePayment) : "");
       setCreditDays(c.creditDays != null ? String(c.creditDays) : "");
+      setMatRates(
+        Object.fromEntries(
+          Object.entries(c.materialRates || {}).map(([k, v]) => [k, String(v)]),
+        ),
+      );
       setCustomerType(c.customerType === "gst" ? "gst" : "non_gst");
       setOwnerAdminId(c.adminId || null);
     })();
@@ -222,6 +234,11 @@ export default function AddCustomerScreen() {
             ? advancePayment
             : editing ? 0 : undefined,
         creditDays: /^\d+$/.test(creditDays.trim()) ? parseInt(creditDays.trim(), 10) : null,
+        materialRates: Object.fromEntries(
+          Object.entries(matRates)
+            .filter(([, v]) => v.trim() && !isNaN(parseFloat(v)))
+            .map(([k, v]) => [k, parseFloat(v)]),
+        ),
       };
       if (editing && params.editId) {
         await updateCustomer(params.editId, {
@@ -518,6 +535,31 @@ export default function AddCustomerScreen() {
           </View>
           <View style={{ flex: 1 }} />
           </View>
+          {mats.length ? (
+            <View testID="customer-material-rates">
+              <Text style={styles.ratesTitle}>MATERIAL RATES FOR THIS CUSTOMER</Text>
+              <Text style={styles.ratesHint}>
+                Leave blank to use the material&rsquo;s own sale rate.
+              </Text>
+              {mats.map((m) => (
+                <View key={m.id} style={styles.rateRow}>
+                  <Text style={styles.rateName} numberOfLines={1}>{m.name}</Text>
+                  <View style={{ width: 140 }}>
+                    <Field
+                      testID={`customer-rate-${m.id}`}
+                      label=""
+                      placeholder={m.saleRate != null ? `₹${m.saleRate}` : "₹0"}
+                      value={matRates[m.id] || ""}
+                      onChangeText={(v) =>
+                        setMatRates((p) => ({ ...p, [m.id]: v.replace(/[^0-9.]/g, "") }))
+                      }
+                      keyboardType="decimal-pad"
+                    />
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </KeyboardAwareScrollView>
         <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
           <Button singleLine
@@ -596,6 +638,10 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   moneyRow: { flexDirection: "row", gap: spacing.sm },
+  ratesTitle: { fontSize: 12, fontWeight: "700", letterSpacing: 0.8, color: colors.onSurfaceSecondary, marginTop: spacing.lg },
+  ratesHint: { fontSize: 12, color: colors.muted, marginTop: 2, marginBottom: spacing.md },
+  rateRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  rateName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: "600", color: colors.onSurface, marginBottom: spacing.md },
   footer: { ...footerBar, },
   phoneRow: {
     // (legacy) previously used to sit the Contacts button beside

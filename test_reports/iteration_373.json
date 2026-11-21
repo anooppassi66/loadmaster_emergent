@@ -1,0 +1,24 @@
+{
+  "summary": "I retested the fixes from iteration_372 in the frontend, as Ravi (9666505054) on a 390x844 viewport. All 6 requested items passed and there were no console errors. MEDIUM fix: on a new trip with Avanthika, TEST_MAT (buy 650, sell 800) filled 800/650 with the hint 'Rate from material's saved rate'. Switching to 6MM, which has no saved rates, cleared both sale and purchase rates and removed the hint. Switching back filled 800/650 and showed the hint again. A typed 950 stayed 950 through 6MM → TEST_MAT; the hint stayed hidden, and only the purchase rate, which was still automatic, changed between empty and 650. LOW fix: a newly added TEST_MAT appeared at the top of the Materials list straight away. Deleting the material being edited put the form back to '+ Add Material' with empty fields and no 'Cancel edit' link. Supervisor (TEST_Sup373): the Materials page has no Sale Rate field and no 'Sell' text; the row shows only 'Buy ₹650'. Updating TEST_MAT (description plus buy 660) kept saleRate=800 on the backend. On Add Trip the supervisor has no sale field and no hint, and the purchase rate auto-filled to 660. Regression: Twins with a customer rate of 900 for TEST_MAT gave 900 with the hint 'Rate from this customer's saved rate', which beats the material rate. Avanthika gave 800, 6MM was cleared, and going back to Twins + TEST_MAT gave 900. All TEST data is cleaned up.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter373_helper.py"],
+  "action_items": [
+    "Optional hardening: store.ts updateMaterial pushUpdate always sends saleRate/purchaseRate from the local cache, even when they are not in the patch. If a supervisor's cache is stale (for example, an admin changed saleRate on another device after the supervisor's last sync), their update overwrites the newer saleRate. Send only the fields in the patch."
+  ],
+  "critical_code_review_comments": [
+    "From iteration 372, still open: the auto-fill effect in add-trip.tsx does not check `editing`. An existing trip with a blank purchaseRate would get the material's purchase rate filled in on edit.",
+    "add-trip.tsx (2570 lines) and store.ts (4509 lines) are still far over the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/iter373_helper.py"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (6/6 requested items)"},
+  "seed_data_creation": "Created TEST_MAT (mwqsa7hn-uqsuoqw) and deleted it through the API. Created TEST_MAT_DEL (mwqscc1h-8fhsyzk) and deleted it through the UI. Created TEST_Sup373 supervisor (2da8db97-c953-49d6-9ea2-4c68caa8c644, phone 9000373373) and deleted it. Set Twins materialRates to {TEST_MAT:900} and restored it to {}. No trips were saved; there are still 19. The materials list is back to the 6 original materials.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Open /login directly; the root URL can show the registration screen. Set localStorage gsm:device_id=e2e-test-device-1 first. A supervisor created through POST /api/users with deviceId e2e-test-device-1 logs in without 2FA. Helper: python /app/backend/tests/iter373_helper.py [twins <mat> <rate>|twins clear|mat|supadd|supdel <id>|users]. Twins=mvlxy911-bn785vg, Avanthika=mvmao24v-fo9x7gt, 6MM=mu6m7jyy-n849y2l. Picker options use testID picker-option-<id>."
+}

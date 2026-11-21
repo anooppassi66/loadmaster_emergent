@@ -193,6 +193,14 @@ export default function AddTripScreen() {
   // Purchase
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
+  // Saved-rate auto-fill: customer rate > material sale rate; material buy
+  // rate for purchase. Only fills an EMPTY box (or one we filled ourselves),
+  // so restored drafts / edited trips / typed values are never overwritten.
+  const [rateSrc, setRateSrc] = useState<"customer" | "material" | null>(null);
+  const saleAutoRef = useRef(false);
+  const buyAutoRef = useRef(false);
+  const rateRef = useRef("");
+  const buyRateRef = useRef("");
   // Load-linked expenses (Jun 2026): "+ Add Expenses" opens the existing
   // Expenses page with this id; every expense saved there carries
   // tripId = this id. A new trip gets its id up-front so the link holds
@@ -842,6 +850,38 @@ export default function AddTripScreen() {
     toast.success("Site location saved");
   };
 
+
+  rateRef.current = rate;
+  buyRateRef.current = purchaseRate;
+  useEffect(() => {
+    const mat = materials.find((m) => m.id === materialId);
+    if (!mat) return;
+    const cust = customers.find((c) => c.id === customerId);
+    const custRate = cust?.materialRates?.[mat.id];
+    const sale = custRate != null ? custRate : mat.saleRate;
+    if (!hideSale && !isDraftEdit && (rateRef.current === "" || saleAutoRef.current)) {
+      if (sale != null && sale > 0) {
+        setRate(String(sale));
+        saleAutoRef.current = true;
+        setRateSrc(custRate != null ? "customer" : "material");
+      } else if (saleAutoRef.current) {
+        // New selection has no saved rate — drop the previous auto value.
+        setRate("");
+        saleAutoRef.current = false;
+        setRateSrc(null);
+      }
+    }
+    const buy = mat.purchaseRate;
+    if (buyRateRef.current === "" || buyAutoRef.current) {
+      if (buy != null && buy > 0) {
+        setPurchaseRate(String(buy));
+        buyAutoRef.current = true;
+      } else if (buyAutoRef.current) {
+        setPurchaseRate("");
+        buyAutoRef.current = false;
+      }
+    }
+  }, [materialId, customerId, materials, customers, hideSale, isDraftEdit]);
 
   const validate = (): Errors => {
     const e: Errors = {};
@@ -1676,6 +1716,7 @@ export default function AddTripScreen() {
             }}
             onChangePurchaseRate={(v) => {
               setPurchaseRate(v);
+              buyAutoRef.current = false;
               if (errors.purchaseRate)
                 setErrors((e) => ({ ...e, purchaseRate: undefined }));
             }}
@@ -1795,6 +1836,8 @@ export default function AddTripScreen() {
                   value={rate}
                   onChangeText={(v) => {
                     setRate(v);
+                    saleAutoRef.current = false;
+                    setRateSrc(null);
                     if (errors.rate)
                       setErrors((e) => ({ ...e, rate: undefined }));
                   }}
@@ -1804,6 +1847,11 @@ export default function AddTripScreen() {
                 />
               </View>
             </View>
+            {rateSrc ? (
+              <Text style={styles.rateHint} testID="add-trip-rate-source">
+                {rateSrc === "customer" ? "Rate from this customer's saved rate" : "Rate from material's saved rate"}
+              </Text>
+            ) : null}
             <View style={[styles.totalPill, { backgroundColor: colors.surfaceTertiary, borderColor: colors.border }]}>
               <Text style={[styles.totalPillLabel, { color: colors.onSurfaceSecondary }]}>
                 Total Amount
@@ -2365,6 +2413,7 @@ const styles = StyleSheet.create({
   },
 
   row: { flexDirection: "row" },
+  rateHint: { fontSize: 12, color: colors.muted, marginTop: -4, marginBottom: spacing.md },
   footer: { ...footerBar, },
   loadingCta: {
     marginTop: spacing.md,

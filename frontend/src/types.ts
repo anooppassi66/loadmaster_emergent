@@ -1,5 +1,7 @@
 export type Customer = {
   id: string;
+  /** Customer-specific sale rate per material id (beats Material.saleRate). */
+  materialRates?: Record<string, number> | null;
   /** Tenant scope — which Admin owns this customer (null = legacy / super-admin). */
   adminId?: string | null;
   name: string;
@@ -46,6 +48,10 @@ export type Material = {
   hsn?: string;
   /** Default line description on quotes / invoices (editable per bill). */
   description?: string;
+  /** Default rates — auto-fill new trips (editable per trip). */
+  purchaseRate?: number | null;
+  saleRate?: number | null;
+  createdAt?: string;
 };
 
 export type Vehicle = {

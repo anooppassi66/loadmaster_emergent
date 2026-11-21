@@ -1,0 +1,41 @@
+{
+  "summary": "I tested the Materials redesign, material default rates, customer-wise sale rates and the Add Trip rate auto-fill, as Ravi (9666505054) on a 390x844 viewport. Backend pytest: 5 of 5 passed. All requested UI flows passed. Materials: created TEST_MAT with Buy 650 and Sell 780, and the row showed 'Buy ₹650 · Sell ₹780'. Tapping the row filled the form, including both rates, and highlighted the row (blue border, light-blue background). Changing Sell to 800 and tapping Update updated the row, and it was still 800 after a reload, so it is saved on the server. Labels and the 'SAVED MATERIALS · N' title are correct, and there is no '(Optional)' text or Done footer. The trash button is 44x44 and asks for confirmation before deleting. There were no nested-button or other console errors. Customer: setting 900 for TEST_MAT on Twins saved, and reopening the edit screen showed 900. The empty box's placeholder showed the material's own rate (₹800). GET /api/customers returned materialRates={matId:900}. Add Trip (new trip): Twins + TEST_MAT gave 900 with the hint 'Rate from this customer's saved rate' and a purchase rate of 650. Switching to Avanthika gave 800 with the hint 'Rate from material's saved rate'. After typing 950 the hint went away, and switching customer or material did not overwrite it. Edit trip: the trip kept 750/250 after switching material and customer, and it was not saved. Supervisor: there is no sale field and no sale auto-fill, while the purchase rate still auto-fills to 650. One bug found: switching to a material with no saved rates keeps the previous material's rates and still shows a wrong hint.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/materials, /api/customers", "issue": "The server does not fill adminId from the session. A create without adminId is saved but never appears in the tenant's list. This was already the case before this change; the frontend sends adminId."},
+      {"endpoint": "POST /api/signin", "issue": "The response includes pinHash and trustedDevices for the user who signed in. These should be removed from the response. This was already the case and is not caused by this change."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add Trip auto-fill: stale rate and hint", "issue": "Start a new trip with TEST_MAT (auto-filled 800 and 650), then switch to 6MM, which has no saved rates. Sale stays 800, purchase stays 650, and the hint still says 'Rate from material's saved rate'. 6MM has no saved rate, so both the values and the hint are wrong. Cause: add-trip.tsx:856-872 only fills a value when one exists. Fix: when the field is still in auto mode (saleAutoRef/buyAutoRef) and the new material/customer has no rate, clear the field (or keep it) and always clear the hint with setRateSrc(null).", "testID": "add-trip-rate-source", "priority": "MEDIUM"},
+      {"component": "Materials list order", "issue": "A newly added material appears at the BOTTOM of the list until the page is reloaded. The list is meant to show the newest first. Cause: addMaterial (store.ts:286) does not set createdAt locally, so the new row sorts last in add-material.tsx:50.", "testID": "material-row-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Materials", "issues": ["Tapping a row lower in a long list starts edit mode, but the form is not scrolled into view, so the Material Name field can be off-screen. Scroll to the top when edit starts.", "If you delete the material you are currently editing, editingId is not reset. The form stays in 'Update Material' mode for a deleted material (add-material.tsx:118)."]},
+      {"screen": "Supervisor access", "issues": ["A supervisor (hideSale) opening /add-material sees 'Sell ₹800' and can edit the Sale Rate field, which exposes sale prices that are hidden from them elsewhere. Consider hiding the sale rate for supervisors.", "A supervisor opening /add-customer by direct URL got a blank white screen after 5 seconds. I did not investigate this further."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_372_material_rates.py", "/app/backend/tests/iter372_helper.py"],
+  "action_items": [
+    "add-trip.tsx:856-872: when the field is still in auto mode and the new material/customer has no rate, clear the hint (setRateSrc(null)) and clear the stale auto-filled sale/purchase value.",
+    "store.ts addMaterial: set createdAt: new Date().toISOString() so a new material appears at the top of the list straight away.",
+    "add-material.tsx onDelete: if id === editingId, call onCancelEdit(). Scroll the form to the top in onEdit.",
+    "Optional: hide the material sale rate on the Materials page for supervisors (hideSale)."
+  ],
+  "critical_code_review_comments": [
+    "The auto-fill effect does not check `editing`. Existing trips are protected only because their rate field is already filled. An existing trip with a blank purchaseRate (purchase is optional) would get the material's purchase rate filled in on edit. No such trip exists in Ravi's data, so I did not observe this.",
+    "When a material is deleted, its entries stay in Customer.materialRates. add-customer.tsx keeps all existing keys and saves them again. This is harmless, but the orphan entries build up.",
+    "add-trip.tsx is 2558 lines and store.ts is 4507 lines, far over the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_372_material_rates.py", "/app/backend/tests/iter372_helper.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "~95% (all requested flows pass; 1 medium stale-hint bug, 1 low ordering bug)"},
+  "seed_data_creation": "Created TEST_MAT (mwqs19op-wj86xua) and deleted it through the UI. Created TEST_Sup353 supervisor (c3c3b4d1-...) and deleted it. The pytest created and then deleted TEST_MAT_API372 and TEST_CUST_API372. Twins materialRates is set back to {}. Saving Twins through the UI also set advancePayment:0 and ledgerName:'' on it. These were the normal side effect of the edit save, and the values mean the same as before. No trips were saved; there are still 19.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use Ravi with localStorage gsm:device_id=e2e-test-device-1. Updates use PATCH /api/{coll}/{id}, not PUT. The create endpoint needs adminId in the body. Run pytest with -n 0 because pytest.ini adds xdist. Twins=mvlxy911-bn785vg, Avanthika=mvmao24v-fo9x7gt, 6MM=mu6m7jyy-n849y2l, edit-test trip=tmvp0uz4v2gmew2 (750/250). Picker options use testID picker-option-<id>.",
+  "rca_of_issue": "Stale rate hint: the useEffect in add-trip.tsx sets rate and rateSrc only when `sale != null && sale > 0`. There is no else branch, so a rate auto-filled from an earlier material/customer, and its hint, stay in place when the new selection has no saved rate. To reproduce: new trip → Avanthika → TEST_MAT (800) → switch material to 6MM → the hint still shows 800 from the material."
+}
