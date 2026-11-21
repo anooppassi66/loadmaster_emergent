@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, input, monoFont, radius, spacing } from "../src/theme";
 import { footerBar, footerPadBottom, FOOTER_BTN_HEIGHT, FOOTER_BTN_RADIUS, FOOTER_GAP } from "../src/footerBar";
 import { Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
@@ -608,31 +608,31 @@ const styles = StyleSheet.create({
   matSelect: {
     flex: 1,
     minWidth: 0,
-    height: 44,
+    height: input.height,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 12,
-    borderRadius: radius.md,
+    borderRadius: input.radius,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: input.borderColor,
     backgroundColor: colors.surface,
   },
   matSelectText: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.onSurface },
   stepper: {
     flexDirection: "row",
     alignItems: "center",
-    height: 44,
-    borderRadius: radius.md,
+    height: input.height,
+    borderRadius: input.radius,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: input.borderColor,
     backgroundColor: colors.surface,
     overflow: "hidden",
   },
-  stepBtn: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
+  stepBtn: { width: 40, height: input.height, alignItems: "center", justifyContent: "center" },
   countInput: {
     width: 40,
-    height: 44,
+    height: input.height,
     textAlign: "center",
     textAlignVertical: "center",
     fontFamily: monoFont,

@@ -6,7 +6,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { useToast } from "../src/Toast";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, radius, spacing, input } from "../src/theme";
 import {
   api,
   apiSubPaymentMarkPaid,
@@ -389,11 +389,11 @@ const styles = StyleSheet.create({
   sheetTitle: { fontSize: 17, fontWeight: "800", color: colors.onSurface },
   small: { fontSize: 11.5, fontWeight: "700", color: colors.muted, marginTop: spacing.sm },
   input: {
-    minHeight: 44,
+    minHeight: input.height,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: input.radius,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: input.borderColor,
     backgroundColor: colors.surface,
     fontSize: 15,
     color: colors.onSurface,

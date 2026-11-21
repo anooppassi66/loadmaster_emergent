@@ -39,7 +39,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as IntentLauncher from "expo-intent-launcher";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "./safeArea";
-import { colors, monoFont, radius, spacing } from "./theme";
+import { colors, monoFont, radius, spacing, input } from "./theme";
 import { formatCurrency, updateTrip } from "./store";
 import { useToast } from "./Toast";
 
@@ -900,11 +900,12 @@ const st = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.10)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.25)",
-    borderRadius: radius.md,
+    borderRadius: input.radius,
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
     color: "#FFFFFF",
     fontSize: 14,
+    minHeight: input.height,
   },
   confirmBody: {
     flex: 1,

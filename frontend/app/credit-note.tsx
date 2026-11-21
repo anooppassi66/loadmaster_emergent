@@ -14,7 +14,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { CREDIT_REASONS, creditNotesAsPayments, formatCurrency, formatDate, formatInvNo, getQuote, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveCreditNote } from "../src/store";
 import { computeDebitStatus, type DebitStatus } from "../src/ledgerStatus";
 import { PickerModal } from "../src/Picker";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, radius, spacing, input } from "../src/theme";
 import { useToast } from "../src/Toast";
 import type { CreditNote, QuoteItemDTO, QuoteRecord } from "../src/types";
 import { Button } from "../src/ui";
@@ -397,8 +397,8 @@ const styles = StyleSheet.create({
   chipTextOn: { color: "#FFFFFF" },
   line: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: spacing.md, marginBottom: spacing.sm },
   lineName: { fontSize: 13.5, fontWeight: "800", color: colors.onSurface },
-  lineInput: { width: 96, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10, textAlign: "right", fontSize: 14, fontWeight: "700", color: colors.onSurface, backgroundColor: colors.surfaceSecondary },
-  input: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 14, color: colors.onSurface, backgroundColor: colors.surface },
+  lineInput: { width: 96, minHeight: input.height, borderRadius: input.radius, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10, textAlign: "right", fontSize: 14, fontWeight: "700", color: colors.onSurface, backgroundColor: colors.surfaceSecondary },
+  input: { minHeight: input.height, borderRadius: input.radius, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 14, color: colors.onSurface, backgroundColor: colors.surface },
   totalCard: { marginTop: spacing.lg, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: 6 },
   totalSmall: { fontSize: 13, fontWeight: "700", color: colors.onSurface },
   totalDivider: { height: 1, backgroundColor: colors.divider, marginVertical: 4 },

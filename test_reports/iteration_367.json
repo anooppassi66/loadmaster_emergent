@@ -1,0 +1,38 @@
+{
+  "summary": "Style-only check of the app-wide input standard (48h / 14 radius / 1px #E2E8F0), viewport 390x844. Logged in as Ravi, Task (for Credit Note) and Sandeep (Create Bill, because Ravi and Task both have canCreateBill=false). PASS: SelectRow, DateField (incl. compact sheets: P&L custom range, Customer Report weekly/custom), and Field with an explicit height={48} (Add Trip) measure exactly 48/14/1/rgb(226,232,240). Focus turns the border blue rgb(37,99,235) and blur restores it. An empty Add Trip save gives red borders rgb(220,38,38) with an errorBg fill on customer, material, driver, site, qty and rate. Side-by-side DateField + DC No in Add Trip is not clipped. Add Material save then delete works (TEST_StyleMat mwqn5464-s0jff5f created and soft-deleted). FAIL: every Field WITHOUT an explicit height prop renders 50px, not 48. This hits Add Customer, Add Vehicle, Add Driver, Add Material, Add Expense notes, Receive Payment receipt/ref, Quote (doc no + line fields + notes), Purchase Bill, Business Settings, Profile and Create Bill. Root cause: s.fieldInput paddingVertical 14x2 + ~20px line height = a 48px TextInput, plus the 2px border = 50, because minHeight 48 does not cap it. Other misses: Book Trip (create-new-trip) material row and count are 44px / radius 12 / #CBD5E1; Add Trip Loading Point / Site Location pickers are radius 12; Create Bill date PickerField is radius 12. Multiline inputs on web do not auto-grow: Add Customer address stays 50px and scrolls internally (scrollHeight 108), and Purchase Bill note stays 70px (scrollHeight 148). This is RN-web behaviour that already existed before this change.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Field (src/ui.tsx) without height prop", "issue": "Renders 50px tall (inner TextInput 48 + 2px border), not 48. Cause: s.fieldInput paddingVertical:14 (ui.tsx:431) with fontSize 16. fieldInputWrap has only minHeight:48, so it grows. Affects most forms: add-customer-*, add-vehicle-number, add-driver-*, add-material-*, add-expense-note, add-payment-receipt-no/ref, quote-doc-number/quote-line-*/quote-notes, pb-*, business-*, profile-*, bill2-*, plus quote line fields.", "testID": "add-customer-name", "priority": "HIGH"},
+      {"component": "Book Trip (app/create-new-trip.tsx:611-650)", "issue": "Material picker row and count input are 44px tall, radius 12, border colors.inputBorder #CBD5E1. They were not moved to the theme input standard.", "testID": "new-trip-material-0 / new-trip-count-0", "priority": "MEDIUM"},
+      {"component": "Add Trip GPS pickers (app/add-trip.tsx:2402 gpsPicker)", "issue": "Loading Point and Site Location rows are 48px but use borderRadius radius.md (12), not 14.", "testID": "add-trip-loading-point / add-trip-sitelocation", "priority": "LOW"},
+      {"component": "Create Bill PickerField date (app/create-bill.tsx:1413)", "issue": "An inline style override sets borderRadius radius.md (12), so the Date boxes are radius 12 while Time is 14.", "testID": "bill2-gross-d / bill2-tare-d", "priority": "LOW"},
+      {"component": "customer/[id] cvFieldBox / cvDateBox (app/customer/[id].tsx:3909-3912)", "issue": "Code review: minHeight 44, radius 10, inputBorder. Still non-standard and overrides DateField. Not reached in the UI.", "testID": "n/a", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Multiline inputs (web preview)", "issues": ["Add Customer address (maxHeight 96) stays 50px after typing 4 lines. scrollHeight 108, so the first line scrolls out of view. Purchase Bill note stays a fixed 70px with scrollHeight 148. RN-web multiline does not auto-grow. This already happened before the change; native likely grows. Fix if wanted: track onContentSizeChange and set the height."]},
+      {"screen": "Focus ring", "issue_note": "The color change is verified. Computed borderWidth reads 1px at DPR 1 because Chrome rounds 1.5px down. The code sets 1.5 (ui.tsx:414).", "issues": []}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "ui.tsx: make the Field wrapper actually 48. For example, change s.fieldInput paddingVertical 14 -> 13 (gives 46 + 2 border = 48), or give single-line Field a fixed height of input.height. Then re-measure Add Customer, Profile and Business Settings, and check that multiline still works.",
+    "create-new-trip.tsx: move the material row and count input (lines 611-650) to the input tokens (48 / 14 / colors.border).",
+    "add-trip.tsx gpsPicker: change borderRadius to input.radius.",
+    "create-bill.tsx:1413: remove the radius.md override (use input.radius).",
+    "Optional: customer/[id] cvFieldBox/cvDateBox to input tokens. Auto-grow for web multiline (address/notes)."
+  ],
+  "critical_code_review_comments": [
+    "fieldInputWrap uses minHeight rather than height, so the content height (padding 28 + line height) decides the real size. Only screens that pass height={48} (Add Trip) hit the spec.",
+    "When height={48} is passed, the inner TextInput is still 48px inside a 46px content box and overflows by 1px top and bottom. Nothing visibly clips, but the padding is redundant."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~60% of measured input boxes match 48/14/1/#E2E8F0. Radius, border and color are correct almost everywhere. Height is off by 2px on all Fields without a height prop."},
+  "seed_data_creation": "TEST_StyleMat material (mwqn5464-s0jff5f) created under Ravi and deleted through the UI; soft delete confirmed via /api/sync.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Measurement approach: for each input or textarea, walk up to the first ancestor with a border >=1 and radius >0, then read its getBoundingClientRect height and computed border. Ravi and Task have canCreateBill=false; use Sandeep (9666888937/1111) for /create-bill. Ravi has no quotes or invoices; use Task's invoice mwngiyje-8bv60p2 for /credit-note?invoiceId=. There is no supervisor, so the supervisor balance popups were not tested. Not tested in the UI (code diff only): eway-bill, notifications, payments, gst-statement lockInput, register-*, supervisor-*, SupplierPayFlow, SubscriptionManager.",
+  "rca_of_issue": "Field height 50: ui.tsx fieldInput paddingVertical 14 (x2 = 28) + ~20px line height for 16px Inter = a 48px TextInput. The wrapper adds a 1px border top and bottom and only sets minHeight 48, so the box becomes 50. Before this change it was minHeight 52, so the same content was hidden by the larger minimum."
+}

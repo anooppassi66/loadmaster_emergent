@@ -26,7 +26,7 @@ import {
 import type { SupervisorLedgerRow } from "../../src/store";
 import type { SupervisorLedgerType, User } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
-import { colors, radius, spacing } from "../../src/theme";
+import { colors, radius, spacing, input } from "../../src/theme";
 import { ADVANCE_METHODS, AdvanceMethodChips, normalizeAdvanceMethod, type AdvanceMethod } from "../../src/AdvanceMethodChips";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
@@ -1061,7 +1061,7 @@ const styles = StyleSheet.create({
   editInput: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: input.radius,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 14,
@@ -1069,6 +1069,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.onSurface,
     backgroundColor: colors.background,
+    minHeight: input.height,
   },
   editErr: {
     flexDirection: "row",

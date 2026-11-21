@@ -23,7 +23,7 @@ import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { colors, radius, spacing } from "./theme";
+import { colors, radius, spacing, input } from "./theme";
 import {
   ADMIN_PERMISSION_MODULES,
   DEFAULT_ADMIN_PERMISSIONS,
@@ -1241,9 +1241,9 @@ const styles = StyleSheet.create({
   reasonInput: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: input.radius,
     paddingHorizontal: spacing.md,
-    minHeight: 44,
+    minHeight: input.height,
     marginBottom: spacing.sm,
     color: colors.onSurface,
     fontSize: 14,

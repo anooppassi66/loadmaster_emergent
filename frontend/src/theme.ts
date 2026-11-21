@@ -118,3 +118,11 @@ export const digitalFont = "Inter";
 export function useTheme() {
   return { colors, spacing, radius, fontSize };
 }
+
+/** One input standard for every screen (Add Trip style). */
+export const input = {
+  height: 48,
+  radius: 14,
+  borderWidth: 1,
+  borderColor: colors.border,
+} as const;

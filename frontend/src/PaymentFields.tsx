@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { DateField } from "./DateField";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
-import { colors, radius, spacing } from "./theme";
+import { colors, radius, spacing, input } from "./theme";
 
 export type PayStatus = "paid" | "pending" | "free";
 export type PayInput = { status: PayStatus; amount: string; date: string; mode: string; ref: string };
@@ -183,11 +183,11 @@ const styles = StyleSheet.create({
   row2: { flexDirection: "row", gap: spacing.sm, marginTop: 4 },
   small: { fontSize: 11.5, fontWeight: "700", color: colors.muted, marginTop: 4 },
   input: {
-    minHeight: 44,
+    minHeight: input.height,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: input.radius,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: input.borderColor,
     backgroundColor: colors.surface,
     fontSize: 15,
     color: colors.onSurface,

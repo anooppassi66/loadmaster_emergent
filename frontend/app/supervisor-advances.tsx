@@ -32,7 +32,7 @@ import {
 import type { DriverAdvanceCard } from "../src/store";
 import { DateTextInput } from "../src/DateField";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, radius, spacing, input } from "../src/theme";
 import { ADVANCE_METHODS as PAYMENT_METHODS, AdvanceMethodChips, advanceMethodIcon, normalizeAdvanceMethod } from "../src/AdvanceMethodChips";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
@@ -1894,7 +1894,7 @@ const modalStyles = StyleSheet.create({
     // subtle border, generous padding.
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: input.radius,
     paddingHorizontal: spacing.md,
     paddingVertical: 14,
     fontSize: 15,
@@ -1904,6 +1904,7 @@ const modalStyles = StyleSheet.create({
     color: colors.onSurface,
     backgroundColor: colors.surface,
     marginTop: 0,
+    minHeight: input.height,
   },
   inlineErr: {
     marginTop: 6,
@@ -2023,9 +2024,10 @@ const modalStyles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: input.radius,
     paddingHorizontal: spacing.md,
     backgroundColor: colors.surface,
+    minHeight: input.height,
   },
   inputIcon: {
     marginRight: 10,

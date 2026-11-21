@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { addUser } from "../src/store";
 import { setPendingRegistration } from "../src/pendingRegistration";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, radius, spacing, input } from "../src/theme";
 import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
 
@@ -674,10 +674,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: input.radius,
     paddingHorizontal: spacing.md,
     paddingVertical: Platform.OS === "ios" ? 14 : 4,
     backgroundColor: colors.surface,
+    minHeight: input.height,
   },
   ccPrefix: { fontSize: 15, fontWeight: "700", color: colors.onSurface, marginRight: spacing.sm },
   input: {

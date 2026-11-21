@@ -44,7 +44,7 @@ import type {
 import type { SupervisorLedgerType, Trip, User } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { DateField } from "../../src/DateField";
-import { colors, radius, spacing } from "../../src/theme";
+import { colors, radius, spacing, input } from "../../src/theme";
 import { AdvanceMethodChips, advanceMethodIcon, normalizeAdvanceMethod } from "../../src/AdvanceMethodChips";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
@@ -2008,7 +2008,7 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: input.radius,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 15,
@@ -2016,6 +2016,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.onSurface,
     backgroundColor: colors.background,
+    minHeight: input.height,
   },
   // Ledger-row diesel bill thumbnail + its framed preview modal.
   usageThumb: {

@@ -9,7 +9,7 @@ import {
   ViewProps,
 } from "react-native";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
-import { colors, monoFont, radius, spacing } from "./theme";
+import { colors, input, monoFont, radius, spacing } from "./theme";
 
 type ButtonProps = {
   label: string;
@@ -380,21 +380,20 @@ const s = StyleSheet.create({
   fieldInputWrap: {
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    // Darker than the card border (#E2E8F0) so inputs stay visible in
-    // sunlight; radius 8 = standard professional ledger (not playful).
-    borderColor: colors.inputBorder,
+    // One app-wide input standard (theme `input`): 48px, 14px radius, 1px border.
+    borderWidth: input.borderWidth,
+    borderColor: input.borderColor,
     backgroundColor: colors.surface,
-    borderRadius: 8,
+    borderRadius: input.radius,
     paddingHorizontal: spacing.md,
-    minHeight: 52,
+    minHeight: input.height,
   },
   // Registration-style variant (opt-in via the `icon` prop).
   proWrap: { marginBottom: spacing.md },
   // Dense bottom-sheet variant (opt-in via `compact`).
   compactWrap: { marginBottom: spacing.md },
   compactLabel: { fontSize: 12.5, marginBottom: 6 },
-  compactInputWrap: { minHeight: 46, height: 46, paddingHorizontal: spacing.md - 2 },
+  compactInputWrap: { minHeight: input.height, height: input.height, paddingHorizontal: spacing.md - 2 },
   compactInput: { fontSize: 15 },
   fieldPrefix: { flex: 0, flexGrow: 0, marginRight: spacing.sm, fontWeight: "700" },
   proLabel: {
@@ -403,8 +402,6 @@ const s = StyleSheet.create({
     letterSpacing: 0,
   },
   proInputWrap: {
-    borderColor: colors.border,
-    borderRadius: 14,
     // Icon sits a little in from the edge and close to the text start.
     paddingLeft: spacing.lg,
   },
@@ -431,7 +428,8 @@ const s = StyleSheet.create({
     // @ts-expect-error - web-only style
     outlineStyle: "none",
     color: colors.onSurface,
-    paddingVertical: 14,
+    // 13 + 20 line + 13 = 46, plus 1px borders = 48 (theme input.height).
+    paddingVertical: 13,
   },
   errorText: {
     color: colors.error,

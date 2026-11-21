@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
-import { colors, spacing } from "./theme";
+import { colors, input, spacing } from "./theme";
 import { formatDate } from "./dateFormat";
 
 function pad(n: number) {
@@ -241,15 +241,15 @@ const s = StyleSheet.create({
   box: {
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderWidth: input.borderWidth,
+    borderColor: input.borderColor,
     backgroundColor: colors.surface,
-    borderRadius: 8,
+    borderRadius: input.radius,
     paddingLeft: spacing.md,
     paddingRight: 4,
-    minHeight: 52,
+    minHeight: input.height,
   },
-  proBox: { borderColor: colors.border, borderRadius: 14, paddingLeft: spacing.lg },
+  proBox: { paddingLeft: spacing.lg },
   boxLocked: { backgroundColor: colors.successBg, borderColor: "#A7F3D0", paddingRight: spacing.md },
   boxError: { borderColor: colors.error, backgroundColor: colors.errorBg },
   input: {

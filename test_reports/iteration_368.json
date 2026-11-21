@@ -1,0 +1,25 @@
+{
+  "summary": "Retest of the input standard (48h / 14 radius / 1px #E2E8F0) after the iteration_367 fixes. Viewport 390x844, Ravi for most screens, Sandeep for Create Bill. No data saved. FIX 1 PASS: every single-line Field now measures exactly 48px with radius 14 and border rgb(226,232,240). The inner TextInput is 46px with scrollHeight 46. Checked on Add Customer, Add Vehicle, Add Driver, Add Material, Add Expense (date + note), Receive Payment (date, receipt no, ref), Quote (doc no, dates, line mat/desc/qty/rate, notes), Purchase Bill, Business Settings, Profile and Create Bill (all text fields). FIX 2 PASS: Book Trip material select and count stepper are 48 / 14 / #E2E8F0, as are customer, date and site. FIX 3 PASS: Add Trip Loading Point and Site Location are 48 / 14. Typed text is not clipped: Add Customer name and Receive Payment ref have scrollHeight equal to clientHeight (46), and the screenshot shows the full glyphs including descenders. Add Trip still measures 48 everywhere. An empty save still gives red borders rgb(220,38,38) on qty and rate, and red pickers with error text on customer, material and driver. FIX 4 FAIL: Create Bill Gross and Tare Date boxes (bill2-gross-d, bill2-tare-d) still have radius 12px. The Time boxes are 14. Code is unchanged at create-bill.tsx:1413, which has borderRadius: radius.md.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Create Bill PickerField date (app/create-bill.tsx:1413)", "issue": "FIX 4 not applied. The DateTextInput inline style still has borderRadius: radius.md (12), so the Date boxes render at 12px radius next to 14px Time boxes. Measured as bill2-gross-d / bill2-tare-d rad=12px.", "testID": "bill2-gross-d / bill2-tare-d", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "create-bill.tsx:1413: change borderRadius: radius.md to input.radius, or drop the radius/border/minHeight override so DateTextInput uses its own standard box."
+  ],
+  "critical_code_review_comments": [
+    "Optional, carried over from iteration_367: customer/[id] cvFieldBox / cvDateBox (minHeight 44, radius 10) are still non-standard. Not re-checked this round."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~97%. All measured boxes are 48/14/#E2E8F0 except the 2 Create Bill date boxes (radius 12)."},
+  "seed_data_creation": "None. Typed TEST_ text into Add Customer and Receive Payment, but nothing was saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Measurement: for each input or textarea, walk up to the first ancestor with border >=1 and radius >0, then read its bounding height and computed border. Use Sandeep (9666888937/1111) for /create-bill. Multiline web growth is pre-existing and was skipped (pb-note and business-address are 68px)."
+}

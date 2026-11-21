@@ -44,7 +44,7 @@ import {
 } from "../src/store";
 import type { Customer, Driver, LoadingPoint, Material, Trip, Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, monoFont, radius, spacing, input } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { PendingDraftBanner } from "../src/PendingDraftBanner";
@@ -2407,7 +2407,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm + 2,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: input.radius,
     backgroundColor: colors.surface,
   },
   gpsPickerText: {

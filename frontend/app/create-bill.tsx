@@ -21,7 +21,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
 import { DateTextInput } from "../src/DateField";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, digitalFont, radius, spacing } from "../src/theme";
+import { colors, digitalFont, radius, spacing, input } from "../src/theme";
 import { Field } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
@@ -1410,7 +1410,7 @@ function PickerField({
           value={value.replace(/\//g, "-")}
           onChange={(v) => onChange(v.replace(/-/g, "/"))}
           fontSize={15}
-          style={{ minHeight: 48, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }}
+          style={{ minHeight: input.height, borderColor: input.borderColor, borderRadius: input.radius, backgroundColor: colors.surface }}
         />
       </View>
     );
@@ -1542,10 +1542,10 @@ const pickerStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
+    minHeight: input.height,
+    borderWidth: input.borderWidth,
+    borderColor: input.borderColor,
+    borderRadius: input.radius,
     paddingHorizontal: 12,
     paddingVertical: 12,
     backgroundColor: colors.background,

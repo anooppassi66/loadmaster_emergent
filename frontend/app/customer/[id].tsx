@@ -67,7 +67,7 @@ import type {
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { CustomerDetailsCard, isGstCustomer } from "../../src/CustomerDetailsCard";
 import { computeDebitStatus, type DebitStatus } from "../../src/ledgerStatus";
-import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { colors, monoFont, radius, spacing, input } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { DateField, DateTextInput } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
@@ -3906,10 +3906,10 @@ const styles = StyleSheet.create({
   cvTripAmt: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   cvMetaRow: { flexDirection: "row", gap: spacing.md, marginTop: spacing.md },
   cvFieldLabel: { fontSize: 12, fontWeight: "500", color: colors.muted, marginBottom: 6 },
-  cvFieldBox: { minHeight: 44, borderWidth: 1, borderColor: colors.inputBorder, borderRadius: 10, paddingHorizontal: spacing.md, justifyContent: "center" },
+  cvFieldBox: { minHeight: input.height, borderWidth: input.borderWidth, borderColor: input.borderColor, borderRadius: input.radius, paddingHorizontal: spacing.md, justifyContent: "center" },
   cvFieldBoxRead: { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
   cvFieldValue: { fontSize: 15, fontWeight: "500", color: colors.onSurface },
-  cvDateBox: { minHeight: 44, borderRadius: 10 },
+  cvDateBox: { minHeight: input.height, borderRadius: input.radius },
   cvSummary: { marginTop: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: 12, backgroundColor: colors.surfaceSecondary },
   cvSumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 32 },
   cvSumLabel: { fontSize: 13, color: colors.muted },
@@ -4242,10 +4242,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: input.radius,
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
-    minHeight: 46,
+    minHeight: input.height,
     fontSize: 15,
     color: colors.onSurface,
   },

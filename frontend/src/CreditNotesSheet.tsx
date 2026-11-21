@@ -29,7 +29,7 @@ import {
   getMyAdminScope,
   listCreditNotes,
 } from "./store";
-import { colors, radius, spacing } from "./theme";
+import { colors, radius, spacing, input } from "./theme";
 import { useToast } from "./Toast";
 import type { CreditNote, CreditNoteRefund, QuoteRecord } from "./types";
 import { useAuth } from "./auth";
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
   histRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   histDot: { width: 8, height: 8, borderRadius: 4, marginTop: 5 },
   histTitle: { fontSize: 12.5, fontWeight: "800", color: colors.onSurface },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, color: colors.onSurface, fontSize: 14, marginBottom: spacing.sm },
+  input: { borderWidth: 1, borderColor: colors.border, borderRadius: input.radius, paddingHorizontal: 12, minHeight: input.height, color: colors.onSurface, fontSize: 14, marginBottom: spacing.sm },
   previewHead: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.sm, height: 52, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border },
   previewClose: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   previewTitle: { flex: 1, textAlign: "center", fontSize: 15, fontWeight: "800", color: colors.onSurface },

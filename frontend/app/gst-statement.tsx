@@ -13,7 +13,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, monoFont, radius, spacing, input } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import {
@@ -1106,7 +1106,7 @@ const styles = StyleSheet.create({
   lockChip: { paddingHorizontal: 12, minHeight: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, justifyContent: "center" },
   lockChipOn: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
   lockChipText: { fontSize: 12.5, fontWeight: "700", color: colors.onSurface },
-  lockInput: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 14, color: colors.onSurface, marginBottom: spacing.md },
+  lockInput: { minHeight: input.height, borderRadius: input.radius, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 14, color: colors.onSurface, marginBottom: spacing.md },
   lockHistTitle: { fontSize: 10.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
   lockHistText: { fontSize: 11.5, fontWeight: "600", color: colors.muted },
   cnSummary: { backgroundColor: colors.errorBg, borderRadius: 14, padding: spacing.md, marginBottom: spacing.sm, gap: 6 },
