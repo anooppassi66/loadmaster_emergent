@@ -74,11 +74,8 @@ function getButtonPalette(variant: NonNullable<ButtonProps["variant"]>, disabled
     case "primary":
       return { bg: colors.brand, fg: colors.onBrand, border: colors.brand };
     case "secondary":
-      return {
-        bg: colors.brandTertiary,
-        fg: colors.onBrandTertiary,
-        border: colors.brandSecondary,
-      };
+      // One outline standard app-wide: white fill + navy border/text.
+      return { bg: colors.surface, fg: colors.brand, border: colors.brand };
     case "ghost":
       return { bg: "transparent", fg: colors.brandPrimary, border: "transparent" };
     case "danger":

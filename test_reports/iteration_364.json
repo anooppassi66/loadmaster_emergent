@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only color check of the shared Button 'secondary' variant (src/ui.tsx), which is now white fill + navy #1A365D border and text. Tested on a 390x844 viewport with Ravi and Task admin logins. Measured computed styles (white rgb(255,255,255), navy rgb(26,54,93), 1px border, 44px height) on quote-view-pdf (Quote page), quote-save-draft (New Invoice), ledger-add-trip (Customer Ledger), report-print (Customer Report) and invoice-preview-record-payment (Task INV-108 preview footer). All match the white + navy spec. The filled buttons next to them (Save Quote PDF, Save & Mark Sent, Record Payment, PDF) are navy with white text, and Share to Customer is WhatsApp green. Other secondary Buttons I checked (add-vehicle-save, gst-back) are also white + navy and readable. Disabled state was checked in code only: getButtonPalette still returns grey (#F1F5F9 fill, #64748B text, #E2E8F0 border) before the variant switch. I could not open the E-Way Bill Save Draft button: INV-108 is under Rs 50,000 so the page shows 'E-Way Bill is not required' and no buttons. No data was created.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Vehicle / GST Pending (non-singleLine secondary Button)", "issues": ["Button without singleLine is 40px tall (paddingVertical 8), under the 44px touch target. This was already the case and is not caused by this change. Reference: src/ui.tsx:334-342"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: add minHeight 44 to s.btn in src/ui.tsx so non-singleLine Buttons (e.g. add-vehicle-save, gst-back) meet the 44px touch target."
+  ],
+  "critical_code_review_comments": [
+    "The secondary palette is a single source of truth (colors.surface / colors.brand). The custom footer Pressables (ledger-add-trip, report-print, invoice-preview-record-payment) hard-code the same tokens separately, so they could drift from it later. Acceptable for now."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (7/7 rendered buttons verified; E-Way Bill buttons not reachable with existing data; disabled state verified in code only)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The INV-108 invoice id is inv-mwnibdqr (Task admin). /eway-bill?invoiceId=inv-mwnibdqr shows 'not required (<Rs 50,000)', so the ewb-* buttons need an invoice over Rs 50,000. Routes: /quote (quote), /quote?type=invoice (new invoice), /customer/mvlxy911-bn785vg (Ravi ledger), /customer-report."
+}

@@ -4842,3 +4842,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Oldest-first adjustment card: "How ₹X will be adjusted", Due → Paying → Left per row, total due before/after summary, no .00.
 - Bottom action bars unified (src/footerBar.ts): 16px sides, 12px top, 12px+safe-area bottom, 44px buttons, 12px radius, 12px gap; left outline / right blue primary (Customer ledger, Quote).
 - Bottom button height standardized to 44px (FOOTER_BTN_HEIGHT) across all footers/sheets.
+- Button 'secondary' variant = white fill + navy border/text (one outline style app-wide).
