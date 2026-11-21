@@ -40,6 +40,7 @@ import {
   pushSystemNotification,
   StorageQuotaError,
   updateTrip,
+  updateCustomer,
 } from "../src/store";
 import type { Customer, Driver, LoadingPoint, Material, Trip, Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
@@ -860,6 +861,33 @@ export default function AddTripScreen() {
     const r = cust?.materialRates?.[mat.id] ?? mat.saleRate;
     return r != null && r > 0 ? r : null;
   }, [materials, customers, materialId, customerId]);
+  // One-tap "save this rate for this customer" (admins only).
+  const typedRate = parseFloat(rate);
+  const custForRate = customers.find((c) => c.id === customerId);
+  const canSaveRate =
+    !hideSale &&
+    !!custForRate &&
+    !!materialId &&
+    !rateSrc &&
+    typedRate > 0 &&
+    (savedSale == null || Math.abs(typedRate - savedSale) > 0.004);
+  const [savingRate, setSavingRate] = useState(false);
+  const onSaveRateForCustomer = async () => {
+    if (savingRate || !custForRate || !materialId || !(typedRate > 0)) return;
+    setSavingRate(true);
+    try {
+      // Merge into the customer's latest rates (not the copy loaded on open).
+      const fresh = (await listCustomers()).find((c) => c.id === custForRate.id);
+      const materialRates = { ...((fresh || custForRate).materialRates || {}), [materialId]: typedRate };
+      await updateCustomer(custForRate.id, { materialRates });
+      setCustomers((prev) => prev.map((c) => (c.id === custForRate.id ? { ...c, materialRates } : c)));
+      toast.success(`Saved ₹${typedRate.toLocaleString("en-IN")} for ${custForRate.name}`);
+    } catch {
+      toast.show("Couldn't save the rate. Please try again.", "error");
+    } finally {
+      setSavingRate(false);
+    }
+  };
   rateRef.current = rate;
   buyRateRef.current = purchaseRate;
   useEffect(() => {
@@ -1860,12 +1888,29 @@ export default function AddTripScreen() {
               <Text style={styles.rateHint} testID="add-trip-rate-source">
                 {rateSrc === "customer" ? "Rate from this customer's saved rate" : "Rate from material's saved rate"}
               </Text>
-            ) : savedSale != null && rate.trim() !== "" && Math.abs((parseFloat(rate) || 0) - savedSale) > 0.004 ? (
-              <View style={styles.rateWarn} testID="add-trip-rate-warning">
-                <Ionicons name="alert-circle-outline" size={14} color={colors.warningStrong} />
-                <Text style={styles.rateWarnText}>
-                  Saved rate ₹{savedSale.toLocaleString("en-IN")}
-                </Text>
+            ) : canSaveRate ? (
+              <View style={styles.rateWarn}>
+                {savedSale != null ? (
+                  <View style={styles.rateWarnLeft} testID="add-trip-rate-warning">
+                    <Ionicons name="alert-circle-outline" size={14} color={colors.warningStrong} />
+                    <Text style={styles.rateWarnText}>Saved rate ₹{savedSale.toLocaleString("en-IN")}</Text>
+                  </View>
+                ) : (
+                  <View style={{ flex: 1 }} />
+                )}
+                <Pressable
+                  testID="add-trip-save-rate"
+                  onPress={onSaveRateForCustomer}
+                  disabled={savingRate}
+                  hitSlop={10}
+                  style={({ pressed }) => [styles.saveRateBtn, pressed && { opacity: 0.6 }]}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="bookmark-outline" size={14} color={colors.brand} />
+                  <Text style={styles.saveRateText} numberOfLines={1}>
+                    Save ₹{typedRate.toLocaleString("en-IN")} for {custForRate?.name}
+                  </Text>
+                </Pressable>
               </View>
             ) : null}
             <View style={[styles.totalPill, { backgroundColor: colors.surfaceTertiary, borderColor: colors.border }]}>
@@ -2429,7 +2474,10 @@ const styles = StyleSheet.create({
   },
 
   row: { flexDirection: "row" },
-  rateWarn: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: -4, marginBottom: spacing.md },
+  rateWarn: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: -4, marginBottom: spacing.md },
+  rateWarnLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4 },
+  saveRateBtn: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "62%", minHeight: 28 },
+  saveRateText: { flexShrink: 1, fontSize: 12, fontWeight: "700", color: colors.brand },
   rateWarnText: { fontSize: 12, fontWeight: "600", color: colors.warningStrong },
   rateHint: { fontSize: 12, color: colors.muted, marginTop: -4, marginBottom: spacing.md },
   footer: { ...footerBar, },

@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend test of the Add Trip 'Save New Rate' link, logged in as Ravi (9666505054/2288, gsm:device_id=e2e-test-device-1) at 390x844. ALL REQUESTED FLOWS PASS. (1) Twins + TEST_MAT (sell 780): rate auto-fills to 780 with the grey hint 'Rate from material's saved rate'; no link or warning. (2) Typing 950 hides the hint and shows the amber warning 'Saved rate ₹780' and the navy link 'Save ₹950 for Twins'. (3) Tapping the link shows the toast 'Saved ₹950 for Twins', and the warning and link both disappear while the rate stays 950. The server GET /api/customers then returns Twins.materialRates == {TEST_MAT: 950}. (4) After leaving the page and opening a new Add Trip, Twins + TEST_MAT auto-fills 950 with the hint 'Rate from this customer's saved rate', and no link shows. (5) 6MM has no saved rate: switching to it clears the rate, and typing 500 shows only the link with no warning. Tapping it shows the toast 'Saved ₹500 for Twins' and persists 6MM:500 on the server. (6) The link is hidden when the rate is 0 or empty. (7) For the long customer 'TEST_Sri Venkateswara Constructions and Infra Developers Pvt Ltd', the link truncates with an ellipsis ('Save ₹950 for TEST_Sri Venk...') inside the card. There is no horizontal overflow (scrollWidth 390), the elementFromPoint hit-test hits the link, and saving works. (8) Extra cases: switching the customer while a manual rate is set keeps the typed value and only shows the link if it differs from the saved rate. A decimal rate of 950.5 shows 'Save ₹950.5 for Twins'. Supervisor hiding was checked in code only: hideSale removes the whole SALE section, so the link cannot render. No supervisor was created. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Trip - Sale section", "issues": ["The add-trip-save-rate Pressable is 28px tall (minHeight 28). hitSlop=10 makes the target about 48px on native, but web ignores hitSlop, so the web target is below 44px."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter376_save_rate_helper.py"],
+  "action_items": [
+    "Optional (minor): add a saving/in-flight guard to onSaveRateForCustomer, i.e. disable the link while the PATCH is pending, so a double tap doesn't send two updates.",
+    "Optional (minor): build materialRates from the latest stored customer (listAllCustomersRaw / getCustomer) rather than the screen's `customers` snapshot. As written, a rate edited elsewhere after Add Trip opened would be overwritten, because the PATCH replaces the whole dict.",
+    "Optional: raise saveRateBtn minHeight to 44 for web, or add vertical padding."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx:874-884 has no pending-state or double-tap guard.",
+    "add-trip.tsx:876 merges materialRates from a component-state snapshot, so there is a stale-overwrite risk across screens or devices.",
+    "The error toast is effectively unreachable for network failures: pushUpdate (sync.ts:665) puts offline errors in the outbox and does not throw them. 'Saved' is shown even offline. This is acceptable for local-first, but note it.",
+    "add-trip.tsx is 2630 lines (>700). Consider splitting out the Sale section and the rate helpers."
+  ],
+  "updated_files": ["/app/backend/tests/iter376_save_rate_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_MAT (id 35e075c3-82b4-49c3-8e8a-0856f5d71d87, saleRate 780) and customer TEST_Sri Venkateswara Constructions and Infra Developers Pvt Ltd (id c48a6fe7-f9b6-4d66-ad43-baf087117e09). Both are DELETED (200, cascade 0). Twins.materialRates was PATCHed back to {} and verified. No trips were saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi's materials (M.Sand, 20MM, 10MM, 6MM, 40MM, River Sand) all have a null saleRate. Twins (mvlxy911-bn785vg) has materialRates {}. To set up: run iter376_save_rate_helper.py setup|verify|cleanup|inspect, or 'long mk|rm' for the long-name customer. The picker options use testID picker-option-<id>.",
+  "rca_of_issue": ""
+}
