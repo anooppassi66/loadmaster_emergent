@@ -126,3 +126,12 @@ export const input = {
   borderWidth: 1,
   borderColor: colors.border,
 } as const;
+
+/** One label standard for every input on every screen. */
+export const fieldLabelStyle = {
+  fontSize: 13,
+  fontWeight: "600",
+  color: colors.onSurface,
+  marginBottom: 6,
+  letterSpacing: 0,
+} as const;

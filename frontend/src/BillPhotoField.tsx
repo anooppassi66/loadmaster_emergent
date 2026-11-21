@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
-import { colors, radius, spacing } from "./theme";
+import { colors, radius, spacing, fieldLabelStyle } from "./theme";
 import { withNativePickerSuspension } from "./AppLock";
 import { ActionSheet } from "./ActionSheet";
 
@@ -434,18 +434,8 @@ export function BillPhotoField({
 
 const s = StyleSheet.create({
   wrap: { marginBottom: spacing.lg },
-  label: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.onSurfaceSecondary,
-    marginBottom: spacing.xs + 2,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
-  labelCompact: {
-    fontSize: 11,
-    letterSpacing: 0.3,
-  },
+  label: { ...fieldLabelStyle, textTransform: "none" },
+  labelCompact: {},
   buttons: { flexDirection: "row", gap: spacing.sm },
   cameraPrimary: {
     flexDirection: "row",

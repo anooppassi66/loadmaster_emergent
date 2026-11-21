@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
-import { colors, radius, spacing } from "./theme";
+import { colors, radius, spacing, fieldLabelStyle } from "./theme";
 import { BillPhotoField } from "./BillPhotoField";
 import { BillPhotoPreview, POD_LABELS, type PodItem, type PodLabel } from "./BillPhotoPreview";
 
@@ -154,15 +154,8 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: spacing.xs + 2,
   },
-  label: {
-    flex: 1,
-    fontSize: 11,
-    fontWeight: "600",
-    color: colors.onSurfaceSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.3,
-  },
-  labelTitle: { textTransform: "none", fontSize: 12.5, fontWeight: "500", letterSpacing: 0 },
+  label: { ...fieldLabelStyle, flex: 1, textTransform: "none" },
+  labelTitle: {},
   optionalTag: { fontSize: 12, fontWeight: "500", color: colors.muted, textTransform: "none", letterSpacing: 0 },
   count: { fontSize: 12, fontWeight: "800", color: colors.muted },
   grid: {

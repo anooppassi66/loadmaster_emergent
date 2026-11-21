@@ -35,7 +35,7 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { formatCurrency, formatDate, formatInvNo, getMyAdminScope, getQuote, listCustomers, listQuotes, listTrips, listVehicles, saveQuote } from "../src/store";
 import { emitSync } from "../src/sync";
-import { colors, radius, spacing, input } from "../src/theme";
+import { colors, radius, spacing, input, fieldLabelStyle } from "../src/theme";
 import { useToast } from "../src/Toast";
 import type { EwayBill, QuoteRecord, Vehicle } from "../src/types";
 import { Button } from "../src/ui";
@@ -609,7 +609,7 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 10.5, color: colors.muted, fontWeight: "700" },
   statVal: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginTop: 2 },
   section: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6, marginTop: spacing.lg, marginBottom: spacing.sm },
-  label: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary, marginBottom: 4 },
+  label: { ...fieldLabelStyle },
   input: { minHeight: input.height, borderRadius: input.radius, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 14, color: colors.onSurface, backgroundColor: colors.surface },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: spacing.sm },
   chip: { paddingHorizontal: 14, minHeight: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: "center" },

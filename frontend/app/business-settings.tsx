@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { Button, Field } from "../src/ui";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { useToast } from "../src/Toast";
 import {
   apiGetBusinessSettings,
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: spacing.sm,
   },
-  gstRegLabel: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginBottom: 6 },
+  gstRegLabel: { ...fieldLabelStyle },
   segWrap: {
     flexDirection: "row",
     padding: 3,

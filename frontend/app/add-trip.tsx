@@ -16,7 +16,6 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { Modal } from "../src/AppModal";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import {
@@ -44,7 +43,7 @@ import {
 } from "../src/store";
 import type { Customer, Driver, LoadingPoint, Material, Trip, Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing, input } from "../src/theme";
+import { colors, monoFont, radius, spacing, input, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { PendingDraftBanner } from "../src/PendingDraftBanner";
@@ -184,7 +183,6 @@ export default function AddTripScreen() {
   const [deliveryPlaceId, setDeliveryPlaceId] = useState<string | null>(null);
   const [deliveryPlaceName, setDeliveryPlaceName] = useState<string | null>(null);
   const [showLoadingPointPicker, setShowLoadingPointPicker] = useState(false);
-  const [showBillTypeInfo, setShowBillTypeInfo] = useState(false);
   const [showLoadingMap, setShowLoadingMap] = useState(false);
   const [showDeliveryMap, setShowDeliveryMap] = useState(false);
   const [showRouteMap, setShowRouteMap] = useState(false);
@@ -844,35 +842,6 @@ export default function AddTripScreen() {
     toast.success("Site location saved");
   };
 
-  // Swap the loading-point and site pins. Only meaningful when both
-  // sides have coords — we swap the coords and clear the loading-point
-  // *id* since the pin no longer matches a saved LoadingPoint record.
-  // Users can then save the new origin from the Loading Points screen.
-  const onSwapLocations = () => {
-    if (!selectedLp || deliveryLat == null || deliveryLng == null) {
-      toast.error("Set both locations before swapping");
-      return;
-    }
-    const prevLpLat = selectedLp.lat ?? null;
-    const prevLpLng = selectedLp.lng ?? null;
-    if (prevLpLat == null || prevLpLng == null) return;
-    setDeliveryLat(prevLpLat);
-    setDeliveryLng(prevLpLng);
-    // Try to find a saved loading point at the previous delivery coords
-    const match = loadingPoints.find(
-      (lp) =>
-        lp.lat != null &&
-        lp.lng != null &&
-        Math.abs((lp.lat as number) - (deliveryLat as number)) < 0.0002 &&
-        Math.abs((lp.lng as number) - (deliveryLng as number)) < 0.0002,
-    );
-    setLoadingPointId(match ? match.id : null);
-    if (!match) {
-      toast.success(
-        "Swapped. Save the new origin from Loading Points to name it.",
-      );
-    }
-  };
 
   const validate = (): Errors => {
     const e: Errors = {};
@@ -1419,7 +1388,6 @@ export default function AddTripScreen() {
             testID="add-trip-vehicle"
             icon="bus-outline"
             label="Vehicle"
-            optional
             height={48}
             value={vehNum}
             placeholder="Select vehicle"
@@ -1453,7 +1421,6 @@ export default function AddTripScreen() {
                 testID="add-trip-allowance"
                 icon="cash-outline"
                 label={driverName ? `Bhatta for ${driverName}` : "Bhatta"}
-                optional
                 height={48}
                 placeholder="Enter amount"
                 value={driverAllowance}
@@ -1507,17 +1474,6 @@ export default function AddTripScreen() {
                 </Pressable>
               </View>
 
-              <Pressable
-                testID="add-trip-swap-locations"
-                onPress={onSwapLocations}
-                style={({ pressed }) => [
-                  styles.swapBtn,
-                  pressed && { opacity: 0.8 },
-                ]}
-                hitSlop={6}
-              >
-                <Ionicons name="swap-vertical" size={18} color={colors.brand} />
-              </Pressable>
 
               <View style={styles.gpsCol}>
                 <Text style={styles.gpsLabel}>
@@ -1805,80 +1761,7 @@ export default function AddTripScreen() {
           <View style={styles.groupCard}>
             <View style={styles.saleBadgeRow}>
               <Text style={[styles.cardTitle, { marginBottom: 0 }]}>SALE</Text>
-              {/* Bill Type ⓘ — opens the details popup. The Bill Type itself
-                  is inherited from the customer's Customer Type (New Customer
-                  page); intentionally no text label shown here. */}
-              <Pressable
-                testID="bill-type-info"
-                onPress={() => setShowBillTypeInfo(true)}
-                hitSlop={13}
-                accessibilityRole="button"
-                accessibilityLabel="Bill Type details"
-                style={styles.saleInfoIcon}
-              >
-                <Ionicons
-                  name="information-circle-outline"
-                  size={18}
-                  color={colors.brandPrimary}
-                />
-              </Pressable>
             </View>
-            {/* Bill Type details popup — opened from the ⓘ icon above. */}
-            <Modal
-        statusBarTranslucent
-        navigationBarTranslucent
-              visible={showBillTypeInfo}
-              transparent
-              animationType="fade"
-              onRequestClose={() => setShowBillTypeInfo(false)}
-            >
-              <Pressable
-                style={styles.infoBackdrop}
-                onPress={() => setShowBillTypeInfo(false)}
-              >
-                <Pressable style={styles.infoCard} onPress={() => {}}>
-                  <View style={styles.infoHeader}>
-                    <Ionicons
-                      name="information-circle"
-                      size={22}
-                      color={colors.brandPrimary}
-                    />
-                    <Text style={styles.infoTitle}>Bill Type</Text>
-                  </View>
-                  <Text style={styles.infoText}>
-                    <Text style={styles.infoStrong}>Non-GST Bill</Text> — a
-                    regular bill without GST. These trips appear under the
-                    Non-GST tab on the All Trips page.
-                  </Text>
-                  <Text style={styles.infoText}>
-                    <Text style={styles.infoStrong}>GST Bill</Text> — a tax
-                    invoice with GST. These trips appear under the GST tab and
-                    can be converted into a GST invoice from the
-                    customer&rsquo;s ledger page.
-                  </Text>
-                  <Text style={styles.infoText}>
-                    Bill Type is not chosen per trip — it is inherited
-                    automatically from the customer&rsquo;s{" "}
-                    <Text style={styles.infoStrong}>Customer Type</Text> (set
-                    on the New Customer page). To change it, edit the
-                    customer.
-                  </Text>
-                  <View style={styles.infoCurrent}>
-                    <Text style={styles.infoCurrentText}>
-                      This trip:{" "}
-                      {derivedBillType === "gst" ? "GST Bill" : "Non-GST Bill"}
-                      {custName ? `  ${custName}` : ""}
-                    </Text>
-                  </View>
-                  <Button
-                    testID="bill-type-info-close"
-                    label="Got it"
-                    onPress={() => setShowBillTypeInfo(false)}
-                    fullWidth
-                  />
-                </Pressable>
-              </Pressable>
-            </Modal>
             <View ref={anchorRef("quantity")} collapsable={false} />
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
@@ -1968,7 +1851,6 @@ export default function AddTripScreen() {
               <MultiPhotoField
                 testID="add-trip-pod-photo"
                 label="POD Photos"
-                optional
                 titlePrefix="POD"
                 items={podItems}
                 onChange={setPodItems}
@@ -2391,13 +2273,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.brand,
   },
-  gpsLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.onSurfaceSecondary,
-    marginBottom: 6,
-    letterSpacing: 0.2,
-  },
+  gpsLabel: { ...fieldLabelStyle },
   req: { color: colors.onSurface, fontWeight: "900" },
   gpsPicker: {
     flexDirection: "row",
@@ -2421,17 +2297,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontWeight: "500",
     fontFamily: undefined as any,
-  },
-  swapBtn: {
-    alignSelf: "flex-end",
-    width: 44,
-    height: 32,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.brand,
-    alignItems: "center",
-    justifyContent: "center",
   },
   distanceBar: {
     flexDirection: "row",
@@ -2576,56 +2441,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     marginBottom: spacing.md,
-  },
-  saleInfoIcon: {
-    // Aligns the ⓘ vertically with the badge (which carries the
-    // marginBottom that separates the row from the fields below).
-    marginBottom: 0,
-  },
-  infoBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.45)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.xl,
-  },
-  infoCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    width: "100%",
-    maxWidth: 420,
-    gap: spacing.md,
-  },
-  infoHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  infoTitle: {
-    fontSize: 16,
-    fontWeight: "900",
-    color: colors.onSurface,
-  },
-  infoText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.onSurfaceSecondary,
-    lineHeight: 19,
-  },
-  infoStrong: {
-    fontWeight: "800",
-    color: colors.onSurface,
-  },
-  infoCurrent: {
-    backgroundColor: colors.brandTertiary,
-    borderRadius: radius.md,
-    padding: spacing.sm,
-  },
-  infoCurrentText: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.onBrandTertiary,
   },
   paymentSourceLabel: {
     fontSize: 11,

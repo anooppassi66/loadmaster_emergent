@@ -7,7 +7,7 @@ import { emojiToIonicon } from "../src/emojiIcon";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { Field } from "../src/ui";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
 import { useLoadingPopup } from "../src/globalLoading";
@@ -240,7 +240,7 @@ const s = StyleSheet.create({
   logoRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginBottom: spacing.sm },
   logoBox: { width: 72, height: 72, borderRadius: radius.md, borderWidth: 1, borderStyle: "dashed", borderColor: colors.borderStrong, alignItems: "center", justifyContent: "center", overflow: "hidden", backgroundColor: colors.surfaceSecondary },
   logoImg: { width: "100%", height: "100%" },
-  label: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginTop: spacing.sm, marginBottom: 6 },
+  label: { ...fieldLabelStyle, marginTop: spacing.sm },
   link: { color: colors.brandPrimary, fontWeight: "800", fontSize: 14 },
   typeRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, padding: spacing.sm, minHeight: 48, marginBottom: spacing.sm },
   typeOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },

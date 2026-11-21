@@ -74,9 +74,6 @@ export function PurchaseQuantityCard({purchaseQty,
    *  (the Add Trip page passes its Payment Type section here). */
   children?: ReactNode;
 }) {
-  // PURCHASE QUANTITY info tooltip — the helper copy lives behind the
-  // ⓘ icon; tapping the icon toggles this bubble.
-  const [showPurchaseInfo, setShowPurchaseInfo] = useState(false);
   const purchaseAmount = useMemo(() => {
     const q = parseFloat(purchaseQty);
     const r = parseFloat(purchaseRate);
@@ -112,33 +109,8 @@ export function PurchaseQuantityCard({purchaseQty,
             {required ? null : <Text style={styles.optionalTag}>  Optional</Text>}
           </Text>
           )}
-          {/* ⓘ — moved OUT of the badge so it sits clearly beside the
-              title, exactly like the SALE QUANTITY header (same 18px
-              outline icon, same colour, same spacing). Tap toggles the
-              helper note; badge colour/layout untouched. */}
-          <Pressable
-            testID="purchase-info-icon"
-            onPress={() => setShowPurchaseInfo((v) => !v)}
-            hitSlop={13}
-            accessibilityRole="button"
-            accessibilityLabel="Purchase quantity details"
-            style={{ marginLeft: 8 }}
-          >
-            <Ionicons
-              name="information-circle-outline"
-              size={18}
-              color={colors.brandPrimary}
-            />
-          </Pressable>
         </View>
       </View>
-      {/* Helper copy — hidden by default, shown only while the
-          ⓘ icon on the PURCHASE QUANTITY badge is toggled on. */}
-      {showPurchaseInfo ? (
-        <Text style={styles.groupHint} testID="purchase-info-text">
-          {required ? "Required" : "Optional"} — what you paid the seller. Used to track profit per trip.
-        </Text>
-      ) : null}
       {/* OPTIONAL purchase photos (weigh slip, royalty / e-way bill,
           anything else) — same multi-photo picker as the Sales POD:
           Camera / Gallery, thumbnails, preview and delete. */}
@@ -147,7 +119,6 @@ export function PurchaseQuantityCard({purchaseQty,
           <MultiPhotoField
             testID="add-trip-purchase-photos"
             label="Purchase Photos"
-            optional
             titlePrefix="Purchase Photo"
             showTags={false}
             titleCase={variant === "section"}
@@ -162,7 +133,6 @@ export function PurchaseQuantityCard({purchaseQty,
             testID="add-trip-purchase-qty"
             icon={withIcons ? "scale-outline" : undefined}
             label={required ? "Quantity *" : "Quantity"}
-            optional={!required}
             height={withIcons ? 48 : undefined}
             placeholder="0"
             value={purchaseQty}
@@ -180,7 +150,6 @@ export function PurchaseQuantityCard({purchaseQty,
             testID="add-trip-purchase-rate"
             icon={withIcons ? "pricetag-outline" : undefined}
             label={required ? "Rate (₹) *" : "Rate (₹)"}
-            optional={!required}
             height={withIcons ? 48 : undefined}
             placeholder="0"
             value={purchaseRate}
@@ -265,12 +234,6 @@ const styles = StyleSheet.create({
   },
   cardTitle: { fontSize: 12, fontWeight: "700", letterSpacing: 0.8, color: colors.onSurfaceSecondary },
   optionalTag: { fontSize: 12, fontWeight: "500", letterSpacing: 0, color: colors.muted },
-  groupHint: {
-    color: colors.muted,
-    fontSize: 12,
-    marginBottom: spacing.md,
-    marginTop: -spacing.sm,
-  },
   photoRow: {
     flexDirection: "row",
     alignItems: "flex-start",

@@ -67,7 +67,7 @@ import type {
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { CustomerDetailsCard, isGstCustomer } from "../../src/CustomerDetailsCard";
 import { computeDebitStatus, type DebitStatus } from "../../src/ledgerStatus";
-import { colors, monoFont, radius, spacing, input } from "../../src/theme";
+import { colors, monoFont, radius, spacing, input, fieldLabelStyle } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { DateField, DateTextInput } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
@@ -3905,7 +3905,7 @@ const styles = StyleSheet.create({
   cvTripMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
   cvTripAmt: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   cvMetaRow: { flexDirection: "row", gap: spacing.md, marginTop: spacing.md },
-  cvFieldLabel: { fontSize: 12, fontWeight: "500", color: colors.muted, marginBottom: 6 },
+  cvFieldLabel: { ...fieldLabelStyle },
   cvFieldBox: { minHeight: input.height, borderWidth: input.borderWidth, borderColor: input.borderColor, borderRadius: input.radius, paddingHorizontal: spacing.md, justifyContent: "center" },
   cvFieldBoxRead: { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
   cvFieldValue: { fontSize: 15, fontWeight: "500", color: colors.onSurface },
@@ -4230,14 +4230,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 2,
   },
-  modalLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.onSurfaceSecondary,
-    marginBottom: spacing.xs + 2,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
+  modalLabel: { ...fieldLabelStyle, textTransform: "none" },
   modalInput: {
     borderWidth: 1,
     borderColor: colors.border,

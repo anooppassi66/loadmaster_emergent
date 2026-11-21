@@ -18,7 +18,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { withNativePickerSuspension } from "../src/AppLock";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, monoFont, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { ActionSheet } from "../src/ActionSheet";
@@ -408,7 +408,7 @@ export default function AddPurchaseBillScreen() {
             onPress={() => setShowGstrPicker(true)}
           />
 
-          <Text style={styles.sectionTitle}>GST Bill Photo</Text>
+          <Text style={fieldLabelStyle}>GST Bill Photo</Text>
           {billPhoto ? (
             <View style={styles.photoWrap}>
               <Image source={{ uri: billPhoto }} style={styles.photo} />

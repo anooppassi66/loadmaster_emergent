@@ -37,7 +37,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, monoFont, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 import { SelectRow, Field } from "../src/ui";
@@ -1126,13 +1126,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.md,
   },
-  filterLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.onSurfaceSecondary,
-    marginBottom: 6,
-    marginTop: spacing.sm,
-  },
+  filterLabel: { ...fieldLabelStyle, marginTop: spacing.sm },
   hint: {
     fontSize: 12,
     color: colors.muted,
@@ -1421,14 +1415,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
-  },
-  tripFieldLabel: {
-    width: 72,
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.muted,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
   },
   tripFieldValue: {
     flex: 1,

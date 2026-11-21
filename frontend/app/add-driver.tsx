@@ -27,7 +27,7 @@ import {
 import { setLastAdded } from "../src/pickerHints";
 import type { Driver } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, monoFont, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
@@ -1162,16 +1162,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     padding: spacing.lg,
   },
-  fieldLabel: {
-    // Design review (Oct 2026): match the shared Field label — 13px
-    // sentence-case medium instead of 11px uppercase extra-bold.
-    color: colors.onSurfaceSecondary,
-    fontWeight: "500",
-    fontSize: 13,
-    letterSpacing: 0.2,
-    marginBottom: 8,
-    marginTop: spacing.sm,
-  },
+  fieldLabel: { ...fieldLabelStyle, marginTop: spacing.sm },
   typeRow: {
     flexDirection: "row",
     gap: spacing.sm,

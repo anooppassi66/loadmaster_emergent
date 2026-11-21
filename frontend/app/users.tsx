@@ -40,7 +40,7 @@ import {
 } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useAuth } from "../src/auth";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
@@ -1882,10 +1882,7 @@ const styles = StyleSheet.create({
   // Inputs inside the Add/Edit User popup — matched to the "Give Advance"
   // popup (supervisor-advances.tsx): bold dark uppercase label, 14px
   // rounded border, 15px bold input text.
-  popupFieldLabel: {
-    fontWeight: "900",
-    color: colors.onSurface,
-  },
+  popupFieldLabel: { ...fieldLabelStyle },
   popupFieldWrap: {
     borderRadius: 14,
   },

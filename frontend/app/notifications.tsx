@@ -33,7 +33,7 @@ import { DateField } from "../src/DateField";
 import { ActionSheet } from "../src/ActionSheet";
 import { useAuth } from "../src/auth";
 import { useToast } from "../src/Toast";
-import { colors, monoFont, radius, spacing, input } from "../src/theme";
+import { colors, monoFont, radius, spacing, input, fieldLabelStyle } from "../src/theme";
 import { usePoll, useSyncedLoader } from "../src/sync";
 import { isPlanEndingSoon, summarizeSubscription } from "../src/SubscriptionManager";
 import { ListSkeleton } from "../src/ListSkeleton";
@@ -1555,14 +1555,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 2,
   },
-  modalLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.onSurfaceSecondary,
-    marginBottom: spacing.xs + 2,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
+  modalLabel: { ...fieldLabelStyle, textTransform: "none" },
   modalInput: {
     borderWidth: 1,
     borderColor: colors.border,

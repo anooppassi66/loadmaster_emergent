@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only retest of the iteration_369 failures. Viewport 390x844. Logged in as Ravi, and as Sandeep for Create Bill. FOUND A NEW REGRESSION IN THE SHRINK FIX, AND I FIXED IT. Field's new web onChange handler set textarea.style.height='auto' to measure the text, then called setAutoH. On most keystrokes the line count stays the same, so autoH did not change and React skipped the re-render. The inline height then stayed 'auto', so the textarea fell back to rows=1 and collapsed to 46px while holding several lines (example: 3 lines of text with scrollHeight 86 in a 46px box). The box only grew on the keystroke that added a line, and collapsed again on the next character. Fast typing never grew the box at all (15 lines stayed at 46px). FIX APPLIED (src/ui.tsx onChange): after measuring scrollHeight, set el.style.height to clamp(multiMin, multiMax, h) straight away, then call setAutoH(h). After the fix: Add Customer Address goes 46 → 126 (5 lines) → 240 cap (15 lines, scrolls) → 46 after select-all and delete. Short text stays 46 and 2 lines give 66. Deleting a line by backspace shrinks the box from 86 to 66. Purchase Bill Note, Business Settings Address and Book Trip typed Site (minHeight 66) go 66 → 86 → 126 → 240 cap → back to 66 after clearing. LABELS: every target label now measures 13px Inter-SemiBold (600) in rgb(15,23,42), no uppercase, 6px margin below. Checked: Add Trip 'Loading Point' and 'Site Location'; Purchase Bill 'GST Bill Photo'; Create Bill 'Net Weight (Kgs)  Auto'; Add Customer 'Customer Type'; Business Settings 'GST Registered?'; Customer Report 'Customer', 'Report Type', 'Month' and 'Year'; Add Expense 'Amount', 'Category', 'Paid via' and 'Date'; Receive Payment 'Customer', 'Amount received', 'Payment method', 'Date' and 'Receipt No'; the P&L custom-range compact sheet 'From' and 'To'. Shared labels on Add Trip and Create Bill also pass. Single-line fields measure 48px on Add Customer. The compact DateFields in the P&L sheet measure 46px, which is the documented dense variant. Add Customer was saved with an 8-line address. The POST payload had exactly the 8 lines, and the box was 186px. The TEST customer was then deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Field multiline auto-height (web)", "issue": "FIXED BY TESTING AGENT. The iteration_369 shrink fix set el.style.height='auto' in onChange. When autoH did not change, React skipped the re-render, so the textarea stayed at 'auto' (rows=1, 46px) and clipped multi-line content on most keystrokes. Fix: re-apply the clamped px height on the element right after reading scrollHeight. Reference: src/ui.tsx:182-195", "testID": "add-customer-address, pb-note, business-address, new-trip-site", "priority": "HIGH (resolved)"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/ml_helpers.py", "/app/tests/ml_login.py", "/app/tests/label_by_text.js", "/app/tests/label_helpers2.js"],
+  "action_items": [
+    "Review and keep the testing agent's 3-line change in src/ui.tsx Field onChange, which re-applies the clamped height after measuring on web.",
+    "Optional: on native, onContentSizeChange already reports the real content height, so no change is needed there. This was not verified on a device."
+  ],
+  "critical_code_review_comments": [
+    "ui.tsx Field: on web, RN-web calls onContentSizeChange before onChange, using the old explicit height. Both setAutoH calls are batched in the same handler and onChange runs last, so the final value is correct.",
+    "compactInputWrap still has a fixed height of 48, so a compact multiline Field would be clipped. No current usage was found."
+  ],
+  "updated_files": ["/app/frontend/src/ui.tsx"],
+  "success_rate": {"backend": "N/A", "frontend": "100% after the testing agent's fix (all requested labels pass; grow, cap and shrink pass on 4 screens; save persists the multiline value)"},
+  "seed_data_creation": "Created TEST_MLCust (id mwqq4xw9-7t8o0da, phone 9000099123) under Ravi. Deleted it with DELETE /api/customers/mwqq4xw9-7t8o0da, response 200 with no cascades, and /api/sync shows deletedAt set. Business Settings, Purchase Bill and Book Trip fields were typed into but not saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Load the helpers with exec(open('/app/tests/ml_login.py').read(), G). This gives login(page, phone, pin), goto(page, path, sel), URL and LABEL_JS. exec ml_helpers.py for dims and grow_test. label_by_text.js is page.evaluate(js, [names]) and returns fs/fam/color/tt/mb for each exact text. Weight is encoded in the font family: Inter-SemiBold = 600. For growth tests, type text without waits between characters: the bug showed up on non-line-changing keystrokes.",
+  "rca_of_issue": "Repro before fix: in Add Customer Address, type 'abc', Shift+Enter, then 'd'. The box goes 46 → 66 → 46 while scrollHeight stays 66. el.style.height stayed 'auto' because setAutoH(66) was a no-op and React did not re-render. Fix: set el.style.height = clamp(...)+'px' synchronously in onChange, right after measuring. Verified: grow, cap and shrink all work."
+}

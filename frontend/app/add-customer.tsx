@@ -20,7 +20,7 @@ import {
 } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, spacing } from "../src/theme";
+import { colors, spacing, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
@@ -337,7 +337,7 @@ export default function AddCustomerScreen() {
             onChangeText={setAddress}
             multiline
             numberOfLines={1}
-            style={{ textAlignVertical: "center", maxHeight: 96 }}
+            style={{ textAlignVertical: "top" }}
           />
           <View style={styles.typeWrap} testID="customer-type">
             <Text style={styles.typeLabel}>Customer Type</Text>
@@ -552,11 +552,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   // Matches the registration-style Field label (13 / 800 / onSurface).
-  typeLabel: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.onSurface,
-  },
+  typeLabel: { ...fieldLabelStyle },
   typeRow: {
     flexDirection: "row",
     gap: 8,

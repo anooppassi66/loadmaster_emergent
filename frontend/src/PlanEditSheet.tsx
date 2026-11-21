@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
-import { colors, radius, spacing } from "./theme";
+import { colors, radius, spacing, fieldLabelStyle } from "./theme";
 import { Button, Field } from "./ui";
 import { useToast } from "./Toast";
 import { apiCreatePlan, apiUpdatePlan, type SubPlanInfo, type SubPlanInput } from "./api";
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surfaceSecondary,
   },
-  label: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary, marginBottom: 6 },
+  label: { ...fieldLabelStyle },
   durRow: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
   unitRow: { flex: 1, flexDirection: "row", gap: 6 },
   unit: {

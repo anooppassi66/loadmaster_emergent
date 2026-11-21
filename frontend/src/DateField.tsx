@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
-import { colors, input, spacing } from "./theme";
+import { colors, input, spacing, fieldLabelStyle } from "./theme";
 import { formatDate } from "./dateFormat";
 
 function pad(n: number) {
@@ -231,13 +231,7 @@ export function DateField({
 
 const s = StyleSheet.create({
   wrap: { marginBottom: spacing.lg },
-  label: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.onSurfaceSecondary,
-    marginBottom: spacing.sm,
-    letterSpacing: 0.2,
-  },
+  label: { ...fieldLabelStyle },
   box: {
     flexDirection: "row",
     alignItems: "center",
@@ -270,7 +264,7 @@ const s = StyleSheet.create({
   calBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   errorText: { color: colors.error, fontSize: 12, fontWeight: "600", marginTop: 6 },
   proWrap: { marginBottom: spacing.md },
-  proLabel: { fontWeight: "800", color: colors.onSurface, letterSpacing: 0 },
+  proLabel: {},
   iosDone: { alignSelf: "flex-end", paddingHorizontal: spacing.md, paddingVertical: 8, marginTop: 4 },
   iosDoneText: { color: colors.brandPrimary, fontWeight: "700" },
 });

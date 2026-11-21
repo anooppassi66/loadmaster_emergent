@@ -4847,3 +4847,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Home: .00 removed from amounts, 24px section gap, Today strip under Quick Create, View all navy.
 - Add Trip: 5 white cards with uniform titles (TRIP DETAILS, VEHICLE & DRIVER, ROUTE, PURCHASE Optional, SALE), grey totals w/ navy amounts, stacked route pickers, navy-outline swap, 0 placeholders/no .00, grey 'Optional' tags (Field/SelectRow/MultiPhotoField optional prop), white+navy dashed Add Expenses/Add Photos, DC No, 48px fields (height prop).
 - Input standard: theme.input {height 48, radius 14, border 1px colors.border}; used by Field/SelectRow/DateField (all variants incl. compact) + raw inputs in 16 screens. Excluded: search bars, big amount box, PIN/OTP, login.
+- Label standard: theme fieldLabelStyle (13/600/onSurface/mb6) for Field/SelectRow/DateField/photo fields + 12 screen-level label styles. Multiline Field auto-grows (onContentSizeChange, max 240).
+- Add Trip: 'Optional' tags removed from fields (only PURCHASE card title keeps it); required = *.
+- Add Trip: removed swap button and Purchase/Sale info icons (and their popups).

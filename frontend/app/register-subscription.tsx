@@ -8,7 +8,7 @@ import { emojiToIonicon } from "../src/emojiIcon";
 import { Modal } from "../src/AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
-import { colors, radius, spacing, input } from "../src/theme";
+import { colors, radius, spacing, input, fieldLabelStyle } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
 import { commitSignIn } from "../src/store";
@@ -538,7 +538,7 @@ const s = StyleSheet.create({
   successSub: { fontSize: 14, color: colors.onSurfaceSecondary, textAlign: "center", marginTop: 4, marginBottom: spacing.sm },
   backdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.55)", justifyContent: "center", padding: spacing.lg },
   sheet: { width: "100%", maxWidth: 460, alignSelf: "center", backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg },
-  fieldLabel: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginTop: spacing.md, marginBottom: 6 },
+  fieldLabel: { ...fieldLabelStyle, marginTop: spacing.md },
   input: { borderWidth: 1, borderColor: input.borderColor, borderRadius: input.radius, paddingHorizontal: spacing.md, minHeight: input.height, fontSize: 15, color: colors.onSurface },
   typeRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, padding: spacing.sm, minHeight: 48, marginBottom: spacing.sm },
   typeText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.onSurface },

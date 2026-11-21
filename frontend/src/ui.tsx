@@ -3,13 +3,14 @@ import React, { useState } from "react";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   Pressable,
+  Platform,
   StyleSheet,
   TextInputProps,
   View,
   ViewProps,
 } from "react-native";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
-import { colors, input, monoFont, radius, spacing } from "./theme";
+import { colors, input, monoFont, radius, spacing, fieldLabelStyle } from "./theme";
 
 type ButtonProps = {
   label: string;
@@ -119,6 +120,11 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
   // the field is active so the user can tell which box they're typing in,
   // even outdoors in glare. Error state still wins over the focus ring.
   const [focused, setFocused] = useState(false);
+  // Multi-line boxes (address / notes) grow with the text, up to ~8 lines.
+  const [autoH, setAutoH] = useState(0);
+  const flat = rest.multiline ? StyleSheet.flatten(style as any) || {} : {};
+  const multiMin = (flat.minHeight as number) || input.height - 2;
+  const multiMax = (flat.maxHeight as number) || 240;
   return (
     <View style={[s.fieldWrap, icon ? s.proWrap : null, compact ? s.compactWrap : null]}>
       {/* Empty label renders nothing — an empty Text still occupied a
@@ -135,7 +141,7 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
           s.fieldInputWrap,
           icon ? s.proInputWrap : null,
           compact ? s.compactInputWrap : null,
-          height ? { minHeight: height, height } : null,
+          height && !rest.multiline ? { minHeight: height, height } : null,
           inputWrapStyle,
           focused && !error ? s.fieldInputWrapFocused : null,
           error
@@ -166,8 +172,27 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
             { minWidth: 0 },
             compact ? s.compactInput : null,
             style as any,
+            rest.multiline && autoH ? { height: Math.min(multiMax, Math.max(multiMin, autoH)) } : null,
           ]}
           {...rest}
+          onContentSizeChange={(e) => {
+            rest.onContentSizeChange?.(e);
+            if (rest.multiline) setAutoH(Math.ceil(e.nativeEvent.contentSize.height));
+          }}
+          onChange={(e) => {
+            rest.onChange?.(e);
+            // Web: a textarea's scrollHeight never drops below its current
+            // height, so collapse it first to measure the real content.
+            const el = (e as any)?.target as HTMLTextAreaElement | undefined;
+            if (rest.multiline && Platform.OS === "web" && el && el.style) {
+              el.style.height = "auto";
+              const h = Math.ceil(el.scrollHeight);
+              // Re-apply the clamped height right away: if autoH doesn't
+              // change React won't re-render, leaving the box at "auto" (1 row).
+              el.style.height = `${Math.min(multiMax, Math.max(multiMin, h))}px`;
+              setAutoH(h);
+            }
+          }}
         />
         {right}
       </View>
@@ -368,15 +393,7 @@ const s = StyleSheet.create({
   fieldWrap: {
     marginBottom: spacing.lg,
   },
-  fieldLabel: {
-    // Design review (Oct 2026): 11px uppercase was hard to read outdoors.
-    // Now 13px sentence-case medium — sentence case reads ~13% faster.
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.onSurfaceSecondary,
-    marginBottom: spacing.sm,
-    letterSpacing: 0.2,
-  },
+  fieldLabel: { ...fieldLabelStyle },
   fieldInputWrap: {
     flexDirection: "row",
     alignItems: "center",
@@ -392,15 +409,12 @@ const s = StyleSheet.create({
   proWrap: { marginBottom: spacing.md },
   // Dense bottom-sheet variant (opt-in via `compact`).
   compactWrap: { marginBottom: spacing.md },
-  compactLabel: { fontSize: 12.5, marginBottom: 6 },
+  // Labels: one standard (theme fieldLabelStyle) for every variant.
+  compactLabel: {},
   compactInputWrap: { minHeight: input.height, height: input.height, paddingHorizontal: spacing.md - 2 },
   compactInput: { fontSize: 15 },
   fieldPrefix: { flex: 0, flexGrow: 0, marginRight: spacing.sm, fontWeight: "700" },
-  proLabel: {
-    fontWeight: "800",
-    color: colors.onSurface,
-    letterSpacing: 0,
-  },
+  proLabel: {},
   proInputWrap: {
     // Icon sits a little in from the edge and close to the text start.
     paddingLeft: spacing.lg,

@@ -31,7 +31,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ListSkeleton } from "../src/ListSkeleton";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, monoFont, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { ActionSheet } from "../src/ActionSheet";
@@ -348,7 +348,7 @@ export default function AddExpenseScreen() {
             {error?.amount ? <Text style={styles.fieldErr}>{error.amount}</Text> : null}
           </View>
 
-          <Text style={styles.groupLabel}>CATEGORY</Text>
+          <Text style={styles.groupLabel}>Category</Text>
           <View style={styles.catGrid}>
             {CATEGORIES.filter((c) => !c.legacy || category === c.key).map((c) => {
               const on = category === c.key;
@@ -706,7 +706,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     marginBottom: spacing.lg,
   },
-  amountLabel: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  amountLabel: { ...fieldLabelStyle },
   amountRow: { flexDirection: "row", alignItems: "center", marginTop: 4 },
   amountRs: { fontSize: 28, fontWeight: "700", color: colors.onSurface, marginRight: 6 },
   amountInput: { flex: 1, minWidth: 0, fontSize: 28, fontWeight: "700", color: colors.onSurface, paddingVertical: 4 },
@@ -720,7 +720,7 @@ const styles = StyleSheet.create({
   advLink: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, marginTop: -4, marginBottom: spacing.md },
   advLinkText: { fontSize: 13, fontWeight: "500", color: colors.brandPrimary },
   dateRow: { flexDirection: "row", gap: spacing.md },
-  paidLabel: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary, marginBottom: spacing.sm, letterSpacing: 0.2 },
+  paidLabel: { ...fieldLabelStyle },
   paidRow: { flexDirection: "row", gap: 6 },
   paidChip: { flex: 1, minHeight: 52, gap: 2, borderRadius: 8, borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   paidChipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
@@ -729,14 +729,7 @@ const styles = StyleSheet.create({
   recentHead: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: spacing.xl, marginBottom: spacing.sm },
   viewAll: { fontSize: 13, fontWeight: "600", color: colors.brandPrimary },
   rowIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.brandTertiary, alignItems: "center", justifyContent: "center" },
-  groupLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.onSurfaceSecondary,
-    marginBottom: spacing.xs + 2,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
+  groupLabel: { ...fieldLabelStyle },
 
 
   footer: { ...footerBar, },

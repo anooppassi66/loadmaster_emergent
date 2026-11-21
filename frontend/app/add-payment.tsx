@@ -41,7 +41,7 @@ import { computeDebitStatus } from "../src/ledgerStatus";
 import type { Payment, QuoteRecord, Trip } from "../src/types";
 import type { Customer, PaymentMethod } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { PickerModal } from "../src/Picker";
@@ -537,7 +537,7 @@ export default function AddPaymentScreen() {
             </View>
           ) : null}
 
-          <Text style={[styles.groupLabel, { marginTop: spacing.md }]}>PAYMENT METHOD</Text>
+          <Text style={[styles.groupLabel, { marginTop: spacing.md }]}>Payment method</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -669,13 +669,7 @@ function isoToDateText(iso: string): string {
 
 const styles = StyleSheet.create({
   footer: { ...footerBar, },
-  groupLabel: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.onSurfaceSecondary,
-    marginBottom: spacing.sm,
-    letterSpacing: 0.8,
-  },
+  groupLabel: { ...fieldLabelStyle },
   invList: { gap: spacing.sm },
   invItem: {
     flexDirection: "row",
@@ -701,7 +695,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     marginBottom: spacing.lg,
   },
-  amountLabel: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  amountLabel: { ...fieldLabelStyle },
   amountRow: { flexDirection: "row", alignItems: "center", marginTop: 4 },
   amountRs: { fontSize: 28, fontWeight: "700", color: colors.onSurface, marginRight: 6 },
   amountInput: { flex: 1, minWidth: 0, fontSize: 28, fontWeight: "700", color: colors.onSurface, paddingVertical: 4 },
