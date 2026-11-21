@@ -4843,3 +4843,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Bottom action bars unified (src/footerBar.ts): 16px sides, 12px top, 12px+safe-area bottom, 44px buttons, 12px radius, 12px gap; left outline / right blue primary (Customer ledger, Quote).
 - Bottom button height standardized to 44px (FOOTER_BTN_HEIGHT) across all footers/sheets.
 - Button 'secondary' variant = white fill + navy border/text (one outline style app-wide).
+- Book Trip (create-new-trip): sticky footer (Total loads + navy Book N Trips 44px), TRIP DETAILS title, 16px padding, 12px field gap, 44px material/stepper, navy accents.

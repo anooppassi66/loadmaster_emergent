@@ -15,6 +15,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
+import { footerBar, footerPadBottom, FOOTER_BTN_HEIGHT, FOOTER_BTN_RADIUS, FOOTER_GAP } from "../src/footerBar";
 import { Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
@@ -297,19 +298,24 @@ export default function CreateNewTripScreen() {
         <KeyboardAwareScrollView
           bottomOffset={24}
           contentContainerStyle={{
-            padding: spacing.md,
-            paddingBottom: insets.bottom + 100,
+            padding: spacing.lg,
+            paddingBottom: spacing.xl,
             gap: spacing.lg,
           }}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.card}>
+          <View style={[styles.card, styles.detailsCard]}>
+            <Text style={[styles.groupTitle, { marginBottom: spacing.md }]}>TRIP DETAILS</Text>
             <SelectRow
               testID="new-trip-customer"
               icon="person-outline"
               label="Customer *"
               value={customerName || "Select customer"}
-              onPress={() => setShowCustomerPicker(true)}
+              onPress={() => {
+                setShowCustomerPicker(true);
+                // Lists may still be empty if the first sync was finishing when the page opened.
+                listCustomers().then(setCustomers);
+              }}
             />
             <DateField
               testID="new-trip-date"
@@ -334,13 +340,13 @@ export default function CreateNewTripScreen() {
                   <Pressable
                     testID="new-trip-site-back-to-list"
                     onPress={() => setSiteTyped(false)}
-                    hitSlop={6}
+                    hitSlop={10}
                     style={({ pressed }) => [
                       styles.siteBackLink,
                       pressed && { opacity: 0.7 },
                     ]}
                   >
-                    <Ionicons name="list" size={12} color={colors.brandPrimary} />
+                    <Ionicons name="list" size={14} color={colors.brand} />
                     <Text style={styles.siteBackLinkText}>
                       Pick from recent locations
                     </Text>
@@ -390,6 +396,7 @@ export default function CreateNewTripScreen() {
                       onPress={() => {
                         materialReturnRow.current = null;
                         setMaterialPickerRow(row.id);
+                        listMaterials().then(setMaterials);
                       }}
                       style={({ pressed }) => [
                         styles.matSelect,
@@ -417,7 +424,7 @@ export default function CreateNewTripScreen() {
                         <Ionicons
                           name="remove"
                           size={18}
-                          color={row.count <= 1 ? colors.muted : colors.brandPrimary}
+                          color={row.count <= 1 ? colors.muted : colors.brand}
                         />
                       </Pressable>
                       <TextInput
@@ -438,7 +445,7 @@ export default function CreateNewTripScreen() {
                         hitSlop={4}
                         style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.6 }]}
                       >
-                        <Ionicons name="add" size={18} color={colors.brandPrimary} />
+                        <Ionicons name="add" size={18} color={colors.brand} />
                       </Pressable>
                     </View>
                   </View>
@@ -455,12 +462,14 @@ export default function CreateNewTripScreen() {
               onPress={addMaterialRow}
               style={({ pressed }) => [styles.addMatBtn, pressed && { opacity: 0.8 }]}
             >
-              <Ionicons name="add" size={18} color={colors.brandPrimary} />
+              <Ionicons name="add" size={18} color={colors.brand} />
               <Text style={styles.addMatText}>Add another material</Text>
             </Pressable>
           </View>
 
-          <View style={styles.totalRow}>
+        </KeyboardAwareScrollView>
+        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
+          <View style={styles.totalBox}>
             <Text style={styles.totalLabel}>Total loads</Text>
             <Text testID="new-trip-total-trips" style={styles.totalValue}>
               {totalTrips}
@@ -470,19 +479,13 @@ export default function CreateNewTripScreen() {
             testID="new-trip-create-btn"
             onPress={onSave}
             disabled={saving}
-            style={({ pressed }) => [
-              styles.cta,
-              pressed && { opacity: 0.85 },
-            ]}
+            style={({ pressed }) => [styles.cta, (pressed || saving) && { opacity: 0.85 }]}
           >
-            <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
-            <Text style={styles.ctaText}>
-              {totalTrips <= 1
-                  ? "Book Trip"
-                  : `Book ${totalTrips} Trips`}
+            <Text style={styles.ctaText} numberOfLines={1}>
+              {totalTrips <= 1 ? "Book Trip" : `Book ${totalTrips} Trips`}
             </Text>
           </Pressable>
-        </KeyboardAwareScrollView>
+        </View>
       </KeyboardAvoidingView>
 
       {/* Site Location picker — previously-used locations, newest first.
@@ -558,12 +561,12 @@ const styles = StyleSheet.create({
     alignSelf: "flex-end",
     marginTop: 4,
     marginRight: spacing.sm,
-    paddingVertical: 2,
+    paddingVertical: 6,
   },
   siteBackLinkText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.brandPrimary,
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.brand,
   },
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   card: {
@@ -571,15 +574,17 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    gap: 4,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
+  // Fields already carry their own 12px bottom margin, so no extra gap here.
+  detailsCard: { gap: 0, paddingBottom: spacing.xs },
   groupTitle: {
     fontSize: 11,
-    fontWeight: "900",
+    fontWeight: "700",
     color: colors.onSurfaceSecondary,
     letterSpacing: 0.8,
-    marginBottom: 6,
+    marginBottom: 0,
     textTransform: "uppercase",
   },
   matEntry: { paddingVertical: spacing.sm },
@@ -603,7 +608,7 @@ const styles = StyleSheet.create({
   matSelect: {
     flex: 1,
     minWidth: 0,
-    height: 48,
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -617,17 +622,17 @@ const styles = StyleSheet.create({
   stepper: {
     flexDirection: "row",
     alignItems: "center",
-    height: 48,
+    height: 44,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.inputBorder,
     backgroundColor: colors.surface,
     overflow: "hidden",
   },
-  stepBtn: { width: 40, height: 48, alignItems: "center", justifyContent: "center" },
+  stepBtn: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
   countInput: {
     width: 40,
-    height: 48,
+    height: 44,
     textAlign: "center",
     textAlignVertical: "center",
     fontFamily: monoFont,
@@ -650,34 +655,21 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderStyle: "dashed",
-    borderColor: colors.brandPrimary,
-    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brand,
+    backgroundColor: colors.surface,
   },
-  addMatText: { fontSize: 14, fontWeight: "700", color: colors.brandPrimary },
-  totalRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: spacing.md,
-    paddingHorizontal: 4,
-  },
-  totalLabel: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
-  totalValue: { fontFamily: monoFont, fontSize: 16, fontWeight: "800", color: colors.onSurface },
+  addMatText: { fontSize: 14, fontWeight: "700", color: colors.brand },
+  footer: { ...footerBar, flexDirection: "row", alignItems: "center", gap: FOOTER_GAP },
+  totalBox: { minWidth: 88 },
+  totalLabel: { fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary },
+  totalValue: { fontFamily: monoFont, fontSize: 18, fontWeight: "800", color: colors.onSurface, marginTop: 1 },
   cta: {
-    marginTop: spacing.sm,
-    backgroundColor: colors.brandPrimary,
-    paddingVertical: 8,
-    minHeight: 48,
-    borderRadius: 12,
+    flex: 1,
+    height: FOOTER_BTN_HEIGHT,
+    borderRadius: FOOTER_BTN_RADIUS,
+    backgroundColor: colors.brand,
     alignItems: "center",
     justifyContent: "center",
-    flexDirection: "row",
-    gap: 8,
   },
-  ctaText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 15,
-    letterSpacing: 0.3,
-  },
+  ctaText: { color: colors.onBrand, fontWeight: "700", fontSize: 15 },
 });

@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only check of the Book Trip page polish (/create-new-trip), logged in as Ravi on a 390x844 viewport, opened from Home > Quick Create > Book Trip. Most of the spec matches. Footer: fixed to the bottom of the viewport with no scrolling, and it stays there with 4 material rows (button bottom 832, viewport 844); 12px top/bottom padding, 16px sides, 1px top border. Book button (new-trip-create-btn): navy rgb(26,54,93), 44px tall, 12px radius, white Inter-Bold text, no icon. Total loads (new-trip-total-trips) sits on the left. Cards: first card is titled TRIP DETAILS, group titles use Inter-Bold, page padding 16, card padding 16. Material select, stepper (all 3 parts) and Add another material are each 44px tall. Stepper icons are navy (minus turns grey at count 1, as intended). Add another material has a white background and a dashed navy border. The 'Pick from recent locations' link is 13px navy, 28px tall plus hitSlop 10. Stepper: '+' twice gives total 3 and button 'Book 3 Trips'; '-' brings it back to 1 and 'Book Trip'. Validation: no customer shows the 'Pick a customer.' toast. No material picked shows a red border (rgb(220,38,38)), the error text and the 'Pick at least one material.' toast. An empty extra row shows a red border and its toast. Booking works end to end: Twins + typed site 'TEST_Site Polish' + M.Sand created 1 trip; a second run created 2 trips with the toast '2 trips created. Notifications sent.' and returned to Home. Trips are stored with status new, empty dcNo, gstTrip false and createdByUserId = Ravi. All 3 TEST trips and the 6 notifications they generated were deleted by id. Two issues found: (1) the gap between fields in the TRIP DETAILS card measures 24px, not 12px, and the card has about 28px of space at the bottom; (2) the customer and material lists can stay empty if the page is opened right after login.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Login -> Book Trip right away", "issue": "If Book Trip is tapped within about 1s of Home appearing after login, the Pick Customer picker shows 'Nothing here yet' even 1.5s later. The screen's useEffect (create-new-trip.tsx:107-143) reads listCustomers/listMaterials/listTrips once when the screen opens, before the first /api/sync has filled the store, and never reads them again. Waiting about 5s on Home, or loading /create-new-trip directly, shows the 3 customers. Pre-existing, not caused by this change.", "affected_testIDs": ["new-trip-customer", "picker-new-trip-customer", "new-trip-material-0"]}
+    ],
+    "design_issues": [
+      {"screen": "Book Trip (/create-new-trip)", "issues": [
+        "The gap between fields in the TRIP DETAILS card measures 24px, not 12px. Measured tops/bottoms: Customer 127-203, Trip Date starts at 227, Site starts at 327. The card already has gap 12 (spacing.md), and SelectRow/Field/DateField each add their own proWrap marginBottom 12 (src/ui.tsx:269, DateField), so the space doubles. Because of the same margin, the card also has about 28px of space at the bottom (last field bottom 403, card bottom 431) instead of 16.",
+        "Toasts sit over the ScreenHeader title, so 'Book Trip' is hidden while a toast is showing (minor, global toast placement)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/booktrip_initial.png", ".screenshots/mat_err.png", ".screenshots/book3.png", ".screenshots/four_rows.png", ".screenshots/success.png"],
+  "action_items": [
+    "Make the TRIP DETAILS field spacing 12px: remove the card's `gap: spacing.md` and rely on each field's built-in marginBottom 12 (then add a marginBottom of about 12 to groupTitle), or pass a no-margin variant to SelectRow/Field/DateField. Then remove the extra 12px at the bottom of the card so the bottom padding is 16.",
+    "(Optional, pre-existing) Reload customers/materials/past sites in useFocusEffect, or subscribe to the store's sync update, so Book Trip is not stuck with empty pickers when opened right after login."
+  ],
+  "critical_code_review_comments": [
+    "create-new-trip.tsx is 668 lines, close to the 700-line limit.",
+    "Each trip is created one after another with `await addTrip` inside nested loops (count up to 99). Each call re-reads lists and sends 2 notifications, so a large count is slow. Not a bug."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "95%"},
+  "seed_data_creation": "None kept. Created 3 TEST trips (mwqgu4j2-52iyh3n, mwqgvmos-mik0zwm, mwqgvmoz-0hni9y2) and 6 system_notifications created by the app with them; all deleted by id with DELETE /api/<coll>/<id> (soft-deleted, verified deleted=true).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: go to /login (the root URL can land on registration). Set localStorage gsm:device_id=e2e-test-device-1 first. Wait about 5s on Home before opening Book Trip, otherwise the pickers can be empty. Picker options use testID picker-option-<id>; the site picker has picker-option-__type_new__, after which new-trip-site becomes a TEXTAREA. API token: POST /api/signin {phone,pin,deviceId}. Trips are visible via GET /api/sync (key trips) and deleted with DELETE /api/trips/<id>. Ravi's customers: Twins (mvlxy911-bn785vg), Avanthika, Raky; material M.Sand (mtwjs5lg-bfzvv52)."
+}
