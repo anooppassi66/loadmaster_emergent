@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useEffect, useMemo, useState } from "react";
 import { fmtDate } from "../src/dateFormat";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -251,7 +252,7 @@ export default function RegisterSubscriptionScreen() {
             </View>
           </View>
         </ScrollView>
-        <View style={[s.bottomBar, { paddingBottom: insets.bottom + spacing.md }]}>
+        <View style={[s.bottomBar, { paddingBottom: footerPadBottom(insets.bottom) }]}>
           <View style={s.wrapBar}>
             <Pressable testID="rs-continue" onPress={continueToApp} disabled={busy} style={({ pressed }) => [s.payBtn, pressed && { opacity: 0.9 }]}>
               <Text style={s.payText}>Continue to LoadMaster</Text>
@@ -374,7 +375,7 @@ export default function RegisterSubscriptionScreen() {
       </ScrollView>
 
       {profile && plan ? (
-        <View style={[s.bottomBar, { paddingBottom: insets.bottom + spacing.md }]}>
+        <View style={[s.bottomBar, { paddingBottom: footerPadBottom(insets.bottom) }]}>
           <View style={s.wrapBar}>
             <Pressable
               testID="rs-proceed"
@@ -525,8 +526,8 @@ const s = StyleSheet.create({
   totalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: spacing.md, marginTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
   totalLabel: { fontSize: 15, fontWeight: "900", color: colors.onSurface },
   totalValue: { fontSize: 20, fontWeight: "900", color: LM_NAVY },
-  bottomBar: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: spacing.md, paddingTop: spacing.md },
-  payBtn: { minHeight: 40, borderRadius: radius.md, backgroundColor: LM_NAVY, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
+  bottomBar: { ...footerBar, position: "absolute", left: 0, right: 0, bottom: 0, },
+  payBtn: { height: 44, borderRadius: 12, backgroundColor: LM_NAVY, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
   payText: { color: "#FFFFFF", fontWeight: "900", fontSize: 15.5, letterSpacing: 0.4 },
   secure: { textAlign: "center", color: colors.muted, fontSize: 11.5, marginTop: 6 },
   linkBtn: { alignItems: "center", justifyContent: "center", minHeight: 44, marginTop: spacing.md },

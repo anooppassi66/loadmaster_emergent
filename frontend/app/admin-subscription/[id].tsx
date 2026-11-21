@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../../src/footerBar";
 import { useCallback, useState } from "react";
 import { fmtDate } from "../../src/dateFormat";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -187,7 +188,7 @@ export default function AdminSubscriptionScreen() {
           </ScrollView>
 
           {isSuper ? (
-          <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
+          <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
             <Pressable
               testID="admin-sub-manage"
               onPress={() => setMgrOpen(true)}
@@ -250,17 +251,11 @@ const styles = StyleSheet.create({
   rowSub: { fontSize: 11.5, color: colors.muted, marginTop: 2 },
   smallPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   smallPillText: { fontSize: 11, fontWeight: "800" },
-  footer: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-  },
+  footer: { ...footerBar, },
   manageBtn: {
-    minHeight: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.brandPrimary,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.brand,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

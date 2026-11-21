@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 // Create Credit Note against an issued invoice (Admin only).
 // The original invoice is never modified — the CN is its own record.
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -350,8 +351,8 @@ export default function CreateCreditNote() {
             </>
           ) : null}
         </KeyboardAwareScrollView>
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-          <Button testID="cn-save" label="Save Credit Note" onPress={onSave} disabled={saving || !inv || remaining <= 0} variant="primary" fullWidth />
+        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
+          <Button singleLine testID="cn-save" label="Save Credit Note" onPress={onSave} disabled={saving || !inv || remaining <= 0} variant="primary" fullWidth />
         </View>
       </KeyboardAvoidingView>
     </View>
@@ -405,5 +406,5 @@ const styles = StyleSheet.create({
   totalVal: { fontSize: 18, fontWeight: "900", color: colors.error },
   warn: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
   warnText: { flex: 1, fontSize: 12, fontWeight: "700", color: colors.error },
-  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  footer: { ...footerBar, },
 });

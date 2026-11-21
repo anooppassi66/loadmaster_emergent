@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -477,7 +478,7 @@ export default function CreateBillScreen() {
         <View
           style={[
             styles.footer,
-            { paddingBottom: Math.max(insets.bottom, 12) + 6 },
+            { paddingBottom: footerPadBottom(insets.bottom) },
           ]}
         >
           <Pressable
@@ -1738,18 +1739,11 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
     letterSpacing: 0.3,
   },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: 10,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-  },
+  footer: { ...footerBar, },
   saveBtn: {
     backgroundColor: colors.brand,
-    paddingVertical: 8,
-    minHeight: 40,
-    borderRadius: radius.md,
+    height: 44,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },

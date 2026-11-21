@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../../src/footerBar";
 import { useLoadingPopup } from "../../src/globalLoading";
 import { toDate, fmtTime } from "../../src/dateFormat";
 import { paymentMethodNote } from "../../src/paymentMeta";
@@ -2002,21 +2003,21 @@ export default function CustomerLedgerScreen() {
       {/* Sticky footer actions — hidden for supervisors (view-only ledger,
           they can only manage follow-ups via the header menu). */}
       {!isSupervisor ? (
-        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.sm) + spacing.sm }]}>
+        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
           <Pressable
             testID="ledger-add-trip"
             onPress={() => router.push(`/add-trip?customerId=${id}`)}
-            style={({ pressed }) => [styles.footerBtn, { backgroundColor: colors.brand }, pressed && { opacity: 0.88 }]}
+            style={({ pressed }) => [styles.footerBtn, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.brand }, pressed && { opacity: 0.88 }]}
             accessibilityRole="button"
           >
-            <Ionicons name="add-circle-outline" size={18} color="#fff" />
-            <Text style={styles.footerBtnText} numberOfLines={1}>Add Trip</Text>
+            <Ionicons name="add-circle-outline" size={18} color={colors.brand} />
+            <Text style={[styles.footerBtnText, { color: colors.brand }]} numberOfLines={1}>Add Trip</Text>
           </Pressable>
-          <View style={{ width: spacing.sm }} />
+          <View style={{ width: spacing.md }} />
           <Pressable
             testID="ledger-add-payment"
             onPress={() => router.push(`/add-payment?customerId=${id}`)}
-            style={({ pressed }) => [styles.footerBtn, { backgroundColor: colors.success }, pressed && { opacity: 0.88 }]}
+            style={({ pressed }) => [styles.footerBtn, { backgroundColor: colors.brand }, pressed && { opacity: 0.88 }]}
             accessibilityRole="button"
           >
             <Ionicons name="cash-outline" size={18} color="#fff" />
@@ -3755,22 +3756,14 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.muted,
   },
-  footer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-    padding: spacing.md,
-    flexDirection: "row",
-  },
+  footer: { ...footerBar, position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", },
   footerBtn: {
     flex: 1,
-    minHeight: 40,
+    height: 44,
     paddingHorizontal: spacing.sm,
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.brand,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
@@ -3927,7 +3920,7 @@ const styles = StyleSheet.create({
   cvTotalLabel: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   cvTotalValue: { fontSize: 18, fontWeight: "700", color: colors.onSurface },
   cvBtnRow: { flexDirection: "row", gap: spacing.md, marginTop: spacing.lg },
-  cvBtn: { flex: 1, height: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm },
+  cvBtn: { flex: 1, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm },
   cvBtnOutline: { borderWidth: 1.5, borderColor: colors.brandPrimary, backgroundColor: colors.surface },
   cvBtnOutlineText: { fontSize: 15, fontWeight: "600", color: colors.brandPrimary },
   cvBtnFill: { backgroundColor: colors.brandPrimary },

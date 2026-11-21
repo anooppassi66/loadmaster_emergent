@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom, FOOTER_GAP } from "../src/footerBar";
 // E-Way Bill for an issued GST invoice (Phase 1).
 // Prefills Part A + Part B, exports the portal JSON, then records the
 // EWB number the user gets from ewaybillgst.gov.in and tracks validity.
@@ -517,25 +518,25 @@ export default function EwayBillScreen() {
           ) : null}
         </KeyboardAwareScrollView>
         {inv && !cancelled && !excluded ? (
-          <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+          <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
             {isDirectEwb ? (
               <View style={{ flex: 1 }}>
-                <Button testID="ewb-print" label="Print / Share E-Way Bill" onPress={onPrint} disabled={saving} variant="primary" fullWidth />
+                <Button singleLine testID="ewb-print" label="Print / Share E-Way Bill" onPress={onPrint} disabled={saving} variant="primary" fullWidth />
               </View>
             ) : (
               <>
                 <View style={{ flex: 1 }}>
                   {direct && !generated ? (
-                    <Button testID="ewb-download-json" label="Download JSON" onPress={onDownloadJson} disabled={saving} variant="secondary" fullWidth />
+                    <Button singleLine testID="ewb-download-json" label="Download JSON" onPress={onDownloadJson} disabled={saving} variant="secondary" fullWidth />
                   ) : (
-                    <Button testID="ewb-save-draft" label={generated ? "Save Changes" : "Save Draft"} onPress={onSaveDraft} disabled={saving} variant="secondary" fullWidth />
+                    <Button singleLine testID="ewb-save-draft" label={generated ? "Save Changes" : "Save Draft"} onPress={onSaveDraft} disabled={saving} variant="secondary" fullWidth />
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
                   {direct && !generated ? (
-                    <Button testID="ewb-generate" label="Generate E-Way Bill" onPress={onGenerateDirect} disabled={saving} variant="primary" fullWidth />
+                    <Button singleLine testID="ewb-generate" label="Generate E-Way Bill" onPress={onGenerateDirect} disabled={saving} variant="primary" fullWidth />
                   ) : (
-                    <Button testID="ewb-download-json" label="Download JSON" onPress={onDownloadJson} disabled={saving} variant="primary" fullWidth />
+                    <Button singleLine testID="ewb-download-json" label="Download JSON" onPress={onDownloadJson} disabled={saving} variant="primary" fullWidth />
                   )}
                 </View>
               </>
@@ -621,5 +622,5 @@ const styles = StyleSheet.create({
   linkBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, marginTop: spacing.sm },
   linkText: { fontSize: 13, fontWeight: "700", color: colors.muted, textDecorationLine: "underline" },
   history: { marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider, gap: 6 },
-  footer: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  footer: { ...footerBar, flexDirection: "row", gap: FOOTER_GAP, },
 });

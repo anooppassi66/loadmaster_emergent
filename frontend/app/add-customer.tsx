@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { appAlert } from "../src/ActionPopup";
@@ -518,8 +519,8 @@ export default function AddCustomerScreen() {
           <View style={{ flex: 1 }} />
           </View>
         </KeyboardAwareScrollView>
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
-          <Button
+        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
+          <Button singleLine
             testID="add-customer-save"
             label={editing ? "Update Customer" : "Save Customer"}
             onPress={onSave}
@@ -599,13 +600,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   moneyRow: { flexDirection: "row", gap: spacing.sm },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-  },
+  footer: { ...footerBar, },
   phoneRow: {
     // (legacy) previously used to sit the Contacts button beside
     // the input; the button now lives INSIDE the field via the

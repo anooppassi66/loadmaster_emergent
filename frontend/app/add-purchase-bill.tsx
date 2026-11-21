@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { appAlert } from "../src/ActionPopup";
@@ -473,10 +474,10 @@ export default function AddPurchaseBillScreen() {
         <View
           style={[
             styles.footer,
-            { paddingBottom: insets.bottom + spacing.sm },
+            { paddingBottom: footerPadBottom(insets.bottom) },
           ]}
         >
-          <Button
+          <Button singleLine
             testID="pb-save"
             label={editing ? "Update Bill" : "Save Bill"}
             onPress={onSave}
@@ -549,12 +550,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  footer: {
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
+  footer: { ...footerBar, },
 });
 
 // Suppress unused warnings

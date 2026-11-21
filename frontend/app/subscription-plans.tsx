@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useCallback, useEffect, useState } from "react";
 import { formatDateTime } from "../src/dateFormat";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -207,8 +208,8 @@ export default function SubscriptionPlansScreen() {
         </ScrollView>
       )}
       {tab === "plans" ? (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-          <Button
+        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
+          <Button singleLine
             testID="plans-add"
             label={`+ Add New Plan · ${BIZ_TABS.find((b) => b.key === biz)?.label}`}
             onPress={() => setEdit({ open: true, plan: null })}
@@ -297,13 +298,7 @@ const styles = StyleSheet.create({
   auditWhen: { fontSize: 11, color: colors.muted },
   auditChange: { fontSize: 12, color: colors.onSurfaceSecondary, marginTop: 3 },
   auditBy: { fontSize: 11, color: colors.muted, marginTop: 4 },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
+  footer: { ...footerBar, },
   empty: { alignItems: "center", marginTop: spacing.xl, gap: spacing.sm },
   emptyText: { color: colors.muted, fontSize: 14 },
 });

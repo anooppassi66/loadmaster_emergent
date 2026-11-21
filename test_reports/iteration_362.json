@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only check of the shared bottom footer bar refactor (src/footerBar.ts) at 390x844, logged in as Ravi (9666505054) and as Task admin (6363636363, used for invoice preview and credit note). I measured the DOM on 18 screens. Every footer has 16px side padding, 12px top padding and 12px bottom padding (12 + safe-area inset 0 on web), a white background and a 1px top border. Every footer button is 48px tall with 12px corners and a 16px inset from both edges. Two-button rows have a 12px gap on Quote, New Invoice, Customer Ledger and Invoice Preview. Customer Report has an 8px gap. Spot checks passed: in the Customer Ledger, Add Trip opens /add-trip?customerId=..., and Record Payment opens /add-payment?customerId=..., saves a TEST payment of Rs 1 and returns to the ledger, where it shows (payment deleted afterwards). Quote View PDF shows validation on an empty form and opens the preview modal when the form is valid. Save Quote PDF can be tapped (shows validation). The Profile save bar appears only after an edit. No blank pages, and the ledger footer (absolute) does not cover the last row. /create-bill could not be tested in the UI: it redirects to Home for both admins because canCreateBill=false. No deprecated Expo packages found (expo-av, expo-barcode-scanner, expo-background-fetch are not used).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Report (/customer-report)", "issues": ["Gap between Print and PDF is 8px, not the 12px standard: the spacer is <View style={{ width: spacing.sm }} /> at app/customer-report.tsx:834. Change it to spacing.md.", "The buttons have unequal widths (Print 176px, PDF 174px) because only the outline button has a 1px border. Add borderWidth:1 and borderColor:colors.brand to the filled footerBtn."]},
+      {"screen": "Customer Ledger (/customer/<id>)", "issues": ["Add Trip is 174px wide and Record Payment is 172px, because Record Payment has no border (app/customer/[id].tsx:2020). Add borderWidth:1 and borderColor:colors.brand to it so the two buttons are equal width."]},
+      {"screen": "Cross-screen consistency", "issues": ["There are two different 'secondary' footer styles. Quote and New Invoice (ui.tsx Button variant=secondary) use a light-blue fill, a light-blue border and blue text. Customer Ledger, Customer Report and Invoice Preview use a white fill with a navy border. This goes against the 'one professional standard' request.", "PDF Logo Settings Save (pls-save) uses colors.brandPrimary #2563EB (bright blue). Every other primary footer button uses colors.brand #1A365D (navy). See app/pdf-logo-settings.tsx:256.", "Register Subscription footer button payBtn has minHeight 40, not 48 (app/register-subscription.tsx:530). Not tested in the UI; found in code review.", "TripFlowSheets (driver Start/End trip sheet) footer bottom padding is max(inset, 8), not inset + 12 (src/TripFlowSheets.tsx:115). Its footer button uses minHeight 48 rather than a fixed height. Found in code review."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/.screenshots/ft_*.png", "/app/.screenshots/p_*.png", "/app/.screenshots/ledger_bottom.png", "/app/.screenshots/quote_viewpdf_valid.png"],
+  "action_items": [
+    "customer-report.tsx:834: change the footer spacer from spacing.sm to spacing.md (8px to 12px gap). Add a 1px brand-colour border to the filled PDF button so both buttons are the same width.",
+    "customer/[id].tsx:2020: add borderWidth:1 and borderColor:colors.brand to Record Payment so it matches Add Trip in width (172 vs 174px).",
+    "Pick one secondary footer style (either the ui.tsx Button secondary light-blue style or the white + navy outline) and apply it everywhere.",
+    "pdf-logo-settings.tsx saveBtn: use colors.brand (navy) to match the other primary footers.",
+    "register-subscription.tsx payBtn: set height 48 / borderRadius 12.",
+    "TripFlowSheets footer: use footerPadBottom(insets.bottom) and height 48 for the footer button."
+  ],
+  "critical_code_review_comments": [
+    "Footer buttons that use ui.tsx Button are 48px tall only when singleLine is passed (btnSingle). Without it the minimum height is 40. All footer usages checked do pass singleLine.",
+    "create-bill footer (bill-save-btn) is 48px tall with 12px corners in code. Not checked in the UI because canCreateBill=false redirects both admins to Home."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "92% (2 spacing/width deviations on 18 screens measured; all actions worked)"},
+  "seed_data_creation": "Created one TEST payment (Rs 1, ref TEST_footer_iter362, id mwq8t80d-h0h4fvc) for Twins and deleted it via DELETE /api/payments/<id> (200). No other data changed. The Profile name was edited and reverted without saving.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi has no quotes or invoices. Task admin (6363636363/2288) has invoices INV-105/106/108 for customer Khvv mwnfmyma-59c7wjr. Opening an invoice: tap ledger-row-<invoiceId>, then the 'Preview' text in the action sheet. /create-bill redirects to Home for both admins (canCreateBill=false). Login is POST /api/signin {phone,pin}.",
+  "rca_of_issue": ""
+}

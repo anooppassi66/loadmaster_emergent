@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
@@ -1966,8 +1967,8 @@ export default function AddTripScreen() {
               removed per client request (Oct 2026) — advances are given
               from the Advances page only. */}
         </KeyboardAwareScrollView>
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-          <Button
+        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
+          <Button singleLine
             testID="add-trip-save"
             // No inline "Saving..." label (client request, Oct 2026) —
             // the centered popup communicates progress instead. Disabled
@@ -2480,12 +2481,7 @@ const styles = StyleSheet.create({
   },
 
   row: { flexDirection: "row" },
-  footer: {
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-  },
+  footer: { ...footerBar, },
   loadingCta: {
     marginTop: spacing.md,
     backgroundColor: "#7C3AED",

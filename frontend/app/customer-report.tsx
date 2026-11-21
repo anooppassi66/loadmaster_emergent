@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 // Customer Reports screen.
 import { customerBadge } from "../src/gstin";
 import { fmtDate } from "../src/dateFormat";
@@ -821,7 +822,7 @@ export default function CustomerReportScreen() {
       </ScrollView>
 
       {/* Action bar */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
+      <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
         <Pressable
           testID="report-print"
           onPress={onPrint}
@@ -830,7 +831,7 @@ export default function CustomerReportScreen() {
           <Ionicons name="print-outline" size={18} color={colors.brand} />
           <Text style={[styles.footerBtnText, { color: colors.brand }]}>Print</Text>
         </Pressable>
-        <View style={{ width: spacing.sm }} />
+        <View style={{ width: spacing.md }} />
         <Pressable
           testID="report-download-pdf"
           onPress={onDownloadPdf}
@@ -1586,13 +1587,7 @@ const styles = StyleSheet.create({
     minHeight: 32,
     alignItems: "stretch",
   },
-  footer: {
-    flexDirection: "row",
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-  },
+  footer: { ...footerBar, flexDirection: "row", },
   footerBtn: {
     flex: 1,
     flexDirection: "row",
@@ -1600,8 +1595,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
     backgroundColor: colors.brand,
-    height: 48,
-    borderRadius: 10,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.brand,
   },
   footerBtnOutline: {
     backgroundColor: colors.surface,

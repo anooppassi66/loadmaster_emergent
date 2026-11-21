@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { isGstCustomer } from "../src/CustomerDetailsCard";
 import { formatDate as fmtDateStd } from "../src/dateFormat";
 import { useLoadingPopup } from "../src/globalLoading";
@@ -1544,7 +1545,7 @@ export default function QuoteScreen() {
         <View
           style={[
             styles.footer,
-            { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm },
+            { paddingBottom: footerPadBottom(insets.bottom) },
           ]}
         >
           <View style={styles.footTotalRow} testID="quote-footer-total-row">
@@ -1593,6 +1594,18 @@ export default function QuoteScreen() {
             <View style={styles.twoBtnRow}>
               <View style={{ flex: 1 }}>
                 <Button
+                  testID="quote-view-pdf"
+                  singleLine
+                  label={"View PDF"}
+                  variant="secondary"
+                  onPress={onViewPdf}
+                  disabled={busy}
+                  fullWidth
+                />
+              </View>
+              <View style={{ width: spacing.md }} />
+              <View style={{ flex: 1 }}>
+                <Button
                   testID="quote-share-pdf"
                   singleLine
                   label={"Save Quote PDF"}
@@ -1600,19 +1613,6 @@ export default function QuoteScreen() {
                   fullWidth
                 />
               </View>
-              <View style={{ width: spacing.md }} />
-              <Pressable
-                testID="quote-view-pdf"
-                onPress={onViewPdf}
-                disabled={busy}
-                style={({ pressed }) => [
-                  styles.invoiceBtn,
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Ionicons name="document-text-outline" size={16} color="#fff" />
-                <Text style={styles.invoiceBtnText}>View PDF</Text>
-              </Pressable>
             </View>
           )}
         </View>
@@ -2003,31 +2003,9 @@ const styles = StyleSheet.create({
     minHeight: 50,
   },
   pdfSettingsText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.onSurface },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-  },
+  footer: { ...footerBar, },
   twoBtnRow: {
     flexDirection: "row",
     alignItems: "stretch",
-  },
-  invoiceBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: "#059669",
-    borderRadius: radius.pill,
-    height: 48,
-  },
-  invoiceBtnText: {
-    color: "#fff",
-    fontWeight: "900",
-    fontSize: 12.5,
-    letterSpacing: 0.3,
   },
 });

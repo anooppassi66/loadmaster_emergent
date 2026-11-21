@@ -1,3 +1,4 @@
+import { footerBar } from "./footerBar";
 import { useLoadingPopup } from "./globalLoading";
 /**
  * Trip flow bottom sheets — the Loading → End Trip workflow shared by
@@ -111,7 +112,7 @@ function SheetShell({
           testID={testID}
           style={[
             styles.sheet,
-            { paddingBottom: Math.max(insets.bottom, spacing.sm) },
+            { paddingBottom: insets.bottom + spacing.md },
           ]}
         >
           <View style={styles.grabber} />
@@ -1516,13 +1517,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: colors.warningStrong,
   },
-  footer: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    backgroundColor: colors.surface,
-  },
+  footer: { ...footerBar, },
   footerRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   footerLabel: { fontSize: 11.5, color: colors.muted, fontWeight: "600" },
   footerValue: {
@@ -1531,5 +1526,5 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     fontFamily: monoFont,
   },
-  footerBtn: { marginTop: 0, minHeight: 48, paddingHorizontal: spacing.xl },
+  footerBtn: { marginTop: 0, height: 44, paddingHorizontal: spacing.xl },
 });

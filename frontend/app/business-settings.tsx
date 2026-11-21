@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
@@ -355,7 +356,7 @@ export default function BusinessSettingsScreen() {
             />
           </SectionCard>
         </KeyboardAwareScrollView>
-        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm }]}>
+        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
           <Button
             testID="business-save"
             label={"Save Changes"}
@@ -500,11 +501,5 @@ const styles = StyleSheet.create({
   segTextOn: { color: colors.brandPrimary, fontWeight: "800" },
   gstRegHint: { fontSize: 12, color: colors.muted, marginTop: 6, marginBottom: spacing.md },
   eyeBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-  },
+  footer: { ...footerBar, },
 });

@@ -1934,7 +1934,7 @@ const styles = StyleSheet.create({
   bhattaFormBtns: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   bhattaCancelBtn: {
     flex: 1,
-    height: 48,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.md,
@@ -1953,7 +1953,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: colors.brandPrimary,
     borderRadius: radius.md,
-    height: 48,
+    height: 44,
   },
   bhattaSaveText: {
     color: "#FFFFFF",
@@ -2310,7 +2310,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     backgroundColor: colors.brand,
-    height: 48,
+    height: 44,
     borderRadius: 12,
   },
   paySalaryText: {
@@ -2327,7 +2327,7 @@ const styles = StyleSheet.create({
   },
   advanceBtn: {
     flex: 1,
-    height: 48,
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

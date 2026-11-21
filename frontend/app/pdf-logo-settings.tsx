@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from "react-native";
 import Slider from "@react-native-community/slider";
@@ -222,7 +223,7 @@ export default function PdfLogoSettings() {
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
+      <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
         <Pressable testID="pls-save" onPress={save} disabled={saving || !loaded} style={({ pressed }) => [styles.saveBtn, (pressed || saving) && { opacity: 0.85 }]}>
           <Text style={styles.saveText}>{saving ? "Saving…" : "Save Settings"}</Text>
         </Pressable>
@@ -251,7 +252,7 @@ const styles = StyleSheet.create({
   sizeVal: { fontSize: 13, fontWeight: "800", color: colors.brandPrimary },
   sliderRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   hint: { fontSize: 12, color: colors.muted },
-  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  saveBtn: { minHeight: 40, borderRadius: radius.md, backgroundColor: colors.brandPrimary, alignItems: "center", justifyContent: "center" },
+  footer: { ...footerBar, },
+  saveBtn: { height: 44, borderRadius: 12, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },
   saveText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
 });

@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { appAlert } from "../src/ActionPopup";
@@ -879,9 +880,9 @@ export default function AddDriverScreen() {
           )}
         </KeyboardAwareScrollView>
         <View
-          style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}
+          style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}
         >
-          <Button
+          <Button singleLine
             testID="add-driver-done"
             label="Done"
             onPress={() => router.back()}
@@ -1128,12 +1129,7 @@ export default function AddDriverScreen() {
 }
 
 const styles = StyleSheet.create({
-  footer: {
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-  },
+  footer: { ...footerBar, },
   phoneRow: {
     flexDirection: "row",
     alignItems: "flex-end",

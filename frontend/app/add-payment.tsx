@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -599,7 +600,7 @@ export default function AddPaymentScreen() {
           />
           </View>
         </KeyboardAwareScrollView>
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
           <Button
             testID="add-payment-save"
             label={editing ? "Update Receipt" : "Save Receipt"}
@@ -667,12 +668,7 @@ function isoToDateText(iso: string): string {
 }
 
 const styles = StyleSheet.create({
-  footer: {
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-  },
+  footer: { ...footerBar, },
   groupLabel: {
     fontSize: 12,
     fontWeight: "800",

@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { formatDate } from "../src/dateFormat";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -573,7 +574,7 @@ export default function AddExpenseScreen() {
             </>
           ) : null}
         </KeyboardAwareScrollView>
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
           <Button
             testID="add-expense-save"
             label={editing ? "Update Expense" : "Save Expense"}
@@ -738,12 +739,7 @@ const styles = StyleSheet.create({
   },
 
 
-  footer: {
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-  },
+  footer: { ...footerBar, },
   error: { color: colors.error, marginTop: spacing.sm },
   section: {
     color: colors.muted,

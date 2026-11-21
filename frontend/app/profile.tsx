@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { formatDateTime } from "../src/dateFormat";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -1114,8 +1115,8 @@ export default function ProfileScreen() {
         {/* Sticky Save bar — appears only when something changed, so the
             action is always one thumb-reach away (no scrolling to find it). */}
         {dirty ? (
-          <View style={[styles.saveBar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]} testID="profile-save-bar">
-            <Button
+          <View style={[styles.saveBar, { paddingBottom: footerPadBottom(insets.bottom) }]} testID="profile-save-bar">
+            <Button singleLine
               testID="profile-save"
               label={"Save Changes"}
               onPress={onSave}
@@ -1282,13 +1283,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     marginLeft: 4,
   },
-  saveBar: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
+  saveBar: { ...footerBar, },
   // Edit Business Profile — nested white logo card (matches the Business
   // Settings logo card) plus Change / Camera / Remove pills.
   bizLogoCard: {

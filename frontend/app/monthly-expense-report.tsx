@@ -1,3 +1,4 @@
+import { footerBar } from "../src/footerBar";
 /**
  * Monthly Expenses Report — one-tap, per-driver breakdown of bhatta
  * and admin/supervisor expenses for a chosen month (client request,
@@ -341,17 +342,12 @@ const styles = StyleSheet.create({
     color: colors.muted,
     paddingVertical: spacing.lg,
   },
-  footer: {
-    padding: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-  },
+  footer: { ...footerBar, paddingBottom: spacing.md },
   shareBtn: {
-    height: 48,
+    height: 44,
     flexDirection: "row",
     gap: 8,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.brand,

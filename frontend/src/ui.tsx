@@ -345,8 +345,8 @@ const s = StyleSheet.create({
     borderWidth: 1,
     minHeight: 40,
   },
-  // Footer action buttons: fixed 48px, label never wraps.
-  btnSingle: { height: 48, minHeight: 48, paddingVertical: 0, paddingHorizontal: spacing.sm },
+  // Footer action buttons: fixed 44px, label never wraps.
+  btnSingle: { height: 44, minHeight: 44, paddingVertical: 0, paddingHorizontal: spacing.sm, borderRadius: 12 },
   btnLabel: {
     fontSize: 14,
     fontWeight: "500",

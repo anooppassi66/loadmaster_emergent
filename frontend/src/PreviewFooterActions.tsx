@@ -1,9 +1,10 @@
+import { footerBar, footerPadBottom, FOOTER_GAP } from "./footerBar";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { useLoadingPopup } from "./globalLoading";
-import { colors, radius, spacing } from "./theme";
+import { colors, spacing } from "./theme";
 
 /** Invoice preview footer — identical on Customer Ledger and Invoices page:
  *  [ Record Payment ] [ Share to Customer (WhatsApp) ], equal width. */
@@ -31,7 +32,7 @@ export function PreviewFooterActions({
     }
   };
   return (
-    <View style={[s.footer, { paddingBottom: Math.max(bottomInset, spacing.md) }]}>
+    <View style={[s.footer, { paddingBottom: footerPadBottom(bottomInset) }]}>
       {onRecordPayment ? (
         <Pressable
           testID="invoice-preview-record-payment"
@@ -58,24 +59,16 @@ export function PreviewFooterActions({
 }
 
 const s = StyleSheet.create({
-  footer: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
+  footer: { ...footerBar, flexDirection: "row", gap: FOOTER_GAP, },
   btn: {
     flex: 1,
-    minHeight: 40,
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
     paddingHorizontal: 8,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
   },
   payBtn: { backgroundColor: colors.surface, borderColor: colors.brand },

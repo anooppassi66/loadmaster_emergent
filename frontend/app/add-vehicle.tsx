@@ -1,3 +1,4 @@
+import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useCallback, useState } from "react";
@@ -143,8 +144,8 @@ export default function AddVehicleScreen() {
             ))
           )}
         </KeyboardAwareScrollView>
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-          <Button
+        <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
+          <Button singleLine
             testID="add-vehicle-done"
             label="Done"
             onPress={() => router.back()}
@@ -157,12 +158,7 @@ export default function AddVehicleScreen() {
 }
 
 const styles = StyleSheet.create({
-  footer: {
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-  },
+  footer: { ...footerBar, },
   error: { color: colors.error, marginTop: spacing.sm },
   section: {
     color: colors.muted,
