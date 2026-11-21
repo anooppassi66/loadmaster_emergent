@@ -851,6 +851,15 @@ export default function AddTripScreen() {
   };
 
 
+  // Saved sale rate for the current customer + material (for the
+  // "Saved rate ₹780" warning when a different rate is typed).
+  const savedSale = useMemo(() => {
+    const mat = materials.find((m) => m.id === materialId);
+    if (!mat) return null;
+    const cust = customers.find((c) => c.id === customerId);
+    const r = cust?.materialRates?.[mat.id] ?? mat.saleRate;
+    return r != null && r > 0 ? r : null;
+  }, [materials, customers, materialId, customerId]);
   rateRef.current = rate;
   buyRateRef.current = purchaseRate;
   useEffect(() => {
@@ -1851,6 +1860,13 @@ export default function AddTripScreen() {
               <Text style={styles.rateHint} testID="add-trip-rate-source">
                 {rateSrc === "customer" ? "Rate from this customer's saved rate" : "Rate from material's saved rate"}
               </Text>
+            ) : savedSale != null && rate.trim() !== "" && Math.abs((parseFloat(rate) || 0) - savedSale) > 0.004 ? (
+              <View style={styles.rateWarn} testID="add-trip-rate-warning">
+                <Ionicons name="alert-circle-outline" size={14} color={colors.warningStrong} />
+                <Text style={styles.rateWarnText}>
+                  Saved rate ₹{savedSale.toLocaleString("en-IN")}
+                </Text>
+              </View>
             ) : null}
             <View style={[styles.totalPill, { backgroundColor: colors.surfaceTertiary, borderColor: colors.border }]}>
               <Text style={[styles.totalPillLabel, { color: colors.onSurfaceSecondary }]}>
@@ -2413,6 +2429,8 @@ const styles = StyleSheet.create({
   },
 
   row: { flexDirection: "row" },
+  rateWarn: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: -4, marginBottom: spacing.md },
+  rateWarnText: { fontSize: 12, fontWeight: "600", color: colors.warningStrong },
   rateHint: { fontSize: 12, color: colors.muted, marginTop: -4, marginBottom: spacing.md },
   footer: { ...footerBar, },
   loadingCta: {

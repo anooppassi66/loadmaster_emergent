@@ -1,0 +1,23 @@
+{
+  "summary": "I tested the two features in the frontend only, as Ravi (9666505054) on a 390x844 viewport. Everything requested passed and there were no console errors. Setup was done through the UI: I created TEST_MAT (sell 780) on /add-material and set the Twins MATERIAL RATES entry for TEST_MAT to 900 in Edit Customer; the backend shows {TEST_MAT: 900}. Rates in Invoice (/quote): (1) Twins, line 1 picks TEST_MAT → Rate 900. (2) Switched to Avanthika, new line picks TEST_MAT → 780; line 1 kept 900. (3) A line with 500 typed, then TEST_MAT picked → stays 500, name filled. (4) The '+ Add New Material' return path: I created TEST_MAT2 (sell 650) from the picker; on return line 4 got TEST_MAT2 at 650. Nothing was saved. Rate Change Alert (Add Trip, new trip): Twins + TEST_MAT → auto 900 with the grey hint 'Rate from this customer's saved rate' and no warning. Typing 950 → amber 'Saved rate ₹900' (add-trip-rate-warning) with an alert-circle icon; the grey hint is hidden. Typing 900 or 900.00 → no warning. Switching to Avanthika with 950 still typed → 'Saved rate ₹780'. Typing 780 → no warning. Switching to 6MM (no saved rate) with 800 typed → no warning. Clearing the rate, then picking TEST_MAT → auto 780 with the material hint. Typing 800 → 'Saved rate ₹780'. The warning text is #B45309, 12px, on white, which has enough contrast. Cleanup was done through the UI: Twins rates are back to {} and TEST_MAT and TEST_MAT2 are deleted. The 6 original materials and 19 trips are unchanged.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter374_helper.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "add-trip.tsx: on EDIT of an existing trip, rateSrc starts as null and savedSale is computed. Trips saved at a rate other than the current saved rate will show the amber 'Saved rate ₹X' warning as soon as the trip is opened. This is probably fine, since it is informational, but confirm it is intended. I did not test edit mode.",
+    "quote.tsx: auto-fill does not re-run when the customer changes after lines are already filled. Existing lines keep their rate. This matches the 'fill only if empty' spec.",
+    "Still open from earlier reports: add-trip.tsx (2589 lines) and quote.tsx (2024 lines) are well over the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/iter374_helper.py"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (all requested checks: 4 quote, 9 add-trip states)"},
+  "seed_data_creation": "Through the UI I created TEST_MAT (mwqssusv-nxvmyce, sell 780) and TEST_MAT2 (mwqsu0dw-7c2q9op, sell 650, from the quote picker's Add New), and deleted both through the UI. I set Twins materialRates to {TEST_MAT: 900} and restored it to {} through the UI. No quotes or trips were saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Open /login directly and set localStorage gsm:device_id=e2e-test-device-1 first. The Field testIDs (add-trip-rate, quote-line-N-rate, customer-rate-<matId>) may sit on a wrapper; resolve the inner input. Picker options use picker-option-<id>. Edit customer: /add-customer?editId=<id>. IDs: Twins=mvlxy911-bn785vg, Avanthika=mvmao24v-fo9x7gt, 6MM=mu6m7jyy-n849y2l. Helper: python /app/backend/tests/iter374_helper.py [mats|matdel <id>|twins show|twins clear|trips] (export EXPO_PUBLIC_BACKEND_URL first)."
+}

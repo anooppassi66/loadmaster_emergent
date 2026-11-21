@@ -227,6 +227,17 @@ export default function QuoteScreen() {
   // there's room for the full QTY line beside it; otherwise the amount sits
   // in the name row so "QTY: 25.600 × ₹800.00" is never cut.
   const winW = useWindowDimensions().width;
+  // Saved sale rate for a material: this customer's own rate first, then the
+  // material's default. Fills a line's Rate only when it is still empty.
+  // Refs so the focus-effect callback (stable deps) reads current values.
+  const rateCtxRef = useRef({ customers, customerId });
+  rateCtxRef.current = { customers, customerId };
+  const savedRateFor = (m: Material): string => {
+    const { customers: cs, customerId: cid } = rateCtxRef.current;
+    const c = cs.find((x) => x.id === cid);
+    const r = c?.materialRates?.[m.id] ?? m.saleRate;
+    return r != null && r > 0 ? String(r) : "";
+  };
   const creditDays = Math.max(0, Number(customers.find((c) => c.id === customerId)?.creditDays) || 0);
   // Suggest Due Date = Invoice Date + customer's credit days (editable).
   useEffect(() => {
@@ -382,7 +393,7 @@ export default function QuoteScreen() {
           setLines((prev) =>
             prev.map((l, i) =>
               i === idx
-                ? { ...l, name: m.name, custom: false, description: m.description || "", hsn: (m.hsn || "").trim() || DEFAULT_HSN }
+                ? { ...l, name: m.name, custom: false, description: m.description || "", hsn: (m.hsn || "").trim() || DEFAULT_HSN, rate: l.rate.trim() ? l.rate : savedRateFor(m) }
                 : l,
             ),
           );
@@ -1715,6 +1726,7 @@ export default function QuoteScreen() {
                   // Per-material HSN auto-fills the line; falls back to
                   // the sand default when the material has no HSN saved.
                   hsn: (m.hsn || "").trim() || DEFAULT_HSN,
+                  ...(lines[pickerLineIdx]?.rate.trim() ? {} : { rate: savedRateFor(m) }),
                 });
               }
             }
