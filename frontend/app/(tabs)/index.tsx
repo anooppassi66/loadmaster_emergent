@@ -64,6 +64,9 @@ import { Bone, ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
 import { isGstCustomer } from "../../src/CustomerDetailsCard";
 
+/** Home amounts: drop a trailing ".00" (paise kept only when present). */
+const homeAmt = (n: number) => formatCurrency(n).replace(/\.00$/, "");
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -588,7 +591,7 @@ export default function HomeScreen() {
               // Small phones (<360px): shrink amounts so they never get cut.
               const sm = winWidth <= 380;
               // Long amounts (lakhs/crores) step down so they never cut off.
-              const tileFs = (v: number) => { const n = formatCurrency(v).length; return n > 13 ? 12 : n > 10 ? (sm ? 12 : 14) : sm ? 14 : 17; };
+              const tileFs = (v: number) => { const n = homeAmt(v).length; return n > 13 ? 12 : n > 10 ? (sm ? 12 : 14) : sm ? 14 : 17; };
               return (
                 <View style={styles.sumGrid}>
                   <View style={styles.sumMain}>
@@ -599,7 +602,7 @@ export default function HomeScreen() {
                     >
                       <Text style={styles.sumLbl}>To Collect</Text>
                       <Text style={[styles.sumAmt, sm && { fontSize: 17 }, toCollect <= 0 && styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-net-balance">
-                        {formatCurrency(toCollect)}
+                        {homeAmt(toCollect)}
                       </Text>
                     </Pressable>
                     <View style={styles.sumDivider} />
@@ -611,7 +614,7 @@ export default function HomeScreen() {
                       <Text style={styles.sumLbl}>Received</Text>
                       <Text style={[styles.sumAmt, styles.sumAmtSm, sm && { fontSize: 15 }, received > 0 ? { color: colors.success } : styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit>
                         {/* Same rows as the Received Payments list it opens. */}
-                        {formatCurrency(received)}
+                        {homeAmt(received)}
                       </Text>
                     </Pressable>
                   </View>
@@ -626,7 +629,7 @@ export default function HomeScreen() {
                         <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
                       </View>
                       <Text style={[styles.sumTileAmt, { fontSize: tileFs(gstOut) }, gstOut > 0 ? { color: colors.brandPrimary } : styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-gst-outstanding">
-                        {formatCurrency(gstOut)}
+                        {homeAmt(gstOut)}
                       </Text>
                     </Pressable>
                     <Pressable
@@ -639,7 +642,7 @@ export default function HomeScreen() {
                         <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
                       </View>
                       <Text style={[styles.sumTileAmt, { fontSize: tileFs(bosOut) }, bosOut > 0 ? { color: colors.warningStrong } : styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-bos-outstanding">
-                        {formatCurrency(bosOut)}
+                        {homeAmt(bosOut)}
                       </Text>
                     </Pressable>
                   </View>
@@ -937,6 +940,18 @@ export default function HomeScreen() {
         </>
         )}
 
+        {/* Today at a glance — sits right under Quick Create (admins). */}
+        {me?.role !== "supervisor" ? (
+          <View style={[styles.section, styles.sectionGap]}>
+            <Text style={styles.sectionTitle}>Today</Text>
+            <HomeToday
+              trips={allTripsList}
+              payments={allPayments}
+              onOpenTrips={() => router.push("/(tabs)/trips")}
+            />
+          </View>
+        ) : null}
+
         {/* Follow-ups moved to dedicated /notifications screen */}
 
         {/* Recent Trips section removed per user request (Jun 2026). Users can
@@ -1002,7 +1017,7 @@ export default function HomeScreen() {
                         {custName(p.customerId)}
                       </Text>
                       <Text style={[styles.tripAmt, { color: colors.success }]}>
-                        +{formatCurrency(p.amount)}
+                        +{homeAmt(p.amount)}
                       </Text>
                     </View>
                     <Text style={styles.tripMeta} numberOfLines={1}>
@@ -1065,7 +1080,7 @@ export default function HomeScreen() {
                       ].filter(Boolean).join(" · ") || ((c.customer.openingBalance || 0) > 0 ? "Opening balance" : "Balance due")}
                     </Text>
                   </View>
-                  <Text style={[styles.tripAmt, { color: colors.error }]}>{formatCurrency(c.net)}</Text>
+                  <Text style={[styles.tripAmt, { color: colors.error }]}>{homeAmt(c.net)}</Text>
                 </Pressable>
               ))}
               {customers.every((c) => c.net <= 0.004) ? (
@@ -1073,16 +1088,6 @@ export default function HomeScreen() {
               ) : null}
             </View>
           )}
-        </View>
-
-        {/* Today at a glance — trips, quantity, collection. */}
-        <View style={[styles.section, styles.sectionGap]}>
-          <Text style={styles.sectionTitle}>Today</Text>
-          <HomeToday
-            trips={allTripsList}
-            payments={allPayments}
-            onOpenTrips={() => router.push("/(tabs)/trips")}
-          />
         </View>
 
         {/* Manage rows moved to /manage screen (Quick Actions → Manage) */}
@@ -1128,10 +1133,10 @@ export default function HomeScreen() {
         visible={cnSheetOpen}
         onClose={() => setCnSheetOpen(false)}
         title={`Credit Notes · ${new Date().toLocaleString("en-IN", { month: "long", year: "numeric" })}`}
-        subtitle={`${monthCn.count} issued · ${formatCurrency(monthCn.total)} (included in Total Credit)`}
+        subtitle={`${monthCn.count} issued · ${homeAmt(monthCn.total)} (included in Total Credit)`}
         actions={monthCn.list.map((c) => ({
           key: c.id,
-          label: `${c.number} · ${c.billToName} · −\u00A0${formatCurrency(Number(c.total) || 0)}`,
+          label: `${c.number} · ${c.billToName} · −\u00A0${homeAmt(Number(c.total) || 0)}`,
           ionicon: "receipt-outline",
           tone: "default" as const,
           testID: `home-cn-item-${c.id}`,
@@ -1843,7 +1848,7 @@ const styles = StyleSheet.create({
     minHeight: 32,
   },
   sectionTitleInRow: { marginBottom: 0 },
-  sectionGap: { paddingTop: 28 },
+  sectionGap: { paddingTop: spacing.xl },
   emptyRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1860,7 +1865,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   link: {
-    color: colors.brandPrimary,
+    color: colors.brand,
     fontSize: 13,
     fontWeight: "600",
   },

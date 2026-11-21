@@ -4844,3 +4844,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Bottom button height standardized to 44px (FOOTER_BTN_HEIGHT) across all footers/sheets.
 - Button 'secondary' variant = white fill + navy border/text (one outline style app-wide).
 - Book Trip (create-new-trip): sticky footer (Total loads + navy Book N Trips 44px), TRIP DETAILS title, 16px padding, 12px field gap, 44px material/stepper, navy accents.
+- Home: .00 removed from amounts, 24px section gap, Today strip under Quick Create, View all navy.
