@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  TextInput,
   View,
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
@@ -19,11 +20,14 @@ import {
   getSupervisorBalance,
   listDrivers,
   listExpenses,
+  listVehicles,
   updateExpense,
 } from "../src/store";
 import { useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
-import type { Driver, Expense } from "../src/types";
+import type { Driver, Expense, Vehicle } from "../src/types";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ListSkeleton } from "../src/ListSkeleton";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -36,16 +40,21 @@ import { useFormDraft } from "../src/useFormDraft";
 import { BillPhotoField } from "../src/BillPhotoField";
 import { BillPhotoPreview } from "../src/BillPhotoPreview";
 
-const CATEGORIES = [
-  "Fuel",
-  "Vehicle Service",
-  "Driver Salary",
-  "Driver Advance",
-  "Toll",
-  "Labour",
-  "Office",
-  "Other",
+// key = stored category value (unchanged for reports); label = short tile text.
+const CATEGORIES: { key: string; label: string; icon: string; legacy?: boolean }[] = [
+  { key: "Fuel", label: "Fuel", icon: "gas-station-outline" },
+  { key: "Vehicle Service", label: "Service", icon: "wrench-outline" },
+  { key: "Toll", label: "Toll", icon: "boom-gate-outline" },
+  { key: "Labour", label: "Labour", icon: "account-hard-hat-outline" },
+  { key: "Driver Salary", label: "Salary", icon: "account-cash-outline" },
+  { key: "Office", label: "Office", icon: "office-building-outline" },
+  { key: "Other", label: "Other", icon: "dots-horizontal-circle-outline" },
+  // Driver advances belong to Give Advance; kept only for old rows / deep links.
+  { key: "Driver Advance", label: "Advance", icon: "hand-coin-outline", legacy: true },
 ];
+const VEHICLE_CATS = ["Fuel", "Vehicle Service", "Toll"];
+const DRIVER_CATS = ["Driver Salary", "Driver Advance"];
+const PAID_VIA = ["Cash", "UPI", "Bank"];
 
 function defaultDate() {
   const d = new Date();
@@ -106,7 +115,11 @@ export default function AddExpenseScreen() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [driverId, setDriverId] = useState<string | null>(null);
   const [showDriver, setShowDriver] = useState(false);
-  const [error, setError] = useState<{ amount?: string; date?: string } | null>(null);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [vehicleId, setVehicleId] = useState<string | null>(null);
+  const [showVehicle, setShowVehicle] = useState(false);
+  const [paidVia, setPaidVia] = useState("Cash");
+  const [error, setError] = useState<{ amount?: string; date?: string; driver?: string } | null>(null);
   const [saving, setSaving] = useState(false);
   useLoadingPopup(saving, "Saving...");
   // Full recent-expense list — every category is shown here, including
@@ -124,13 +137,15 @@ export default function AddExpenseScreen() {
   // (client request, Oct 2026). Create mode only.
   const expenseDraft = useFormDraft(
     "add-expense",
-    { category, amount, note, dateText, driverId, paymentSource },
+    { category, amount, note, dateText, driverId, paymentSource, vehicleId, paidVia },
     (d) => {
       if (d.category !== undefined) setCategory(String(d.category));
       if (d.amount !== undefined) setAmount(String(d.amount));
       if (d.note !== undefined) setNote(String(d.note));
       if (d.dateText !== undefined) setDateText(String(d.dateText));
       if (d.driverId !== undefined) setDriverId(d.driverId as any);
+      if (d.vehicleId !== undefined) setVehicleId(d.vehicleId as any);
+      if (d.paidVia !== undefined) setPaidVia(String(d.paidVia));
       if (d.paymentSource !== undefined)
         setPaymentSource(d.paymentSource as "advance" | "admin_paid");
     },
@@ -145,7 +160,8 @@ export default function AddExpenseScreen() {
   const [firstLoadDone, setFirstLoadDone] = useState(false);
 
   const load = useCallback(async () => {
-    const [list, dr] = await Promise.all([listExpenses(), listDrivers()]);
+    const [list, dr, vs] = await Promise.all([listExpenses(), listDrivers(), listVehicles()]);
+    setVehicles(vs);
     // Freshly recorded expense first (falls back to date for legacy
     // entries). Every category is shown — Driver Advance / Driver Salary
     // included — so the admin can see those amounts here too.
@@ -194,6 +210,8 @@ export default function AddExpenseScreen() {
       setNote(e.note || "");
       setDateText(isoToDateText(e.date));
       setDriverId(e.driverId ?? null);
+      setVehicleId(e.vehicleId ?? null);
+      if (e.paymentMethod) setPaidVia(e.paymentMethod);
       setBillPhoto(e.billPhoto || "");
       // Preserve the original payment source on edit; default to
       // "advance" for pre-feature entries.
@@ -219,7 +237,9 @@ export default function AddExpenseScreen() {
     })();
   }, [isSupervisor, me?.id]);
 
-  const onSave = async () => {    const e: { amount?: string; date?: string } = {};
+  const onSave = async () => {
+    const e: { amount?: string; date?: string; driver?: string } = {};
+    if (DRIVER_CATS.includes(category) && !driverId) e.driver = "Select the driver";
     const a = parseFloat(amount);
     if (isNaN(a) || a <= 0) e.amount = "Enter a valid amount";
     const iso = parseDate(dateText);
@@ -234,7 +254,9 @@ export default function AddExpenseScreen() {
           amount: a,
           note,
           date: iso!,
-          driverId: driverId || null,
+          driverId: DRIVER_CATS.includes(category) ? driverId || null : null,
+          vehicleId: VEHICLE_CATS.includes(category) ? vehicleId || null : null,
+          paymentMethod: isSupervisor ? undefined : paidVia,
           paymentSource: isSupervisor ? paymentSource : "admin_paid",
           billPhoto: billPhoto || null,
         });
@@ -245,7 +267,9 @@ export default function AddExpenseScreen() {
           amount: a,
           note,
           date: iso!,
-          driverId: driverId || null,
+          driverId: DRIVER_CATS.includes(category) ? driverId || null : null,
+          vehicleId: VEHICLE_CATS.includes(category) ? vehicleId || null : null,
+          paymentMethod: isSupervisor ? undefined : paidVia,
           createdByUserId: me?.id || null,
           // Admin & super_admin authored expenses never touch a
           // supervisor advance ledger, so we default them to
@@ -264,13 +288,16 @@ export default function AddExpenseScreen() {
       }
       // Reset form or exit
       if (editing) {
-        router.back();
+        if (router.canGoBack()) router.back();
+        else router.replace("/add-expense" as any);
       } else {
         setAmount("");
         setNote("");
         setBillPhoto("");
         setDriverId(null);
         setDateText(defaultDate());
+        if (isSupervisor && me?.id) getSupervisorBalance(me.id).then((b) => setAdvanceBalance(b.remaining)).catch(() => {});
+        // Keep vehicle + paid-via: consecutive entries are usually for the same lorry.
         await load();
       }
     } finally {
@@ -297,52 +324,110 @@ export default function AddExpenseScreen() {
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 160 }}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.groupLabel}>CATEGORY</Text>
-          <View style={styles.catRow}>
-            {CATEGORIES.map((c) => (
-              <Pressable
-                key={c}
-                testID={`expense-cat-${c}`}
-                onPress={() => setCategory(c)}
-                style={[
-                  styles.catChip,
-                  category === c && {
-                    backgroundColor: colors.brand,
-                    borderColor: colors.brand,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.catChipText,
-                    category === c && { color: colors.onBrand },
-                  ]}
-                >
-                  {c}
-                </Text>
-              </Pressable>
-            ))}
+          {/* Amount first — the one thing every expense needs. */}
+          <View style={styles.amountCard}>
+            <Text style={styles.amountLabel}>Amount</Text>
+            <View style={styles.amountRow}>
+              <Text style={styles.amountRs}>₹</Text>
+              <TextInput
+                testID="add-expense-amount"
+                value={amount}
+                onChangeText={(t) => {
+                  setAmount(t.replace(/[^\d.]/g, ""));
+                  if (error?.amount) setError((p) => ({ ...(p || {}), amount: undefined }));
+                }}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor={colors.muted}
+                autoFocus={!editing && !params.amount}
+                style={[styles.amountInput, Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null]}
+              />
+            </View>
+            {error?.amount ? <Text style={styles.fieldErr}>{error.amount}</Text> : null}
           </View>
 
-          <DateField
-            testID="add-expense-date"
-            label="Date"
-            value={dateText}
-            onChange={setDateText}
-          />
-          <Field
-            testID="add-expense-amount"
-            label="Amount (₹)"
-            value={amount}
-            onChangeText={(t) => {
-              setAmount(t);
-              if (error?.amount) setError((p) => ({ ...(p || {}), amount: undefined }));
-            }}
-            keyboardType="decimal-pad"
-            mono
-            style={{ fontWeight: "700" }}
-            error={error?.amount}
-          />
+          <Text style={styles.groupLabel}>CATEGORY</Text>
+          <View style={styles.catGrid}>
+            {CATEGORIES.filter((c) => !c.legacy || category === c.key).map((c) => {
+              const on = category === c.key;
+              return (
+                <Pressable
+                  key={c.key}
+                  testID={`expense-cat-${c.key}`}
+                  onPress={() => setCategory(c.key)}
+                  style={styles.catCell}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                >
+                  <View style={[styles.catIcon, on && styles.catIconOn]}>
+                    <MaterialCommunityIcons
+                      name={c.icon as any}
+                      size={22}
+                      color={on ? colors.onBrandPrimary : colors.brandPrimary}
+                    />
+                  </View>
+                  <Text style={[styles.catLabel, on && styles.catLabelOn]} numberOfLines={1}>
+                    {c.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {VEHICLE_CATS.includes(category) ? (
+            <SelectRow
+              testID="add-expense-vehicle"
+              label="Vehicle"
+              value={vehicles.find((v) => v.id === vehicleId)?.number}
+              placeholder="Which lorry is this for?"
+              onPress={() => setShowVehicle(true)}
+            />
+          ) : null}
+          {DRIVER_CATS.includes(category) ? (
+            <SelectRow
+              testID="add-expense-driver"
+              label="Driver *"
+              value={drivers.find((d) => d.id === driverId)?.name}
+              placeholder="Select driver"
+              onPress={() => setShowDriver(true)}
+              error={error?.driver}
+            />
+          ) : null}
+          {!isSupervisor && !editing && category !== "Driver Advance" ? (
+            <Pressable
+              testID="add-expense-give-advance-link"
+              onPress={() => router.push("/supervisor-advances?mode=driver")}
+              style={styles.advLink}
+              hitSlop={6}
+            >
+              <Ionicons name="wallet-outline" size={15} color={colors.brandPrimary} />
+              <Text style={styles.advLinkText}>Giving a driver advance? Use Give Advance</Text>
+              <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} />
+            </Pressable>
+          ) : null}
+
+          <View style={styles.dateRow}>
+            <View style={{ flex: 1 }}>
+              <DateField testID="add-expense-date" label="Date" value={dateText} onChange={setDateText} error={error?.date} />
+            </View>
+            {!isSupervisor ? (
+              <View style={{ flex: 1.15 }}>
+                <Text style={styles.paidLabel}>Paid via</Text>
+                <View style={styles.paidRow}>
+                  {PAID_VIA.map((m) => (
+                    <Pressable
+                      key={m}
+                      testID={`add-expense-paid-${m}`}
+                      onPress={() => setPaidVia(m)}
+                      style={[styles.paidChip, paidVia === m && styles.paidChipOn]}
+                    >
+                      <Text style={[styles.paidText, paidVia === m && styles.paidTextOn]}>{m}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </View>
 
           {/* Supervisor-only Payment Type picker — mirrors the trip
               purchase flow so the wallet stays in sync no matter
@@ -408,7 +493,7 @@ export default function AddExpenseScreen() {
                 ) {
                   return (
                     <Text style={styles.paymentSourceWarn}>
-                      ⚠️ Insufficient Advance Balance — you only have{" "}
+                      <Ionicons name="warning-outline" size={13} color={colors.error} /> Insufficient Advance Balance — you only have{" "}
                       {formatCurrency(advanceBalance)}. Ask your admin for
                       a fresh advance or switch to Company Payment.
                     </Text>
@@ -431,53 +516,53 @@ export default function AddExpenseScreen() {
             value={note}
             onChangeText={setNote}
           />
-          {/* Bill / receipt photo — optional (client request, Oct 2026).
-              Saved on the expense as billPhoto; editable on Edit. */}
           <BillPhotoField
             label="Bill Photo (optional)"
             value={billPhoto}
-            onChange={setBillPhoto}
+            onChange={(u) => setBillPhoto(u || "")}
             testID="add-expense-bill-photo"
           />
-          <SelectRow
-            testID="add-expense-driver"
-            label="Driver (optional)"
-            value={drivers.find((d) => d.id === driverId)?.name}
-            placeholder="Link this expense to a driver"
-            onPress={() => setShowDriver(true)}
-          />
-          {null}
 
           {!editing ? (
             <>
-              <Text style={styles.section}>RECENT EXPENSES</Text>
+              <View style={styles.recentHead}>
+                <Text style={[styles.section, { marginTop: 0, marginBottom: 0 }]}>RECENT EXPENSES</Text>
+                {items.length > 3 ? (
+                  <Pressable testID="add-expense-view-all" onPress={() => router.push("/monthly-expense-report")} hitSlop={8}>
+                    <Text style={styles.viewAll}>View all</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               {!firstLoadDone && items.length === 0 ? (
-              <ListSkeleton rows={3} />
-            ) : items.length === 0 ? (
+                <ListSkeleton rows={3} />
+              ) : items.length === 0 ? (
                 <Text style={styles.empty}>No expenses yet</Text>
               ) : (
-                items.slice(0, 12).map((e) => (
-                  <Pressable
-                    key={e.id}
-                    testID={`expense-row-${e.id}`}
-                    onPress={() => setRowSheet({ open: true, item: e })}
-                    style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
-                  >
-                    <View style={styles.rowDot} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rowCat}>{e.category}</Text>
-                      <Text style={styles.rowNote}>
-                        {formatDate(e.date)}
-                        {e.driverId
-                          ? `  👤 ${drivers.find((d) => d.id === e.driverId)?.name || "Driver"}`
-                          : ""}
-                        {e.billPhoto ? "  🧾" : ""}
-                        {e.note ? `  ${e.note}` : ""}
-                      </Text>
-                    </View>
-                    <Text style={styles.rowAmt}>{formatCurrency(e.amount)}</Text>
-                  </Pressable>
-                ))
+                items.slice(0, 3).map((e) => {
+                  const cat = CATEGORIES.find((c) => c.key === e.category);
+                  const drv = e.driverId ? drivers.find((d) => d.id === e.driverId)?.name : "";
+                  const veh = e.vehicleId ? vehicles.find((v) => v.id === e.vehicleId)?.number : "";
+                  return (
+                    <Pressable
+                      key={e.id}
+                      testID={`expense-row-${e.id}`}
+                      onPress={() => setRowSheet({ open: true, item: e })}
+                      style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
+                    >
+                      <View style={styles.rowIcon}>
+                        <MaterialCommunityIcons name={(cat?.icon || "cash-minus") as any} size={18} color={colors.brandPrimary} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.rowCat}>{e.category}</Text>
+                        <Text style={styles.rowNote} numberOfLines={1}>
+                          {[formatDate(e.date), veh, drv, e.paymentMethod, e.note].filter(Boolean).join(" • ")}
+                        </Text>
+                      </View>
+                      {e.billPhoto ? <Ionicons name="receipt-outline" size={15} color={colors.muted} /> : null}
+                      <Text style={styles.rowAmt}>{formatCurrency(e.amount)}</Text>
+                    </Pressable>
+                  );
+                })
               )}
             </>
           ) : null}
@@ -488,7 +573,7 @@ export default function AddExpenseScreen() {
             label={editing ? "Update Expense" : "Save Expense"}
             onPress={onSave}
             disabled={saving}
-            variant="danger"
+            variant="primary"
             fullWidth
           />
         </View>
@@ -575,6 +660,15 @@ export default function AddExpenseScreen() {
       />
 
       <PickerModal
+        visible={showVehicle}
+        onClose={() => setShowVehicle(false)}
+        title="Select Vehicle"
+        options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
+        onSelect={setVehicleId}
+        emptyText="No vehicles yet"
+        testID="add-expense-vehicle-picker"
+      />
+      <PickerModal
         visible={showDriver}
         onClose={() => setShowDriver(false)}
         title="Select Driver"
@@ -595,6 +689,38 @@ export default function AddExpenseScreen() {
 }
 
 const styles = StyleSheet.create({
+  amountCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  amountLabel: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  amountRow: { flexDirection: "row", alignItems: "center", marginTop: 4 },
+  amountRs: { fontSize: 28, fontWeight: "700", color: colors.onSurface, marginRight: 6 },
+  amountInput: { flex: 1, minWidth: 0, fontSize: 28, fontWeight: "700", color: colors.onSurface, paddingVertical: 4 },
+  fieldErr: { color: colors.error, fontSize: 12, fontWeight: "600", marginTop: 4 },
+  catGrid: { flexDirection: "row", flexWrap: "wrap", rowGap: spacing.md, marginBottom: spacing.lg },
+  catCell: { width: "25%", alignItems: "center", gap: 6, minHeight: 72 },
+  catIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brandTertiary, alignItems: "center", justifyContent: "center" },
+  catIconOn: { backgroundColor: colors.brandPrimary },
+  catLabel: { fontSize: 12.5, fontWeight: "500", color: colors.onSurfaceSecondary },
+  catLabelOn: { color: colors.brandPrimary, fontWeight: "700" },
+  advLink: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, marginTop: -4, marginBottom: spacing.md },
+  advLinkText: { fontSize: 13, fontWeight: "500", color: colors.brandPrimary },
+  dateRow: { flexDirection: "row", gap: spacing.md },
+  paidLabel: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary, marginBottom: spacing.sm, letterSpacing: 0.2 },
+  paidRow: { flexDirection: "row", gap: 6 },
+  paidChip: { flex: 1, minHeight: 52, borderRadius: 8, borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  paidChipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
+  paidText: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  paidTextOn: { color: colors.brandPrimary, fontWeight: "700" },
+  recentHead: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: spacing.xl, marginBottom: spacing.sm },
+  viewAll: { fontSize: 13, fontWeight: "600", color: colors.brandPrimary },
+  rowIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.brandTertiary, alignItems: "center", justifyContent: "center" },
   groupLabel: {
     fontSize: 12,
     fontWeight: "600",
@@ -603,21 +729,8 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.6,
   },
-  catRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.xs + 2,
-    marginBottom: spacing.lg,
-  },
-  catChip: {
-    paddingVertical: 8,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  catChipText: { color: colors.onSurfaceSecondary, fontWeight: "700", fontSize: 12 },
+
+
   footer: {
     padding: spacing.lg,
     backgroundColor: colors.surface,
@@ -645,12 +758,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     marginBottom: spacing.sm,
   },
-  rowDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.error,
-  },
+
   rowCat: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   rowNote: { fontSize: 11, color: colors.muted, marginTop: 2 },
   rowAmt: {
@@ -662,6 +770,7 @@ const styles = StyleSheet.create({
   // ── Payment Type block (supervisor only) ─────────────────────
   paymentSourceWrap: {
     marginTop: spacing.md,
+    marginBottom: spacing.lg,
     gap: 8,
   },
   paymentSourceLabel: {

@@ -4834,3 +4834,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Quick Create now 4-col × 2 rows: Trip, Receive, Invoice, Expense / Customer, Purchase, Assign Trip (blue dot for new trips), More. Assign removed from More sheet.
 - Assign Trip tile: blue count badge (99+ cap) on icon circle instead of dot.
 - Renamed 'Trip'/'Create New Trip' → 'Book Trip' (Quick Create tile, create-new-trip title + CTA, trip-overview FAB & hint).
+- Add Expense redesign: big Amount first, 4-col icon category grid (Driver Advance legacy-only + Give Advance link), Vehicle picker for Fuel/Service/Toll (vehicleId), Driver required for Salary, Date + Paid via (Cash/UPI/Bank → paymentMethod), primary Save, Recent 3 + View all, no emojis.

@@ -575,6 +575,8 @@ export type Expense = {
   // Capture *how* the admin paid (Cash / UPI / Bank Transfer / ...).
   // Mostly used for Driver Advance / Driver Salary rows so the Advances
   // transaction history can show the payment method next to each row.
+  /** Lorry this expense belongs to (Fuel / Service / Toll). */
+  vehicleId?: string | null;
   paymentMethod?: string | null;
   // Set when this expense is a "Driver Advance Used" row created during
   // a trip workflow. Lets the trip detail page cross-link to the exact

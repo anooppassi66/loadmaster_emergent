@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend retest of the iteration_358 fixes in app/add-expense.tsx at 390x844, as Admin Ravi and a temporary TEST supervisor. All 7 requested checks PASS. (1) Create Fuel + TS31TA0524 + UPI + ₹123: the POST body has vehicleId=mtvgkkim-vy4nk20 and paymentMethod='UPI', Mongo has both, and the Recent meta reads '21 Nov 2026 • TS31TA0524 • UPI • TEST_iter359_a'. (2) Salary + driver, then switch to Fuel and save: driverId is null in the body and in Mongo. (3) The localStorage draft gsm:formDraft:add-expense includes vehicleId and paidVia ('Bank'), and both are kept after client-side navigation away and back. (4) Deep link ?category=Driver%20Advance: the Advance tile and Driver row show and the Give Advance link is hidden (count 0); it still shows for Fuel. (5) Supervisor: the Payment Type block has a 16px gap before the 'Note (optional)' label, and the balance pill goes ₹500 → ₹489 right after saving an ₹11 advance-funded expense. (6) 'View all' and the RECENT EXPENSES label share the same bottom edge (y+h = 837 for both). (7) Edit opened directly at /add-expense?editId=…, then Update: PATCH saves amount 124 and Cash, the URL becomes /add-expense, the header reads 'Add Expense', and the Recent row shows the updated values.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Expense (web)", "issues": [
+        "Still open from iteration 358: the autofocused amount TextInput shows a dark rectangular focus border on web (seen in screenshots i359_adv_deeplink and i359_after_update).",
+        "Picking a non-Advance tile still removes the legacy Advance tile for good (by design, noted only)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter353_sup_helper.py"],
+  "action_items": [
+    "Optional: hide the web focus outline on the amount TextInput (for example with outlineStyle:'none' or a focus style override)."
+  ],
+  "critical_code_review_comments": [
+    "add-expense.tsx is now 841 lines (over 700). Consider moving the supervisor Payment Type block and the Recent list into components."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (7/7 requested checks pass)"},
+  "seed_data_creation": "Temporary, all removed afterwards by exact id: expenses mwq2rxlm-826zj5a, mwq2s28u-4eccl60 and mwq2u0mu-06o2kqf (API soft-delete, then hard-deleted by id); supervisor TEST_Sup353 7aabb65e-700f-431a-9132-8d16f12d8a0e (deleted); supervisor_ledger advance f5d8e29e-dfa2-4679-aa7d-160b2a32399b (deleted). No seed or user data changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login at /login as Ravi 9666505054/2288. Vehicle picker testIDs: picker-option-mtvgkkim-vy4nk20 (TS31TA0524) and picker-option-mu8pkeh7-c9l2ezi (TS08UJ7417). The form draft lives in localStorage key gsm:formDraft:add-expense and is wiped on a full page reload (bootWipe), so test it with client-side navigation. Supervisor setup: run iter353_sup_helper.py create, then POST /api/supervisor_ledger {supervisorId,type:'advance',amount,date,adminId} with Ravi's token.",
+  "rca_of_issue": "The iteration_358 critical bug is fixed. addExpense now sends vehicleId (only for VEHICLE_CATS), paymentMethod (admin only) and a driverId guarded by DRIVER_CATS."
+}

@@ -1,0 +1,43 @@
+{
+  "summary": "Frontend test of the Add Expense redesign (app/add-expense.tsx) at 390x844 and 340px, as Admin Ravi and a temporary TEST supervisor. Working: amount card comes first (28px, autofocus on new expense), 4x2 icon grid with full labels and no clipping at 390 or 340, the Vehicle row shows only for Fuel/Service/Toll, Labour shows no vehicle or driver row, Salary requires 'Driver *' ('Select the driver'), empty amount shows its error under the amount card, the date and Paid via row fits at 340, the Give Advance link goes to /supervisor-advances?mode=driver, View all goes to /monthly-expense-report, the Driver Advance tile shows only when deep-linked, Edit prefills vehicle and Paid via and Update saves vehicleId and paymentMethod (PATCH), delete from the row sheet works, and the supervisor view hides Paid via and the link while the Advance/Company block works with an icon instead of the emoji. CRITICAL BUG: a NEW expense is saved without vehicleId or paymentMethod. The POST /api/expenses body leaves both out, so Mongo has vehicleId=None and paymentMethod=None even when a vehicle and UPI were picked, and the Recent row meta shows only 'date • note'.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add Expense create (onSave → addExpense)", "issue": "The create payload leaves out vehicleId and paymentMethod (add-expense.tsx:263-276). Only updateExpense (line 250-260) sends them. Reproduced: Fuel + TS31TA0524 + UPI + 123 → POST body had no vehicleId or paymentMethod, Mongo stored None for both, and the Recent meta showed '21 Nov 2026 • TEST_iter358' without the vehicle or UPI.", "testID": "add-expense-save", "priority": "CRITICAL"},
+      {"component": "Add Expense create – stale driverId", "issue": "The create path sends 'driverId: driverId || null' with no category check (line 268). If the user picks Salary and a driver, then switches to Fuel or Labour, the driver is still saved on the expense. Update already guards this with DRIVER_CATS.", "testID": "add-expense-save", "priority": "MEDIUM"},
+      {"component": "Form draft", "issue": "useFormDraft (line 138-151) does not include vehicleId or paidVia, so these two are lost after App Lock or a restore.", "testID": "add-expense-vehicle", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Save Fuel expense with vehicle and UPI → Recent meta and record", "issue": "The saved record has no vehicleId or paymentMethod, so the Recent meta has no vehicle and no method. This works only after editing the expense.", "affected_testIDs": ["add-expense-save", "add-expense-vehicle", "add-expense-paid-UPI"]}
+    ],
+    "design_issues": [
+      {"screen": "Add Expense (web)", "issues": [
+        "The autofocused amount TextInput shows a dark rectangular focus border on web even with outlineWidth:0 (screenshot ae_390_top), which looks inconsistent inside the card.",
+        "Supervisor: the Payment Type block (expense-payment-source) has no bottom margin, so the hint/warning text sits right against the 'Note (optional)' label.",
+        "'View all' is about 8px higher than the 'RECENT EXPENSES' label because the section label has marginTop xl and the link does not.",
+        "At 340px the Give Advance link text wraps to 2 lines (acceptable, but it could be shortened).",
+        "The Save button rect measures about 40px high, which is below the 44px touch target.",
+        "When deep-linked to Driver Advance, the 'Giving a driver advance? Use Give Advance' link still shows, which is redundant. Picking another tile also removes the Advance tile for good."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter353_sup_helper.py"],
+  "action_items": [
+    "In add-expense.tsx addExpense({...}) (line 263), add vehicleId: VEHICLE_CATS.includes(category) ? vehicleId || null : null and paymentMethod: isSupervisor ? undefined : paidVia. Also set driverId: DRIVER_CATS.includes(category) ? driverId || null : null.",
+    "Add vehicleId and paidVia to the useFormDraft state and restore.",
+    "Minor: add marginBottom to paymentSourceWrap, align the View all link with the section label, and hide the Give Advance link when category is Driver Advance."
+  ],
+  "critical_code_review_comments": [
+    "add-expense.tsx is 833 lines (over 700). Consider moving the supervisor Payment Type block and the Recent list into components.",
+    "advanceBalance is fetched only on mount. After a supervisor saves an advance-funded expense the Balance pill still shows the old value (₹500 after spending ₹11).",
+    "After Update, router.back() does nothing when the edit screen was opened directly by URL (no history), so the user stays on Edit."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~85% (7 of 8 requested checks pass; create-save is missing vehicleId/paymentMethod)"},
+  "seed_data_creation": "Temporary: expense mwq2lpnc-l6yrlta (TEST_iter358, deleted via the UI row sheet), supervisor TEST_Sup353 7a3c872b-ddfe-4373-a670-0af0799d3642 (deleted), supervisor_ledger advance 7b62a6a1-241a-4d48-a021-9655e42108f0 (deleted), supervisor expense mwq2oxeh-7j9c2fq (deleted via API). No seed or user data changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login with Ravi 9666505054/2288. Vehicle picker options use testID picker-option-<vehicleId> (Ravi: mtvgkkim-vy4nk20=TS31TA0524, mu8pkeh7-c9l2ezi=TS08UJ7417). Opening Edit from the row sheet pushes a second add-expense screen, so use .last on locators or open /add-expense?editId=<id> directly. Supervisor Payment Type block needs advance balance > 0: POST /api/supervisor_ledger {supervisorId,type:'advance',amount,date,adminId} with Ravi's token. Verify records with pymongo db.expenses.find({'id':...}).",
+  "rca_of_issue": "When vehicle picker and Paid via chips were added, only the updateExpense payload was extended. The addExpense call on the create path was not changed, so both fields are dropped on create."
+}
