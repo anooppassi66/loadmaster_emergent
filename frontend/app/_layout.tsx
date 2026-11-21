@@ -296,8 +296,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         }
         const perms = user.permissions;
         // Base allow-list (always available inside the add-trip flow).
-        // NOTE: Supervisors are NOT allowed on driver-performance
-        // (revenue/profit aggregates), but keep /driver/[id] so they can
+        // NOTE: Supervisors never see driver revenue/profit aggregates
+        // (hidden on the Drivers page), but keep /driver/[id] so they can
         // give advances and edit salaries. The driver detail hides the
         // performance stats internally when the viewer is a supervisor.
         // Customer ledger is blocked; only /notifications is allowed for
@@ -463,7 +463,6 @@ export default function RootLayout() {
                 <Stack.Screen name="customer/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver-dashboard" options={{ presentation: "card" }} />
-                <Stack.Screen name="driver-performance" options={{ presentation: "card" }} />
                 <Stack.Screen name="attendance" options={{ presentation: "card" }} />
                 <Stack.Screen name="attendance/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="forgot-pin" options={{ presentation: "card" }} />

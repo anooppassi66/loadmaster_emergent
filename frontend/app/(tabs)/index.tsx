@@ -1286,7 +1286,7 @@ export default function HomeScreen() {
         subtitle="Choose an option"
         actions={[
           { key: "new", label: "New Driver", hint: "Add a driver to your team", ionicon: "person-add-outline", testID: "driver-sheet-new", onPress: () => router.push("/add-driver") },
-          { key: "perf", label: "Driver Performance", hint: "Trips and earnings per driver", ionicon: "trending-up-outline", testID: "driver-sheet-performance", onPress: () => router.push("/driver-performance") },
+          { key: "perf", label: "Driver Performance", hint: "Trips and earnings per driver", ionicon: "trending-up-outline", testID: "driver-sheet-performance", onPress: () => router.push("/(tabs)/drivers") },
           { key: "adv", label: "Driver Advance", hint: "Pay or settle driver advances", ionicon: "wallet-outline", testID: "driver-sheet-advance", onPress: () => router.push("/supervisor-advances?mode=driver") },
         ]}
       />

@@ -836,7 +836,7 @@ export default function PnLScreen() {
           )}
         </View>
 
-        {/* Driver Performance section moved to /driver-performance */}
+        {/* Driver Performance lives on the Drivers tab */}
       </ScrollView>
 
       {/* Filter By — bottom sheet with category shortcuts. */}

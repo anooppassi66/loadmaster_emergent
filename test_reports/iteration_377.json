@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend test of the merged Drivers tab (the old Driver Performance page was folded in), run as Admin Ravi (9666505054/2288) at 390x844. Passing: (1) /drivers loads with the attendance card showing Present 1 / Absent 0 / Leave 0 and '1 not marked yet'. Tapping drivers-mark-attendance goes to /attendance. (2) The range chips work and the active chip turns navy. This Month is the default. This Month, Today, This Week and Last Week all show ₹0 / 0 trips, which is correct because all of Ravi's trips are in Oct 2026. All Time shows ₹67,915 profit, ₹3,09,068 revenue, ₹2,41,153 costs, 19 trips and a 22% margin. (3) The Custom chip opens drivers-custom-range-modal. Typing in the From/To DateFields works, and Apply closes the modal, updates the chip label to '01-01-2025 → 31-12-2026' and refreshes the summary. A one-day custom range of 25-10-2026 gives 10 trips and ₹54,296, so the values follow the range. Reopening the modal pre-fills the last range, and Cancel closes it. (4) The sort chips reorder the list: Profit puts Sand (₹40,560) first, while Trips, Revenue and Name put Ramesh first (11 trips, ₹27,355). (5) The rows show 2 lines (name + profit; phone · trips + status chip or 'Mark today'), and a trophy appears on the top driver. Tapping a row goes to /driver/<id>, and 'Mark today' goes to /attendance. (6) Home → More → Drivers → driver-sheet-performance goes to /drivers, and header-back-btn returns Home. (7) /driver-performance now shows Unmatched Route, and nothing in app/ or src/ refers to it any more. (8) There were no page errors or console errors. Bug found and fixed by me: the Add Driver FAB (drivers-add-btn) had no onPress, so tapping it did nothing. I added onPress={() => router.push('/add-driver')} and confirmed it now opens /add-driver. Open bug: the attendance status set is present|half|absent, with no 'leave' (DB has 13 'half' records and 0 'leave'). So the 'Leave' counter is always 0, half-day drivers are not counted anywhere on the card, and a driver marked Half today still shows the 'Mark today' chip in their row. Supervisor hiding was checked in code only; no supervisor was created. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add Driver FAB", "issue": "PrimaryFab had no onPress, so tapping it did nothing. This was already broken before this change. FIXED by the testing agent.", "testID": "drivers-add-btn", "priority": "HIGH (fixed)"},
+      {"component": "Today's attendance card / driver row status chip", "issue": "drivers.tsx counts status === 'leave', but AttendanceStatus is 'present' | 'half' | 'absent' (src/types.ts:640), and tsc flags TS2367 at drivers.tsx:125. As a result, Leave is always 0, Half-day drivers are counted nowhere, and STATUS_STYLE has no 'half' entry, so a driver marked Half shows 'Mark today' as if they were unmarked.", "testID": "drivers-stat-leave, drivers-mark-today-<id>", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Drivers tab", "issues": [
+        "The 'Mark today' chip is 76x18 (34px tall with hitSlop 8), below the 44px touch target. It also sits inside the row Pressable, so a near-miss opens driver details instead.",
+        "Sort chips are 30px tall (42px with hitSlop 6), just under 44px.",
+        "The Custom range modal accepts From > To with no validation and just shows ₹0 without explaining why."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "In app/(tabs)/drivers.tsx, replace the 'leave' stat with 'half' (label it 'Half Day'), add half: {bg: colors.warningBg, fg: colors.warningStrong} to STATUS_STYLE so half-marked drivers show a 'Half' chip instead of 'Mark today', and update the testID (e.g. drivers-stat-half).",
+    "Raise the 'Mark today' chip and sort chips to ≥44px effective touch targets.",
+    "Optional: validate From <= To in the Custom Date Range modal before Apply."
+  ],
+  "critical_code_review_comments": [
+    "drivers.tsx:125 compares an AttendanceStatus to 'leave', which can never match (TS2367).",
+    "sortBy's initial state is based on isSupervisor at mount. If the auth user hydrates after mount, a supervisor would keep sortBy='profit', which is not in their chip list, so no chip shows as active. This is low risk.",
+    "The custom range uses the device's local midnight while trips are stored as IST midnight (T18:30Z). This is fine on IST devices, but in a UTC browser a trip shows one day earlier."
+  ],
+  "updated_files": ["/app/frontend/app/(tabs)/drivers.tsx (added onPress to drivers-add-btn FAB)"],
+  "success_rate": {"backend": "N/A", "frontend": "90% (9/10 requested checks pass; the attendance Leave/Half counts are wrong)"},
+  "seed_data_creation": "None. Only read-only Mongo queries were run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi's live drivers are Sand (mv25g46y-dbcc6lx, 8 trips, marked Present today) and Ramesh (11 trips). All their trips are in Oct 2026 (stored as T18:30Z), so This Month shows 0. Use All Time or a custom range of 25-10-2026 for non-zero values. Home driver sheet path: home-action-more → home-action-driver → driver-sheet-performance. The header back button testID is header-back-btn."
+}

@@ -4856,3 +4856,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Quote/Invoice line: picking a material fills empty Rate with customer rate > material saleRate. Add Trip: amber 'Saved rate ₹X' warning when typed sale rate differs.
 - Add Customer: material-rates section hidden for supervisor/driver; supervisor save-after-refresh goes Home. Supervisor blank page not reproducible (iteration_375).
 - Add Trip: one-tap 'Save ₹X for <customer>' link next to rate warning (admins only) → updates customer.materialRates.
+
+## Drivers page merge (Jun 2026)
+- Driver Performance merged into Drivers tab: attendance card (Present/Absent/Half), period chips (default This Month), profit summary, sort (Profit/Trips/Revenue/Name), 2-line driver rows. Money hidden from Supervisors. driver-performance.tsx deleted; Home sheet shortcut now opens Drivers tab.
