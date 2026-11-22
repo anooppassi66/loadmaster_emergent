@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { withRequiredStar } from "./RequiredStar";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
@@ -72,7 +73,7 @@ export function MultiPhotoField({
     <View>
       <View style={s.head}>
         <Text style={[s.label, titleCase ? s.labelTitle : null]} numberOfLines={1}>
-          {label}
+          {withRequiredStar(label)}
           {optional ? <Text style={s.optionalTag}>  Optional</Text> : null}
         </Text>
         <Text style={s.count} testID={testID ? `${testID}-count` : undefined}>

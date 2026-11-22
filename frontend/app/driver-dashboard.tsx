@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { RequiredStar } from "../src/RequiredStar";
 import { formatDateTime } from "../src/dateFormat";
 /**
  * Driver Dashboard — the ONE screen a signed-in driver ever sees.
@@ -1378,7 +1379,7 @@ export default function DriverDashboardScreen() {
               />
               {vehicles.length > 0 ? (
                 <>
-                  <Text style={styles.bhattaVehLabel}>Vehicle *</Text>
+                  <Text style={styles.bhattaVehLabel}>Vehicle<RequiredStar /></Text>
                   <Pressable
                     testID="driver-bhatta-vehicle-select"
                     onPress={() => setVehPickerOpen(true)}

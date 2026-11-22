@@ -1,4 +1,5 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
+import { withRequiredStar } from "./RequiredStar";
 import React, { useEffect, useState } from "react";
 import {
   Platform,
@@ -201,7 +202,7 @@ export function DateField({
   const pro = !!icon || !!compact;
   return (
     <View style={[s.wrap, pro ? s.proWrap : null]}>
-      <Text style={[s.label, pro ? s.proLabel : null]}>{label}</Text>
+      <Text style={[s.label, pro ? s.proLabel : null]}>{withRequiredStar(label)}</Text>
       {locked ? (
         <View testID={testID} style={[s.box, pro ? s.proBox : null, s.boxLocked]}>
           {icon ? <Ionicons name={icon as any} size={18} color={colors.onSurface} style={{ marginRight: spacing.sm }} /> : null}

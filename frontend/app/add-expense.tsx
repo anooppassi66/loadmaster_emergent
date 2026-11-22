@@ -1,4 +1,5 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
+import { RequiredStar } from "../src/RequiredStar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { formatDate } from "../src/dateFormat";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -328,7 +329,7 @@ export default function AddExpenseScreen() {
         >
           {/* Amount first — the one thing every expense needs. */}
           <View style={styles.amountCard}>
-            <Text style={styles.amountLabel}>Amount</Text>
+            <Text style={styles.amountLabel}>Amount<RequiredStar /></Text>
             <View style={styles.amountRow}>
               <Text style={styles.amountRs}>₹</Text>
               <TextInput

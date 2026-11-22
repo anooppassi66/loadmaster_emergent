@@ -784,7 +784,7 @@ export default function UsersScreen() {
             <Field
               testID="user-name"
               icon="person-outline"
-              label="Name"
+              label="Name *"
               placeholder="Enter your name"
               value={name}
               onChangeText={(t) => {
@@ -813,7 +813,7 @@ export default function UsersScreen() {
             <Field
               testID="user-phone"
               icon="call-outline"
-              label="Phone Number"
+              label="Phone Number *"
               placeholder="Enter 10-digit phone number"
               value={phone}
               onChangeText={(t) => {
@@ -867,7 +867,7 @@ export default function UsersScreen() {
             <Field
               testID="user-pin"
               icon="lock-closed-outline"
-              label={editId ? "4-digit PIN" : "Set 4 Digit PIN"}
+              label={editId ? "4-digit PIN" : "Set 4 Digit PIN *"}
               value={pin}
               onChangeText={(t) => {
                 setPin(t.replace(/[^\d]/g, "").slice(0, 4));
@@ -904,7 +904,7 @@ export default function UsersScreen() {
               <Field
                 testID="user-pin2"
                 icon="lock-closed-outline"
-                label="Confirm PIN"
+                label="Confirm PIN *"
                 value={pin2}
                 onChangeText={(t) => {
                   setPin2(t.replace(/[^\d]/g, "").slice(0, 4));

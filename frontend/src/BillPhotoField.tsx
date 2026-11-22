@@ -1,4 +1,5 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
+import { withRequiredStar } from "./RequiredStar";
 import { useLoadingPopup } from "./globalLoading";
 import { BillPhotoPreview } from "./BillPhotoPreview";
 import * as ImagePicker from "expo-image-picker";
@@ -275,7 +276,7 @@ export function BillPhotoField({
     <View style={s.wrap}>
       {hideLabel ? null : (
         <Text style={[s.label, compact && s.labelCompact]} numberOfLines={1}>
-          {label}
+          {withRequiredStar(label)}
         </Text>
       )}
       {value ? (

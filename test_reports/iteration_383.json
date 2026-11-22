@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only visual check of the red required '*' (RequiredStar/withRequiredStar). I checked every '*' text node in the DOM on each page (mobile 375x667) to confirm it renders on its own as rgb(220,38,38)=#DC2626, the label text stays dark rgb(15,23,42), and no label shows two stars. PASS on: /login (Phone Number, PIN), /register-admin (7 stars), /add-trip (Customer, DC Date, Material, Driver, Site Location, Quantity, Rate), /create-new-trip (Customer, Trip Date, Site Location), /add-expense (Driver * when Salary category is chosen), /add-material, /add-purchase-bill (Seller Name, Invoice No., Invoice Date, Total Invoice Amount), /quote (Bill To, Item Name), /add-loading-point, Super Admin /users Add User (Name of Business, Business Type, Gmail Id, Subscription Plan, Payment Status after choosing a plan), the /subscription-plans Add Plan sheet (Plan name, Price, Duration) and the /payments Refund sheet (Reason). Star and label share the same top and font size, so there is no layout shift. The star is ' *' with one normal space. Labels without '*' are unchanged. /business-setup redirects an Admin to /, so I could not check it. The TripFlowSheets inline labels (Loading Point / Site Location) and the driver-dashboard Vehicle label were checked by code review only.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/users Add Supervisor (Admin) and Add User (Super Admin)", "issues": ["Name, Phone Number, Set 4 Digit PIN and Confirm PIN have no '*' although they look required. The Admin Add Supervisor form shows no stars at all. This is a consistency gap, not a regression."]},
+      {"screen": "/add-expense", "issues": ["The Amount label has no '*' although amount looks required. Date is unmarked too. Consistency gap only."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: add ' *' to the labels that look required but are unmarked: users.tsx Name, Phone Number, PIN and Confirm PIN, and add-expense Amount. That would make the 'star on all required fields' rule consistent."
+  ],
+  "critical_code_review_comments": [
+    "RequiredStar.tsx: the regex /^(.*?)\\s*\\*\\s*$/ correctly strips the trailing star and any whitespace. Strings with no trailing star and non-string labels pass through unchanged. colors.error is #DC2626.",
+    "Login/Register use their own styles.req star with no leading space ('Phone Number *'). RequiredStar puts the space inside the red span. They look the same."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (13 screens/sheets verified)"},
+  "seed_data_creation": "None. I only opened forms and sheets and never saved or submitted anything.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To check star colour, find div/span elements that have a direct text node containing '*' and read getComputedStyle color. Red is rgb(220, 38, 38). Super Admin needs localStorage gsm:device_id=e2e-test-device-1 before login. In the Add User form, Payment Status appears only after choosing a business type (user-biztype) and a plan (user-plan -> plan-option-*)."
+}

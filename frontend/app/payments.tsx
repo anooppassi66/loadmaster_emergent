@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { RequiredStar } from "../src/RequiredStar";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Modal } from "../src/AppModal";
@@ -300,7 +301,7 @@ export default function PaymentsScreen() {
             keyboardType="decimal-pad"
             style={styles.input}
           />
-          <Text style={styles.small}>Reason *</Text>
+          <Text style={styles.small}>Reason<RequiredStar /></Text>
           <TextInput
             testID="subpay-refund-reason"
             value={refundReason}

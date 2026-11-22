@@ -1,4 +1,5 @@
 import { footerBar } from "./footerBar";
+import { RequiredStar } from "./RequiredStar";
 import { useLoadingPopup } from "./globalLoading";
 /**
  * Trip flow bottom sheets — the Loading → End Trip workflow shared by
@@ -709,7 +710,7 @@ export function StartTripSheet({
         ) : null}
       </View>
       <View style={styles.groupCard}>
-        <Text style={styles.sectionHead}>Loading Point *</Text>
+        <Text style={styles.sectionHead}>Loading Point<RequiredStar /></Text>
         <LocationSelectRow
           testID="start-trip-loading-point"
           locTestID="start-trip-use-current-location"
@@ -1019,7 +1020,7 @@ export function EndTripSheet({
     >
       {/* Site Location — same map-picker design as the Add Trip page. */}
       <View style={styles.groupCard}>
-        <Text style={styles.gpsLabel}>Site Location *</Text>
+        <Text style={styles.gpsLabel}>Site Location<RequiredStar /></Text>
         {(() => {
           const has = lat != null && lng != null;
           const named = has && !!placeName;

@@ -2383,7 +2383,6 @@ const styles = StyleSheet.create({
     color: colors.brand,
   },
   gpsLabel: { ...fieldLabelStyle },
-  req: { color: colors.onSurface, fontWeight: "900" },
   gpsPicker: {
     flexDirection: "row",
     alignItems: "center",

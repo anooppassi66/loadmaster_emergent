@@ -1,4 +1,5 @@
 import { useActiveLoading } from "./globalLoading";
+import { withRequiredStar } from "./RequiredStar";
 import React, { useState } from "react";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
@@ -132,7 +133,7 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
           label row (e.g. Add Driver → Monthly Salary). */}
       {label ? (
         <Text style={[s.fieldLabel, icon ? s.proLabel : null, compact ? s.compactLabel : null, labelStyle]}>
-          {label}
+          {withRequiredStar(label)}
           {optional ? <Text style={s.optionalTag}>  Optional</Text> : null}
         </Text>
       ) : null}
@@ -230,7 +231,7 @@ export function SelectRow({ label, value, placeholder, onPress, testID, error, l
   return (
     <View style={[s.fieldWrap, icon ? s.proWrap : null, compact ? s.compactWrap : null]}>
       <Text style={[s.fieldLabel, icon ? s.proLabel : null, compact ? s.compactLabel : null]}>
-        {label}
+        {withRequiredStar(label)}
         {optional ? <Text style={s.optionalTag}>  Optional</Text> : null}
       </Text>
       <Pressable

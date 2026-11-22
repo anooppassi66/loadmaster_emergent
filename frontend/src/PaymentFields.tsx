@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from "react-native";
+import { RequiredStar } from "./RequiredStar";
 import { DateField } from "./DateField";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
@@ -68,7 +69,7 @@ export function PaymentFields({ value, onChange, price, testIDPrefix = "pay", pa
     <View style={styles.wrap} testID={`${testIDPrefix}-fields`}>
       {paidOnly ? null : (
       <>
-      <Text style={styles.label}>Payment Status *</Text>
+      <Text style={styles.label}>Payment Status<RequiredStar /></Text>
       <View style={styles.segRow}>
         {OPTS.map((o) => {
           const on = status === o.key;

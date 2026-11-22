@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "./globalLoading";
+import { RequiredStar } from "./RequiredStar";
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -166,7 +167,7 @@ function PlanEditForm({
             keyboardType="decimal-pad"
             error={errors.price}
           />
-          <Text style={styles.label}>Duration *</Text>
+          <Text style={styles.label}>Duration<RequiredStar /></Text>
           <View style={styles.durRow}>
             <View style={{ width: 96 }}>
               <Field
