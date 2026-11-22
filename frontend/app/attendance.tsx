@@ -47,7 +47,8 @@ export default function AttendanceListScreen() {
 
   const now = new Date();
   const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const todayIso = now.toISOString().slice(0, 10);
+  // Local calendar date (same as the Drivers tab), not UTC.
+  const todayIso = `${thisMonth}-${String(now.getDate()).padStart(2, "0")}`;
 
   const perDriverStats = useMemo(() => {
     const m = new Map<

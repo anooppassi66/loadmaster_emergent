@@ -1,0 +1,42 @@
+{
+  "summary": "Frontend test of the redesigned Drivers tab, logged in as admin Ravi (9666505054/2288) at 390px and 340px. The new layout works: the attendance card (section header with date, 36px Mark Attendance button, 4 equal boxes with faded zeros and an orange dot when Not marked > 0), the profit card (TOTAL PROFIT, period chip, amount, margin pill, REVENUE/COSTS/TRIPS) and the driver rows (status pills, grey Not marked pill). Today's attendance matches /attendance: 0 present, 2 not marked, and both drivers show 'Due today' there. The Present / Half day / Absent pills and the green '✓ All marked' button were tested by putting temporary attendance records into the browser's localStorage only; nothing was sent to the server and they were removed afterwards. Totals add up: All Time profit ₹67,915 = ₹40,560 + ₹27,355, trips 19 = 8 + 11, margin 22%, and Ramesh's detail page shows the same ₹27,355. The numbers update for This Month, Today, This Week, Last Week and All Time, and the Custom modal opens. Mark Attendance and the Not marked pill both go to /attendance, a row tap goes to /driver/<id>, sorting by Name/Trips/Revenue/Profit reorders the list, and the Add Driver button goes to /add-driver. No horizontal overflow, no page errors and no red screen. The supervisor check could not be done in the UI: the route guard sends supervisors from /drivers back to Home. In the hidden page, the profit card, profit amounts and Add Driver button are absent, the sort defaults to Name and the attendance card renders. No deprecated Expo packages in the changed file.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Supervisor → Drivers tab", "issue": "Supervisors cannot open the Drivers tab. app/_layout.tsx:287-294 only allows the (tabs) routes index and trips, so /drivers goes back to Home even when canAccessDrivers=true. The code comment at line 278 says supervisors see the Drivers tab. Because of this, the supervisor-only code in drivers.tsx (profit card hidden, Name/Trips sort) is never seen by users. This is older behaviour, not caused by this redesign, but it contradicts the brief's 'Supervisor: attendance card OK'.", "affected_testIDs": ["drivers-attendance-card", "drivers-summary"]}
+    ],
+    "design_issues": [
+      {"screen": "Drivers tab – attendance card", "issues": [
+        "The header \"TODAY'S ATTENDANCE · 22 NOV\" wraps to 2 lines at 390px ('NOV' alone on line 2) and 3 lines at 340px. The Mark Attendance button (136px) leaves too little width. It fits on one line only when the button shows the shorter '✓ All marked'. Fix: put the date on a second line on purpose, use a non-breaking space in '22 Nov', or set numberOfLines={1}.",
+        "At 340px the 'Not marked' label exactly fills its 62px box, so it will cut off with any larger system font size."
+      ]},
+      {"screen": "Drivers tab – profit card", "issues": [
+        "shortRs() shows 1 decimal (₹3.1L, ₹2.4L) but the brief asks for '₹5.79L' style (2 decimals). Revenue and Costs lose precision."
+      ]},
+      {"screen": "Drivers tab – list at 340px", "issues": [
+        "Before any scroll, the full-width Add Driver button covers the last row's 'Not marked' pill and chevron. It collapses on scroll and the bottom padding then clears it, so this is minor."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/drivers_tab_ui_helper.py"],
+  "action_items": [
+    "Stop the attendance header wrapping at 390px and 340px (date breaks onto its own line).",
+    "Decide on the compact rupee format: the brief says ₹5.79L (2 decimals), shortRs gives ₹3.1L.",
+    "In drivers.tsx:130-134, count Present/Absent/Half only for current, enabled drivers. Right now records of deleted or disabled drivers are counted, so the 4 boxes may not add up to the number of active drivers.",
+    "Decide whether supervisors should reach the Drivers tab (_layout.tsx:287-294). Right now they cannot, and the code comment says they can.",
+    "Older issue (not this iteration): attendance.tsx:50 uses the UTC date (toISOString) for 'Due today', while the Drivers tab uses the local date. Between 00:00 and 05:30 IST the two pages disagree on whether today is marked."
+  ],
+  "critical_code_review_comments": [
+    "drivers.tsx:132-134: present/absent/half are counted from all of today's attendance records, but notMarked is counted from enabled drivers only. The four boxes can therefore add up to more or less than the active driver count.",
+    "drivers.tsx:131: statusOf uses find() for every row on every render. Fine for small lists; build a Map if the team grows.",
+    "shortRs drops the minus sign (Math.abs). Harmless for Revenue/Costs today, but not safe to reuse for profit."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "92%"},
+  "seed_data_creation": "Created a temporary supervisor 'TEST_Sup Drivers' (9000077771/4321, id 01126c0a-d4a8-4919-b1ae-93122c491d0c) under Ravi and deleted it afterwards. Attendance states were tested with localStorage-only records (ids starting TESTLOCAL_), never sent to the server, and removed afterwards. Ravi's data was not changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /login directly; the base URL opens the registration screen. Ravi's drivers: Sand mv25g46y-dbcc6lx (8 trips, ₹40,560 all time) and Ramesh mv4yn6ii-042nagj (11 trips, ₹27,355). This Month has 0 trips, so switch to All Time to see totals. Drivers is not in the admin bottom bar; open it with page.goto('/drivers') after logging in. Attendance is stored in localStorage 'gsm:attendances'. You can add temporary local records and go to /attendance and back to force a reload. Supervisors need canAccessDrivers, but the _layout guard still sends them from /drivers to Home. drivers_tab_ui_helper.py can create, grant permissions to and delete a TEST supervisor (signin response key is sessionToken)."
+}

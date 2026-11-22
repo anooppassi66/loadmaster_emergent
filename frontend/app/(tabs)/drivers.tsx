@@ -1,3 +1,4 @@
+import { shortRs } from "../../src/shortRs";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -126,7 +127,12 @@ export default function DriversScreen() {
   }, [load]);
 
   const today = todayKey();
-  const todayAtt = useMemo(() => attendance.filter((a) => a.date === today), [attendance, today]);
+  // Count only active (enabled) drivers so the 4 boxes add up to the team.
+  const activeIds = useMemo(() => new Set(rows.filter((r) => !r.driver.disabled).map((r) => r.driver.id)), [rows]);
+  const todayAtt = useMemo(
+    () => attendance.filter((a) => a.date === today && activeIds.has(a.driverId)),
+    [attendance, today, activeIds],
+  );
   const statusOf = (id: string) => todayAtt.find((a) => a.driverId === id)?.status;
   const present = todayAtt.filter((a) => a.status === "present").length;
   const absent = todayAtt.filter((a) => a.status === "absent").length;
@@ -190,41 +196,46 @@ export default function DriversScreen() {
         scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {/* Today's attendance — one slim line + Mark link. */}
-        <Pressable
-          testID="drivers-mark-attendance"
-          onPress={() => router.push("/attendance")}
-          style={({ pressed }) => [styles.card, styles.attCard, pressed && { opacity: 0.9 }]}
-        >
-          <Text style={styles.attLine} numberOfLines={2}>
-            <Text style={styles.attLead}>{"Today  "}</Text>
+        {/* Today's attendance — header row + 4 equal stat boxes. */}
+        <View style={[styles.card, styles.attCard]} testID="drivers-attendance-card">
+          <View style={styles.summaryTop}>
+            <Text style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1}>
+              {`Today · ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}`}
+            </Text>
+            <Pressable
+              testID="drivers-mark-attendance"
+              onPress={() => router.push("/attendance")}
+              hitSlop={{ top: 6, bottom: 6 }}
+              style={({ pressed }) => [styles.markBtn, rows.length > 0 && notMarked === 0 && styles.markBtnDone, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={[styles.markBtnText, rows.length > 0 && notMarked === 0 && { color: colors.success }]}>
+                {rows.length > 0 && notMarked === 0 ? "✓ All marked" : "Mark Attendance"}
+              </Text>
+            </Pressable>
+          </View>
+          <View style={styles.attGrid}>
             {(
               [
-                ["Present", present],
-                ["Absent", absent],
-                ["Half", half],
+                ["Present", present, colors.success, "drivers-stat-present"],
+                ["Absent", absent, colors.error, "drivers-stat-absent"],
+                ["Half", half, colors.warningStrong, "drivers-stat-half"],
+                ["Not marked", rows.length > 0 ? notMarked : 0, colors.onSurfaceSecondary, "drivers-not-marked-note"],
               ] as const
-            ).map(([label, value], i) => (
-              <Text key={label} testID={`drivers-stat-${label.toLowerCase()}`}>
-                {i > 0 ? " · " : ""}
-                <Text style={styles.attValue}>{value}</Text>{"\u00A0"}{label}
-              </Text>
+            ).map(([label, value, color, tid]) => (
+              <View key={label} style={[styles.attBox, value === 0 && { opacity: 0.45 }]} testID={tid}>
+                {label === "Not marked" && value > 0 ? <View style={styles.attAlert} /> : null}
+                <Text style={[styles.attNum, { color }]}>{value}</Text>
+                <Text style={styles.attLabel} numberOfLines={1}>{label}</Text>
+              </View>
             ))}
-            {rows.length > 0 && notMarked > 0 ? (
-              <Text testID="drivers-not-marked-note">
-                {" · "}
-                <Text style={styles.attValue}>{notMarked}</Text>{"\u00A0Not\u00A0marked"}
-              </Text>
-            ) : null}
-          </Text>
-          <Text style={styles.markLink}>Mark</Text>
-        </Pressable>
+          </View>
+        </View>
 
         {/* Performance — hidden from Supervisors (revenue/profit). */}
         {!isSupervisor ? (
           <View style={[styles.card, styles.summary]} testID="drivers-summary">
             <View style={styles.summaryTop}>
-              <Text style={styles.cardLabel}>Total profit</Text>
+              <Text style={styles.sectionTitle}>Total profit</Text>
               <Pressable
                 testID="drivers-period-btn"
                 onPress={() => setPeriodOpen(true)}
@@ -246,16 +257,27 @@ export default function DriversScreen() {
                 {rs(Math.abs(totalProfit))}
               </Text>
               {totalRevenue > 0 ? (
-                <Text style={[styles.marginText, totalProfit < 0 && { color: colors.error }]}>
-                  {pct(totalProfit, totalRevenue)}% margin
-                </Text>
+                <View style={[styles.marginPill, totalProfit < 0 && { backgroundColor: colors.errorBg }]}>
+                  <Text style={[styles.marginText, totalProfit < 0 && { color: colors.error }]}>
+                    {pct(totalProfit, totalRevenue)}% margin
+                  </Text>
+                </View>
               ) : null}
             </View>
-            <Text style={styles.summaryLine} numberOfLines={1}>
-              Revenue <Text testID="drivers-total-revenue" style={styles.summaryNum}>{rs(totalRevenue)}</Text>
-              {"  ·  "}Costs <Text testID="drivers-total-expenses" style={styles.summaryNum}>{rs(totalExpenses)}</Text>
-              {"  ·  "}<Text style={styles.summaryNum}>{totalTrips}</Text> {totalTrips === 1 ? "trip" : "trips"}
-            </Text>
+            <View style={styles.statRow}>
+              {(
+                [
+                  ["Revenue", shortRs(totalRevenue, 2), "drivers-total-revenue"],
+                  ["Costs", shortRs(totalExpenses, 2), "drivers-total-expenses"],
+                  ["Trips", String(totalTrips), "drivers-total-trips"],
+                ] as const
+              ).map(([label, value, tid], i) => (
+                <View key={label} style={[styles.statCol, i > 0 && styles.statColDivider]}>
+                  <Text style={styles.statLabel}>{label}</Text>
+                  <Text testID={tid} style={styles.statValue} numberOfLines={1}>{value}</Text>
+                </View>
+              ))}
+            </View>
           </View>
         ) : null}
 
@@ -415,6 +437,11 @@ const STATUS_STYLE: Record<string, string> = {
   absent: colors.error,
   half: colors.warningStrong,
 };
+const STATUS_BG: Record<string, string> = {
+  present: colors.successBg,
+  absent: colors.errorBg,
+  half: colors.warningBg,
+};
 
 /** Two-line driver row: name + profit, then phone · trips · today status. */
 function DriverRow({
@@ -479,12 +506,12 @@ function DriverRow({
         </View>
         <View style={[styles.line, { marginTop: 4 }]}>
           <Text style={styles.meta} numberOfLines={1}>
-            {driver.phone || "No phone"} · {d.tripCount} {d.tripCount === 1 ? "trip" : "trips"}
+            {d.tripCount} {d.tripCount === 1 ? "trip" : "trips"} · {driver.phone || "No phone"}
           </Text>
           {st ? (
-            <View style={styles.statusWrap}>
+            <View style={[styles.statusPill, { backgroundColor: STATUS_BG[status!] }]}>
               <View style={[styles.statusDot, { backgroundColor: st }]} />
-              <Text style={styles.statusText}>
+              <Text style={[styles.statusText, { color: st }]}>
                 {status === "half" ? "Half day" : status!.charAt(0).toUpperCase() + status!.slice(1)}
               </Text>
             </View>
@@ -492,9 +519,10 @@ function DriverRow({
             <Pressable
               testID={`drivers-mark-today-${driver.id}`}
               onPress={onMark}
-              hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
+              hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+              style={styles.notMarkedPill}
             >
-              <Text style={styles.markToday}>Mark today</Text>
+              <Text style={styles.notMarkedText}>Not marked</Text>
             </Pressable>
           )}
         </View>
@@ -509,25 +537,33 @@ const styles = StyleSheet.create({
     ...listCard,
     marginHorizontal: spacing.lg,
   },
-  cardLabel: { color: colors.muted, fontSize: 13, fontWeight: "600" },
-  attCard: { marginTop: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: 12 },
-  attLine: { flex: 1, fontSize: 13, color: colors.onSurfaceSecondary, fontWeight: "500", lineHeight: 20 },
-  attLead: { fontWeight: "700", color: colors.onSurface },
-  markLink: { fontSize: 14, fontWeight: "700", color: colors.brandPrimary },
-  dropBtn: { flexDirection: "row", alignItems: "center", gap: 4, height: 32, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, maxWidth: "60%" },
+  attCard: { marginTop: spacing.lg },
+  markBtn: { height: 36, paddingHorizontal: 12, borderRadius: 18, justifyContent: "center", backgroundColor: colors.brandTertiary },
+  markBtnDone: { backgroundColor: colors.successBg },
+  markBtnText: { fontSize: 13, fontWeight: "700", color: colors.brand },
+  attGrid: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  attBox: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
+  attAlert: { position: "absolute", top: 6, right: 6, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.warningStrong },
+  attNum: { fontFamily: monoFont, fontSize: 20, fontWeight: "700" },
+  attLabel: { fontSize: 11, fontWeight: "600", color: colors.muted, marginTop: 2, paddingHorizontal: 2 },
+  dropBtn: { flexDirection: "row", alignItems: "center", gap: 4, height: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, maxWidth: "60%" },
   dropText: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary, flexShrink: 1 },
-  summaryLine: { fontSize: 12.5, color: colors.muted, fontWeight: "500", marginTop: spacing.sm },
-  summaryNum: { fontFamily: monoFont, fontWeight: "700", color: colors.onSurface },
-  statusWrap: { flexDirection: "row", alignItems: "center", gap: 5 },
-  statusDot: { width: 7, height: 7, borderRadius: 4 },
-  statusText: { fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary },
-  markToday: { fontSize: 12, fontWeight: "700", color: colors.brandPrimary },
+  statRow: { flexDirection: "row", marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.divider },
+  statCol: { flex: 1, paddingHorizontal: spacing.sm },
+  statColDivider: { borderLeftWidth: 1, borderLeftColor: colors.divider },
+  statLabel: { fontSize: 11, fontWeight: "600", color: colors.muted, textTransform: "uppercase", letterSpacing: 0.4 },
+  statValue: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
+  statusPill: { flexDirection: "row", alignItems: "center", gap: 5, height: 22, paddingHorizontal: 8, borderRadius: 11 },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  statusText: { fontSize: 11, fontWeight: "700" },
+  notMarkedPill: { height: 22, paddingHorizontal: 8, borderRadius: 11, justifyContent: "center", borderWidth: 1, borderColor: colors.border },
+  notMarkedText: { fontSize: 11, fontWeight: "700", color: colors.onSurfaceSecondary },
   rangeError: { color: colors.error, fontSize: 12.5, fontWeight: "600", marginTop: spacing.md },
-  attValue: { fontWeight: "800", color: colors.onSurface },
   summary: { marginTop: spacing.md },
-  summaryTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  summaryValueRow: { flexDirection: "row", alignItems: "baseline", gap: spacing.sm, marginTop: 2 },
-  summaryValue: { flexShrink: 1, fontFamily: monoFont, fontSize: 26, fontWeight: "800", color: colors.onSurface },
+  summaryTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  summaryValueRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.sm },
+  summaryValue: { flexShrink: 1, fontFamily: monoFont, fontSize: 26, fontWeight: "700", color: colors.onSurface },
+  marginPill: { height: 22, paddingHorizontal: 8, borderRadius: 11, justifyContent: "center", backgroundColor: colors.successBg },
   marginText: { fontSize: 12, fontWeight: "700", color: colors.success },
   listHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm },
   sectionTitle: { fontSize: 12, fontWeight: "700", color: colors.muted, letterSpacing: 0.6, textTransform: "uppercase" },
@@ -546,7 +582,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   nameWrap: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 },
   name: { flexShrink: 1, fontSize: 15, fontWeight: "700", color: colors.onSurface },
-  profit: { fontFamily: monoFont, fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  profit: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface },
   meta: { flexShrink: 1, fontSize: 12, color: colors.muted, fontWeight: "500" },
   disabledPill: { backgroundColor: colors.errorBg, borderRadius: radius.pill, paddingHorizontal: 6, paddingVertical: 1 },
   disabledPillText: { fontSize: 10, fontWeight: "800", color: colors.error },
