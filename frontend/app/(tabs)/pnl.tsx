@@ -573,6 +573,7 @@ export default function PnLScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Profit & Loss"
+        subtitle={range === "custom" ? "Custom range" : range === "all" ? "All time" : rangeChipLabel(range)}
         noBack
         variant="main"
         right={
@@ -1149,13 +1150,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   customApplyText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+  // Same 40px light-navy header action as the other main pages.
   headerCta: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.md,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    justifyContent: "center",
     backgroundColor: colors.brandTertiary,
   },
-  headerCtaText: { color: colors.brand, fontWeight: "800", fontSize: 12 },
+  headerCtaText: { color: colors.brand, fontWeight: "700", fontSize: 13 },
   hero: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,

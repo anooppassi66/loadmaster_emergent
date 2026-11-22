@@ -957,7 +957,7 @@ export default function TripsScreen() {
     <View style={styles.root}>
       {/* Main page → white header + dark title + 1px divider (detail
           pages keep the navy header). */}
-      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
         <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
           {me && isSupervisor ? (
             <>
@@ -978,6 +978,9 @@ export default function TripsScreen() {
             <>
               <Text style={styles.title} numberOfLines={1}>
                 All Trips
+              </Text>
+              <Text style={styles.subtitle} numberOfLines={1} testID="trips-header-sub">
+                {`${periodLabel} · ${tiles.all.count} ${tiles.all.count === 1 ? "trip" : "trips"}`}
               </Text>
             </>
           )}
@@ -2047,7 +2050,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingBottom: 6,
     gap: spacing.sm,
     // Main page → white header + dark title + 1px divider.
     backgroundColor: colors.surface,
@@ -2055,12 +2058,12 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   title: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: "800",
     color: colors.onSurface,
     letterSpacing: -0.3,
   },
-  subtitle: { fontSize: 11.5, fontWeight: "500", color: colors.muted, marginTop: 1 },
+  subtitle: { fontSize: 12, fontWeight: "500", color: colors.muted, marginTop: 1 },
   greetText: {
     fontSize: 16,
     fontWeight: "900",

@@ -4877,3 +4877,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - App-wide UI standard: SegmentTabs (44px underline) on Trips, Trip Overview, Driver Allowances, Subscription Plans, Quotes/Invoices, Purchase Bills, E-Way Bills (scrollable); shared SearchBar (44px, radius 12) on 12 screens; filter chips 36px — iteration 392
 - List card standard (theme.listCard: flat, radius 14, padding 12, 8px gap) on 12 list screens — iteration 393
 - Main tab pages (Parties, Trips, P&L, Drivers) → white header + dark title + divider (ScreenHeader variant=main, useDarkStatusBar); detail pages keep navy. SegmentTabs counts are pill badges (99+) — iteration 394
+- Header standard: safe area + 56px; main pages 22px title + 12px context subtitle (Parties get/pay, Trips period·count, P&L range); P&L +Expense 40px pill; detail headers 18px title — iteration 396

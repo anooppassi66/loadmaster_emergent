@@ -58,7 +58,7 @@ export function ScreenHeader({
   };
   return (
     <View
-      style={[styles.wrap, main && styles.wrapMain, main && noDivider && { borderBottomWidth: 0 }, { paddingTop: insets.top + spacing.md }]}
+      style={[styles.wrap, main && styles.wrapMain, main && noDivider && { borderBottomWidth: 0 }, { paddingTop: insets.top + 6 }]}
       testID={testID}
     >
       {main ? <DarkStatusBar /> : null}
@@ -102,7 +102,8 @@ const styles = StyleSheet.create({
     // Same rhythm as the Customers tab header: equal space above and below
     // the 44px content row, 16px side padding.
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    // safe area + 56px: 6 + 44px content row + 6.
+    paddingBottom: 6,
   },
   wrapMain: {
     backgroundColor: colors.surface,
@@ -110,8 +111,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   backMain: { backgroundColor: colors.surfaceSecondary },
-  titleMain: { color: colors.onSurface, fontWeight: "800" },
-  subtitleMain: { color: colors.muted },
+  titleMain: { color: colors.onSurface, fontWeight: "800", fontSize: 22 },
+  subtitleMain: { color: colors.muted, fontSize: 12 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -127,7 +128,8 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   // Same type scale as the Customers tab header.
-  title: { color: "#fff", fontSize: 20, fontWeight: "900", letterSpacing: -0.3 },
+  // Detail pages: 18px title + 12px subtitle (main pages: 22px).
+  title: { color: "#fff", fontSize: 18, fontWeight: "800", letterSpacing: -0.2 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
-  subtitle: { color: "#CBD5E1", fontSize: 11.5, fontWeight: "500", marginTop: 1 },
+  subtitle: { color: "#CBD5E1", fontSize: 12, fontWeight: "500", marginTop: 1 },
 });

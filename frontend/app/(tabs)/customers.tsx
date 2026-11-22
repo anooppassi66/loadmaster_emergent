@@ -1,5 +1,6 @@
 import { SearchBar } from "../../src/SearchBar";
 import { useDarkStatusBar } from "../../src/useDarkStatusBar";
+import { shortRs } from "../../src/shortRs";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { PrimaryFab, useFabCollapse } from "../../src/PrimaryFab";
 import { SupplierList } from "../../src/SupplierList";
@@ -17,6 +18,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   getAllCustomerBalances,
   listSuppliers,
+  getSupplierLedger,
 } from "../../src/store";
 import { isGstCustomer } from "../../src/CustomerDetailsCard";
 import type { CustomerBalance } from "../../src/store";
@@ -31,10 +33,15 @@ import { ListSkeleton } from "../../src/ListSkeleton";
 export default function CustomersScreen() {
   const [party, setParty] = useState<"customers" | "suppliers">("customers");
   const [supplierCount, setSupplierCount] = useState(0);
+  const [payable, setPayable] = useState(0);
   // Refresh on tab switch AND on screen focus (e.g. back from a deleted supplier).
   useFocusEffect(
     useCallback(() => {
-      listSuppliers().then((l) => setSupplierCount(l.length));
+      listSuppliers().then(async (l) => {
+        setSupplierCount(l.length);
+        const bals = await Promise.all(l.map(async (s) => (await getSupplierLedger(s.id)).toPay));
+        setPayable(bals.reduce((a, b) => a + Math.max(0, b), 0));
+      }).catch(() => {});
     }, [party]),
   );
   const insets = useSafeAreaInsets();
@@ -223,9 +230,14 @@ export default function CustomersScreen() {
     <View style={styles.root}>
       {/* Main page → white header + dark title; the tab bar below draws
           the divider (detail pages keep the navy header). */}
-      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
         <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
           <Text style={styles.title}>Parties</Text>
+          {!isSupervisor ? (
+            <Text style={styles.headerSub} numberOfLines={1} testID="parties-header-sub">
+              {`You'll get ${shortRs(rows.reduce((a, r) => a + Math.max(0, r.net), 0))} · You'll pay ${shortRs(payable)}`}
+            </Text>
+          ) : null}
         </View>
       </View>
       {/* Parties: Customers (we get) | Suppliers (we pay) — primary tabs. */}
@@ -689,11 +701,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingBottom: 6,
     backgroundColor: colors.surface,
   },
 
-  title: { fontSize: 20, fontWeight: "800", color: colors.onSurface, letterSpacing: -0.3 },
+  title: { fontSize: 22, fontWeight: "800", color: colors.onSurface, letterSpacing: -0.3 },
+  headerSub: { fontSize: 12, fontWeight: "500", color: colors.muted, marginTop: 1 },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
