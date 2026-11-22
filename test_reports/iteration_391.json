@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend test of the Home 'You'll Pay (Suppliers)' strip at 390x844, logged in as Admin Ravi 9666505054/2288 (deviceId e2e-test-device-1). All 7 requested checks passed with no page errors. (1) Ravi had 0 active suppliers (his 12 older TEST_ suppliers were all soft-deleted), and home-payables was not rendered. (2) I created TEST_PaySup391 (id mwrp0m3g-zmdrbqo, phone 9000099391) through Parties → Suppliers → Add Supplier. With a ₹0 balance the strip already showed 'All settled ₹0' in green (rgb 22,163,74). After adding Purchase Bill TEST_391 for ₹5000 the strip read '1 supplier to pay ₹5,000'. After paying ₹1000 it read '1 supplier to pay', with home-payables-total ₹4,000 in red (rgb 220,38,38). The strip sits right under the summary card (y=260, 358x56, so the touch target is fine). (3) Tapping home-payables goes to /customers?party=suppliers&t=..., opens the Suppliers segment and lists the supplier (₹4,000 To pay), and shows suppliers-add-btn. (4) The GST tile (home-total-debit) switches back to the Customers segment with the GST tab active. BOS → non_gst and To Collect → all also switch back. Strip → Suppliers works again on repeat taps, because the t nonce re-triggers the effect. A manual switch to Customers followed by the Parties tab bar works too. (5) After paying the remaining ₹4000, the strip shows 'All settled ₹0' in green. This updates on in-app navigation back to Home (focus reload), not only after a page reload. (6) To Collect ₹3,54,068, Received ₹5,000, GST ₹0 and BOS ₹3,54,068 stayed the same at every step. (7) Deleting through supplier-menu → supplier-delete → supplier-delete-confirm returns to /customers, and the Home strip is hidden again. In the DB the supplier is soft-deleted and its payments and purchase bill are gone.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional/perf: Home load() calls getSupplierLedger() once per supplier. Each call re-reads the loading points, trips, purchase bills and payments lists, so the cost is O(suppliers × data) on every Home focus. Consider computing all supplier balances in one pass (one shared helper for the Home strip and SupplierList).",
+    "Optional: SegmentTabs sets accessibilityState.selected, but aria-selected is not rendered on web (it reads null). Consider adding accessibilityRole/aria-selected or an active testID suffix so tests can assert the active segment."
+  ],
+  "critical_code_review_comments": [
+    "index.tsx:203-208: the payables block runs inside load() with no try/catch. If listSuppliers/getSupplierLedger rejects, the rest of load() (setAdmins, active-tenant state) is skipped. Wrap it in a try block so a failure there cannot break the dashboard.",
+    "index.tsx:91/203: payables is only set when role !== 'supervisor' and is never reset otherwise. This is harmless today because a supervisor never sets it, but the stale state could show if the same mounted screen switches account."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (7/7 requested checks)"},
+  "seed_data_creation": "Created TEST_PaySup391 (id mwrp0m3g-zmdrbqo) plus Purchase Bill TEST_391 (₹5000) and 2 payments (₹1000 and ₹4000). All of it was removed with the in-app Delete Supplier. Verified in the DB: the supplier is soft-deleted and 0 payments and 0 bills remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in at /login, not at '/' (that opens the Create Account screen). First set localStorage gsm:device_id=e2e-test-device-1. Use Ravi 9666505054/2288. Ravi has 0 active suppliers, so home-payables is hidden by default. supplier-pay-save sits in a sliding sheet: use dispatch_event('click') or wait about 1s, otherwise you get 'outside of viewport'. Home testIDs: home-payables, home-payables-total, home-total-debit (GST), home-bos-sales, home-receivables. Parties segment testIDs: khata-customers / khata-suppliers (aria-selected is not rendered, so detect the active segment via suppliers-add-btn vs customers-add-btn or supplier-row-*)."
+}

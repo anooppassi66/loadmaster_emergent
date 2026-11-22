@@ -64,10 +64,15 @@ export default function CustomersScreen() {
   // Top tabs — All / GST / Non-GST (same customer-type rule as Home).
   const [tab, setTab] = useState<"all" | "gst" | "non_gst">("all");
   // Home summary boxes open a specific tab via ?tab=all|gst|non_gst.
-  const { tab: tabParam, t: tabNonce } = useLocalSearchParams<{ tab?: string; t?: string }>();
+  // ?party=suppliers (Home "You'll Pay" strip) opens the Suppliers tab.
+  const { tab: tabParam, t: tabNonce, party: partyParam } = useLocalSearchParams<{ tab?: string; t?: string; party?: string }>();
   useEffect(() => {
-    if (tabParam === "all" || tabParam === "gst" || tabParam === "non_gst") setTab(tabParam);
-  }, [tabParam, tabNonce]);
+    if (tabParam === "all" || tabParam === "gst" || tabParam === "non_gst") {
+      setTab(tabParam);
+      setParty("customers");
+    }
+    if (partyParam === "suppliers") setParty("suppliers");
+  }, [tabParam, tabNonce, partyParam]);
 
   // True only after the FIRST data fetch completes — keeps skeletons
   // up and empty states hidden while the backend/local load runs.

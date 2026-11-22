@@ -27,6 +27,8 @@ import {
   getActiveTenantId,
   getAllCustomerBalances,
   getDashboardTotals,
+  getSupplierLedger,
+  listSuppliers,
   getMyAdminScope,
   listCreditNotes,
   listQuotes,
@@ -85,6 +87,8 @@ export default function HomeScreen() {
   const [menuRow, setMenuRow] = useState<CustomerBalance | undefined>();
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
+  // Payables: total we owe suppliers + how many suppliers are still unpaid.
+  const [payables, setPayables] = useState({ total: 0, due: 0, suppliers: 0 });
   const [moreOpen, setMoreOpen] = useState(false);
   const winWidth = useWindowDimensions().width;
   // White Home header → dark status-bar icons while Home is focused.
@@ -196,6 +200,16 @@ export default function HomeScreen() {
     }
     setAllCustomers(c);
     setAllPayments(pays);
+    if (me?.role !== "supervisor") {
+      try {
+        const sups = await listSuppliers();
+        const bals = await Promise.all(sups.map(async (s) => (await getSupplierLedger(s.id)).toPay));
+        const owed = bals.filter((b) => b > 0.004);
+        setPayables({ total: owed.reduce((a, b) => a + b, 0), due: owed.length, suppliers: sups.length });
+      } catch {
+        /* keep last payables; never block the rest of Home */
+      }
+    }
     setAdmins(ads);
     if (isSuperAdmin && saFirstLoad.current) {
       saFirstLoad.current = false;
@@ -651,6 +665,32 @@ export default function HomeScreen() {
               );
             })()
           )}
+          {!saDashboard && firstLoadDone && payables.suppliers > 0 ? (
+            <Pressable
+              testID="home-payables"
+              onPress={() => router.push(`/(tabs)/customers?party=suppliers&t=${Date.now()}`)}
+              style={({ pressed }) => [styles.payStrip, pressed && { opacity: 0.8 }]}
+              accessibilityLabel="You'll Pay to suppliers"
+            >
+              <View style={styles.payStripIcon}>
+                <Ionicons name="arrow-up-outline" size={16} color={colors.warningStrong} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.sumLbl}>{"You'll Pay (Suppliers)"}</Text>
+                <Text style={styles.payStripSub} numberOfLines={1}>
+                  {payables.due > 0 ? `${payables.due} ${payables.due === 1 ? "supplier" : "suppliers"} to pay` : "All settled"}
+                </Text>
+              </View>
+              <Text
+                testID="home-payables-total"
+                style={[styles.payStripAmt, payables.total <= 0 && { color: colors.success }]}
+                numberOfLines={1}
+              >
+                {homeAmt(payables.total)}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
+            </Pressable>
+          ) : null}
         </View>
         ) : null}
 
@@ -1560,6 +1600,24 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderLeftWidth: 4,
   },
+  payStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 56,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.warningStrong,
+  },
+  payStripIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.warningBg, alignItems: "center", justifyContent: "center" },
+  payStripSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  payStripAmt: { fontFamily: monoFont, fontSize: 17, fontWeight: "700", color: colors.error },
   sumTileRed: { borderLeftColor: colors.brandPrimary },
   sumTileAmber: { borderLeftColor: colors.warningStrong },
   sumTileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
