@@ -1,0 +1,43 @@
+{
+  "summary": "Frontend-only test of the Login + Registration polish at 390x844 (Expo web preview). LOGIN: every requested item passed. Amber #FDB913 button with dark #111827 text; white Create Business Account button with navy #1A365D border; staff hint present; phone and PIN boxes identical (white, 1px #E2E8F0, navy border on focus); 'Welcome back'; Forgot PIN? right-aligned, no underline, directly under PIN; the screen fits with no scroll. Auto-login on the 4th PIN digit works (Ravi 9666505054/2288 -> one /api/signin call -> Home 'Prasara Aggregates'). A wrong PIN shows an inline error under the PIN box. The login-submit tap works. login-forgot goes to /forgot-pin and login-open-register-admin goes to /register-admin. REGISTRATION: hero is 186px (22%). Title, subtitle, ra-step and labels are correct (no '*'). The Gmail hint shows. PIN + Confirm PIN sit in one row. An empty submit shows all 6 inline errors with 0 toasts and no send-otp call. a@yahoo.com is rejected and a PIN mismatch shows 'PINs do not match'. Keyboard Next goes name->gmail->phone->pin->pin2. ra-submit 'Continue' is 48px. The business type sheet uses outline Ionicons, has no emojis, and shows checkmark-circle on the selected item. OTP MODAL (send-otp/verify-otp MOCKED via Playwright page.route, so no real email was sent and no user was created): the modal opens. A backdrop tap does NOT close it. Resend shows 'Resend in 4:29' and counts down while disabled, and tapping it while disabled makes no call. Typing 6 digits auto-calls verify-otp once and shows 'Incorrect OTP' inline. 'Change email' closes the modal and keeps the form values. The issues found are minor, web-preview layout ones.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Registration PIN row (IconField TextInput)", "issue": "On web, the PIN TextInputs are 240px wide inside columns about 170px wide (ra-pin x=60 w=240, ra-pin2 x=238 w=240, so it ends at 478px on a 390px screen). They overflow their row, and focusing ra-pin2 (e.g. keyboard Next) scrolls the whole form about 60px sideways, cutting off the labels. RCA: styles.input has flex:1 but no minWidth:0, and a web <input> has a built-in default width. Fix: add minWidth: 0 to styles.input in register-admin.tsx (~line 731).", "testID": "ra-pin / ra-pin2", "priority": "MEDIUM"},
+      {"component": "Login TextInputs (web)", "issue": "The browser focus outline (black rectangle) is drawn around the inner <input> inside the bordered box and pokes past the right edge (x 377 vs box 369). Add outlineStyle:'none' (web) to styles.textInput.", "testID": "login-phone / login-pin", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Register (/register-admin)", "issues": [
+        "The 22% hero uses resizeMode cover, which keeps the centre of the image (the truck). The LoadMaster logo is cut off and only the 'MORE LOADS, BRIGHTER TOMORROW' tagline strip shows at the top.",
+        "The Continue button sits partly below the fold at 390x844 (y=815, h=48), so the user has to scroll a little to see the whole CTA.",
+        "The Resend cooldown is 4.5 min (enabled only when secondsLeft<=30 of a 300s expiry). The countdown works, but a 30-60s resend cooldown is more usual.",
+        "Business Name has no returnKeyType/onSubmitEditing, so Next on the first field does nothing. Consider opening the Business Type sheet or focusing Your Name."
+      ]},
+      {"screen": "Login", "issues": [
+        "Chrome renders the 1.5px focus/register border as 1px at DPR1. This is a web-only rendering quirk; native will show 1.5px.",
+        "A wrong PIN fires a toast as well as the inline error (login.tsx:278). This is duplicate feedback; consider inline only, to match Registration."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/login.png", ".screenshots/wrongpin.png", ".screenshots/reg_empty.png", ".screenshots/reg_err2.png", ".screenshots/otp.png", ".screenshots/otp_err.png"],
+  "action_items": [
+    "register-admin.tsx styles.input: add minWidth: 0 so the side-by-side PIN inputs don't overflow and cause a sideways scroll on web.",
+    "login.tsx styles.textInput (and register input): add Platform web outlineStyle:'none' to hide the browser focus ring.",
+    "Optional: change the register hero focus (contain, or a top-anchored crop) so the LoadMaster logo shows; consider a shorter resend cooldown; add Next handling on Business Name; drop the wrong-PIN toast on Login.",
+    "Update /app/memory/test_credentials.md: the old registration OTP recipe (delivered+tag@resend.dev) no longer works because the client now only accepts emails ending @gmail.com."
+  ],
+  "critical_code_review_comments": [
+    "login.tsx is 1266 lines and register-admin.tsx is 934 lines, both over 700. login.tsx has many unused legacy styles (topRow, gsmText, materialsStrip, features, scriptTag, etc.) that should be removed.",
+    "Auto-login guard uses the stale closure 'pin.length < 4'. It works because setPin and onLogin happen in the same handler, and busy prevents a double submit.",
+    "requestOtp server errors (e.g. a Resend rejection) show only as a toast. That is acceptable because it isn't a validation error, but an inline message under the Gmail field would match the spec."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% of requested flows functional; 2 minor layout bugs"},
+  "seed_data_creation": "None. The OTP endpoints were mocked in the browser, so no registration, user or OTP doc was created. Admin Ravi had one wrong-PIN attempt (1357) and was then logged in successfully twice.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: localStorage gsm:device_id=e2e-test-device-1. Typing 4 PIN digits with a 10-digit phone auto-submits. To test the Login button alone, type the PIN before the phone. Registration only accepts @gmail.com, so for OTP modal UI tests mock /api/auth/register/send-otp and /verify-otp with page.route.",
+  "rca_of_issue": "PIN row overflow: react-native-web TextInput renders an <input> with a default intrinsic width (~240px). A flex:1 child without minWidth:0 can't shrink below that, so the input spills out of its 170px column."
+}

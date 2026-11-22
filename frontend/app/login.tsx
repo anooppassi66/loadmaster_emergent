@@ -82,7 +82,9 @@ export default function LoginScreen() {
 
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
+  const pinState = pin;
   const [showPin, setShowPin] = useState(false);
+  const [focused, setFocused] = useState<"phone" | "pin" | null>(null);
   const [errors, setErrors] = useState<{ phone?: string; pin?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Signing in...");
@@ -170,7 +172,8 @@ export default function LoginScreen() {
     [refresh, markSessionUnlocked, router, toast],
   );
 
-  const onLogin = async () => {
+  const onLogin = async (pinOverride?: string) => {
+    const pin = pinOverride ?? pinState;
     const errs: typeof errors = {};
     const p = phone.replace(/\D/g, "");
     if (!p) errs.phone = "Phone number is required";
@@ -272,7 +275,6 @@ export default function LoginScreen() {
       const msg = raw;
       // Show generic error under form + red borders on both fields
       setErrors({ form: msg });
-      toast.show(msg, "error");
     } finally {
       setBusy(false);
     }
@@ -423,7 +425,7 @@ export default function LoginScreen() {
           ]}
         >
           <Text style={[styles.welcome, { fontSize: layout.titleSize }]}>
-            Welcome
+            Welcome back
           </Text>
           <Text style={[styles.subtitle, { fontSize: layout.subtitleSize }]}>
             Sign in to continue
@@ -438,6 +440,7 @@ export default function LoginScreen() {
                 height: layout.inputH,
                 paddingHorizontal: 14,
               },
+              focused === "phone" ? styles.inputFocused : null,
               errors.phone || errors.form ? { borderColor: colors.error } : null,
             ]}
           >
@@ -459,6 +462,8 @@ export default function LoginScreen() {
               maxLength={10}
               style={[styles.textInput, { fontSize: layout.inputFontSize }]}
               autoComplete="tel"
+              onFocus={() => setFocused("phone")}
+              onBlur={() => setFocused((f) => (f === "phone" ? null : f))}
             />
           </View>
           {errors.phone ? (
@@ -473,9 +478,8 @@ export default function LoginScreen() {
                 marginTop: layout.gap,
                 height: layout.inputH,
                 paddingHorizontal: 14,
-                backgroundColor: "#F1F5F9",
-                borderColor: "#E2E8F0",
               },
+              focused === "pin" ? styles.inputFocused : null,
               errors.pin || errors.form ? { borderColor: colors.error } : null,
             ]}
           >
@@ -486,10 +490,17 @@ export default function LoginScreen() {
               testID="login-pin"
               value={pin}
               onChangeText={(t) => {
-                setPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                const next = t.replace(/[^\d]/g, "").slice(0, 4);
+                setPin(next);
                 if (errors.pin || errors.form)
                   setErrors((e) => ({ ...e, pin: undefined, form: undefined }));
+                // Auto sign-in as soon as the 4th digit is typed.
+                if (next.length === 4 && pin.length < 4 && phone.length === 10 && !busy) {
+                  onLogin(next);
+                }
               }}
+              onFocus={() => setFocused("pin")}
+              onBlur={() => setFocused((f) => (f === "pin" ? null : f))}
               placeholder="4-digit PIN"
               placeholderTextColor="#94A3B8"
               keyboardType="number-pad"
@@ -516,10 +527,20 @@ export default function LoginScreen() {
           {errors.form ? (
             <Text style={[styles.errText, { marginTop: 6 }]}>{errors.form}</Text>
           ) : null}
+          <Pressable
+            testID="login-forgot"
+            onPress={() => router.push("/forgot-pin")}
+            hitSlop={10}
+            style={{ alignSelf: "flex-end", marginTop: 8 }}
+          >
+            <Text style={[styles.forgotText, { fontSize: Math.round(13 * layout.s) }]}>
+              Forgot PIN?
+            </Text>
+          </Pressable>
 
           <Pressable
             testID="login-submit"
-            onPress={onLogin}
+            onPress={() => onLogin()}
             disabled={busy}
             style={({ pressed }) => [
               styles.loginBtn,
@@ -541,21 +562,11 @@ export default function LoginScreen() {
             <Ionicons
                 name="arrow-forward"
                 size={Math.round(20 * layout.s)}
-                color="#FFFFFF"
+                color={LOGIN_BTN_TEXT}
                 style={{ marginLeft: 10 }}
               />
           </Pressable>
 
-          <Pressable
-            testID="login-forgot"
-            onPress={() => router.push("/forgot-pin")}
-            hitSlop={8}
-            style={{ alignSelf: "flex-end", marginTop: 8 }}
-          >
-            <Text style={[styles.forgotText, { fontSize: Math.round(13 * layout.s) }]}>
-              Forgot PIN?
-            </Text>
-          </Pressable>
 
           {/* "New here?" divider — thin lines flanking the label. */}
           <View style={[styles.newHereWrap, { marginTop: layout.gap + 2 }]}>
@@ -579,7 +590,7 @@ export default function LoginScreen() {
               <Ionicons
                 name="person-add-outline"
                 size={Math.round(18 * layout.s)}
-                color={colors.error}
+                color={colors.brand}
               />
               <Text style={[styles.registerBtnText, { fontSize: Math.round(15 * layout.s) }]}>
                 Create Super Admin
@@ -598,7 +609,7 @@ export default function LoginScreen() {
               <Ionicons
                 name="person-add-outline"
                 size={Math.round(18 * layout.s)}
-                color={colors.error}
+                color={colors.brand}
               />
               <Text
                 numberOfLines={1}
@@ -607,10 +618,13 @@ export default function LoginScreen() {
                 maxFontSizeMultiplier={1.2}
                 style={[styles.registerBtnText, { fontSize: Math.round(15 * layout.s) }]}
               >
-                Register as Admin
+                Create Business Account
               </Text>
             </Pressable>
           )}
+          <Text style={styles.staffHint} testID="login-staff-hint">
+            Drivers & staff: ask your owner for login
+          </Text>
 
           {/* Flex spacer pushes the register block toward the bottom
               safe-area edge on tall phones without letting it collide
@@ -738,6 +752,10 @@ export default function LoginScreen() {
     </View>
   );
 }
+
+// LoadMaster logo amber — same as the Registration button.
+const LOGIN_AMBER = "#FDB913";
+const LOGIN_BTN_TEXT = "#111827";
 
 const styles = StyleSheet.create({
   topRow: {
@@ -899,8 +917,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 12,
     backgroundColor: "#FFFFFF",
-    borderWidth: 1.5,
-    borderColor: "#0F172A",
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   iconLeft: {
     width: 30,
@@ -916,7 +934,9 @@ const styles = StyleSheet.create({
     color: "#0F172A",
     // Semibold — the login phone/PIN are the app's hero inputs.
     fontWeight: "600",
+    minWidth: 0,
     paddingVertical: Platform.OS === "ios" ? 12 : 6,
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null),
   },
   eyeBtn: { padding: 6 },
   errText: {
@@ -926,20 +946,22 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
   },
+  inputFocused: { borderColor: colors.brand, borderWidth: 1.5 },
+  staffHint: { marginTop: 10, textAlign: "center", color: colors.muted, fontSize: 12, fontWeight: "500" },
   loginBtn: {
     borderRadius: 12,
-    backgroundColor: "#DC2626",
+    backgroundColor: LOGIN_AMBER,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#DC2626",
+    shadowColor: LOGIN_AMBER,
     shadowOpacity: 0.25,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 6 },
     elevation: 4,
   },
   loginBtnText: {
-    color: "#FFFFFF",
+    color: LOGIN_BTN_TEXT,
     fontWeight: "900",
     // letterSpacing removed (Oct 2026): with the custom Inter font it
     // made Android clip the label's last glyph on large-font phones.
@@ -1015,7 +1037,7 @@ const styles = StyleSheet.create({
   registerBtn: {
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: "#DC2626",
+    borderColor: colors.brand,
     backgroundColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
@@ -1064,8 +1086,7 @@ const styles = StyleSheet.create({
   forgotText: {
     color: colors.brandPrimary,
     fontSize: 13,
-    fontWeight: "800",
-    textDecorationLine: "underline",
+    fontWeight: "700",
   },
   // Bottom-right script tag "Let's Build Together" with yellow swoosh.
   // Sits inline between the welcome card and the features strip so it

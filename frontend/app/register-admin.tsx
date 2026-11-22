@@ -1,6 +1,6 @@
 import { useLoadingPopup } from "../src/globalLoading";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   Platform,
@@ -9,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import type { TextInput as RNTextInput } from "react-native";
 import { Modal } from "../src/AppModal";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
@@ -23,7 +24,6 @@ import { useToast } from "../src/Toast";
 // LoadMaster brand colours for the registration-success popup (client
 // request, Oct 2026) — navy/amber brand literals, identical everywhere.
 const LM_NAVY = "#1A365D";
-const LM_AMBER = "#F59E0B";
 
 /**
  * Self-service Admin registration. Anyone opening the app for the first
@@ -77,14 +77,19 @@ export default function RegisterAdminScreen() {
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
   const [showPin, setShowPin] = useState(false);
+  const nameRef = useRef<RNTextInput>(null);
+  const gmailRef = useRef<RNTextInput>(null);
+  const phoneRef = useRef<RNTextInput>(null);
+  const pinRef = useRef<RNTextInput>(null);
+  const pin2Ref = useRef<RNTextInput>(null);
   const [showPin2, setShowPin2] = useState(false);
   // Business type chosen at registration (client request, Oct 2026) —
   // required; used to tailor app features for the business later.
   type BizType = "vehicle_owner" | "material_supplier" | "both";
   const BIZ_TYPES: { key: BizType; label: string; icon: string }[] = [
-    { key: "vehicle_owner", label: "Vehicle Owner", icon: "🚛" },
-    { key: "material_supplier", label: "Material Supplier", icon: "🏗️" },
-    { key: "both", label: "Vehicle Owner + Material Supplier", icon: "🚛" },
+    { key: "vehicle_owner", label: "Vehicle Owner", icon: "bus-outline" },
+    { key: "material_supplier", label: "Material Supplier", icon: "cube-outline" },
+    { key: "both", label: "Vehicle Owner + Material Supplier", icon: "layers-outline" },
   ];
   const [bizType, setBizType] = useState<BizType | "">("");
   const [bizPickerOpen, setBizPickerOpen] = useState(false);
@@ -109,11 +114,15 @@ export default function RegisterAdminScreen() {
   const [otpVerifying, setOtpVerifying] = useState(false);
   useLoadingPopup(otpVerifying, "Verifying OTP...");
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
+  const [resendLeft, setResendLeft] = useState(0);
 
   // Countdown for the expiry / resend cooldown.
   useEffect(() => {
     if (!otpOpen || otpSecondsLeft <= 0) return;
-    const t = setInterval(() => setOtpSecondsLeft((s) => Math.max(0, s - 1)), 1000);
+    const t = setInterval(() => {
+      setOtpSecondsLeft((s) => Math.max(0, s - 1));
+      setResendLeft((s) => Math.max(0, s - 1));
+    }, 1000);
     return () => clearInterval(t);
   }, [otpOpen, otpSecondsLeft]);
 
@@ -142,6 +151,7 @@ export default function RegisterAdminScreen() {
       setOtpOpen(true);
       setOtp("");
       setOtpSecondsLeft(Number(j?.expiresIn) || 300);
+      setResendLeft(30);
       toast.show(`OTP sent to ${gmail.trim()}`);
     } catch (e: any) {
       toast.show(e?.message || "Could not send OTP", "error");
@@ -150,8 +160,9 @@ export default function RegisterAdminScreen() {
     }
   };
 
-  const verifyOtpAndRegister = async () => {
-    if (!/^\d{6}$/.test(otp)) {
+  const verifyOtpAndRegister = async (codeOverride?: string) => {
+    const code = codeOverride ?? otp;
+    if (!/^\d{6}$/.test(code)) {
       setOtpErr("Enter the 6-digit code");
       return;
     }
@@ -161,7 +172,7 @@ export default function RegisterAdminScreen() {
       const r = await fetch(`${API}/api/auth/register/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gmail: gmail.trim(), code: otp.trim() }),
+        body: JSON.stringify({ gmail: gmail.trim(), code: code.trim() }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.detail || "OTP verification failed");
@@ -207,25 +218,14 @@ export default function RegisterAdminScreen() {
     if (!businessName.trim()) errs.businessName = "Enter your business name";
     if (!bizType) errs.businessType = "Please select your business type";
     if (!name.trim()) errs.name = "Enter your full name";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmail.trim()))
-      errs.gmail = "Enter a valid Gmail address";
+    if (!/^[^\s@]+@gmail\.com$/i.test(gmail.trim()))
+      errs.gmail = "Enter a valid Gmail address (@gmail.com)";
     if (!/^\d{10}$/.test(phone.replace(/\D/g, "")))
       errs.phone = "Enter a 10-digit phone number";
     if (!/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
     if (pin !== pin2) errs.pin2 = "PINs do not match";
     setErrors(errs);
-    if (Object.keys(errs).length) {
-      const first =
-        errs.businessName ||
-        errs.businessType ||
-        errs.name ||
-        errs.gmail ||
-        errs.phone ||
-        errs.pin ||
-        errs.pin2;
-      if (first) toast.show(first, "error");
-      return;
-    }
+    if (Object.keys(errs).length) return;
     await requestOtp();
   };
 
@@ -283,14 +283,17 @@ export default function RegisterAdminScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Text style={[styles.title, { fontSize: layout.titleSize }]}>User Registration</Text>
-            <Text style={[styles.subtitle, { fontSize: layout.subtitleSize, marginBottom: layout.gap + 4 }]}>
-              Create your account to get started
+            <Text style={[styles.title, { fontSize: layout.titleSize }]}>Create Account</Text>
+            <Text style={[styles.subtitle, { fontSize: layout.subtitleSize }]}>
+              Register your business on LoadMaster
+            </Text>
+            <Text testID="ra-step" style={styles.stepLine}>
+              Step 1 of 3  ·  Details → Verify → Plan
             </Text>
 
             <IconField
               testID="ra-business"
-              label="Name of Business"
+              label="Business Name"
               icon="business-outline"
               placeholder="Enter business name"
               value={businessName}
@@ -299,12 +302,13 @@ export default function RegisterAdminScreen() {
                 setErrors((e) => ({ ...e, businessName: undefined }));
               }}
               autoCapitalize="words"
+              autoComplete="organization"
               error={errors.businessName}
             />
             {/* Business type — required (client request, Oct 2026).
                 Captured on the user record to tailor features later. */}
             <View style={{ marginBottom: spacing.md }}>
-              <Text style={styles.fieldLabel}>Business Type *</Text>
+              <Text style={styles.fieldLabel}>Business Type</Text>
               <Pressable
                 testID="ra-biztype"
                 onPress={() => setBizPickerOpen(true)}
@@ -340,7 +344,11 @@ export default function RegisterAdminScreen() {
             </View>
             <IconField
               testID="ra-name"
-              label="Name"
+              inputRef={nameRef}
+              returnKeyType="next"
+              onSubmitEditing={() => gmailRef.current?.focus()}
+              autoComplete="name"
+              label="Your Name"
               icon="person-outline"
               placeholder="Enter your name"
               value={name}
@@ -353,7 +361,12 @@ export default function RegisterAdminScreen() {
             />
             <IconField
               testID="ra-gmail"
-              label="Gmail Id"
+              inputRef={gmailRef}
+              returnKeyType="next"
+              onSubmitEditing={() => phoneRef.current?.focus()}
+              autoComplete="email"
+              hint="OTP will be sent to this Gmail"
+              label="Gmail ID"
               icon="mail-outline"
               placeholder="Enter your Gmail address"
               value={gmail}
@@ -367,6 +380,10 @@ export default function RegisterAdminScreen() {
             />
             <IconField
               testID="ra-phone"
+              inputRef={phoneRef}
+              returnKeyType="next"
+              onSubmitEditing={() => pinRef.current?.focus()}
+              autoComplete="tel"
               label="Phone Number"
               icon="call-outline"
               prefix="+91"
@@ -380,11 +397,16 @@ export default function RegisterAdminScreen() {
               maxLength={10}
               error={errors.phone}
             />
+            <View style={styles.pinRow}>
+            <View style={{ flex: 1 }}>
             <IconField
               testID="ra-pin"
-              label="Set 4 Digit PIN"
+              inputRef={pinRef}
+              returnKeyType="next"
+              onSubmitEditing={() => pin2Ref.current?.focus()}
+              label="Create PIN"
               icon="lock-closed-outline"
-              placeholder="Enter 4-digit PIN"
+              placeholder="4 digits"
               value={pin}
               onChangeText={(t) => {
                 setPin(t.replace(/[^\d]/g, "").slice(0, 4));
@@ -397,11 +419,16 @@ export default function RegisterAdminScreen() {
               onTrailingPress={() => setShowPin((v) => !v)}
               error={errors.pin}
             />
+            </View>
+            <View style={{ flex: 1 }}>
             <IconField
               testID="ra-pin2"
+              inputRef={pin2Ref}
+              returnKeyType="done"
+              onSubmitEditing={onSubmit}
               label="Confirm PIN"
               icon="lock-closed-outline"
-              placeholder="Re-enter 4-digit PIN"
+              placeholder="Re-enter"
               value={pin2}
               onChangeText={(t) => {
                 setPin2(t.replace(/[^\d]/g, "").slice(0, 4));
@@ -414,6 +441,8 @@ export default function RegisterAdminScreen() {
               onTrailingPress={() => setShowPin2((v) => !v)}
               error={errors.pin2}
             />
+            </View>
+            </View>
 
             <Pressable
               testID="ra-submit"
@@ -425,7 +454,7 @@ export default function RegisterAdminScreen() {
               ]}
             >
               <Text style={styles.primaryBtnText}>
-                Send OTP & Register
+                Continue
               </Text>
             </Pressable>
 
@@ -455,7 +484,7 @@ export default function RegisterAdminScreen() {
         actions={BIZ_TYPES.map((b) => ({
           key: b.key,
           label: b.label,
-          icon: b.icon,
+          ionicon: bizType === b.key ? "checkmark-circle" : b.icon,
           tone: bizType === b.key ? ("brand" as const) : ("default" as const),
           testID: `ra-biztype-${b.key}`,
           onPress: () => {
@@ -477,7 +506,7 @@ export default function RegisterAdminScreen() {
       >
         <Pressable
           style={styles.otpBackdrop}
-          onPress={() => (!otpVerifying ? setOtpOpen(false) : null)}
+          onPress={() => {}}
         >
           <Pressable style={styles.otpCard} onPress={() => {}}>
             <Text style={styles.otpTitle}>Verify email</Text>
@@ -491,8 +520,11 @@ export default function RegisterAdminScreen() {
               testID="ra-otp-input"
               value={otp}
               onChangeText={(t) => {
-                setOtp(t.replace(/\D/g, "").slice(0, 6));
+                const next = t.replace(/\D/g, "").slice(0, 6);
+                setOtp(next);
                 setOtpErr(undefined);
+                // Auto-verify as soon as all 6 digits are in.
+                if (next.length === 6 && otp.length < 6 && !otpVerifying) verifyOtpAndRegister(next);
               }}
               keyboardType="number-pad"
               maxLength={6}
@@ -513,22 +545,24 @@ export default function RegisterAdminScreen() {
             <View style={styles.otpBtnRow}>
               <Pressable
                 testID="ra-otp-resend"
-                disabled={otpSecondsLeft > 30 || otpSending}
+                disabled={resendLeft > 0 || otpSending}
                 onPress={requestOtp}
                 style={({ pressed }) => [
                   styles.otpGhostBtn,
-                  (otpSecondsLeft > 30 || otpSending) && { opacity: 0.5 },
+                  (resendLeft > 0 || otpSending) && { opacity: 0.5 },
                   pressed && { opacity: 0.85 },
                 ]}
               >
                 <Text style={styles.otpGhostBtnText}>
-                  {"Resend OTP"}
+                  {resendLeft > 0
+                    ? `Resend in 0:${String(resendLeft).padStart(2, "0")}`
+                    : "Resend OTP"}
                 </Text>
               </Pressable>
               <Pressable
                 testID="ra-otp-verify"
                 disabled={otpVerifying || otp.length !== 6}
-                onPress={verifyOtpAndRegister}
+                onPress={() => verifyOtpAndRegister()}
                 style={({ pressed }) => [
                   styles.otpPrimaryBtn,
                   (otpVerifying || otp.length !== 6) && { opacity: 0.5 },
@@ -540,6 +574,15 @@ export default function RegisterAdminScreen() {
                 </Text>
               </Pressable>
             </View>
+            <Pressable
+              testID="ra-otp-change-email"
+              onPress={() => setOtpOpen(false)}
+              disabled={otpVerifying}
+              hitSlop={10}
+              style={{ alignSelf: "center", marginTop: spacing.md }}
+            >
+              <Text style={styles.changeEmail}>Change email</Text>
+            </Pressable>
           </Pressable>
         </Pressable>
       </Modal>
@@ -568,6 +611,11 @@ function IconField(props: {
   onTrailingPress?: () => void;
   compact?: boolean;
   prefix?: string;
+  hint?: string;
+  inputRef?: React.RefObject<RNTextInput | null>;
+  returnKeyType?: "next" | "done";
+  onSubmitEditing?: () => void;
+  autoComplete?: "name" | "email" | "tel" | "organization";
 }) {
   return (
     <View style={{ marginBottom: props.compact ? spacing.sm : spacing.md }}>
@@ -596,6 +644,11 @@ function IconField(props: {
           autoCapitalize={props.autoCapitalize}
           maxLength={props.maxLength}
           secureTextEntry={props.secureTextEntry}
+          ref={props.inputRef}
+          returnKeyType={props.returnKeyType}
+          onSubmitEditing={props.onSubmitEditing}
+          blurOnSubmit={props.returnKeyType !== "next"}
+          autoComplete={props.autoComplete}
           style={styles.input}
         />
         {props.trailingIcon ? (
@@ -614,7 +667,11 @@ function IconField(props: {
           </Pressable>
         ) : null}
       </View>
-      {props.error ? <Text style={styles.errorText}>{props.error}</Text> : null}
+      {props.error ? (
+        <Text style={styles.errorText}>{props.error}</Text>
+      ) : props.hint ? (
+        <Text style={styles.hintText}>{props.hint}</Text>
+      ) : null}
     </View>
   );
 }
@@ -678,6 +735,8 @@ const styles = StyleSheet.create({
   ccPrefix: { fontSize: 15, fontWeight: "700", color: colors.onSurface, marginRight: spacing.sm },
   input: {
     flex: 1,
+    minWidth: 0,
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null),
     fontSize: 15,
     color: colors.onSurface,
     paddingVertical: Platform.OS === "ios" ? 0 : 12,
@@ -688,11 +747,22 @@ const styles = StyleSheet.create({
     color: colors.error,
     fontWeight: "600",
   },
+  stepLine: {
+    marginTop: 8,
+    marginBottom: spacing.lg,
+    textAlign: "center",
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.brandPrimary,
+  },
+  pinRow: { flexDirection: "row", gap: spacing.sm },
+  hintText: { marginTop: 6, fontSize: 12, color: colors.muted, fontWeight: "500" },
+  changeEmail: { fontSize: 13, fontWeight: "700", color: colors.brandPrimary },
   primaryBtn: {
     backgroundColor: "#FDB913",
     borderRadius: 14,
     paddingVertical: 8,
-    minHeight: 40,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 4,
