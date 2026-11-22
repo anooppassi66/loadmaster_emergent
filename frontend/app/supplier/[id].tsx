@@ -1,11 +1,19 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import React, { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import React, { useCallback, useMemo, useState } from "react";
+import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../../src/AppText";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { useSafeAreaInsets } from "../../src/safeArea";
-import { addSupplierPayment, deleteCustomer, getCustomer, getSupplierLedger } from "../../src/store";
+import {
+  addSupplierPayment,
+  deleteCustomer,
+  deletePayment,
+  getCustomer,
+  getPayment,
+  getSupplierLedger,
+  updatePayment,
+} from "../../src/store";
 import { ActionSheet } from "../../src/ActionSheet";
 import type { SupplierLedgerRow } from "../../src/store";
 import type { Customer } from "../../src/types";
@@ -16,14 +24,33 @@ import { Modal } from "../../src/AppModal";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
 import { EmptyScene } from "../../src/HomeToday";
+import { SegmentTabs } from "../../src/SegmentTabs";
+import { DateField } from "../../src/DateField";
+import { ConfirmPopup } from "../../src/ActionPopup";
+import { buildSupplierStatement } from "../../src/supplierStatement";
+import { docFileName, downloadPdf, shareToWhatsApp } from "../../src/pdf";
+import { ownerBrandName } from "../../src/bizDetails";
 
 const rs = (n: number) => `₹${Math.round(Math.abs(n)).toLocaleString("en-IN")}`;
-const fmtDate = (iso: string) => {
+const pad = (n: number) => String(n).padStart(2, "0");
+/** Any stored date (ISO / YYYY-MM-DD) → local YYYY-MM-DD. */
+const ymd = (iso: string) => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return isNaN(d.getTime()) ? iso.slice(0, 10) : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const ymdToDmy = (s: string) => s.split("-").reverse().join("-");
+const dmyToYmd = (s: string) => s.split("-").reverse().join("-");
+const todayDmy = () => ymdToDmy(ymd(new Date().toISOString()));
+const fmtGroup = (s: string) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 };
 
-/** Khata Book → Supplier ledger: Purchases − Payments = You'll Pay. */
+type Filter = "all" | "purchases" | "payments";
+type Row = SupplierLedgerRow & { day: string; balance: number };
+
+/** Khata Book → Supplier ledger: Opening + Purchases − Payments = You'll Pay. */
 export default function SupplierDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -31,13 +58,24 @@ export default function SupplierDetailScreen() {
   const toast = useToast();
   const [sup, setSup] = useState<Customer | undefined>();
   const [led, setLed] = useState<Awaited<ReturnType<typeof getSupplierLedger>> | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [delOpen, setDelOpen] = useState(false);
+  // Pay sheet (new or editing an existing payment).
   const [payOpen, setPayOpen] = useState(false);
+  const [editPayId, setEditPayId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
+  const [payDate, setPayDate] = useState(todayDmy());
   const [method, setMethod] = useState<string>("Cash");
   const [note, setNote] = useState("");
   const [err, setErr] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
-  const [delOpen, setDelOpen] = useState(false);
+  const [delPayOpen, setDelPayOpen] = useState(false);
+  // Statement sheet.
+  const [stmtOpen, setStmtOpen] = useState(false);
+  const [from, setFrom] = useState(todayDmy());
+  const [to, setTo] = useState(todayDmy());
+  const [busy, setBusy] = useState<"pdf" | "wa" | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -47,19 +85,68 @@ export default function SupplierDetailScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useSyncedLoader(load);
 
+  // Running balance oldest → newest, then shown newest first.
+  const allRows = useMemo<Row[]>(() => {
+    if (!led) return [];
+    let bal = led.opening;
+    // Same day: purchases before payments (bills carry no time of day).
+    const asc = [...led.rows]
+      .map((r) => ({ ...r, day: ymd(r.date) }))
+      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.amount < 0 ? 1 : 0) - (b.amount < 0 ? 1 : 0)));
+    return asc.map((r) => ({ ...r, balance: (bal += r.amount) })).reverse();
+  }, [led]);
+  const shown = allRows.filter((r) => (filter === "all" ? true : filter === "purchases" ? r.amount > 0 : r.amount < 0));
+  const groups = useMemo(() => {
+    const g: { day: string; rows: Row[] }[] = [];
+    for (const r of shown) {
+      const last = g[g.length - 1];
+      if (last && last.day === r.day) last.rows.push(r);
+      else g.push({ day: r.day, rows: [r] });
+    }
+    return g;
+  }, [shown]);
+  const lastPaid = allRows.find((r) => r.amount < 0);
+  const nPurch = allRows.filter((r) => r.amount > 0).length;
+
+  const openPay = async (payId?: string) => {
+    setErr(undefined);
+    if (payId) {
+      const p = await getPayment(payId);
+      if (!p) return;
+      setEditPayId(payId);
+      setAmount(String(p.amount));
+      setPayDate(ymdToDmy(ymd(p.date)));
+      setMethod(p.method || "Cash");
+      setNote(p.note || "");
+    } else {
+      setEditPayId(null);
+      setAmount("");
+      setPayDate(todayDmy());
+      setMethod("Cash");
+      setNote("");
+    }
+    setPayOpen(true);
+  };
+
   const onPay = async () => {
     const amt = parseFloat(amount);
     if (!(amt > 0)) {
       setErr("Enter an amount");
       return;
     }
+    const [d, m, y] = payDate.split("-").map(Number);
+    const now = new Date();
+    const date = new Date(y, m - 1, d, now.getHours(), now.getMinutes()).toISOString();
     setSaving(true);
     try {
-      await addSupplierPayment({ supplierId: id!, amount: amt, date: new Date().toISOString(), method, note: note.trim() });
-      toast.success("Payment recorded");
+      if (editPayId) {
+        await updatePayment(editPayId, { amount: amt, date, method: method as any, note: note.trim() });
+        toast.success("Payment updated");
+      } else {
+        await addSupplierPayment({ supplierId: id!, amount: amt, date, method, note: note.trim() });
+        toast.success("Payment recorded");
+      }
       setPayOpen(false);
-      setAmount("");
-      setNote("");
       load();
     } catch (e: any) {
       toast.error(e?.message || "Could not save payment");
@@ -68,7 +155,57 @@ export default function SupplierDetailScreen() {
     }
   };
 
+  const onRowPress = (r: Row) => {
+    if (r.kind === "payment") openPay(r.refId);
+    else if (r.kind === "purchase_bill") router.push(`/add-purchase-bill?editId=${r.refId}`);
+    else router.push(`/add-trip?editId=${r.refId}`);
+  };
+
+  const openStatement = () => {
+    setMenuOpen(false);
+    const first = allRows[allRows.length - 1]?.day;
+    setFrom(first ? ymdToDmy(first) : todayDmy());
+    setTo(todayDmy());
+    setStmtOpen(true);
+  };
+
+  const makeStatement = async () => {
+    const f = dmyToYmd(from);
+    const t = dmyToYmd(to);
+    const asc = [...allRows].reverse();
+    const before = asc.filter((r) => r.day < f).reduce((s, r) => s + r.amount, 0);
+    const inRange = asc.filter((r) => r.day >= f && r.day <= t);
+    return buildSupplierStatement({
+      business: await ownerBrandName(),
+      supplier: { name: sup?.name || "Supplier", phone: sup?.phone, gstin: sup?.gstin, address: sup?.address },
+      from: f,
+      to: t,
+      opening: (led?.opening || 0) + before,
+      rows: inRange.map((r) => ({ ...r, date: r.day })),
+    });
+  };
+
+  const onStatement = async (kind: "pdf" | "wa") => {
+    if (dmyToYmd(from) > dmyToYmd(to)) {
+      toast.error("From date must be before To date");
+      return;
+    }
+    setBusy(kind);
+    try {
+      const { html, summary } = await makeStatement();
+      const filename = docFileName(sup?.name, "Supplier_Statement", from, to);
+      if (kind === "pdf") await downloadPdf(html, filename);
+      else await shareToWhatsApp({ html, summary, phone: sup?.phone, filename });
+      setStmtOpen(false);
+    } catch (e: any) {
+      toast.error(e?.message || "Could not create statement");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const toPay = led?.toPay ?? 0;
+  const phoneDigits = (sup?.phone || "").replace(/\D/g, "");
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
@@ -77,23 +214,19 @@ export default function SupplierDetailScreen() {
         fallbackHref="/customers"
         right={
           <View style={{ flexDirection: "row" }}>
-            <Pressable
-              testID="supplier-edit"
-              onPress={() => router.push(`/add-customer?editId=${id}&party=supplier`)}
-              hitSlop={8}
-              style={styles.editBtn}
-              accessibilityLabel="Edit supplier"
-            >
-              <Ionicons name="create-outline" size={20} color={colors.onBrand} />
-            </Pressable>
-            <Pressable
-              testID="supplier-delete"
-              onPress={() => setDelOpen(true)}
-              hitSlop={8}
-              style={styles.editBtn}
-              accessibilityLabel="Delete supplier"
-            >
-              <Ionicons name="trash-outline" size={20} color={colors.onBrand} />
+            {phoneDigits ? (
+              <Pressable
+                testID="supplier-call"
+                onPress={() => Linking.openURL(`tel:${sup?.phone}`).catch(() => {})}
+                hitSlop={8}
+                style={styles.hdrBtn}
+                accessibilityLabel="Call supplier"
+              >
+                <Ionicons name="call-outline" size={20} color={colors.onBrand} />
+              </Pressable>
+            ) : null}
+            <Pressable testID="supplier-menu" onPress={() => setMenuOpen(true)} hitSlop={8} style={styles.hdrBtn} accessibilityLabel="More actions">
+              <Ionicons name="ellipsis-vertical" size={20} color={colors.onBrand} />
             </Pressable>
           </View>
         }
@@ -101,7 +234,7 @@ export default function SupplierDetailScreen() {
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: insets.bottom + 120 }}>
         <View style={styles.summary} testID="supplier-summary">
           <Text style={styles.sumLbl}>{toPay >= 0 ? "You'll Pay" : "Advance with supplier"}</Text>
-          <Text testID="supplier-to-pay" style={[styles.sumAmt, toPay < 0 && { color: colors.success }]}>{rs(toPay)}</Text>
+          <Text testID="supplier-to-pay" style={[styles.sumAmt, toPay <= 0 && { color: colors.success }]}>{rs(toPay)}</Text>
           <View style={styles.sumRow}>
             {(
               [
@@ -116,40 +249,127 @@ export default function SupplierDetailScreen() {
               </View>
             ))}
           </View>
+          <View style={styles.lastPaid}>
+            <Ionicons name="time-outline" size={14} color={colors.muted} />
+            <Text style={styles.lastPaidText} testID="supplier-last-paid">
+              {lastPaid ? `Last paid ${rs(lastPaid.amount)} on ${fmtGroup(lastPaid.day)}` : "No payments yet"}
+            </Text>
+          </View>
         </View>
 
-        <Text style={styles.section}>Transactions</Text>
-        {led && led.rows.length === 0 ? (
-          <EmptyScene title="No transactions yet" hint="Link this supplier to a Loading Point or record a payment" />
+        <View style={styles.tabsWrap}>
+          <SegmentTabs<Filter>
+            testIDPrefix="supplier-tab"
+            value={filter}
+            onChange={setFilter}
+            tabs={[
+              { key: "all", label: "All", count: allRows.length },
+              { key: "purchases", label: "Purchases", count: nPurch },
+              { key: "payments", label: "Payments", count: allRows.length - nPurch },
+            ]}
+          />
+        </View>
+
+        {led && shown.length === 0 ? (
+          <EmptyScene
+            title={filter === "payments" ? "No payments yet" : filter === "purchases" ? "No purchases yet" : "No transactions yet"}
+            hint="Add a purchase bill, link a Loading Point, or record a payment"
+          />
         ) : (
-          <View style={styles.list}>
-            {(led?.rows || []).map((r: SupplierLedgerRow, i) => (
-              <View key={r.id} style={[styles.row, i > 0 && styles.rowDivider]} testID={`supplier-txn-${r.kind}`}>
-                <View style={[styles.dot, { backgroundColor: r.amount < 0 ? colors.successBg : colors.warningBg }]}>
-                  <Ionicons
-                    name={r.amount < 0 ? "arrow-up" : r.kind === "purchase_bill" ? "document-text-outline" : "cube-outline"}
-                    size={16}
-                    color={r.amount < 0 ? colors.success : colors.warningStrong}
-                  />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>{r.title}</Text>
-                  <Text style={styles.rowSub} numberOfLines={1}>
-                    {fmtDate(r.date)}{r.sub ? ` · ${r.sub}` : ""}
-                  </Text>
-                </View>
-                <Text style={[styles.rowAmt, { color: r.amount < 0 ? colors.success : colors.onSurface }]}>
-                  {r.amount < 0 ? "− " : ""}{rs(r.amount)}
-                </Text>
+          groups.map((g) => (
+            <View key={g.day}>
+              <Text style={styles.groupHdr}>{fmtGroup(g.day)}</Text>
+              <View style={styles.list}>
+                {g.rows.map((r, i) => {
+                  const out = r.amount < 0;
+                  return (
+                    <Pressable
+                      key={r.id}
+                      onPress={() => onRowPress(r)}
+                      style={({ pressed }) => [styles.row, i > 0 && styles.rowDivider, pressed && { backgroundColor: colors.surfaceSecondary }]}
+                      testID={`supplier-txn-${r.kind}`}
+                    >
+                      <View style={[styles.dot, { backgroundColor: out ? colors.successBg : colors.warningBg }]}>
+                        <Ionicons
+                          name={out ? "arrow-up" : r.kind === "purchase_bill" ? "document-text-outline" : "cube-outline"}
+                          size={16}
+                          color={out ? colors.success : colors.warningStrong}
+                        />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.rowTitle} numberOfLines={1}>{r.title}</Text>
+                        {r.sub ? <Text style={styles.rowSub} numberOfLines={1}>{r.sub}</Text> : null}
+                      </View>
+                      <View style={{ alignItems: "flex-end" }}>
+                        <Text style={[styles.rowAmt, { color: out ? colors.success : colors.onSurface }]}>
+                          {out ? "− " : "+ "}{rs(r.amount)}
+                        </Text>
+                        <Text style={styles.rowBal}>Bal {rs(r.balance)}{r.balance < 0 ? " Adv" : ""}</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </View>
-            ))}
-          </View>
+            </View>
+          ))
         )}
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-        <Button testID="supplier-pay-btn" label="Pay Supplier" onPress={() => { setErr(undefined); setPayOpen(true); }} fullWidth />
+        <View style={{ flex: 1 }}>
+          <Button testID="supplier-add-bill-btn" variant="secondary" label="Add Purchase" onPress={() => router.push(`/add-purchase-bill?supplierId=${id}`)} fullWidth />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button testID="supplier-pay-btn" label="Pay Supplier" onPress={() => openPay()} fullWidth />
+        </View>
       </View>
+
+      <ActionSheet
+        testID="supplier-menu-sheet"
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={sup?.name || "Supplier"}
+        subtitle="Supplier actions"
+        actions={[
+          { key: "stmt", label: "Statement PDF", ionicon: "document-text-outline", tone: "brand", testID: "supplier-menu-statement", onPress: openStatement },
+          ...(phoneDigits
+            ? [
+                {
+                  key: "wa",
+                  label: "WhatsApp Chat",
+                  ionicon: "logo-whatsapp",
+                  tone: "success" as const,
+                  testID: "supplier-menu-whatsapp",
+                  onPress: () => {
+                    setMenuOpen(false);
+                    Linking.openURL(`https://wa.me/${phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits}`).catch(() => {});
+                  },
+                },
+              ]
+            : []),
+          {
+            key: "edit",
+            label: "Edit Supplier",
+            ionicon: "create-outline",
+            testID: "supplier-edit",
+            onPress: () => {
+              setMenuOpen(false);
+              router.push(`/add-customer?editId=${id}&party=supplier`);
+            },
+          },
+          {
+            key: "del",
+            label: "Delete Supplier",
+            ionicon: "trash-outline",
+            tone: "danger",
+            testID: "supplier-delete",
+            onPress: () => {
+              setMenuOpen(false);
+              setDelOpen(true);
+            },
+          },
+        ]}
+      />
 
       <ActionSheet
         testID="supplier-delete-sheet"
@@ -182,7 +402,14 @@ export default function SupplierDetailScreen() {
       <Modal visible={payOpen} transparent animationType="slide" onRequestClose={() => setPayOpen(false)} avoidKeyboard>
         <Pressable style={styles.backdrop} onPress={() => setPayOpen(false)} />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]} testID="supplier-pay-sheet">
-          <Text style={styles.sheetTitle}>Pay {sup?.name || "Supplier"}</Text>
+          <View style={styles.sheetHdr}>
+            <Text style={[styles.sheetTitle, { marginBottom: 0 }]}>{editPayId ? "Edit Payment" : `Pay ${sup?.name || "Supplier"}`}</Text>
+            {editPayId ? (
+              <Pressable testID="supplier-pay-delete" onPress={() => setDelPayOpen(true)} hitSlop={8} style={styles.sheetIcon} accessibilityLabel="Delete payment">
+                <Ionicons name="trash-outline" size={20} color={colors.error} />
+              </Pressable>
+            ) : null}
+          </View>
           <Field
             testID="supplier-pay-amount"
             label="Amount *"
@@ -194,6 +421,8 @@ export default function SupplierDetailScreen() {
             placeholder="0"
             error={err}
           />
+          <DateField testID="supplier-pay-date" label="Payment Date" value={payDate} onChange={setPayDate} compact />
+          <View style={{ height: spacing.md }} />
           <Text style={styles.methodLbl}>Payment Method</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
             {PAYMENT_METHODS.map((m) => (
@@ -209,7 +438,59 @@ export default function SupplierDetailScreen() {
           </ScrollView>
           <View style={{ height: spacing.md }} />
           <Field testID="supplier-pay-note" label="Note" icon="create-outline" value={note} onChangeText={setNote} placeholder="Reference / remarks" />
-          <Button testID="supplier-pay-save" label={saving ? "Saving…" : "Save Payment"} onPress={onPay} disabled={saving} fullWidth />
+          <Button testID="supplier-pay-save" label={saving ? "Saving…" : editPayId ? "Update Payment" : "Save Payment"} onPress={onPay} disabled={saving} fullWidth />
+        </View>
+        <ConfirmPopup
+          testID="supplier-pay-delete-confirm"
+          visible={delPayOpen}
+          onClose={() => setDelPayOpen(false)}
+          title="Delete this payment?"
+          subtitle="The supplier balance will go up by this amount."
+          actions={[
+            {
+              key: "del",
+              label: "Delete Payment",
+              tone: "danger",
+              icon: "trash-outline",
+              instant: true,
+              testID: "supplier-pay-delete-yes",
+              onPress: async () => {
+                setDelPayOpen(false);
+                if (!editPayId) return;
+                try {
+                  await deletePayment(editPayId);
+                  toast.success("Payment deleted");
+                  setPayOpen(false);
+                  load();
+                } catch (e: any) {
+                  toast.error(e?.message || "Could not delete payment");
+                }
+              },
+            },
+          ]}
+        />
+      </Modal>
+
+      <Modal visible={stmtOpen} transparent animationType="slide" onRequestClose={() => setStmtOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setStmtOpen(false)} />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]} testID="supplier-statement-sheet">
+          <Text style={styles.sheetTitle}>Supplier Statement</Text>
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <DateField testID="supplier-stmt-from" label="From" value={from} onChange={setFrom} compact />
+            </View>
+            <View style={{ flex: 1 }}>
+              <DateField testID="supplier-stmt-to" label="To" value={to} onChange={setTo} compact />
+            </View>
+          </View>
+          <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg }}>
+            <View style={{ flex: 1 }}>
+              <Button testID="supplier-stmt-whatsapp" variant="secondary" label={busy === "wa" ? "Preparing…" : "WhatsApp"} onPress={() => onStatement("wa")} disabled={!!busy} fullWidth />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button testID="supplier-stmt-download" label={busy === "pdf" ? "Preparing…" : "Download PDF"} onPress={() => onStatement("pdf")} disabled={!!busy} fullWidth />
+            </View>
+          </View>
         </View>
       </Modal>
     </View>
@@ -217,7 +498,7 @@ export default function SupplierDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  editBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  hdrBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   summary: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -233,19 +514,25 @@ const styles = StyleSheet.create({
   sumCell: { flex: 1, padding: 10, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
   cellLbl: { fontSize: 12, color: colors.muted },
   cellVal: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
-  section: { fontSize: 15, fontWeight: "800", color: colors.onSurface, marginTop: spacing.lg, marginBottom: spacing.sm },
+  lastPaid: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.md },
+  lastPaidText: { fontSize: 12, color: colors.muted },
+  tabsWrap: { marginTop: spacing.lg, marginBottom: spacing.xs, borderRadius: radius.md, overflow: "hidden" },
+  groupHdr: { fontSize: 12, fontWeight: "700", color: colors.muted, marginTop: spacing.md, marginBottom: 6, textTransform: "uppercase" },
   list: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: spacing.md, paddingVertical: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: spacing.md, paddingVertical: 12, minHeight: 56 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
   dot: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   rowTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   rowSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   rowAmt: { fontFamily: monoFont, fontSize: 14, fontWeight: "800" },
+  rowBal: { fontFamily: monoFont, fontSize: 11, color: colors.muted, marginTop: 2 },
   footer: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
+    flexDirection: "row",
+    gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     backgroundColor: colors.surface,
@@ -259,6 +546,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     padding: spacing.lg,
   },
+  sheetHdr: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.md },
+  sheetIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   sheetTitle: { fontSize: 17, fontWeight: "800", color: colors.onSurface, marginBottom: spacing.md },
   methodLbl: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary, marginBottom: spacing.sm },
   chip: { height: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, justifyContent: "center", backgroundColor: colors.surface },

@@ -1447,12 +1447,14 @@ export async function addPurchaseBill(input: {
   billPhoto?: string;
   gstr2bStatus?: "pending" | "verified";
   note?: string;
+  supplierId?: string;
 }): Promise<PurchaseBill> {
   const list = await listAllPurchaseBillsRaw();
   const scope = await getMyAdminScope();
   const bill: PurchaseBill = {
     id: uid(),
     adminId: scope,
+    supplierId: input.supplierId || null,
     sellerName: input.sellerName.trim(),
     sellerGstin: input.sellerGstin?.trim().toUpperCase() || "",
     invoiceNo: input.invoiceNo.trim(),
@@ -1908,7 +1910,8 @@ async function autoMatchInvoice(payment: Payment): Promise<void> {
   pushUpdate("quotes", match.id, updated);
 }
 export async function getPayment(id: string): Promise<Payment | undefined> {
-  const list = await listPayments();
+  // Scope-filtered but direction-agnostic so supplier ("out") payments can be edited too.
+  const list = filterByAdminScope(await listAllPaymentsRaw(), await getMyAdminScope());
   return list.find((p) => p.id === id);
 }
 export async function updatePayment(
@@ -4530,6 +4533,8 @@ export type SupplierLedgerRow = {
   title: string;
   sub?: string;
   amount: number; // + = we owe more, − = we paid
+  /** Source record id (trip / purchase bill / payment). */
+  refId: string;
 };
 
 /** Ledger for one supplier: opening + purchases (trips from the supplier's
@@ -4559,6 +4564,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
     if (amt <= 0) continue;
     rows.push({
       id: `t-${t.id}`,
+      refId: t.id,
       kind: "purchase_trip",
       date: t.date,
       title: t.materialName || "Material purchase",
@@ -4568,6 +4574,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
     if (t.purchasePaidAmount) {
       rows.push({
         id: `tp-${t.id}`,
+        refId: t.id,
         kind: "paid_at_loading",
         date: t.purchasePaidAt || t.date,
         title: "Paid at loading (UPI)",
@@ -4582,6 +4589,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
     const [dd, mm, yy] = (b.invoiceDate || "").split("-");
     rows.push({
       id: `b-${b.id}`,
+      refId: b.id,
       kind: "purchase_bill",
       date: yy ? `${yy}-${mm}-${dd}` : b.createdAt,
       title: `Purchase Bill ${b.invoiceNo}`,
@@ -4593,6 +4601,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
     if (p.customerId !== supplierId || p.direction !== "out") continue;
     rows.push({
       id: `p-${p.id}`,
+      refId: p.id,
       kind: "payment",
       date: p.date,
       title: "Payment made",

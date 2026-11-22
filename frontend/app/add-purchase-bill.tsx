@@ -28,6 +28,7 @@ import { useFormDraft } from "../src/useFormDraft";
 import {
   addPurchaseBill,
   clearAllBillPhotos,
+  getCustomer,
   getPurchaseBill,
   StorageQuotaError,
   updatePurchaseBill,
@@ -86,7 +87,8 @@ export default function AddPurchaseBillScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const params = useLocalSearchParams<{ editId?: string }>();
+  // supplierId: opened from a Supplier ledger → seller prefilled & linked.
+  const params = useLocalSearchParams<{ editId?: string; supplierId?: string }>();
   const editing = !!params.editId;
 
   const [sellerName, setSellerName] = useState("");
@@ -120,6 +122,15 @@ export default function AddPurchaseBillScreen() {
     },
     { enabled: !editing },
   );
+
+  useEffect(() => {
+    if (editing || !params.supplierId) return;
+    getCustomer(params.supplierId).then((s) => {
+      if (!s) return;
+      setSellerName(s.name);
+      if (s.gstin) setGstin(s.gstin);
+    });
+  }, [editing, params.supplierId]);
 
   useEffect(() => {
     if (!editing) return;
@@ -284,7 +295,7 @@ export default function AddPurchaseBillScreen() {
         await updatePurchaseBill(params.editId, payload);
         toast.success("Purchase bill updated");
       } else {
-        await addPurchaseBill(payload);
+        await addPurchaseBill({ ...payload, supplierId: params.supplierId });
         toast.success("Purchase bill added");
       }
       billDraft.clear();

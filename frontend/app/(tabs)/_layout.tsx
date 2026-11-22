@@ -19,7 +19,7 @@ export default function TabsLayout() {
       {/* Tab order swap (client request, Oct 2026): Customers sits in
           the old Trips slot and vice-versa. Home / Create Bill / P&L
           positions are unchanged; icons and routes untouched. */}
-      <Tabs.Screen name="customers" options={{ title: "Customers" }} />
+      <Tabs.Screen name="customers" options={{ title: "Parties" }} />
       <Tabs.Screen name="trips" options={{ title: "Trips" }} />
       <Tabs.Screen name="drivers" options={{ title: "Drivers" }} />
       <Tabs.Screen name="pnl" options={{ title: "P&L" }} />

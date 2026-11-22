@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { PrimaryFab, useFabCollapse } from "../../src/PrimaryFab";
 import { SupplierList } from "../../src/SupplierList";
+import { SegmentTabs } from "../../src/SegmentTabs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FlatList,
@@ -13,6 +14,7 @@ import { useSafeAreaInsets } from "../../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   getAllCustomerBalances,
+  listSuppliers,
 } from "../../src/store";
 import { isGstCustomer } from "../../src/CustomerDetailsCard";
 import type { CustomerBalance } from "../../src/store";
@@ -26,6 +28,13 @@ import { ListSkeleton } from "../../src/ListSkeleton";
 
 export default function CustomersScreen() {
   const [party, setParty] = useState<"customers" | "suppliers">("customers");
+  const [supplierCount, setSupplierCount] = useState(0);
+  // Refresh on tab switch AND on screen focus (e.g. back from a deleted supplier).
+  useFocusEffect(
+    useCallback(() => {
+      listSuppliers().then((l) => setSupplierCount(l.length));
+    }, [party]),
+  );
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user: me } = useAuth();
@@ -209,23 +218,20 @@ export default function CustomersScreen() {
           white-on-navy so they stay clearly visible. */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
-          <Text style={styles.title}>Khata Book</Text>
+          <Text style={styles.title}>Parties</Text>
         </View>
       </View>
-      {/* Khata Book: Customers (we get) | Suppliers (we give). */}
-      <View style={styles.partyToggleWrap}>
-        {(["customers", "suppliers"] as const).map((k) => (
-          <Pressable
-            key={k}
-            testID={`khata-${k}`}
-            onPress={() => setParty(k)}
-            style={[styles.partyBtn, party === k && styles.partyBtnOn]}
-          >
-            <Text style={[styles.partyText, party === k && styles.partyTextOn]}>
-              {k === "customers" ? "Customers" : "Suppliers"}
-            </Text>
-          </Pressable>
-        ))}
+      {/* Parties: Customers (we get) | Suppliers (we pay) — primary tabs. */}
+      <View style={styles.partyTabsWrap}>
+        <SegmentTabs
+          testIDPrefix="khata"
+          value={party}
+          onChange={setParty}
+          tabs={[
+            { key: "customers", label: "Customers", count: tabStats.all.count },
+            { key: "suppliers", label: "Suppliers", count: supplierCount },
+          ]}
+        />
 
       </View>
       {/* Counts, search and sort/filter scroll with the list (only the
@@ -670,18 +676,7 @@ function AppliedChip({
 }
 
 const styles = StyleSheet.create({
-  partyToggleWrap: {
-    flexDirection: "row",
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
-    padding: 4,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceTertiary,
-  },
-  partyBtn: { flex: 1, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  partyBtnOn: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  partyText: { fontSize: 14, fontWeight: "600", color: colors.onSurfaceSecondary },
-  partyTextOn: { color: colors.brand, fontWeight: "800" },
+  partyTabsWrap: {},
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   header: {
     flexDirection: "row",
@@ -713,31 +708,27 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   // All / GST / Non-GST segmented tabs above the search bar.
+  // Filter chips (app standard: 32px pills) — GST / Non-GST filter.
   tabsRow: {
     flexDirection: "row",
-    padding: 3,
-    gap: 2,
-    borderRadius: 10,
-    backgroundColor: colors.surfaceTertiary,
+    gap: spacing.sm,
     marginBottom: spacing.sm,
   },
   tabBtn: {
-    flex: 1,
-    height: 36,
-    borderRadius: 8,
+    height: 32,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    paddingHorizontal: 4,
   },
   tabBtnOn: {
-    backgroundColor: colors.surface,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
+    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brand,
   },
   tabText: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
   tabTextOn: { color: colors.brand, fontWeight: "600" },

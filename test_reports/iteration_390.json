@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend test of the new Supplier Details screen (/supplier/[id]) at 390x844, logged in as Admin Ravi 9666505054/2288 with device e2e-test-device-1. I created TEST_SupDet390 (phone 9000099390, opening 500) through /add-customer?party=supplier. BLOCKER FOUND AND FIXED: tapping a payment row (supplier-txn-payment) did nothing. Cause: getPayment() in store.ts used listPayments(), which filters out direction:'out' rows, so it always returned undefined for supplier payments and openPay() returned silently. I changed getPayment to read the scope-filtered raw list. After that fix, everything requested passed: (1) The summary showed You'll Pay ₹500, Opening/Purchases/Paid, 'No payments yet' → 'Last paid ₹X on 22 Nov 2026', and the All/Purchases/Payments tab counts. (2) Pay Supplier: an empty save shows 'Enter an amount'. ₹1000 with PhonePe + note saves, a 'Payment recorded' toast appears, the row shows 'Bal ₹500 Adv', and the summary flips to 'Advance with supplier'. (3) Editing the payment opens prefilled (1000, PhonePe, note). Updating to 1500 gives Paid ₹1,500, and the change survives a reload (PATCH 200). Delete via supplier-pay-delete → supplier-pay-delete-yes removes the row, shows 'Payment deleted', and the balance goes back to ₹500 (DELETE 200). (4) Add Purchase goes to /add-purchase-bill?supplierId=..., the seller name is prefilled, and saving TEST_1 for ₹5000 returns to the supplier page with a 'Purchase Bill TEST_1 +₹5,000' row and You'll Pay ₹5,500. Tapping that row opens Edit Purchase Bill (?editId) prefilled. (5) Filter tabs show the right rows (Purchases → bill only, Payments → payment only, All → both). (6) The 3-dot menu lists Statement PDF, WhatsApp Chat, Edit Supplier and Delete Supplier. The Statement sheet has From/To plus WhatsApp and Download PDF. Download PDF opens a blob tab with the correct statement (Opening 500, Purchases 5000, Paid 2000, Balance 3500), with no page errors. WhatsApp Chat opens api.whatsapp.com/send?phone=919000099390. Edit Supplier opens prefilled with 'Update Supplier', and the rename is reflected in the header. Delete Supplier confirms, removes the supplier and returns to /customers; its payment and purchase bill were removed from the DB too. The Call button is present. There were no page errors in any run. Remaining issues: the same-day running-balance order is wrong, the Suppliers tab count goes stale, and the statement date can be off by a day because of UTC.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Supplier detail – Edit Payment", "issue": "Tapping a supplier payment row never opened the edit sheet. getPayment() → listPayments() filters out direction 'out', so it returned undefined and openPay returned silently. FIXED by tester in src/store.ts getPayment (scope-filtered raw list, any direction).", "testID": "supplier-txn-payment", "priority": "HIGH (fixed)"},
+      {"component": "Supplier detail – running balance order on the same day", "issue": "Purchase bills are dated 'YYYY-MM-DD' with no time, while payments carry a full ISO time. The asc sort in supplier/[id].tsx:92 compares only the day and keeps the getSupplierLedger desc order. Result: a payment entered AFTER a bill on the same day is applied first, showing a misleading intermediate 'Bal ₹1,500 Adv' (opening 500 − 2000) before 'Bal ₹3,500' for the bill. The Statement PDF has the same order. Fix: tie-break same-day rows by createdAt/full timestamp.", "testID": "supplier-txn-payment", "priority": "MEDIUM"},
+      {"component": "Parties tab – Suppliers count", "issue": "The 'Suppliers N' tab count only refreshes when the party toggle changes (customers.tsx:32-34 useEffect on [party]). After deleting a supplier it still said 'Suppliers 1' while the list showed 0 suppliers. It goes stale after adding a supplier too. Use useFocusEffect or useSyncedLoader.", "testID": "khata-suppliers", "priority": "LOW"},
+      {"component": "Supplier statement dates", "issue": "supplierStatement.ts dmy() uses r.date.slice(0,10). For payments stored as UTC ISO strings (local midnight to 05:30 IST) the PDF shows the previous day, while the in-range filter uses the local day. Pass r.day (the local YYYY-MM-DD) instead.", "testID": "supplier-stmt-download", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supplier Pay / Edit Payment sheet", "issues": ["sheetTitle has marginBottom spacing.md while inside sheetHdr, which also has marginBottom, so the gap is doubled and the 'Edit Payment' title sits higher than the trash icon (not vertically centred)."]},
+      {"screen": "Supplier detail", "issues": ["The toast covers the supplier name in the header for about 2s after saving (app-wide toast placement)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["browser_automation scripts (inline)"],
+  "action_items": [
+    "Review the tester's fix in src/store.ts getPayment (it now includes direction 'out' payments). Without it, supplier payment edit/delete is unreachable.",
+    "supplier/[id].tsx allRows: tie-break same-day rows by full timestamp/createdAt so running balances (and the Statement PDF) follow entry order and don't show a fake 'Adv' balance.",
+    "customers.tsx: refresh supplierCount on focus/sync, not only on party change.",
+    "supplierStatement.ts: format dates from the local day (r.day) instead of slicing the UTC ISO string.",
+    "Minor: fix the double margin on the pay sheet title."
+  ],
+  "critical_code_review_comments": [
+    "getSupplierLedger reads raw K.payments with no admin-scope filter. It is safe only because it filters by supplier id, but it is inconsistent with the other getters.",
+    "app/(tabs)/customers.tsx is 849 lines (over 700); consider splitting.",
+    "The ConfirmPopup onPress for payment delete has no try/catch, so if deletePayment throws there is no error toast."
+  ],
+  "updated_files": ["/app/frontend/src/store.ts (getPayment)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested flows pass after the getPayment fix (it failed before the fix)"},
+  "seed_data_creation": "Created TEST_SupDet390 (id mwrof4to-pwfry44; renamed TEST_SupDet390b), payments mwroh8pw-lg2n4kd plus one ₹2000 payment, and purchase bill TEST_1 (mwrokbsn-gh8g0cg). All were removed through the in-app Delete Supplier cascade. The supplier remains only as a deleted:true tombstone; no payments or bills remain in Mongo.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Supplier detail testIDs: supplier-summary, supplier-to-pay, supplier-last-paid, supplier-tab-{all|purchases|payments}, supplier-txn-{payment|purchase_bill|purchase_trip|paid_at_loading}, supplier-pay-btn, supplier-add-bill-btn, supplier-pay-amount/-note/-save/-delete/-delete-yes, supplier-pay-method-{Cash|PhonePe|Google Pay|Cheque|Account Transfer} (there is no UPI chip), supplier-menu, supplier-menu-statement/-whatsapp, supplier-edit, supplier-delete, supplier-delete-confirm, supplier-stmt-download/-whatsapp. Download PDF on web opens a blob: popup. Each browser_automation call needs a fresh login.",
+  "rca_of_issue": "Payment edit no-op: listPayments() (store.ts ~1850) excludes direction 'out' so customer views never show supplier payments, but getPayment reused it, so supplier payments were invisible to getPayment. Reproduce: Pay Supplier → tap the row → nothing happens. Mitigation applied: getPayment uses filterByAdminScope(listAllPaymentsRaw()) without a direction filter."
+}

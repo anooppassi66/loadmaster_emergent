@@ -35,7 +35,7 @@ const ICONS: Record<string, IconEntry> = {
 const LABELS: Record<string, string> = {
   index: "Home",
   trips: "Trips",
-  customers: "Customers",
+  customers: "Parties",
   pnl: "P&L",
   drivers: "Drivers",
 };
