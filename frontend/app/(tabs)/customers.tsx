@@ -1,5 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { PrimaryFab, useFabCollapse } from "../../src/PrimaryFab";
+import { SupplierList } from "../../src/SupplierList";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FlatList,
@@ -24,6 +25,7 @@ import { useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
 
 export default function CustomersScreen() {
+  const [party, setParty] = useState<"customers" | "suppliers">("customers");
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user: me } = useAuth();
@@ -207,13 +209,28 @@ export default function CustomersScreen() {
           white-on-navy so they stay clearly visible. */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
-          <Text style={styles.title}>Customers</Text>
+          <Text style={styles.title}>Khata Book</Text>
         </View>
+      </View>
+      {/* Khata Book: Customers (we get) | Suppliers (we give). */}
+      <View style={styles.partyToggleWrap}>
+        {(["customers", "suppliers"] as const).map((k) => (
+          <Pressable
+            key={k}
+            testID={`khata-${k}`}
+            onPress={() => setParty(k)}
+            style={[styles.partyBtn, party === k && styles.partyBtnOn]}
+          >
+            <Text style={[styles.partyText, party === k && styles.partyTextOn]}>
+              {k === "customers" ? "Customers" : "Suppliers"}
+            </Text>
+          </Pressable>
+        ))}
 
       </View>
       {/* Counts, search and sort/filter scroll with the list (only the
           header + bottom tabs stay fixed) — more room for customer cards. */}
-      {(() => { const listHeader = (
+      {party === "suppliers" ? <SupplierList /> : (() => { const listHeader = (
       <View style={styles.searchWrap}>
         <View style={styles.tabsRow} accessibilityRole="tablist">
           {([
@@ -458,11 +475,13 @@ export default function CustomersScreen() {
 
       {!isSupervisor ? (
         <PrimaryFab
-          testID="customers-add-btn"
-          label="Add New Customer"
+          testID={party === "suppliers" ? "suppliers-add-btn" : "customers-add-btn"}
+          label={party === "suppliers" ? "Add Supplier" : "Add New Customer"}
           collapsed={fab.collapsed}
           onTabs
-          onPress={() => router.push("/add-customer")}
+          onPress={() =>
+            router.push(party === "suppliers" ? "/add-customer?party=supplier" : "/add-customer")
+          }
         />
       ) : null}
 
@@ -651,6 +670,18 @@ function AppliedChip({
 }
 
 const styles = StyleSheet.create({
+  partyToggleWrap: {
+    flexDirection: "row",
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    padding: 4,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceTertiary,
+  },
+  partyBtn: { flex: 1, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  partyBtnOn: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  partyText: { fontSize: 14, fontWeight: "600", color: colors.onSurfaceSecondary },
+  partyTextOn: { color: colors.brand, fontWeight: "800" },
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   header: {
     flexDirection: "row",

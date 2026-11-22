@@ -43,7 +43,7 @@ export default function AddCustomerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const params = useLocalSearchParams<{ editId?: string; type?: string; pickerReturn?: string }>();
+  const params = useLocalSearchParams<{ editId?: string; type?: string; pickerReturn?: string; party?: string }>();
   const editing = !!params.editId;
 
   const [name, setName] = useState("");
@@ -56,6 +56,8 @@ export default function AddCustomerScreen() {
   const [advance, setAdvance] = useState("");
   // Customer Type — GST / Non-GST. Trips inherit this as their Bill Type.
   // `?type=gst` (from Create Invoice → Add New) pre-selects GST.
+  // Khata Book → Suppliers reuse this form (?party=supplier).
+  const isSupplier = params.party === "supplier";
   const [customerType, setCustomerType] = useState<"gst" | "non_gst">(
     params.type === "gst" ? "gst" : "non_gst",
   );
@@ -115,7 +117,7 @@ export default function AddCustomerScreen() {
   // Preserve the in-progress customer across App Lock / process death
   // (client request, Oct 2026). Create mode only.
   const customerDraft = useFormDraft(
-    "add-customer",
+    isSupplier ? "add-supplier" : "add-customer",
     { name, phone, address, gstin, ledgerName, opening, advance, customerType },
     (d) => {
       if (d.name !== undefined) setName(String(d.name));
@@ -201,7 +203,7 @@ export default function AddCustomerScreen() {
 
   const onSave = async () => {
     const e: Errors = {};
-    if (!name.trim()) e.name = "Customer name is required";
+    if (!name.trim()) e.name = isSupplier ? "Supplier name is required" : "Customer name is required";
     if (phone && !/^\d{10}$/.test(phone))
       e.phone = "Phone must be exactly 10 digits";
     setErrors(e);
@@ -246,25 +248,24 @@ export default function AddCustomerScreen() {
           // Only super admin may reassign a customer to a different tenant.
           ...(isSuperAdmin ? { adminId: ownerAdminId || undefined } : {}),
         });
-        toast.success("Customer updated successfully");
+        toast.success(isSupplier ? "Supplier updated successfully" : "Customer updated successfully");
       } else {
         // Super admin may explicitly choose the owner Admin. Otherwise the
         // caller's current tenant scope is used automatically.
-        const created = await addCustomer(
-          isSuperAdmin && ownerAdminId
-            ? { ...payload, adminIdOverride: ownerAdminId }
-            : payload,
-        );
+        const created = await addCustomer({
+          ...(isSuperAdmin && ownerAdminId ? { ...payload, adminIdOverride: ownerAdminId } : payload),
+          ...(isSupplier ? { partyType: "supplier" as const } : {}),
+        });
         // Auto-select only when opened from a form's picker "+ Add New".
         if (params.pickerReturn === "1") setLastAdded("customer", created.id);
-        toast.success("Customer added successfully");
+        toast.success(isSupplier ? "Supplier added successfully" : "Customer added successfully");
       }
       customerDraft.clear();
       if (router.canGoBack()) router.back();
       // Supervisors can't open the Customers list — send them Home instead.
       else router.replace(me?.role === "supervisor" ? "/" : "/customers");
     } catch (err: any) {
-      toast.show(err?.message || "Couldn't save customer. Please try again.", "error");
+      toast.show(err?.message || `Couldn't save ${isSupplier ? "supplier" : "customer"}. Please try again.`, "error");
     } finally {
       setSaving(false);
     }
@@ -273,8 +274,8 @@ export default function AddCustomerScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
       <ScreenHeader
-        title={editing ? "Edit Customer" : "New Customer"}
-        subtitle={editing ? "Update customer details" : "Add a new client"}
+        title={isSupplier ? (editing ? "Edit Supplier" : "New Supplier") : editing ? "Edit Customer" : "New Customer"}
+        subtitle={isSupplier ? "Quarry, plant or material seller" : editing ? "Update customer details" : "Add a new client"}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -302,9 +303,9 @@ export default function AddCustomerScreen() {
           ) : null}
           <Field
             testID="add-customer-name"
-            label={customerType === "gst" ? "Customer Display Name" : "Customer Name"}
+            label={isSupplier ? "Supplier Name *" : customerType === "gst" ? "Customer Display Name" : "Customer Name"}
             icon="person-outline"
-            placeholder="Customer name"
+            placeholder={isSupplier ? "Supplier name" : "Customer name"}
             value={name}
             onChangeText={(t) => {
               setName(t);
@@ -357,7 +358,7 @@ export default function AddCustomerScreen() {
             numberOfLines={1}
             style={{ textAlignVertical: "top" }}
           />
-          <View style={styles.typeWrap} testID="customer-type">
+          <View style={[styles.typeWrap, isSupplier && { display: "none" }]} testID="customer-type">
             <Text style={styles.typeLabel}>Customer Type</Text>
             <View style={styles.typeRow}>
               <Pressable
@@ -508,7 +509,7 @@ export default function AddCustomerScreen() {
             mono
           />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, display: isSupplier ? "none" : "flex" }}>
           <Field
             testID="add-customer-advance"
             label="Advance"
@@ -521,7 +522,7 @@ export default function AddCustomerScreen() {
           />
           </View>
           </View>
-          <View style={styles.moneyRow}>
+          <View style={[styles.moneyRow, isSupplier && { display: "none" }]}>
           <View style={{ flex: 1 }}>
           <Field
             testID="add-customer-credit-days"
@@ -537,7 +538,7 @@ export default function AddCustomerScreen() {
           <View style={{ flex: 1 }} />
           </View>
           {/* Sale prices are hidden from supervisors / drivers. */}
-          {mats.length && me?.role !== "supervisor" && me?.role !== "driver" ? (
+          {!isSupplier && mats.length && me?.role !== "supervisor" && me?.role !== "driver" ? (
             <View testID="customer-material-rates">
               <Text style={styles.ratesTitle}>MATERIAL RATES FOR THIS CUSTOMER</Text>
               <Text style={styles.ratesHint}>
@@ -566,7 +567,7 @@ export default function AddCustomerScreen() {
         <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
           <Button singleLine
             testID="add-customer-save"
-            label={editing ? "Update Customer" : "Save Customer"}
+            label={isSupplier ? (editing ? "Update Supplier" : "Save Supplier") : editing ? "Update Customer" : "Save Customer"}
             onPress={onSave}
             disabled={saving}
             fullWidth

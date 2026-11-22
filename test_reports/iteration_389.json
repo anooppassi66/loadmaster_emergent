@@ -1,0 +1,30 @@
+{
+  "summary": "Retest of the iteration 388 Supplier Lite fixes (frontend only, 390x844, Admin Ravi 9666505054/2288, device e2e-test-device-1). BLOCKER FOUND AND FIXED: the whole web bundle failed to compile (blank white screen) because of a syntax error in add-loading-point.tsx:292 (an unbalanced paren in the conditional spread that adds the 'Remove supplier link' action). I added the missing '(' at line 272. After that, every requested flow passes. (1) Customers tabs show All 3 / GST 1 / Non-GST 2. (2) The /add-customer?party=supplier form shows 'New Supplier', 'Supplier Name *' and a 'Save Supplier' button. Customer Type, Advance, Credit Days, material rates and GSTIN are all hidden. An empty save shows 'Supplier name is required'. A supplier draft does not leak into New Customer. New Customer still shows Customer Type / Advance / Credit Days / Material rates / 'Save Customer' / 'Customer name is required'. (3) I created TEST_UISup389 from the Suppliers FAB with opening 500, and it was listed with Rs 500 To pay. Its detail header has edit and trash icons (40x40). Edit opens 'Edit Supplier' prefilled with 'Update Supplier'. supplier-delete opens supplier-delete-sheet ('Delete TEST_UISup389?'). supplier-delete-confirm sends DELETE with Bearer only and gets 200 (backend log shows the cascade ran). The 'Supplier deleted' toast appears and the app returns to the Suppliers list, which is empty. (4) On LP mvmapqx5-q0x4he7, lp-supplier-unlink is absent when the LP is unlinked and present ('Remove supplier link') when linked. Unlinking works ('+ Link supplier' comes back). After relinking, deleting the supplier auto-unlinked the LP (API supplierId null). No page errors. Cleanup: no live TEST_ rows from this run; all LPs in Ravi's tenant have supplierId null.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "add-loading-point.tsx supplier ActionSheet", "issue": "SyntaxError 'Unexpected token, expected \",\"' (292:16) broke the entire Metro web bundle (blank screen on every route). FIXED by tester: wrapped the ternary condition in parens at line 272.", "testID": "lp-supplier-unlink", "priority": "CRITICAL (fixed)"},
+      {"component": "Add Supplier form", "issue": "Name input placeholder still reads 'Customer name' under the 'Supplier Name *' label.", "testID": "add-customer-name", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_388_supplier_lite.py"],
+  "action_items": [
+    "Run a type or syntax check before handing over: add-loading-point.tsx had an unbalanced paren that blanked the whole app. Fixed by tester; please review the change at line 272.",
+    "Supplier mode: change the name placeholder to 'Supplier name'. Make the save-error fallback 'Couldn't save supplier' (add-customer.tsx:268).",
+    "supplier/[id].tsx delete onPress has no try/catch: a failed DELETE gives an unhandled rejection and no error toast."
+  ],
+  "critical_code_review_comments": [
+    "add-customer.tsx is 711 lines (over 700); consider extracting the supplier variant or the GST block.",
+    "In supplier mode the payload still sends creditDays:null and materialRates:{}. This is harmless, but the supplier payload could be trimmed.",
+    "The customer tombstone keeps full fields (name, opening, etc.) with deleted:true, while the server comment says it is replaced with a minimal {id, deleted, deletedAt, updatedAt}."
+  ],
+  "updated_files": ["/app/frontend/app/add-loading-point.tsx"],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "100% of requested flows after the syntax fix"},
+  "seed_data_creation": "Created TEST_UISup389 (mwrn2p7w-x4ex1py) and TEST_UISup389b (mwrn4d6m-jy7qp75); both deleted through the UI (soft tombstones remain by sync design). LP mvmapqx5-q0x4he7 restored to supplierId null.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi admin id 3ae13683-0cc5-44f7-bd6e-45fb36e642ac. Sign in via POST /api/signin {phone,pin,deviceId}. LP mvmapqx5-q0x4he7 has 1 trip (6MM Rs 13,977), which is good for supplier-link tests. Supplier rows use testID supplier-row-<id>; the Khata Book toggle is khata-customers / khata-suppliers. Deleted customers stay as deleted:true tombstones. If the app shows a blank white page, check /var/log/supervisor/expo.out.log for SyntaxError."
+}

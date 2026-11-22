@@ -15,9 +15,12 @@ import {
   addLoadingPoint,
   deleteLoadingPoint,
   listLoadingPoints,
+  listSuppliers,
+  updateLoadingPoint,
 } from "../src/store";
+import { ActionSheet } from "../src/ActionSheet";
 import { setLastAdded } from "../src/pickerHints";
-import type { LoadingPoint } from "../src/types";
+import type { Customer, LoadingPoint } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
@@ -36,9 +39,16 @@ export default function AddLoadingPointScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Reading GPS...");
+  // Khata Book: link a Supplier so this point's trip purchases land in
+  // that supplier's ledger. pickFor = "new" (form) or an existing point id.
+  const [suppliers, setSuppliers] = useState<Customer[]>([]);
+  const [supplierId, setSupplierId] = useState<string | null>(null);
+  const [pickFor, setPickFor] = useState<string | null>(null);
+  const supName = (sid?: string | null) => suppliers.find((x) => x.id === sid)?.name;
 
   const load = useCallback(async () => {
     const list = await listLoadingPoints();
+    setSuppliers(await listSuppliers());
     setItems(
       list.sort((a, b) =>
         (a.createdAt || "") < (b.createdAt || "") ? 1 : -1,
@@ -81,6 +91,7 @@ export default function AddLoadingPointScreen() {
       name: name.trim(),
       lat: coords.lat,
       lng: coords.lng,
+      supplierId,
     });
     toast.success("Loading point added");
     if (pickerReturn) {
@@ -90,6 +101,7 @@ export default function AddLoadingPointScreen() {
     }
     setName("");
     setCoords(null);
+    setSupplierId(null);
     load();
   };
 
@@ -127,6 +139,18 @@ export default function AddLoadingPointScreen() {
               autoCapitalize="words"
               error={error && !name.trim() ? error : undefined}
             />
+            <Text style={styles.supLbl}>Supplier</Text>
+            <Pressable
+              testID="lp-supplier"
+              onPress={() => setPickFor("new")}
+              style={styles.supPick}
+            >
+              <Ionicons name="storefront-outline" size={18} color={colors.onSurface} />
+              <Text style={[styles.supText, !supplierId && { color: colors.muted }]} numberOfLines={1}>
+                {supName(supplierId) || "Select supplier (Khata Book)"}
+              </Text>
+              <Ionicons name="chevron-down" size={16} color={colors.muted} />
+            </Pressable>
             <Pressable
               testID="lp-capture"
               onPress={onCaptureLocation}
@@ -204,6 +228,11 @@ export default function AddLoadingPointScreen() {
                       ? `${lp.lat.toFixed(5)}, ${lp.lng.toFixed(5)}`
                       : "No GPS pin"}
                   </Text>
+                  <Pressable testID={`lp-link-supplier-${lp.id}`} onPress={() => setPickFor(lp.id)} hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }} style={{ minHeight: 32, justifyContent: "center" }}>
+                    <Text style={styles.linkSup}>
+                      {supName(lp.supplierId) ? `Supplier: ${supName(lp.supplierId)}` : "+ Link supplier"}
+                    </Text>
+                  </Pressable>
                 </View>
                 <Pressable
                   testID={`lp-delete-${lp.id}`}
@@ -218,11 +247,81 @@ export default function AddLoadingPointScreen() {
           )}
         </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
+      <ActionSheet
+        testID="lp-supplier-sheet"
+        visible={!!pickFor}
+        onClose={() => setPickFor(null)}
+        title="Select Supplier"
+        subtitle={suppliers.length ? undefined : "No suppliers yet — add one in Khata Book → Suppliers"}
+        actions={[
+          ...suppliers.map((sp) => ({
+            key: sp.id,
+            label: sp.name,
+            ionicon: "storefront-outline",
+            testID: `lp-supplier-opt-${sp.id}`,
+            onPress: async () => {
+              const target = pickFor;
+              setPickFor(null);
+              if (target === "new") setSupplierId(sp.id);
+              else if (target) {
+                await updateLoadingPoint(target, { supplierId: sp.id });
+                load();
+              }
+            },
+          })),
+          ...((pickFor && pickFor !== "new"
+            ? items.find((x) => x.id === pickFor)?.supplierId
+            : supplierId)
+            ? [
+                {
+                  key: "none",
+                  label: "Remove supplier link",
+                  ionicon: "close-circle-outline",
+                  testID: "lp-supplier-unlink",
+                  onPress: async () => {
+                    const target = pickFor;
+                    setPickFor(null);
+                    if (target === "new") setSupplierId(null);
+                    else if (target) {
+                      await updateLoadingPoint(target, { supplierId: null });
+                      load();
+                    }
+                  },
+                },
+              ]
+            : []),
+          {
+            key: "add",
+            label: "Add New Supplier",
+            ionicon: "add-circle-outline",
+            testID: "lp-supplier-add",
+            onPress: () => {
+              setPickFor(null);
+              router.push("/add-customer?party=supplier");
+            },
+          },
+        ]}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  supLbl: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary, marginBottom: 6 },
+  supPick: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    height: 48,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginBottom: spacing.md,
+  },
+  supText: { flex: 1, fontSize: 15, color: colors.onSurface },
+  linkSup: { fontSize: 12, fontWeight: "700", color: colors.brandPrimary, marginTop: 4 },
   formCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,

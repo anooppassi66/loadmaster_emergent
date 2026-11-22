@@ -1,0 +1,49 @@
+{
+  "summary": "Khata Book 'Supplier Lite' test, signed in as Admin Ravi (9666505054 / 2288, device e2e-test-device-1). FRONTEND at 390x844: all requested flows WORK. The Customers toggle is unchanged: Home To Collect stays Rs 3,54,068 throughout, and the real customers still count 3 / GST 1 / Non-GST 2. The tab badges actually show All 4 / Non-GST 3 only because a leftover TEST_Plain Customer from iteration 387 is still in the DB. I added TEST_UISup388 with an opening balance of 1000 from FAB suppliers-add-btn (title 'New Supplier', partyType supplier). It shows only in Suppliers with Rs 1,000 To pay and is absent from the Customers list and the LP supplier sheet. Its detail showed Opening 1,000. Pay 400 (PhonePe) changed To Pay to Rs 600 and added a 'Payment made' row. Home totals did not change and Received Payments does not list it. Linking via lp-link-supplier-mvmapqx5-q0x4he7 added a purchase trip (6MM 23.69 x 590 = Rs 13,977, To Pay Rs 14,577). I then unlinked it via API PATCH supplierId:null and checked it is null. A purchase bill with seller name = supplier name was added to the ledger (Rs 2,500). Edit opens 'Edit Supplier' prefilled. Supplier search and 'No matching suppliers' work. No page errors. BACKEND: 6 of 9 pytest tests pass, 3 fail and the failures are real bugs: (1) supplier 'out' payments use up the business-wide customer receipt serials (#054, #055, #056 were taken by test payments and are never reused, so Ravi's customer receipts now have gaps); (2) DELETE /api/customers/{id} returns 404 'Customer not found' with Bearer-only auth, because the tenant guard relies on X-User-Id; (3) the cascade delete does not remove purchase_bills linked by supplierId or matched by sellerName. No deprecated Expo packages found.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/payments (direction='out')", "issue": "Supplier payments are given the business-wide customer receipt serial (receiptNo #NNN, see server.py:4191-4198 and the backfill at 1576). Each payment we make to a supplier takes the next customer receipt number for good. Seen in this run: #054 and #055 (pytest) and #056 (UI) all went to supplier payments, so customer receipts now jump.", "priority": "HIGH"},
+      {"endpoint": "DELETE /api/customers/{oid}", "issue": "The cascade delete uses Depends(require_active_user), which only reads X-User-Id. A request with only Bearer auth gets actor=None, so _tenant_query({}) becomes {adminId:'__none__'} and the call returns 404 'Customer not found' (server.py:4442-4454). The app works because api.ts sends X-User-Id, but any Bearer-only client fails. That is why the iteration 387 teardown silently left TEST_sup_7d9fa920 and TEST_cus_a431d592 in Ravi's tenant. Use session_user, or fall back to it.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "DELETE /api/customers/{oid}", "issue": "_CUSTOMER_LINKED_COLLECTIONS deletes purchase_bills by customerId only. Bills linked by supplierId, and bills matched by sellerName, are left behind when a supplier is deleted (the cascade reported purchase_bills:0 and the supplierId bill was still there)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Supplier ledger: purchase bill matching (store.ts:4580)", "issue": "Bills from the purchase-bill form carry no supplierId, so they are matched by sellerName only. Renaming the supplier (TEST_UISup388 to TEST_UISup388R) removed the Rs 2,500 bill from the ledger (To Pay went from Rs 3,100 to Rs 600). A typo in the seller name has the same effect.", "testID": "supplier-txn-purchase_bill", "priority": "MEDIUM"},
+      {"component": "add-customer?party=supplier", "issue": "The form shows customer-only content: 'Save Customer' / 'Update Customer' button labels, 'Customer Type', 'Trips for this customer…', 'MATERIAL RATES FOR THIS CUSTOMER' (sale rates), Advance and Credit Days. The validation message says 'Customer name is required'. getSupplierLedger ignores advancePayment, so an Advance entered for a supplier has no effect.", "testID": "add-customer-save", "priority": "MEDIUM"},
+      {"component": "Supplier detail", "issue": "There is no delete option for a supplier anywhere in the UI. It can only be deleted via the API.", "testID": "supplier-edit", "priority": "LOW"},
+      {"component": "Loading Points supplier ActionSheet", "issue": "There is no 'Remove / Unlink supplier' option. Once a point is linked it can only be re-pointed, not cleared.", "testID": "lp-supplier-sheet", "priority": "MEDIUM"},
+      {"component": "add-customer draft", "issue": "The supplier and customer forms share the useFormDraft key 'add-customer' (add-customer.tsx:119), so an unfinished supplier draft can be restored into the New Customer form and vice versa.", "testID": "add-customer-name", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Loading Points", "issues": ["The '+ Link supplier' text link is about 240x19px (about 35px tall with hitSlop 8), below the 44px touch target."]},
+      {"screen": "Supplier detail", "issues": ["Opening balance appears only in the summary cell; there is no opening row in Transactions, so the transaction rows don't add up to the To Pay total on their own."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_388_supplier_lite.py", "/app/backend/tests/iter388_explore.py", "/app/test_reports/pytest/pytest_iter388.xml"],
+  "action_items": [
+    "Don't assign customer receipt serials (receiptNo) to payments with direction='out': skip _next_payment_serial and backfill-serials for them, or give suppliers their own series.",
+    "DELETE /api/customers/{oid}: resolve the actor from the Bearer session (session_user) instead of the X-User-Id-only require_active_user. Then delete the orphan iteration 387 rows TEST_sup_7d9fa920 and TEST_cus_a431d592; TEST_Plain Customer currently inflates Ravi's Customers count to 4.",
+    "Cascade-delete purchase_bills where supplierId == oid as well (and decide what happens to bills matched by name).",
+    "Add a supplier picker to Add Purchase Bill that sets supplierId, or auto-set supplierId when the seller name matches, so renaming a supplier doesn't drop its bills.",
+    "Make the supplier form supplier-specific: button labels, validation text, hide Customer Type note / Material sale rates / Credit Days / Advance (or support Advance in the ledger), and use a separate draft key.",
+    "Add an 'Unlink supplier' action to the Loading Point sheet and a delete action for suppliers.",
+    "Make '+ Link supplier' at least 44px tall."
+  ],
+  "critical_code_review_comments": [
+    "getSupplierLedger loads all loading points, trips, bills and payments for every supplier; SupplierList calls it once per supplier (N x full scans). Fine for now, but it should be computed in a single pass.",
+    "Rows are sorted by date-string comparison, which mixes ISO datetimes (payments) with YYYY-MM-DD (bills/trips). That works lexically but can misorder rows on the same day.",
+    "Ledger amounts use trip purchaseQuantity/purchaseRate with costPerUnit as the fallback; the trip Purchases row showed the correct 23.69 x 590."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_388_supplier_lite.py", "/app/backend/tests/iter388_explore.py"],
+  "success_rate": {"backend": "67% (6/9; 3 failures are real bugs)", "frontend": "100% of requested flows passed (7/7); 5 UX defects reported"},
+  "seed_data_creation": "Created and then deleted by id: supplier mwrmor4n-xhzuc97 (TEST_UISup388), its payment (cascaded), purchase bill mwrms73t-a87fvm2, and pytest TEST_sup388_* / TEST_pay388_* / TEST_pb388_* rows. Loading point mvmapqx5-q0x4he7 was restored to supplierId null (verified, and no LP has a supplierId). Side effect on user data: receipt serials #054-#056 were used up by test supplier payments (a consequence of bug 1). The iteration 387 orphans TEST_sup_7d9fa920 and TEST_cus_a431d592 are still in the DB; I did not create them, so I did not delete them.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ravi admin id 3ae13683-0cc5-44f7-bd6e-45fb36e642ac. DELETE /api/customers/{id} currently needs the header X-User-Id: <adminId> in addition to Bearer. Loading point mvmapqx5-q0x4he7 (Balmur, Telangana) has 1 trip (6MM 23.69 x Rs 590 = Rs 13,977), which is good for supplier-link tests; restore supplierId null afterwards. Payment methods are Cash/PhonePe/Google Pay/Cheque/... (no 'UPI'). Baseline: Home To Collect Rs 3,54,068; real customers Raky / Avanthika / Twins (counts show 4 while the TEST_Plain Customer orphan exists). Run pytest with -n 0 so the module-ordered tests run in order.",
+  "rca_of_issue": "Iteration 387 orphans: the teardown called DELETE /api/customers/{id} with Bearer only. The Phase 1 commit added a tenant guard using require_active_user (X-User-Id header only), so actor=None, the query became adminId='__none__', and the call returned 404, which the teardown ignored. Serial gap: POST /payments assigns receiptNo to every payment without checking direction."
+}

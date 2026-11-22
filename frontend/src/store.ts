@@ -215,6 +215,8 @@ export async function addCustomer(input: {
   advancePayment?: number;
   creditDays?: number | null;
   materialRates?: Record<string, number> | null;
+  /** "supplier" creates a Supplier party (Khata Book → Suppliers). */
+  partyType?: "customer" | "supplier";
   /**
    * Super admin only: explicitly place this customer under the given Admin's
    * tenant. Ignored for admin/supervisor callers (they always write into
@@ -242,6 +244,7 @@ export async function addCustomer(input: {
     advancePayment: input.advancePayment || undefined,
     ...(input.creditDays != null ? { creditDays: input.creditDays } : {}),
     ...(input.materialRates ? { materialRates: input.materialRates } : {}),
+    ...(input.partyType === "supplier" ? { partyType: "supplier" as const } : {}),
     createdAt: new Date().toISOString(),
   };
   list.push(c);
@@ -400,6 +403,7 @@ export async function addLoadingPoint(
     id: uid(),
     adminId: scope,
     name: input.name.trim(),
+    supplierId: input.supplierId ?? null,
     lat: input.lat ?? null,
     lng: input.lng ?? null,
     createdAt: new Date().toISOString(),
@@ -2017,7 +2021,7 @@ export async function deleteCustomer(id: string): Promise<void> {
     return true;
   });
   const filteredPurchaseBills = purchaseBills.filter((b: any) => {
-    if (b.customerId === id) {
+    if (b.customerId === id || b.supplierId === id) {
       if (b.id) linkedIds.push(b.id);
       return false;
     }
@@ -4518,3 +4522,114 @@ export async function bulkConvertReadyDrafts(): Promise<{
   return { converted, skipped };
 }
 
+// ---------------- Khata Book → Suppliers ledger ----------------
+export type SupplierLedgerRow = {
+  id: string;
+  kind: "purchase_trip" | "purchase_bill" | "payment" | "paid_at_loading";
+  date: string;
+  title: string;
+  sub?: string;
+  amount: number; // + = we owe more, − = we paid
+};
+
+/** Ledger for one supplier: opening + purchases (trips from the supplier's
+ *  loading points, purchase bills) − payments made ("out"). */
+export async function getSupplierLedger(supplierId: string): Promise<{
+  rows: SupplierLedgerRow[];
+  opening: number;
+  purchases: number;
+  paid: number;
+  toPay: number;
+}> {
+  const sup = await getCustomer(supplierId);
+  const [lps, trips, bills, pays] = await Promise.all([
+    listLoadingPoints(),
+    listTrips(),
+    listPurchaseBills(),
+    readList<Payment>(K.payments),
+  ]);
+  const lpIds = new Set(lps.filter((l) => l.supplierId === supplierId).map((l) => l.id));
+  const supName = (sup?.name || "").trim().toLowerCase();
+  const rows: SupplierLedgerRow[] = [];
+  for (const t of trips) {
+    if (!t.loadingPointId || !lpIds.has(t.loadingPointId) || t.status === "cancelled") continue;
+    const qty = Number(t.purchaseQuantity ?? t.quantity) || 0;
+    const rate = Number(t.purchaseRate ?? t.costPerUnit) || 0;
+    const amt = Math.round(qty * rate * 100) / 100;
+    if (amt <= 0) continue;
+    rows.push({
+      id: `t-${t.id}`,
+      kind: "purchase_trip",
+      date: t.date,
+      title: t.materialName || "Material purchase",
+      sub: `${t.loadingPointName || "Loading"} · ${qty} × ₹${rate}${t.vehicleNumber ? ` · ${t.vehicleNumber}` : ""}`,
+      amount: amt,
+    });
+    if (t.purchasePaidAmount) {
+      rows.push({
+        id: `tp-${t.id}`,
+        kind: "paid_at_loading",
+        date: t.purchasePaidAt || t.date,
+        title: "Paid at loading (UPI)",
+        sub: t.purchasePaidToName || undefined,
+        amount: -Number(t.purchasePaidAmount),
+      });
+    }
+  }
+  for (const b of bills) {
+    const match = b.supplierId ? b.supplierId === supplierId : (b.sellerName || "").trim().toLowerCase() === supName;
+    if (!match || !supName) continue;
+    const [dd, mm, yy] = (b.invoiceDate || "").split("-");
+    rows.push({
+      id: `b-${b.id}`,
+      kind: "purchase_bill",
+      date: yy ? `${yy}-${mm}-${dd}` : b.createdAt,
+      title: `Purchase Bill ${b.invoiceNo}`,
+      sub: b.sellerGstin || undefined,
+      amount: Number(b.totalAmount) || 0,
+    });
+  }
+  for (const p of pays) {
+    if (p.customerId !== supplierId || p.direction !== "out") continue;
+    rows.push({
+      id: `p-${p.id}`,
+      kind: "payment",
+      date: p.date,
+      title: "Payment made",
+      sub: [p.method, p.note].filter(Boolean).join(" · ") || undefined,
+      amount: -(Number(p.amount) || 0),
+    });
+  }
+  rows.sort((a, b) => (a.date < b.date ? 1 : -1));
+  const opening = Number(sup?.openingBalance) || 0;
+  const purchases = rows.filter((r) => r.amount > 0).reduce((s2, r) => s2 + r.amount, 0);
+  const paid = -rows.filter((r) => r.amount < 0).reduce((s2, r) => s2 + r.amount, 0);
+  return { rows, opening, purchases, paid, toPay: opening + purchases - paid };
+}
+
+/** Records money WE paid to a supplier (direction "out"). */
+export async function addSupplierPayment(input: {
+  supplierId: string;
+  amount: number;
+  date: string;
+  method?: string;
+  note?: string;
+}): Promise<Payment> {
+  const list = await listAllPaymentsRaw();
+  const scope = await getMyAdminScope();
+  const p: Payment = {
+    id: uid(),
+    adminId: scope,
+    customerId: input.supplierId,
+    direction: "out",
+    date: input.date,
+    amount: input.amount,
+    method: (input.method as any) || "Cash",
+    note: input.note || "",
+    createdAt: new Date().toISOString(),
+  };
+  list.push(p);
+  await writeList(K.payments, list);
+  pushEntity("payments", p);
+  return p;
+}

@@ -1581,6 +1581,8 @@ async def backfill_payment_serials(
                 {"receiptNo": ""},
                 {"receiptNo": None},
             ],
+            # Supplier payments ("out") never take customer receipt serials.
+            "direction": {"$ne": "out"},
         }
     ):
         groups.setdefault(p.get("adminId") or "singleton", []).append(p)
@@ -4180,7 +4182,7 @@ def make_crud(name: str, collection: str, ModelCls):
             # 2026): a direct full-form Add Trip save lands "published",
             # i.e. already complete, so it earns its DC at create.
             await _assign_dc_on_completion(payload, None, ("completed", "published"))
-        if collection == "payments":
+        if collection == "payments" and payload.get("direction") != "out":
             # PAYMENT SERIALS (client request, Jun 2026): every payment
             # carries a REAL, stored serial (#001, #002…) that is unique
             # across the WHOLE business (all customers). The number is
@@ -4440,6 +4442,7 @@ _CUSTOMER_LINKED_COLLECTIONS: List[tuple] = [
 async def _delete_customer_cascade(
     oid: str,
     actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    me: Optional[Dict[str, Any]] = Depends(session_user),
 ):
     """Delete a customer AND cascade-delete every row that references
     them. Linked rows (trips, payments, quotes, purchase_bills) are
@@ -4449,7 +4452,7 @@ async def _delete_customer_cascade(
     deletion and can prune their local caches.
     """
     # Only the customer's own business may delete it (and its linked rows).
-    own = await db.customers.find_one({"id": oid, **_tenant_query(actor or {})})
+    own = await db.customers.find_one({"id": oid, **_tenant_query(me or actor or {})})
     if not own:
         raise HTTPException(404, "Customer not found")
     now = now_iso()
@@ -4457,6 +4460,11 @@ async def _delete_customer_cascade(
     for coll, fk in _CUSTOMER_LINKED_COLLECTIONS:
         res = await db[coll].delete_many({fk: oid})
         counts[coll] = res.deleted_count or 0
+    if own.get("partyType") == "supplier":
+        # Supplier: its linked purchase bills go too; loading points unlink.
+        res = await db.purchase_bills.delete_many({"supplierId": oid})
+        counts["purchase_bills"] = counts.get("purchase_bills", 0) + (res.deleted_count or 0)
+        await db.loading_points.update_many({"supplierId": oid}, {"$set": {"supplierId": None, "updatedAt": now}})
 
     await db.customers.update_one(
         {"id": oid},
