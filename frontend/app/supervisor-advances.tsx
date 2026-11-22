@@ -354,7 +354,7 @@ export default function SupervisorAdvancesScreen() {
                 <Pressable
                   testID={`btn-view-supervisor-${b.supervisorId}`}
                   onPress={() =>
-                    router.push(`/supervisor-balance/${b.supervisorId}`)
+                    router.push(`/supervisor/${b.supervisorId}`)
                   }
                   style={({ pressed }) => [
                     styles.actionBtn,

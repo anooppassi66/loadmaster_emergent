@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, CreditNote, CreditNoteRefund, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, CreditNote, CreditNoteRefund, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, SupervisorSalary, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { emitSync, purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
@@ -25,6 +25,7 @@ const K = {
   orders: "gsm:orders",
   systemNotifications: "gsm:system_notifications",
   supervisorLedger: "gsm:supervisor_ledger",
+  supervisorSalaries: "gsm:supervisor_salaries",
   seeded: "gsm:seeded_v1",
   users: "gsm:users",
   session: "gsm:session",
@@ -4641,4 +4642,64 @@ export async function addSupplierPayment(input: {
   await writeList(K.payments, list);
   pushEntity("payments", p);
   return p;
+}
+
+// ---------------- Supervisor salary ----------------
+export async function listSupervisorSalaries(supervisorId: string): Promise<SupervisorSalary[]> {
+  const scope = await getMyAdminScope();
+  const list = filterByAdminScope(await readList<SupervisorSalary>(K.supervisorSalaries), scope);
+  return list
+    .filter((r) => r.supervisorId === supervisorId && !(r as any).deleted)
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+/** Records a salary pay-out. An advance recovery is also written to the
+ *  supervisor ledger as a settlement so the wallet balance drops too. */
+export async function addSupervisorSalary(input: {
+  supervisorId: string;
+  month: string;
+  amount: number;
+  advanceDeducted?: number;
+  date: string;
+  method?: string;
+  note?: string;
+}): Promise<SupervisorSalary> {
+  const list = await readList<SupervisorSalary>(K.supervisorSalaries);
+  const now = new Date().toISOString();
+  const row: SupervisorSalary = {
+    id: uid(),
+    adminId: await getMyAdminScope(),
+    supervisorId: input.supervisorId,
+    month: input.month,
+    amount: input.amount,
+    advanceDeducted: input.advanceDeducted || 0,
+    date: input.date,
+    method: input.method || "Cash",
+    note: input.note || "",
+    createdAt: now,
+    updatedAt: now,
+  };
+  list.unshift(row);
+  await writeList(K.supervisorSalaries, list);
+  if (!(row.advanceDeducted && row.advanceDeducted > 0)) pushEntity("supervisor_salaries", row);
+  if (row.advanceDeducted && row.advanceDeducted > 0) {
+    const led = await addSupervisorSettlement(input.supervisorId, row.advanceDeducted, {
+      date: input.date,
+      note: `Recovered from ${input.month} salary`,
+      paymentMethod: "Salary deduction",
+    });
+    // Link both rows so deleting the salary also reverses the recovery.
+    row.ledgerEntryId = led.id;
+    await writeList(K.supervisorSalaries, list);
+    pushEntity("supervisor_salaries", row);
+  }
+  return row;
+}
+
+export async function deleteSupervisorSalary(id: string): Promise<void> {
+  const list = await readList<SupervisorSalary>(K.supervisorSalaries);
+  const row = list.find((r) => r.id === id);
+  await writeList(K.supervisorSalaries, list.filter((r) => r.id !== id));
+  await pushDelete("supervisor_salaries", id);
+  if (row?.ledgerEntryId) await deleteSupervisorLedgerEntry(row.ledgerEntryId);
 }

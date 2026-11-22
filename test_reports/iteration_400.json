@@ -1,0 +1,51 @@
+{
+  "summary": "Tested the new Supervisor page (/supervisor/[id]) on the backend and frontend as admin Ravi, at a 390px viewport, using a TEST_ supervisor with a ₹5,000 advance and 2 trips (1 draft, 1 published). Backend: 9/9 pytest pass. Covered: supervisor_salaries create/list/delete, inclusion in /api/sync, PATCH users monthlySalary persisting (also visible in /sync users), hiding from another tenant, 401 without auth and 422 on missing fields. Frontend: every requested flow works. View Details opens /supervisor/<id>. Setting the salary to ₹30,000 shows Monthly. On the Attendance tab, taps cycle Present→Half→Absent→clear and the counts update. Future days are disabled (aria-disabled, taps ignored), prev/next month works, and next is disabled on the current month. Payable dropped to ₹28,500 after 1 absent + 1 half day (30-day month). Pay Salary works with cash ₹20,000 + ₹1,000 deducted from advance, paid by PhonePe. The history row appears, Paid shows ₹21,000 and Pending ₹7,500, and the advance balance goes from ₹5,000 to ₹4,000. The ledger shows the settlement 'Recovered from 2026-11 salary'. Trying to deduct more than the advance balance shows a toast error. Deleting via the trash icon and confirming removes the row. Trips handled shows Created 2 / Approved 1 / Waiting 1. The Drivers tab attendance card and /attendance did not change after marking supervisor attendance. All data persisted to the server (checked via /api/sync). No page errors. All TEST_ data was cleaned up. Only minor issues were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/supervisor_salaries", "issue": "The server does not set adminId and relies on the client to send it (same pattern as the other make_crud collections). A row posted without adminId is saved with adminId=null. There is also no validation: amount and advanceDeducted can be negative, month is not checked against YYYY-MM, and supervisorId is not checked to belong to the actor's tenant."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trips handled card", "issue": "Approved = monthTrips.length - drafts, so cancelled trips (and new/loading/completed ones) count as Created and Approved. Cancelled trips should be excluded. Reference: /app/frontend/app/supervisor/[id].tsx:99-100,284-286", "testID": "sup-performance", "priority": "LOW"},
+      {"component": "Salary tab", "issue": "The month navigator is shown on the Salary tab but does not filter the list: all months' payments are always listed, and the tab badge counts all of them. Either filter by the selected month or hide the navigator on this tab. Reference: /app/frontend/app/supervisor/[id].tsx:226,230,336", "testID": "sup-salary-row", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Delete salary payment that had an advance deduction", "issue": "Deleting the salary row leaves its 'Recovered from YYYY-MM salary' settlement in supervisor_ledger. Tested: after the delete, Pending returns to ₹28,500 but the advance balance stays at ₹4,000, so the ₹1,000 is no longer counted against salary but is still taken from the advance. The popup warns about this, but the two records are not linked (no salaryId/settlementId), so the settlement can't be reversed automatically. Suggest storing the settlement id on the salary row and deleting or reversing it too, or offering 'also restore advance'.", "affected_testIDs": ["sup-salary-delete", "sup-salary-delete-yes"]}
+    ],
+    "design_issues": [
+      {"screen": "Supervisor Overview", "issues": ["The 'Set salary'/'Edit' link (sup-set-salary) is only 25x16px; with hitSlop 8 that is about 41x32, under the 44pt minimum.", "On the linked ledger page the salary-deduction settlement is titled 'Collected from Driver · Other' because paymentMethod 'Salary deduction' maps to 'Other'. Wording is misleading for a salary recovery (supervisor-balance/[id].tsx:364)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_400_supervisor_salaries.py",
+    "/app/backend/tests/iter400_sup_page_helper.py",
+    "/app/test_reports/pytest/pytest_iter400.xml"
+  ],
+  "action_items": [
+    "Link the salary row to its advance settlement (save the settlementId) and reverse or delete that settlement when the salary payment is deleted, or ask the user.",
+    "Exclude cancelled trips from the Trips handled counts, and decide what 'Approved' means for new/loading/completed statuses.",
+    "Filter the Salary tab history by the selected month, or hide the month navigator on that tab.",
+    "Make the sup-set-salary touch target ≥44pt.",
+    "Optional: add server-side validation on SupervisorSalary (amount ≥ 0, advanceDeducted ≥ 0, month regex) and set adminId from the session.",
+    "Optional: wrap the delete onPress (deleteSupervisorSalary) in try/catch with an error toast.",
+    "Optional: show a distinct ledger title for the 'Salary deduction' settlement."
+  ],
+  "critical_code_review_comments": [
+    "supervisor/[id].tsx: the delete action's onPress awaits deleteSupervisorSalary with no try/catch, so a failure gives the user no feedback.",
+    "Pay sheet allows paying more than Pending without a warning.",
+    "Current-month payable assumes full attendance for not-marked and future days. That is by design but worth surfacing in the UI."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_400_supervisor_salaries.py (new)",
+    "/app/backend/tests/iter400_sup_page_helper.py (new)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100% of requested flows (5 minor issues)"},
+  "seed_data_creation": "TEST_Sup400 supervisor under Ravi, a ₹5,000 advance ledger row and 2 trips (draft + published; the published one used DC 1084). One stray trip (customerId 'x', adminId null) was created by mistake during payload probing and soft-deleted right away. All TEST data was deleted by id afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login as Ravi 9666505054/2288. Use 'python tests/iter400_sup_page_helper.py create|peek|cleanup' with EXPO_PUBLIC_BACKEND_URL set: it creates a TEST supervisor with a ₹5k advance and 2 trips (Trip needs materialId; Ravi material mtwjs5lg-bfzvv52). make_crud POST needs adminId in the body for tenant visibility. Run pytest with -n0 (xdist is on by default and breaks ordered class tests). Ravi has a real supervisor 'Gopi'; don't touch it. Payment method chips are Cash/PhonePe/Google Pay/Cheque/Account Transfer (no 'UPI').",
+  "rca_of_issue": ""
+}

@@ -4881,3 +4881,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Typography standard (theme.type): main 22/800, inner 18/800, sheet 17/800, section 12/700 CAPS muted, sub 12/500; weight 900 removed from titles — iteration 397
 - Header subtitles on every page (purpose text), Monthly Expenses Report renamed, titles always 1 line 18px — iteration 398
 - Drivers page redesign: attendance 4-box grid + Mark Attendance button, profit card with margin pill + Revenue/Costs/Trips columns, status pills on rows — iteration 399
+- Supervisor profile page /supervisor/[id] (Overview | Attendance | Salary): monthly salary on user, attendance calendar (reuses attendances with driverId=supervisor id), salary payments in new supervisor_salaries collection, optional advance recovery → ledger settlement; opened from Supervisor Advances 'View Details' — iteration 400

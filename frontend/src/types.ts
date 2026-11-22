@@ -464,6 +464,8 @@ export type User = {
    *  (server) and offline (bcryptjs on-device) sign-in verification. */
   pinHash?: string;
   role: UserRole;
+  /** Supervisors only: fixed monthly salary set by the admin. */
+  monthlySalary?: number;
   /** What the business does — chosen at registration (client request,
    *  Oct 2026): "vehicle_owner" | "material_supplier" | "both".
    *  Reserved for feature tailoring. */
@@ -620,6 +622,23 @@ export type Expense = {
  * collections filtered by createdByUserId, so history is never rewritten.
  */
 export type SupervisorLedgerType = "advance" | "settlement";
+
+/** One salary pay-out to a supervisor for a month (YYYY-MM). */
+export type SupervisorSalary = {
+  id: string;
+  adminId?: string | null;
+  supervisorId: string;
+  month: string;
+  amount: number;
+  advanceDeducted?: number;
+  /** supervisor_ledger settlement written for the advance recovery. */
+  ledgerEntryId?: string | null;
+  date: string;
+  method?: string;
+  note?: string;
+  createdAt: string;
+  updatedAt?: string;
+};
 export type SupervisorLedgerEntry = {
   id: string;
   adminId?: string | null;

@@ -397,6 +397,8 @@ class UserCreate(BaseModel):
 
 class UserPatch(BaseModel):
     name: Optional[str] = None
+    # Supervisor fixed monthly salary (admin-set).
+    monthlySalary: Optional[float] = None
     phone: Optional[str] = None
     pin: Optional[str] = None
     pinHash: Optional[str] = None
@@ -763,6 +765,23 @@ class Expense(BaseModel):
     # Diesel/Fuel bill photo (data URL) — required for Diesel/Fuel
     # wallet expenses from the Advance & Expense ledger (Oct 2026).
     billPhoto: Optional[str] = None
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
+class SupervisorSalary(BaseModel):
+    """One salary pay-out to a supervisor for a given month (YYYY-MM)."""
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    supervisorId: str
+    month: str = Field(pattern=r"^\d{4}-\d{2}$")  # YYYY-MM the salary is for
+    amount: float = Field(ge=0)  # cash actually paid
+    advanceDeducted: Optional[float] = Field(default=0, ge=0)  # recovered from advance
+    # supervisor_ledger settlement written for the advance recovery.
+    ledgerEntryId: Optional[str] = None
+    date: str  # YYYY-MM-DD paid on
+    method: Optional[str] = "Cash"
+    note: Optional[str] = ""
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
@@ -4752,6 +4771,7 @@ async def credit_note_audit(creditNoteId: str, me: Optional[Dict[str, Any]] = De
     return rows
 make_crud("purchase_bills", "purchase_bills", PurchaseBill)
 make_crud("supervisor_ledger", "supervisor_ledger", SupervisorLedger)
+make_crud("supervisor_salaries", "supervisor_salaries", SupervisorSalary)
 
 
 # Business collections that can hold soft-deleted rows — the purge
@@ -4770,6 +4790,7 @@ _PURGEABLE = [
     "quotes",
     "purchase_bills",
     "supervisor_ledger",
+    "supervisor_salaries",
 ]
 
 
@@ -4840,6 +4861,7 @@ async def sync(since: Optional[str] = None, me: Optional[Dict[str, Any]] = Depen
         "credit_note_refunds": await _fetch("credit_note_refunds"),
         "purchase_bills": await _fetch("purchase_bills"),
         "supervisor_ledger": await _fetch("supervisor_ledger"),
+        "supervisor_salaries": await _fetch("supervisor_salaries"),
         "system_notifications": await _fetch("system_notifications"),
         "loading_points": await _fetch("loading_points"),
     }

@@ -497,6 +497,7 @@ export default function RootLayout() {
                 <Stack.Screen name="profile" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-advances" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-balance/[id]" options={{ presentation: "card" }} />
+                <Stack.Screen name="supervisor/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-advance-history/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-transaction-history/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver-advance-history/[id]" options={{ presentation: "card" }} />

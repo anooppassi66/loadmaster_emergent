@@ -291,6 +291,7 @@ const ENTITY_KEYS: Record<string, string> = {
   credit_note_refunds: "gsm:credit_note_refunds",
   purchase_bills: "gsm:purchase_bills",
   supervisor_ledger: "gsm:supervisor_ledger",
+  supervisor_salaries: "gsm:supervisor_salaries",
   system_notifications: "gsm:system_notifications",
   loading_points: "gsm:loading_points",
   users: "gsm:users",
@@ -494,6 +495,7 @@ export async function pullFromServer(): Promise<SyncStats> {
     "credit_note_refunds",
     "purchase_bills",
     "supervisor_ledger",
+    "supervisor_salaries",
     "system_notifications",
     "loading_points",
   ]) {

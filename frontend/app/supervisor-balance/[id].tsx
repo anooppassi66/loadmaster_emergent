@@ -361,9 +361,12 @@ export default function SupervisorBalanceDetailScreen() {
           id: `settle-${r.id}`,
           kind: "settlement",
           sortKey: r.createdAt || "",
-          title: `${isReim ? "Paid to Driver by Owner" : "Collected from Driver"}${
-            normalizeAdvanceMethod(r.paymentMethod) ? ` · ${normalizeAdvanceMethod(r.paymentMethod)}` : ""
-          }`,
+          title:
+            r.paymentMethod === "Salary deduction"
+              ? "Recovered from Salary"
+              : `${isReim ? "Paid to Driver by Owner" : isDriver ? "Collected from Driver" : "Collected from Supervisor"}${
+                  normalizeAdvanceMethod(r.paymentMethod) ? ` · ${normalizeAdvanceMethod(r.paymentMethod)}` : ""
+                }`,
           method: r.paymentMethod || null,
           lines: [
             dateLine,
