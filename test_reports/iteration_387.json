@@ -1,0 +1,39 @@
+{
+  "summary": "Suppliers Phase 1 (data structure only) regression for Admin Ravi (9666505054 / 2288, device e2e-test-device-1). BACKEND: 12/12 pytest passed. Login works. GET/POST/PATCH work for customers, payments, purchase_bills and loading_points (updates use PATCH; there is no PUT). The new fields partyType, direction and supplierId are accepted, saved and returned, both on create and on update, and they also come back through /api/sync. Rows created without the fields come back with them as null, and the existing customers are unchanged (none has partyType set). /api/sync returns 200 with data when signed in and 401 without a token. FRONTEND (390x844): Before the test, Home To Collect was Rs 3,54,068, Customers showed All 3 / GST 1 / Non-GST 2, and Twins' ledger was Rs 2,21,367. I then created a TEST_ supplier party (partyType='supplier', Non-GST, opening balance Rs 12,345) and confirmed it synced into the local cache (gsm:customers). Even so, it did NOT appear anywhere: not in the Customers tab list, its counts or its search; not in the customer pickers on Add Trip, Receive Payment, Create New Trip (Book Trip) or Customer Report; and not on the Trips or P&L tabs. The Home To Collect total stayed at Rs 3,54,068, the counts stayed 3/1/2, and the Twins ledger stayed at Rs 2,21,367. No page errors. All TEST_ data was deleted by id.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST/PATCH /api/customers, /api/payments", "issue": "partyType and direction are plain Optional[str] with no allowed-value check, so any value is accepted (e.g. 'Supplier' or 'OUT'). The frontend checks partyType === 'supplier' exactly, so a wrongly cased value would slip into customer lists. Consider Optional[Literal['customer','supplier']] and Optional[Literal['in','out']]."},
+      {"endpoint": "POST /api/signin", "issue": "Existing issue, not from this change: the admin sign-in response includes pinHash (bcrypt). It should be removed from the signin response, as is already done on /me and /users."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_387_suppliers_phase1.py",
+    "/app/backend/tests/iter387_supplier_ui_helper.py",
+    "/app/test_reports/pytest/pytest_iter387.xml"
+  ],
+  "action_items": [
+    "Optional: restrict partyType to Literal['customer','supplier'] and direction to Literal['in','out'] in the pydantic models (server.py:518, :721).",
+    "Before Phase 2: listPayments() (store.ts:1842) does not filter by direction. Once 'out' payments exist they will be counted in customer and collection totals and in Received Payments, so filter direction==='out' out of the customer-side views.",
+    "Before Phase 2: getAllCustomerBalances and other name lookups use listCustomers(), which now leaves out suppliers. Any trip, payment or purchase bill linked to a supplier will show a blank or unknown party name unless it looks names up with listSuppliers() or the raw list.",
+    "Existing low-priority issue: remove pinHash from the /api/signin response."
+  ],
+  "critical_code_review_comments": [
+    "The listCustomers() filter (store.ts:192) is the right single place for this: getAllCustomerBalances, Home, Customers tab, pnl, trips and every picker go through it. getCustomer(id) and updateCustomer use the raw list, so a supplier can still be opened at /customer/<id> by its URL. That is fine for Phase 1.",
+    "updateCustomer spreads the patch over the stored row, so partyType is kept on edit.",
+    "Existing issue: DELETE /api/customers/{oid} (server.py:4434) does not check that the customer belongs to the caller's tenant before cascade-deleting trips and payments. Any signed-in active user who knows an id could delete another tenant's customer. Recommend adding the tenant check.",
+    "No deprecated Expo packages were introduced."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_387_suppliers_phase1.py", "/app/backend/tests/iter387_supplier_ui_helper.py"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100% (supplier left out of all 5 pickers and the Customers tab, totals unchanged)"},
+  "seed_data_creation": "Temporary only: TEST_sup_* / TEST_cus_* customers, TEST_pay_* payments, TEST_pb_* purchase bill, TEST_lp_* loading points, and TEST_sup_ui387 (supplier used for the UI check). All were deleted by id. Customers and other rows are left as deleted:true tombstones by the app's own delete; payments were hard-deleted. No seed or user data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the helper `EXPO_PUBLIC_BACKEND_URL=... python tests/iter387_supplier_ui_helper.py create|delete` to create or delete the supplier party TEST_sup_ui387 under Ravi. Baseline for Ravi: Home To Collect (home-net-balance) is Rs 3,54,068 and Customers shows All 3 / GST 1 / Non-GST 2 (Raky, Avanthika, Twins). Picker options use testID picker-option-label-<id>. Customer pickers: add-trip-customer, add-payment-customer (opens by itself), new-trip-customer, report-pick-customer."
+}

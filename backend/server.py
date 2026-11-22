@@ -513,6 +513,9 @@ def _manual_payment_fields(body: "SubscriptionActionIn", action: str, price: Opt
 class Customer(BaseModel):
     id: str = Field(default_factory=new_id)
     adminId: Optional[str] = None  # tenant owner (Admin.id); null = super-admin global
+    # Party kind (future Suppliers ledger): "customer" = we receive money,
+    # "supplier" = we owe money. Missing/None on legacy rows = customer.
+    partyType: Optional[Literal["customer", "supplier"]] = None
     name: str
     phone: Optional[str] = ""
     address: Optional[str] = ""
@@ -602,6 +605,8 @@ class LoadingPoint(BaseModel):
     id: str = Field(default_factory=new_id)
     adminId: Optional[str] = None
     name: str
+    # Supplier (Customer row with partyType="supplier") who sells at this point.
+    supplierId: Optional[str] = None
     lat: Optional[float] = None
     lng: Optional[float] = None
     createdAt: str = Field(default_factory=now_iso)
@@ -712,6 +717,8 @@ class Payment(BaseModel):
     id: str = Field(default_factory=new_id)
     adminId: Optional[str] = None
     customerId: str
+    # "in" = received from a customer (legacy default), "out" = paid to a supplier.
+    direction: Optional[Literal["in", "out"]] = None
     date: str
     amount: float
     method: Optional[str] = "Cash"
@@ -826,6 +833,8 @@ class DriverBhatta(BaseModel):
 class PurchaseBill(BaseModel):
     id: str = Field(default_factory=new_id)
     adminId: Optional[str] = None
+    # Linked supplier party (optional; sellerName stays the printed name).
+    supplierId: Optional[str] = None
     sellerName: str
     sellerGstin: Optional[str] = ""
     invoiceNo: str
@@ -4227,6 +4236,11 @@ def make_crud(name: str, collection: str, ModelCls):
         me: Optional[Dict[str, Any]] = Depends(session_user),
     ):
         await _assert_collection_allowed(actor, collection)
+        # Party / payment direction only take fixed values (Suppliers ledger).
+        if body.get("partyType") not in (None, "customer", "supplier"):
+            raise HTTPException(400, "partyType must be customer or supplier")
+        if body.get("direction") not in (None, "in", "out"):
+            raise HTTPException(400, "direction must be in or out")
         target = await db[collection].find_one({"id": oid})
         if not target:
             raise HTTPException(404, f"{name[:-1]} not found")
@@ -4434,7 +4448,10 @@ async def _delete_customer_cascade(
     a tombstone so other devices' /api/sync delta learns of the
     deletion and can prune their local caches.
     """
-    del actor  # auth already validated by dependency
+    # Only the customer's own business may delete it (and its linked rows).
+    own = await db.customers.find_one({"id": oid, **_tenant_query(actor or {})})
+    if not own:
+        raise HTTPException(404, "Customer not found")
     now = now_iso()
     counts: Dict[str, int] = {}
     for coll, fk in _CUSTOMER_LINKED_COLLECTIONS:

@@ -4,6 +4,9 @@ export type Customer = {
   materialRates?: Record<string, number> | null;
   /** Tenant scope — which Admin owns this customer (null = legacy / super-admin). */
   adminId?: string | null;
+  /** Party kind (future Suppliers ledger): "customer" = we receive money,
+   *  "supplier" = we owe money. Missing on legacy rows = customer. */
+  partyType?: PartyType | null;
   name: string;
   phone: string;
   address?: string;
@@ -67,10 +70,14 @@ export type Vehicle = {
  * compute a Haversine straight-line distance to the delivery location
  * without depending on any paid mapping API.
  */
+export type PartyType = "customer" | "supplier";
+
 export type LoadingPoint = {
   id: string;
   adminId?: string | null;
   name: string;
+  /** Supplier party who sells at this loading point (future Suppliers ledger). */
+  supplierId?: string | null;
   lat?: number | null;
   lng?: number | null;
   createdAt: string;
@@ -554,6 +561,8 @@ export type Payment = {
   id: string;
   adminId?: string | null;
   customerId: string;
+  /** "in" = received from a customer (missing = in), "out" = paid to a supplier. */
+  direction?: "in" | "out" | null;
   date: string;
   amount: number;
   method?: PaymentMethod;
@@ -826,6 +835,8 @@ export type PurchaseReturnStatus = "pending" | "filed";
 export type PurchaseBill = {
   id: string;
   adminId?: string | null;
+  /** Linked supplier party (optional; sellerName stays the printed name). */
+  supplierId?: string | null;
   sellerName: string;
   sellerGstin?: string;
   invoiceNo: string;

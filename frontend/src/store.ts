@@ -184,10 +184,19 @@ export async function getStorageUsage(): Promise<{
 }
 
 // ------------------ Customers ------------------
+/** Customers only — supplier parties are kept out of every customer
+ *  picker, list and ledger total. */
 export async function listCustomers(): Promise<Customer[]> {
   const list = await readList<Customer>(K.customers);
   const scope = await getMyAdminScope();
-  return filterByAdminScope(list, scope);
+  return filterByAdminScope(list, scope).filter((c) => c.partyType !== "supplier");
+}
+
+/** Supplier parties (future Suppliers ledger; none exist yet). */
+export async function listSuppliers(): Promise<Customer[]> {
+  const list = await readList<Customer>(K.customers);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope).filter((c) => c.partyType === "supplier");
 }
 
 /** Internal: returns ALL customers regardless of tenant (used for name lookups). */
@@ -1830,10 +1839,12 @@ async function bumpDcHighWater(
 }
 
 // ------------------ Payments ------------------
+/** Customer receipts only — outgoing supplier payments ("out") never
+ *  count toward customer balances or collection totals. */
 export async function listPayments(): Promise<Payment[]> {
   const list = await readList<Payment>(K.payments);
   const scope = await getMyAdminScope();
-  return filterByAdminScope(list, scope);
+  return filterByAdminScope(list, scope).filter((p) => p.direction !== "out");
 }
 async function listAllPaymentsRaw(): Promise<Payment[]> {
   return readList<Payment>(K.payments);
