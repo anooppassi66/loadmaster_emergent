@@ -1,0 +1,40 @@
+{
+  "summary": "Frontend-only test of the redesigned Verify Email popup on /register-admin at 390x844. send-otp and verify-otp were MOCKED via page.route (verify always 400 'Incorrect OTP'), and POST /api/users was blocked, so no real account or email was created (0 users POST calls). ALL REQUESTED ITEMS PASS. Route: /login -> login-open-register-admin -> filled TEST_ data, ra-biztype -> ra-submit opens the popup (1 send-otp call). Visual: card is x24-366 and y236-608 (centered both ways). It has the mail icon disc, centered 'Verify your Gmail', 'We sent a 6-digit code to' + email + inline 'Change' (ra-otp-change-email), and 6 even boxes (44x52, ~52px pitch, nothing clipped). Then 'Code expires in 4:59' counting down, a full-width amber #FDB913 'Verify & Continue' (302x48, aria-disabled + opacity 0.55 until 6 digits; tapping it while disabled makes no call), 'Didn't get it? Resend in 0:29' and 'Check your Spam folder too'. The input auto-focuses and the first box has a navy #1A365D border. Typing fills boxes left to right and the active border moves to the next box. Tapping a box (after blur) re-focuses ra-otp-input. Typing 6 digits auto-verifies once (1 call). Pasting '987654' fills all 6 boxes and auto-verifies once. A wrong code (mock 400) shows red #DC2626 'Incorrect OTP' and all 6 box borders turn red. Resend: tapping the countdown text makes no call. After 30s it shows the 'Resend code' link; tapping it calls send-otp again (2 calls), clears the OTP and resets the timer to 5:00 and the countdown to 0:30. A backdrop tap does not close the popup. Change closes the popup and keeps all form values (business, name, gmail, phone, PINs, business type). Reopening shows a fresh state. Minor issues are listed below.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "OTP hidden input", "issue": "maxLength={6} cuts the RAW text before non-digits are removed. Pasting a formatted code like '123-456' or '123 456' becomes '12345' (5 boxes filled) and does NOT auto-verify. Reference: /app/frontend/app/register-admin.tsx:561", "testID": "ra-otp-input", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Verify Email popup", "issues": [
+        "Long Gmail addresses are cut off with numberOfLines=1 (e.g. 'loadmaster.test+otp381@gmail.c...'), so the user cannot check the full address the code was sent to (line 519). Consider allowing 2 lines or putting 'Change' on its own line.",
+        "Touch targets are small: 'Change' is 50x16 and 'Resend code' is about 80x16. Even with hitSlop 10 they are about 36px tall, under the 44px minimum.",
+        "After tapping 'Resend code', focus is not returned to ra-otp-input, so the user must tap the boxes again before typing the new code.",
+        "Web only: tapping inside the card focuses the inner Pressable (otpCard), which draws a black browser focus ring around the card. Seen in the screenshot after tapping 'Resend in 0:xx'.",
+        "otpBoxActive borderWidth 1.5 renders as 1px on web (DPR 1). The navy colour still marks the active box, so this is cosmetic only."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/otp_open.png", ".screenshots/otp_wrong.png", ".screenshots/otp_resend_ready.png", ".screenshots/otp_resending.png"],
+  "action_items": [
+    "register-admin.tsx:561: remove maxLength={6} from ra-otp-input, or raise it to about 12. onChangeText already strips non-digits and slices to 6, so pasted codes like '123-456' and '123 456' would work.",
+    "Show the full Gmail in the popup: allow it to wrap to 2 lines, or move 'Change' below it.",
+    "Enlarge the hit areas of 'Change' and 'Resend code' (padding or hitSlop) to reach 44px.",
+    "Optional: re-focus ra-otp-input after Resend, and add outlineStyle:'none' / focusable={false} on the web otpCard Pressable.",
+    "Cleanup: the unused LM_NAVY and pending* styles are dead code; the file is 930 lines (over 700), so consider extracting the OTP modal into its own component."
+  ],
+  "critical_code_review_comments": [
+    "The auto-verify guard `next.length === 6 && otp.length < 6 && !otpVerifying` works (it is checked on each render), and a verified call fires exactly once for typing and for paste.",
+    "The countdown interval depends on otpSecondsLeft, so it is recreated every second. It works, but an interval keyed on otpOpen alone would be simpler.",
+    "No deprecated Expo packages found (expo-av, expo-barcode-scanner and expo-background-fetch are not in package.json)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested checks pass (1 medium paste edge-case bug, minor design notes)"},
+  "seed_data_creation": "None. OTP endpoints were mocked and POST /api/users was blocked in the browser; no DB records were created.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "OTP popup UI test: mock /api/auth/register/send-otp (200 {expiresIn:300}) and /verify-otp (400 {detail:'Incorrect OTP'}) with page.route, and abort POST /api/users. Boxes have no testIDs; read them as the siblings of ra-otp-input inside its parent element. To simulate paste use page.keyboard.insert_text('987654') while ra-otp-input is focused. Tapping the 'Resend in 0:xx' text blurs the input.",
+  "rca_of_issue": "Paste of a formatted OTP: the web/native TextInput applies maxLength=6 to the raw pasted text ('123-45') before onChangeText runs the digit filter, so one digit is lost and length 6 is never reached."
+}

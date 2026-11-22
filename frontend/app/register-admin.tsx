@@ -115,6 +115,8 @@ export default function RegisterAdminScreen() {
   useLoadingPopup(otpVerifying, "Verifying OTP...");
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
   const [resendLeft, setResendLeft] = useState(0);
+  const [otpFocused, setOtpFocused] = useState(false);
+  const otpInputRef = useRef<RNTextInput>(null);
 
   // Countdown for the expiry / resend cooldown.
   useEffect(() => {
@@ -150,6 +152,7 @@ export default function RegisterAdminScreen() {
       if (!r.ok) throw new Error(j?.detail || "Could not send OTP");
       setOtpOpen(true);
       setOtp("");
+      setTimeout(() => otpInputRef.current?.focus(), 50);
       setOtpSecondsLeft(Number(j?.expiresIn) || 300);
       setResendLeft(30);
       toast.show(`OTP sent to ${gmail.trim()}`);
@@ -508,81 +511,102 @@ export default function RegisterAdminScreen() {
           style={styles.otpBackdrop}
           onPress={() => {}}
         >
-          <Pressable style={styles.otpCard} onPress={() => {}}>
-            <Text style={styles.otpTitle}>Verify email</Text>
-            <Text style={styles.otpSub} numberOfLines={2}>
-              We sent a 6-digit code to{"\n"}
-              <Text style={{ fontWeight: "800", color: colors.onSurface }}>
-                {gmail.trim()}
-              </Text>
-            </Text>
-            <TextInput
-              testID="ra-otp-input"
-              value={otp}
-              onChangeText={(t) => {
-                const next = t.replace(/\D/g, "").slice(0, 6);
-                setOtp(next);
-                setOtpErr(undefined);
-                // Auto-verify as soon as all 6 digits are in.
-                if (next.length === 6 && otp.length < 6 && !otpVerifying) verifyOtpAndRegister(next);
-              }}
-              keyboardType="number-pad"
-              maxLength={6}
-              autoFocus
-              placeholder="••••••"
-              placeholderTextColor={colors.muted}
-              style={[styles.otpInput, otpErr && { borderColor: colors.error }]}
-            />
+          <Pressable style={styles.otpCard} onPress={() => {}} focusable={false}>
+            <View style={styles.otpIconDisc}>
+              <Ionicons name="mail-outline" size={24} color={colors.brand} />
+            </View>
+            <Text style={styles.otpTitle}>Verify your Gmail</Text>
+            <Text style={styles.otpSub}>We sent a 6-digit code to</Text>
+            <View style={styles.otpEmailRow}>
+              <Text style={styles.otpEmail} numberOfLines={2}>{gmail.trim()}</Text>
+              <Pressable
+                testID="ra-otp-change-email"
+                onPress={() => setOtpOpen(false)}
+                disabled={otpVerifying}
+                hitSlop={14}
+                style={styles.linkTap}
+              >
+                <Text style={styles.changeEmail}>Change</Text>
+              </Pressable>
+            </View>
+
+            {/* 6 visual boxes over one invisible input — paste and
+                one-time-code autofill keep working. */}
+            <View style={styles.otpBoxes}>
+              {Array.from({ length: 6 }).map((_, i) => {
+                const active = otpFocused && i === Math.min(otp.length, 5);
+                return (
+                  <View
+                    key={i}
+                    style={[
+                      styles.otpBox,
+                      active && styles.otpBoxActive,
+                      otpErr ? { borderColor: colors.error } : null,
+                    ]}
+                  >
+                    <Text style={styles.otpDigit}>{otp[i] || ""}</Text>
+                  </View>
+                );
+              })}
+              <TextInput
+                testID="ra-otp-input"
+                value={otp}
+                onChangeText={(t) => {
+                  const next = t.replace(/\D/g, "").slice(0, 6);
+                  setOtp(next);
+                  setOtpErr(undefined);
+                  // Auto-verify as soon as all 6 digits are in.
+                  if (next.length === 6 && otp.length < 6 && !otpVerifying) verifyOtpAndRegister(next);
+                }}
+                onFocus={() => setOtpFocused(true)}
+                onBlur={() => setOtpFocused(false)}
+                ref={otpInputRef}
+                keyboardType="number-pad"
+                autoFocus
+                autoComplete="one-time-code"
+                textContentType="oneTimeCode"
+                caretHidden
+                style={styles.otpHiddenInput}
+              />
+            </View>
+
             {otpErr ? (
               <Text style={styles.otpErr}>{otpErr}</Text>
             ) : (
               <Text style={styles.otpMeta}>
                 {otpSecondsLeft > 0
-                  ? `Code expires in ${Math.floor(otpSecondsLeft / 60)}m ${otpSecondsLeft % 60}s`
-                  : "Code expired — request a new one"}
+                  ? `Code expires in ${Math.floor(otpSecondsLeft / 60)}:${String(otpSecondsLeft % 60).padStart(2, "0")}`
+                  : "Code expired. Please resend."}
               </Text>
             )}
-            <View style={styles.otpBtnRow}>
-              <Pressable
-                testID="ra-otp-resend"
-                disabled={resendLeft > 0 || otpSending}
-                onPress={requestOtp}
-                style={({ pressed }) => [
-                  styles.otpGhostBtn,
-                  (resendLeft > 0 || otpSending) && { opacity: 0.5 },
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Text style={styles.otpGhostBtnText}>
-                  {resendLeft > 0
-                    ? `Resend in 0:${String(resendLeft).padStart(2, "0")}`
-                    : "Resend OTP"}
-                </Text>
-              </Pressable>
-              <Pressable
-                testID="ra-otp-verify"
-                disabled={otpVerifying || otp.length !== 6}
-                onPress={() => verifyOtpAndRegister()}
-                style={({ pressed }) => [
-                  styles.otpPrimaryBtn,
-                  (otpVerifying || otp.length !== 6) && { opacity: 0.5 },
-                  pressed && { opacity: 0.9 },
-                ]}
-              >
-                <Text style={styles.otpPrimaryBtnText}>
-                  {"Verify & Create"}
-                </Text>
-              </Pressable>
-            </View>
+
             <Pressable
-              testID="ra-otp-change-email"
-              onPress={() => setOtpOpen(false)}
-              disabled={otpVerifying}
-              hitSlop={10}
-              style={{ alignSelf: "center", marginTop: spacing.md }}
+              testID="ra-otp-verify"
+              disabled={otpVerifying || otp.length !== 6}
+              onPress={() => verifyOtpAndRegister()}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                styles.otpVerifyBtn,
+                (otpVerifying || otp.length !== 6) && { opacity: 0.55 },
+                pressed && { opacity: 0.9 },
+              ]}
             >
-              <Text style={styles.changeEmail}>Change email</Text>
+              <Text style={styles.primaryBtnText}>Verify & Continue</Text>
             </Pressable>
+
+            <View style={styles.otpResendRow}>
+              <Text style={styles.otpResendText}>{"Didn't get it? "}</Text>
+              {resendLeft > 0 ? (
+                <Text testID="ra-otp-resend" style={styles.otpResendText}>
+                  Resend in 0:{String(resendLeft).padStart(2, "0")}
+                </Text>
+              ) : (
+                <Pressable testID="ra-otp-resend" onPress={requestOtp} disabled={otpSending} hitSlop={14} style={styles.linkTap}>
+                  <Text style={styles.changeEmail}>Resend code</Text>
+                </Pressable>
+              )}
+            </View>
+            <Text style={styles.otpSpamHint}>Check your Spam folder too</Text>
           </Pressable>
         </Pressable>
       </Modal>
@@ -805,82 +829,53 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 24,
   },
+  otpIconDisc: {
+    alignSelf: "center",
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.md,
+  },
+  otpTitle: { fontSize: 18, fontWeight: "800", color: colors.onSurface, textAlign: "center" },
+  otpSub: { fontSize: 13, color: colors.muted, textAlign: "center", marginTop: 6 },
+  otpEmailRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 2 },
+  otpEmail: { flexShrink: 1, fontSize: 14, fontWeight: "700", color: colors.onSurface, textAlign: "center" },
+  linkTap: { minHeight: 32, justifyContent: "center", paddingHorizontal: 4 },
+  otpBoxes: { flexDirection: "row", justifyContent: "space-between", gap: 8, marginTop: spacing.lg },
+  otpBox: {
+    flex: 1,
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  otpBoxActive: { borderColor: colors.brand, borderWidth: 1.5 },
+  otpDigit: { fontSize: 22, fontWeight: "800", color: colors.onSurface },
+  otpHiddenInput: {
+    position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
+    opacity: 0.01,
+    color: "transparent",
+    fontSize: 1,
+  },
+  otpErr: { color: colors.error, fontSize: 12.5, fontWeight: "600", textAlign: "center", marginTop: 10 },
+  otpMeta: { color: colors.muted, fontSize: 12.5, fontWeight: "500", textAlign: "center", marginTop: 10 },
+  otpVerifyBtn: { marginTop: spacing.lg, alignSelf: "stretch" },
+  otpResendRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: spacing.md },
+  otpResendText: { fontSize: 13, color: colors.muted, fontWeight: "500" },
+  otpSpamHint: { fontSize: 12, color: colors.muted, textAlign: "center", marginTop: 6 },
   otpCard: {
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null),
     width: "100%",
     maxWidth: 360,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: 20,
-  },
-  otpTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: colors.onSurface,
-    marginBottom: 6,
-    letterSpacing: 0.3,
-  },
-  otpSub: {
-    fontSize: 13,
-    color: colors.muted,
-    marginBottom: 14,
-    lineHeight: 18,
-  },
-  otpInput: {
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingVertical: 14,
-    fontSize: 24,
-    fontWeight: "900",
-    color: colors.onSurface,
-    textAlign: "center",
-    letterSpacing: 12,
-    backgroundColor: colors.surfaceSecondary,
-    marginBottom: 6,
-  },
-  otpErr: {
-    color: colors.error,
-    fontSize: 12,
-    fontWeight: "700",
-    marginBottom: 6,
-  },
-  otpMeta: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: "700",
-    marginBottom: 6,
-  },
-  otpBtnRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 10,
-  },
-  otpGhostBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.brandPrimary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  otpGhostBtnText: {
-    color: colors.brandPrimary,
-    fontWeight: "800",
-    fontSize: 13,
-  },
-  otpPrimaryBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    backgroundColor: colors.brand,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  otpPrimaryBtnText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 13,
   },
   // --- Registration success popup (Oct 2026 redesign) ----------------
   pendingCard: {
