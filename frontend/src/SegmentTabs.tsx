@@ -42,12 +42,16 @@ export function SegmentTabs<K extends string>({
         onPress={() => onChange(t.key)}
         style={[s.tab, scrollable ? s.tabScroll : s.tabFill]}
       >
-        <Text style={[s.label, on && s.labelOn]} numberOfLines={1}>
+        <Text style={[s.label, on && s.labelOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
           {t.label}
-          {typeof t.count === "number" ? (
-            <Text testID={t.countTestID} style={[s.count, on && s.countOn]}>{`  ${t.count}`}</Text>
-          ) : null}
         </Text>
+        {typeof t.count === "number" ? (
+          <View style={[s.badge, on && s.badgeOn]}>
+            <Text testID={t.countTestID} style={[s.badgeText, on && s.badgeTextOn]}>
+              {t.count > 99 ? "99+" : t.count}
+            </Text>
+          </View>
+        ) : null}
         <View style={[s.underline, on && s.underlineOn]} />
       </Pressable>
     );
@@ -77,15 +81,26 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   barScroll: { paddingHorizontal: 0 },
-  tab: { height: 44, alignItems: "center", justifyContent: "center" },
+  tab: { height: 44, flexDirection: "row", gap: 6, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" },
   tabFill: { flex: 1 },
   // No `flex: 0` here — RN-web maps it to flex-basis 0%, collapsing each
   // tab to just its padding (labels disappeared on E-Way Bills).
   tabScroll: { flexShrink: 0, paddingHorizontal: 14 },
-  label: { fontSize: 14, fontWeight: "600", color: colors.onSurfaceSecondary },
+  label: { flexShrink: 1, fontSize: 14, fontWeight: "600", color: colors.onSurfaceSecondary },
   labelOn: { color: colors.brand, fontWeight: "800" },
-  count: { fontSize: 13, fontWeight: "600", color: colors.muted },
-  countOn: { color: colors.brand },
+  // Same count badge as the Customers All / GST / Non-GST chips.
+  badge: {
+    minWidth: 20,
+    height: 18,
+    paddingHorizontal: 6,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.border,
+  },
+  badgeOn: { backgroundColor: colors.brand },
+  badgeText: { fontSize: 11, fontWeight: "600", color: colors.onSurfaceSecondary },
+  badgeTextOn: { color: colors.onBrand },
   underline: { position: "absolute", left: 12, right: 12, bottom: 0, height: 2, borderRadius: 1 },
   underlineOn: { backgroundColor: colors.brand },
 });

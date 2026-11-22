@@ -1,0 +1,26 @@
+{
+  "summary": "Retest of the iteration 394 SegmentTabs badge-placement bug, frontend only, at 390x844, logged in as Task admin 6363636363/2288. PASSED on all 7 pages: Parties, Trips, Supplier detail (mwrnam9e-zu6whob), Trip Overview, Purchase Bills, Driver Allowances and E-Way Bills. On every tab the badge's left edge is 6px right of the label's right edge (inline, gap 6). Badge and label centres differ by 0px, so the badge is vertically centred. Labels are 14px with no clipping, every badge stays inside its tab, and the 2px navy underline sits flush at the tab bottom (offset 0) on the active tab only. The new testIDs khata-count-customers (5) and khata-count-suppliers (1) exist. Tab switching works on every page: aria-selected changes, the underline moves and the content changes. Pages are 390 wide with no sideways scroll, and there were no page errors. Supplier 'Purchases' with a 1-digit badge fits with 5.5px to spare. Edge case: with a forced '99+' badge (33px wide), the 'Purchases' and 'Payments' labels are cut to 'Purch…' and 'Payme…'. adjustsFontSizeToFit has no effect on RN-web. Deprecated packages detected: none checked or changed in this retest.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supplier detail tabs (inside card, about 109px per tab)", "issues": ["LOW / edge case: when a count is above 99, the '99+' badge (33px) truncates 'Purchases' to 'Purch…' and 'Payments' to 'Payme…' at 390px, because adjustsFontSizeToFit/minimumFontScale is ignored on web. 2-digit counts should still fit (about 1.5px to spare). Options: reduce the bar's paddingHorizontal inside the supplier card, use the scrollable mode, or accept it."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional LOW: on the supplier detail tabs, make sure a '99+' badge does not ellipsize the 'Purchases'/'Payments' labels at 390px (adjustsFontSizeToFit does not work on web)."
+  ],
+  "critical_code_review_comments": [
+    "SegmentTabs.tsx:84: tab style is now flexDirection row, gap 6, alignItems center. This fixes the stacking. The underline is position absolute, so it is unaffected by the row direction."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (7/7 pages badge inline and centred; 7/7 tab switches OK)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Measure badge placement with the role=tab element's children: [label Text, badge View, underline View]. Inline means badge.left >= label.right. Task admin's supplier is mwrnam9e-zu6whob. To check overflow, set the badge text to '99+' with a DOM edit.",
+  "rca_of_issue": "The iteration 394 root cause (column flex direction on the tab Pressable) is fixed and verified."
+}

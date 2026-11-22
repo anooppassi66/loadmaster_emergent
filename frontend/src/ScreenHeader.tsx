@@ -10,6 +10,13 @@ import {
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import { colors, radius, spacing } from "./theme";
+import { useDarkStatusBar } from "./useDarkStatusBar";
+
+/** Main (bottom-tab) pages: white header, dark title, 1px divider. */
+function DarkStatusBar() {
+  useDarkStatusBar();
+  return null;
+}
 
 export function ScreenHeader({
   title,
@@ -19,6 +26,8 @@ export function ScreenHeader({
   testID,
   fallbackHref = "/(tabs)",
   noBack = false,
+  variant = "detail",
+  noDivider = false,
 }: {
   title: string;
   /** Small badge shown right after the title (e.g. GST status). */
@@ -30,7 +39,12 @@ export function ScreenHeader({
   fallbackHref?: string;
   /** Bottom-tab root screens: no back arrow (same as Trips/Customers). */
   noBack?: boolean;
+  /** "main" = bottom-tab root page (white header); "detail" = navy. */
+  variant?: "main" | "detail";
+  /** Main pages with tabs right below: the tab bar draws the divider. */
+  noDivider?: boolean;
 }) {
+  const main = variant === "main";
   const insets = useSafeAreaInsets();
   // Small phones (<360px): long titles drop to 15px and may wrap to 2 lines.
   const narrow = useWindowDimensions().width < 360;
@@ -43,21 +57,25 @@ export function ScreenHeader({
     }
   };
   return (
-    <View style={[styles.wrap, { paddingTop: insets.top + spacing.md }]} testID={testID}>
+    <View
+      style={[styles.wrap, main && styles.wrapMain, main && noDivider && { borderBottomWidth: 0 }, { paddingTop: insets.top + spacing.md }]}
+      testID={testID}
+    >
+      {main ? <DarkStatusBar /> : null}
       <View style={styles.row}>
         {noBack ? null : (
           <Pressable
             testID="header-back-btn"
             onPress={onBack}
-            style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}
+            style={({ pressed }) => [styles.back, main && styles.backMain, pressed && { opacity: 0.7 }]}
           >
-            <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+            <Ionicons name="arrow-back" size={22} color={main ? colors.onSurface : "#FFFFFF"} />
           </Pressable>
         )}
         <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
           <View style={styles.titleRow}>
             <Text
-              style={[styles.title, { flexShrink: 1 }, narrow && title.length > 14 ? { fontSize: 15, lineHeight: 18 } : null]}
+              style={[styles.title, main && styles.titleMain, { flexShrink: 1 }, narrow && title.length > 14 ? { fontSize: 15, lineHeight: 18 } : null]}
               numberOfLines={narrow && title.length > 14 ? 2 : 1}
               adjustsFontSizeToFit
               minimumFontScale={0.75}
@@ -67,7 +85,7 @@ export function ScreenHeader({
             {titleBadge}
           </View>
           {subtitle ? (
-            <Text style={styles.subtitle} numberOfLines={1}>
+            <Text style={[styles.subtitle, main && styles.subtitleMain]} numberOfLines={1}>
               {subtitle}
             </Text>
           ) : null}
@@ -86,6 +104,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
   },
+  wrapMain: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  backMain: { backgroundColor: colors.surfaceSecondary },
+  titleMain: { color: colors.onSurface, fontWeight: "800" },
+  subtitleMain: { color: colors.muted },
   row: {
     flexDirection: "row",
     alignItems: "center",

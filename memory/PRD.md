@@ -4876,3 +4876,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Home 'You'll Pay (Suppliers)' payables strip → opens Parties > Suppliers — DONE (iteration 391)
 - App-wide UI standard: SegmentTabs (44px underline) on Trips, Trip Overview, Driver Allowances, Subscription Plans, Quotes/Invoices, Purchase Bills, E-Way Bills (scrollable); shared SearchBar (44px, radius 12) on 12 screens; filter chips 36px — iteration 392
 - List card standard (theme.listCard: flat, radius 14, padding 12, 8px gap) on 12 list screens — iteration 393
+- Main tab pages (Parties, Trips, P&L, Drivers) → white header + dark title + divider (ScreenHeader variant=main, useDarkStatusBar); detail pages keep navy. SegmentTabs counts are pill badges (99+) — iteration 394

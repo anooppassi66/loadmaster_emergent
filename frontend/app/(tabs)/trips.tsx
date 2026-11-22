@@ -1,5 +1,6 @@
 import { SegmentTabs } from "../../src/SegmentTabs";
 import { SearchBar } from "../../src/SearchBar";
+import { useDarkStatusBar } from "../../src/useDarkStatusBar";
 import { ConfirmPopup } from "../../src/ActionPopup";
 import { formatDate as fmtDateStd, formatDateTime, fmtTime } from "../../src/dateFormat";
 import { customerBadge } from "../../src/gstin";
@@ -94,6 +95,7 @@ const money = (n: number) => formatCurrency(n).replace(/\.00$/, "");
 
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
+  useDarkStatusBar();
   const router = useRouter();
   const { user: me } = useAuth();
   // Deep link from Home "Needs Attention" → /trips?tab=draft.
@@ -953,9 +955,8 @@ export default function TripsScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Navy header — same brand background as the Profit & Loss page
-          header (client request, Oct 2026). Title / buttons switch to
-          white-on-navy so they stay clearly visible. */}
+      {/* Main page → white header + dark title + 1px divider (detail
+          pages keep the navy header). */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
           {me && isSupervisor ? (
@@ -2048,25 +2049,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
     gap: spacing.sm,
-    backgroundColor: colors.brand,
+    // Main page → white header + dark title + 1px divider.
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   title: {
     fontSize: 20,
-    fontWeight: "900",
-    color: "#fff",
+    fontWeight: "800",
+    color: colors.onSurface,
     letterSpacing: -0.3,
   },
-  subtitle: { fontSize: 11.5, fontWeight: "500", color: "#CBD5E1", marginTop: 1 },
+  subtitle: { fontSize: 11.5, fontWeight: "500", color: colors.muted, marginTop: 1 },
   greetText: {
     fontSize: 16,
     fontWeight: "900",
-    color: "#fff",
+    color: colors.onSurface,
     letterSpacing: -0.1,
   },
   greetSub: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#CBD5E1",
+    color: colors.muted,
     marginTop: 2,
   },
   headerActions: {

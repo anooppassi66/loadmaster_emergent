@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test at 390x844 (Ravi admin, Task admin, and a TEST_ supervisor that was deleted afterwards). Passed: Parties, Trips, P&L and Drivers have a white header (rgb 255,255,255), a dark 20px title (rgb 15,23,42) and a 1px rgb(226,232,240) divider; on Parties the SegmentTabs bar draws that divider. None of these pages shows a back button. The P&L '+ Expense' button has a light-navy background (rgb 239,246,255) with navy text and opens /add-expense. Detail pages keep the navy header (rgb 26,54,93): customer/[id], supplier/[id], add-trip, trip-overview, purchase-bills, driver-allowances and eway-bills. The supervisor greeting on Trips ('Hi 👋 name' in dark 16px, grey subtitle) is readable on the white header. Badge colours and size are correct everywhere: 18px high, at least 20px wide, radius 9, 11px font; the inactive badge is rgb(226,232,240) with grey text and the active one is navy with white text. Switching tabs moves the navy badge to the new active tab. FAILED: on every SegmentTabs page the count badge sits under the label, stacked vertically, instead of inline next to it like the Customers All/GST/Non-GST chips. Pages affected: Parties, Trips, Supplier detail, Trip Overview, Purchase Bills, Driver Allowances and E-Way Bills. No page scrolls sideways (document width 390), with no red screen and no page errors. Deprecated packages detected: none (no expo-av, expo-barcode-scanner or expo-background-fetch).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SegmentTabs count badge", "issue": "The badge is drawn under the label, not inline after it. Measured on Trips: label top 141.5px, badge top 158.5px. The same happens on Parties (khata-customers / khata-suppliers), Trips (trips-count-*), supplier-tab-*, trip-overview-tab-*, tab-pending/filed, allowance-tab-* and ewbs-tab-*. Cause: this change moved the count out of the label <Text> into a sibling <View>, but the Pressable style `s.tab` (SegmentTabs.tsx:84) has no flexDirection 'row', so RN lays the children out in a column. Fix: tab: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }.", "testID": "khata-customers, trips-count-all", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supplier detail tabs (inside card)", "issues": ["Once the badge is inline, each tab is about 108px wide and has no side padding. 'Purchases' plus a '99+' badge (about 100px) will be very tight. Check this after the fix."]},
+      {"screen": "Home", "issues": ["Informational: the Home top section is light/white, not a navy hero. (tabs)/index.tsx was not changed in this diff, so it is unchanged as requested."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/sup_helper.py"],
+  "action_items": [
+    "HIGH: In src/SegmentTabs.tsx add flexDirection: 'row' and gap: 6 to the `tab` style so the count pill sits inline right after the label (as on the Customers All/GST chips). Then recheck Parties, Trips, Supplier detail, Trip Overview, Purchase Bills, Driver Allowances and E-Way Bills at 390px.",
+    "Minor: the trips.tsx header comment (~line 958) still says 'Navy header'; update it. The trips.tsx headerActions style has alignItems written twice."
+  ],
+  "critical_code_review_comments": [
+    "SegmentTabs.tsx:84: when the count became a sibling View, the Pressable needed flexDirection 'row'. Without it the badge stacks under the label.",
+    "SegmentTabs: the Customers tab uses no countTestID (khata-customers has no count testID). Add countTestID 'khata-customers-count' / 'khata-suppliers-count' for consistency with Trips.",
+    "useDarkStatusBar resets to 'light' on blur. This is correct for navy detail pages, but Home has a light top, so Home may show light status-bar icons on a light background on native. Verify on device."
+  ],
+  "updated_files": ["/app/backend/tests/sup_helper.py (new helper, test-only)"],
+  "success_rate": {"backend": "N/A", "frontend": "85% (headers, colours, navigation and + Expense all pass; badge placement fails on all SegmentTabs pages)"},
+  "seed_data_creation": "A TEST_Supgreet supervisor (id 4e945c3c-d1a7-4eaf-96b4-009c58d45e12, phone 9000099871) was created under Ravi and deleted after the test (200 ok).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login (the root URL shows Create Account). Use Task admin 6363636363/2288 for supplier mwrnam9e-zu6whob, purchase bills, trip overview and allowances. Ravi has 0 suppliers and 0 trips this month. To check the badge layout, compare the badge's getBoundingClientRect().top with the label's top: they should be about equal once the bug is fixed. Use sup_helper.py create/delete <id> for a temporary supervisor.",
+  "rca_of_issue": "Repro: log in as Ravi, open /customers or /trips. The count pill shows below the 'Customers' / 'All' label. Root cause: the SegmentTabs tab Pressable uses the default column direction. Fix: add flexDirection row and gap to s.tab."
+}

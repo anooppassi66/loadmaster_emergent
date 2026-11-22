@@ -574,6 +574,7 @@ export default function PnLScreen() {
       <ScreenHeader
         title="Profit & Loss"
         noBack
+        variant="main"
         right={
           <Pressable
             testID="pnl-add-expense-btn"
@@ -1152,9 +1153,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 8,
     borderRadius: radius.md,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: colors.brandTertiary,
   },
-  headerCtaText: { color: "#fff", fontWeight: "800", fontSize: 12 },
+  headerCtaText: { color: colors.brand, fontWeight: "800", fontSize: 12 },
   hero: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,

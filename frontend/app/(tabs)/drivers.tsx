@@ -182,7 +182,7 @@ export default function DriversScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Drivers" />
+      <ScreenHeader title="Drivers" noBack variant="main" />
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 168 }}

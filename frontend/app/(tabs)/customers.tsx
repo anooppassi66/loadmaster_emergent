@@ -1,4 +1,5 @@
 import { SearchBar } from "../../src/SearchBar";
+import { useDarkStatusBar } from "../../src/useDarkStatusBar";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { PrimaryFab, useFabCollapse } from "../../src/PrimaryFab";
 import { SupplierList } from "../../src/SupplierList";
@@ -37,6 +38,7 @@ export default function CustomersScreen() {
     }, [party]),
   );
   const insets = useSafeAreaInsets();
+  useDarkStatusBar();
   const router = useRouter();
   const { user: me } = useAuth();
   const isSupervisor = me?.role === "supervisor";
@@ -219,9 +221,8 @@ export default function CustomersScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Navy header — same brand background as the Profit & Loss page
-          header (client request, Oct 2026). Title / buttons switch to
-          white-on-navy so they stay clearly visible. */}
+      {/* Main page → white header + dark title; the tab bar below draws
+          the divider (detail pages keep the navy header). */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
           <Text style={styles.title}>Parties</Text>
@@ -234,8 +235,8 @@ export default function CustomersScreen() {
           value={party}
           onChange={setParty}
           tabs={[
-            { key: "customers", label: "Customers", count: tabStats.all.count },
-            { key: "suppliers", label: "Suppliers", count: supplierCount },
+            { key: "customers", label: "Customers", count: tabStats.all.count, countTestID: "khata-count-customers" },
+            { key: "suppliers", label: "Suppliers", count: supplierCount, countTestID: "khata-count-suppliers" },
           ]}
         />
 
@@ -689,10 +690,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.surface,
   },
 
-  title: { fontSize: 20, fontWeight: "900", color: "#fff", letterSpacing: -0.3 },
+  title: { fontSize: 20, fontWeight: "800", color: colors.onSurface, letterSpacing: -0.3 },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
