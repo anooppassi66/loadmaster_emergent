@@ -298,6 +298,8 @@ class User(BaseModel):
     id: str = Field(default_factory=new_id)
     name: str
     phone: str
+    # Supervisors only: fixed monthly salary set by the admin.
+    monthlySalary: Optional[float] = None
     # Legacy plaintext PIN. NEW writes hash into `pinHash` and unset
     # this field. Kept optional so records mid-migration validate.
     pin: Optional[str] = None
@@ -3993,6 +3995,12 @@ async def delete_user(uid: str, me: Optional[Dict[str, Any]] = Depends(session_u
     # orphaned branding / bank / GST details stay on the server.
     if target.get("role") == "admin":
         await db.business_settings.delete_one({"_id": uid})
+    # A deleted supervisor's salary / advance / attendance rows must not
+    # keep counting in totals and reports.
+    if target.get("role") == "supervisor":
+        await db.supervisor_salaries.delete_many({"supervisorId": uid})
+        await db.supervisor_ledger.delete_many({"supervisorId": uid})
+        await db.attendances.delete_many({"driverId": uid})
     return {"ok": True}
 
 

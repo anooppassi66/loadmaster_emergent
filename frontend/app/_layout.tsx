@@ -24,7 +24,7 @@ import { GlobalLoadingOverlay } from "../src/GlobalLoadingOverlay";
 import { OfflineBanner } from "../src/OfflineBanner";
 import { ActionPopupHost } from "../src/ActionPopup";
 import { OverlayOutlet } from "../src/OverlayPortal";
-import { AuthProvider, useAuth } from "../src/auth";
+import { AuthProvider, hasAccess, useAuth } from "../src/auth";
 import { AppLockGate } from "../src/AppLock";
 
 LogBox.ignoreAllLogs(true);
@@ -288,7 +288,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           if (
             second &&
             second !== "index" &&
-            second !== "trips"
+            second !== "trips" &&
+            // Drivers tab only when the admin granted Drivers access.
+            !(second === "drivers" && hasAccess(user, "canAccessDrivers"))
           ) {
             router.replace("/(tabs)");
           }

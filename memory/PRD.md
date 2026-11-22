@@ -4882,3 +4882,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Header subtitles on every page (purpose text), Monthly Expenses Report renamed, titles always 1 line 18px — iteration 398
 - Drivers page redesign: attendance 4-box grid + Mark Attendance button, profit card with margin pill + Revenue/Costs/Trips columns, status pills on rows — iteration 399
 - Supervisor profile page /supervisor/[id] (Overview | Attendance | Salary): monthly salary on user, attendance calendar (reuses attendances with driverId=supervisor id), salary payments in new supervisor_salaries collection, optional advance recovery → ledger settlement; opened from Supervisor Advances 'View Details' — iteration 400
+- Supervisors with Drivers access can open Drivers tab; Supervisor Home 'My attendance & salary' card + slip download; Salary slip PDF/WhatsApp on each supervisor payment — iteration 401
+
+## Jun 2026 — Supervisor single flow
+- Manage Users → Add Supervisor (optional Monthly Salary) → list → tap row opens Supervisor Details (Overview | Attendance | Salary | Advance). Edit/Disable/Delete in details ⋮ menu. Home 'Supervisor Advance' quick action removed (Give Advance → drivers only). Deleting supervisor removes their salary/ledger/attendance rows.

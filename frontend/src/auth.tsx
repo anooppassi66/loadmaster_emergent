@@ -125,11 +125,9 @@ export function canAccessTab(role: UserRole | undefined, tab: string): boolean {
     return false;
   }
   if (role === "supervisor") {
-    // Supervisors see Home + Trips tabs. Drivers list is reachable
-    // from the Home Quick Actions grid ("Add Driver") and from the
-    // trip create/edit flow, so we don't need a dedicated bottom-nav
-    // tab for it.
-    return tab === "index" || tab === "trips";
+    // Supervisors see Home + Trips + Drivers (Drivers greys out in the
+    // tab bar unless the admin granted Drivers access).
+    return tab === "index" || tab === "trips" || tab === "drivers";
   }
   // Admin & super_admin: everything except the supervisor-only drivers tab
   // (they use the Manage screen for driver management).

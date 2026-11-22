@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend-only test (390x844) of the new single-path supervisor flow as admin Ravi. Everything requested passed: '+ Add Supervisor' has the optional 'Monthly Salary (optional)' field (user-salary). A TEST_ supervisor created with 15000 shows in the list and the backend saved monthlySalary=15000. Tapping the supervisor row (user-row-<id>) as admin goes straight to /supervisor/<id> with no popup. As Super Admin, tapping a row still opens the user-row-sheet popup. The Overview/Attendance/Salary/Advance tabs all render and the Overview salary card shows 15000. On the Advance tab: the summary card, the 'No advance given yet' empty state and the Give Advance button all work, and the Pay Salary button is hidden on this tab. Saving a 2500 advance closes the modal, adds a sup-adv-row ('Advance given · Cash · by TEST_Ravi') and updates the balance to 2500 (Given 2500). The Overview Advance card switches to the Advance tab. Full Ledger opens /supervisor-balance/<id>, which shows the 2500 entry. In the ⋮ menu: Edit opens /users?editId=<id> with name, phone and salary 15000 prefilled; changing salary to 18000 is saved in the backend and shown on details. Disable changes the label to 'Enable Supervisor' and Enable changes it back. Delete shows the confirm dialog, then sup-delete-yes returns to /users and the user is gone from the list and backend. Home → More → 'Give Advance' (subtitle 'Pay money to a driver') goes directly to /supervisor-advances?mode=driver; there is no chooser sheet and no 'Supervisor Advance' text, and grep finds no chooser code left. Regression: tapping an Attendance day cycles Present → Half; Pay Salary prefills 18000, and saving 1000 adds a sup-salary-row and sets the tab badge to 1. No page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/users/{uid}", "issue": "Deleting a supervisor leaves orphan records in supervisor_salaries, supervisor_ledger and attendances (attendances is keyed by driverId=<supervisorId>). Those rows can still affect advance or salary totals and reports. I removed my TEST_ rows by hand."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Manage Users list (users.tsx load())", "issue": "If you open /users within about 1s of login (before the local cache has synced), the list shows 'ALL USERS (0)' and stays empty for 20s or more. It does not recover after the background sync finishes. Waiting about 3s after login before opening the page works. The likely cause is that load() reads the local listUsers() once, with deps [editId, me?.role], and nothing re-runs it after the sync completes.", "testID": "user-row-*", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supervisor Details → ⋮ → Edit Supervisor → Update", "issues": ["After saving, users.tsx always runs router.replace('/users'), so you land on the Manage Users list instead of going back to the Supervisor Details page you came from. Consider router.back() when the user came from Supervisor Details."]},
+      {"screen": "Give Advance modal (from Supervisor Details)", "issues": ["At 390x844 the Payment Method field and the Cancel/Give Advance buttons start below the fold, so you have to scroll inside the sheet. Consider a sticky footer.", "'Given by / Paid by' is not prefilled with the logged-in admin's name.", "The Given By input shows a dark inner focus outline on web that does not match the other fields."]},
+      {"screen": "Supervisor Details (disabled state)", "issues": ["After Disable Supervisor, the header has no 'Disabled' badge. The only sign is the menu label changing to 'Enable Supervisor'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/sup_check.sh"],
+  "action_items": [
+    "LOW: users.tsx: re-run load() after the background sync finishes (or when the users cache changes), so /users opened right after login does not stay at 0 users.",
+    "LOW: users.tsx: after editing from Supervisor Details (editId), go back to /supervisor/<id> with router.back() instead of router.replace('/users').",
+    "LOW: backend DELETE /api/users/{uid}: when deleting a supervisor, also clean up (or archive) supervisor_salaries, supervisor_ledger and attendances (driverId=uid).",
+    "LOW (optional): Give Advance modal: make the footer buttons sticky on small screens and prefill Given By with the admin's name."
+  ],
+  "critical_code_review_comments": [
+    "users.tsx (2405 lines), (tabs)/index.tsx (2433) and supervisor-advances.tsx (2109) are all well over 700 lines. Consider splitting them.",
+    "(tabs)/index.tsx:153 still has a stale comment about the 'Advance-give chooser' (Supervisor vs Driver) that was removed. Line 2143 has a legacy supervisor advance card kept for reference. Remove the dead code and comments."
+  ],
+  "updated_files": ["/app/backend/tests/sup_check.sh (new helper that lists Ravi's supervisors via the API)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows passed (2 minor UX issues + 1 minor race condition)"},
+  "seed_data_creation": "Created TEST_SupFlow (id mws2kfwl-5j162y8, phone 9555500123) under Ravi, with a 2500 advance, a 1000 salary payment and one attendance mark. Deleted the supervisor through the UI, then removed its orphan supervisor_salaries, supervisor_ledger and attendances rows by supervisorId. No other data changed. Gopi (mvqhp4a5-dq5zcby) already existed under Ravi and was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: Ravi 9666505054/2288. Wait about 3s after the home screen loads before opening /users directly (race above). The Give Advance modal's save button (give-advance-ok) is below the fold at 390x844: use scrollIntoView plus a JS click. Use sup-pay-save the same way. Super Admin login: set localStorage gsm:device_id=e2e-test-device-1 before signing in. Ravi now has supervisor Gopi (not created by tests)."
+}

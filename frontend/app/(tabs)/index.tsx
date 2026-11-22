@@ -47,6 +47,7 @@ import {
   setActiveTenantId,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
+import { SupervisorSelfCard } from "../../src/SupervisorSelfCard";
 import type { CreditNote, Payment, Trip, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
@@ -152,7 +153,6 @@ export default function HomeScreen() {
   // Advance-give chooser. Lets the admin pick Supervisor Advance vs
   // Driver Advance; both options open the Advances page filtered to
   // the selected mode where cards have inline Give/Settle popups.
-  const [advanceChooserOpen, setAdvanceChooserOpen] = useState(false);
 
   // True only after the FIRST data fetch completes — keeps skeletons
   // up and empty states hidden while the backend/local load runs.
@@ -774,6 +774,10 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.section}>
+              <SupervisorSelfCard me={me!} />
+            </View>
+
+            <View style={styles.section}>
               <Text style={styles.sectionTitle}>Quick Actions</Text>
               <View style={[styles.actionsGrid, styles.supGrid]}>
                 <ActionTile
@@ -1232,7 +1236,7 @@ export default function HomeScreen() {
                 },
               ]
             : []),
-          ...(hasRoleAtLeast(me?.role, "admin")
+          ...(hasRoleAtLeast(me?.role, "admin") && hasAccess(me, "canAccessDrivers")
             ? [
                 {
                   key: "advance",
@@ -1241,8 +1245,8 @@ export default function HomeScreen() {
                   tone: "brand" as const,
                   testID: "home-action-advance-give",
                   section: "DRIVERS",
-                  hint: "Pay money to a driver or supervisor",
-                  onPress: () => setTimeout(() => setAdvanceChooserOpen(true), 250),
+                  hint: "Pay money to a driver",
+                  onPress: () => router.push("/supervisor-advances?mode=driver"),
                 },
               ]
             : []),
@@ -1284,39 +1288,6 @@ export default function HomeScreen() {
             hint: "Business, users, reports",
             onPress: () => router.push("/manage"),
           },
-        ]}
-      />
-
-      <ActionSheet
-        testID="advance-chooser-sheet"
-        visible={advanceChooserOpen}
-        onClose={() => setAdvanceChooserOpen(false)}
-        title="Give Advance To"
-        subtitle="Pick who you want to pay the advance to"
-        actions={[
-          {
-            key: "supervisor",
-            label: "Supervisor Advance",
-            ionicon: "briefcase-outline",
-            tone: "brand",
-            testID: "advance-chooser-supervisor",
-            hint: "Advance for site supervisors",
-            onPress: () =>
-              router.push("/supervisor-advances?mode=supervisor"),
-          },
-          ...(hasAccess(me, "canAccessDrivers")
-            ? [
-                {
-                  key: "driver",
-                  label: "Driver Advance",
-                  ionicon: "car-outline",
-                  tone: "brand" as const,
-                  testID: "advance-chooser-driver",
-                  hint: "Advance for drivers",
-                  onPress: () => router.push("/supervisor-advances?mode=driver"),
-                },
-              ]
-            : []),
         ]}
       />
 

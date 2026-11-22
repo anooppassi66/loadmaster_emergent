@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend test at 390x844 of the supervisor self card, the Drivers-access route guard and the admin salary-slip icons, using a TEST_ supervisor under Ravi (Drivers access ON, monthly ₹30,000, Nov-2026 attendance 2 present / 1 absent / 1 half, ₹10,000 salary paid through the admin Pay Salary sheet). PASS: (a) Admin /supervisor/<id> shows Payable ₹28,500 and attendance 2/1/1/18; after paying ₹10,000, Paid is ₹10,000 and Pending ₹18,500. (b) On the Salary tab, sup-slip-pdf opens the slip as a blob in a new tab and sup-slip-wa opens wa.me/91<phone> with a correct summary; no page errors. (c) Supervisor Home home-sup-self card: 'MY ATTENDANCE & SALARY · NOVEMBER 2026' with 2/1/1/18, Payable ₹28,500, Paid ₹10,000, Pending ₹18,500 (shown red). These match the admin page exactly. home-sup-slip ('Salary slip · November 2026 · ₹10,000', 44px tall) opens a slip with the correct attendance and salary rows. (d) With Drivers access ON, typing /drivers in the address bar opens Drivers (not redirected), and Mark Attendance goes to /attendance. (e) With Drivers access OFF (set via API), /drivers and /attendance redirect to Home, and the Attendance and Add Driver quick actions are greyed out. Toggling Drivers back ON through Users → Edit → Set Permissions UI saved correctly and kept monthlySalary. (f) The 'known limitation' did not show up: with canAccessDrivers OFF, the supervisor's /sync still returned their own attendances, and the card still showed 2/1/1/18. FAIL: the bottom bar has no Drivers tab for supervisors (tabs are Home, Trips, Add Trip, Add Customer) because canAccessTab() still returns only index/trips for supervisors. So the only way to reach /drivers is a typed URL. Other issues are minor.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BottomTabBar / canAccessTab", "issue": "No Drivers tab for a supervisor who has canAccessDrivers. canAccessTab() returns tab==='index'||'trips' for the supervisor role, so BottomTabBar filters the drivers route out. The only way in is a typed /drivers URL; no Home quick action links to /drivers either. The _layout.tsx guard allows the route, but supervisors have no way to open it. Fix: in canAccessTab allow 'drivers' for supervisors (BottomTabBar's isTabDisabled already greys it out when access is denied), or show it only when hasAccess(user,'canAccessDrivers'). Reference: /app/frontend/src/auth.tsx:127-133, /app/frontend/src/BottomTabBar.tsx:106-108", "testID": "tab-drivers", "priority": "HIGH"},
+      {"component": "SupervisorSelfCard slip header", "issue": "The salary slip a supervisor downloads from Home has the title 'Salary Slip' instead of the business name. ownerBrandName() reads the current user's businessName, which is empty for supervisors. The Home header still shows 'Prasara Aggregates'. The admin-side slip shows the name correctly. Pass the parent admin's or business settings' name instead. Reference: /app/frontend/src/SupervisorSelfCard.tsx:39, /app/frontend/src/bizDetails.ts:25-31", "testID": "home-sup-slip", "priority": "MEDIUM"},
+      {"component": "Route guard live permission change", "issue": "When the admin turns off Drivers access while the supervisor is on /drivers, the supervisor stays on /drivers (still there after 15s of polling). They are redirected only after a reload or new login. Refresh user.permissions on sync, or re-run the guard when they change.", "testID": "drivers-attendance-card", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin Pay Salary sheet", "issues": ["The sup-pay-save button is 40px tall (under 44) and sits at the very bottom (y 788-828 of 844). Clicking it right after the sheet opened failed with 'outside of viewport' while the sheet was still animating; it worked after waiting.", "The payment-method chip row is cut off at 390px: 'Cheque' is clipped and 'Account Transfer' is off-screen with no scroll hint."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter401_sup_self_helper.py"],
+  "action_items": [
+    "HIGH: Show the Drivers tab in the supervisor bottom bar when they have canAccessDrivers (update canAccessTab in src/auth.tsx and check the BottomTabBar layout with 5 items: Home | Trips | Drivers | Add Trip | Add Customer).",
+    "MEDIUM: Supervisor Home salary slip should use the tenant or parent admin business name instead of the supervisor's empty businessName.",
+    "LOW: Re-run the supervisor route guard when permissions change during a live session.",
+    "LOW: Make the Pay sheet Save button at least 44px tall and make the payment-method chips wrap or scroll visibly."
+  ],
+  "critical_code_review_comments": [
+    "SupervisorSelfCard: the slip button always uses the latest payment (sal[0], which may be from an earlier month) under a card titled with the current month. This is acceptable because the label includes the month.",
+    "_layout.tsx supervisor guard calls hasAccess(user,'canAccessDrivers') without parentAdmin, so the parent admin's Drivers gate is not cascaded on the client. The backend _actor_has_module does check the parent."
+  ],
+  "updated_files": ["/app/backend/tests/iter401_sup_self_helper.py (new)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "~85% (5 of 6 requested flows pass; Drivers tab missing from the bottom bar)"},
+  "seed_data_creation": "TEST_Sup401 supervisor under Ravi with monthlySalary 30000, 4 attendance rows (Nov 1-4) and one ₹10,000 salary payment made through the UI. All were deleted by id afterwards and confirmed gone via /sync.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use 'EXPO_PUBLIC_BACKEND_URL=... python /app/backend/tests/iter401_sup_self_helper.py create|pay|perm on|off|peek|cleanup'. It creates a supervisor (PIN 5432) with Drivers access, salary ₹30k and 4 attendances, and saves the details to /tmp/iter401_sup.json. Supervisor login needs no 2FA. Users-page permission UI path: user-row-<id> → user-row-edit → open-supervisor-permissions-modal (use JS click) → modal-perm-canAccessDrivers → perm-save → user-submit. The slip opens as a blob: popup on web; the popup's innerText holds the slip HTML text.",
+  "rca_of_issue": "Drivers tab missing: canAccessTab(role='supervisor') in src/auth.tsx was not updated when the _layout.tsx route guard was changed to allow (tabs)/drivers. BottomTabBar's visibleRoutes filter therefore drops the drivers route for supervisors."
+}

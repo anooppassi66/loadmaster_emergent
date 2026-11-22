@@ -25,7 +25,11 @@ export function bizFixRoute(missing: string[]): "/profile" | "/business-settings
 export async function ownerBrandName(fromSettings?: string): Promise<string> {
   const s = (fromSettings || "").trim();
   if (s) return s;
-  const { getCurrentUser } = await import("./store");
+  const { getCurrentUser, getUserById } = await import("./store");
   const u = await getCurrentUser();
-  return ((u as any)?.businessName || "").trim();
+  const own = ((u as any)?.businessName || "").trim();
+  if (own || u?.role !== "supervisor" || !u.createdBy) return own;
+  // Supervisors carry no business name — use their parent admin's.
+  const parent = await getUserById(u.createdBy);
+  return ((parent as any)?.businessName || "").trim();
 }

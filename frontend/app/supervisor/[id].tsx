@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from "../../src/safeArea";
 import {
   addSupervisorSalary,
   deleteSupervisorSalary,
+  deleteUser,
+  setUserDisabled,
   getSupervisorBalance,
   getUserById,
   listAttendance,
@@ -25,6 +27,12 @@ import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
 import { SegmentTabs } from "../../src/SegmentTabs";
 import { ConfirmPopup } from "../../src/ActionPopup";
+import { buildSupervisorSlip } from "../../src/supervisorSalary";
+import { docFileName, downloadPdf, shareToWhatsApp } from "../../src/pdf";
+import { ownerBrandName } from "../../src/bizDetails";
+import { ActionSheet } from "../../src/ActionSheet";
+import { AdvanceModal } from "../supervisor-advances";
+import type { SupervisorLedgerRow } from "../../src/store";
 
 const rs = (n: number) => `₹${Math.round(Math.abs(n)).toLocaleString("en-IN")}`;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -45,9 +53,9 @@ const NEXT: Record<string, AttendanceStatus | null> = { none: "present", present
 const ST_COLOR: Record<AttendanceStatus, string> = { present: colors.success, half: colors.warningStrong, absent: colors.error };
 const ST_BG: Record<AttendanceStatus, string> = { present: colors.successBg, half: colors.warningBg, absent: colors.errorBg };
 
-type Tab = "overview" | "attendance" | "salary";
+type Tab = "overview" | "attendance" | "salary" | "advance";
 
-/** Supervisor profile: Overview | Attendance | Salary (admin view). */
+/** Supervisor profile: Overview | Attendance | Salary | Advance (admin view). */
 export default function SupervisorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -59,6 +67,11 @@ export default function SupervisorScreen() {
   const [salaries, setSalaries] = useState<SupervisorSalary[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [advanceBal, setAdvanceBal] = useState(0);
+  const [advTotals, setAdvTotals] = useState({ given: 0, used: 0, settled: 0 });
+  const [advRows, setAdvRows] = useState<SupervisorLedgerRow[]>([]);
+  const [advOpen, setAdvOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
   const [month, setMonth] = useState(ymKey(new Date()));
   // Salary set / pay sheets
   const [salaryOpen, setSalaryOpen] = useState(false);
@@ -77,7 +90,10 @@ export default function SupervisorScreen() {
     setAtt((await listAttendance()).filter((a) => a.driverId === id));
     setSalaries(await listSupervisorSalaries(id));
     setTrips((await listTrips()).filter((t) => t.createdByUserId === id));
-    setAdvanceBal((await getSupervisorBalance(id)).remaining);
+    const bal = await getSupervisorBalance(id);
+    setAdvanceBal(bal.remaining);
+    setAdvTotals({ given: bal.totalAdvance, used: bal.totalExpenses, settled: bal.totalSettled });
+    setAdvRows(bal.rows.filter((r) => r.kind === "advance" || r.kind === "settlement").sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)));
   }, [id]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useSyncedLoader(load);
@@ -150,6 +166,25 @@ export default function SupervisorScreen() {
     }
   };
 
+  const onSlip = async (pay: SupervisorSalary, kind: "pdf" | "wa") => {
+    try {
+      const { html, summary } = buildSupervisorSlip({
+        business: await ownerBrandName(),
+        name: sup?.name || "Supervisor",
+        phone: sup?.phone,
+        monthly,
+        pay,
+        att,
+        salaries,
+      });
+      const filename = docFileName(sup?.name, "Salary_Slip", pay.month);
+      if (kind === "pdf") await downloadPdf(html, filename);
+      else await shareToWhatsApp({ html, summary, phone: sup?.phone, filename });
+    } catch (e: any) {
+      toast.error(e?.message || "Could not create salary slip");
+    }
+  };
+
   const phone = (sup?.phone || "").replace(/\D/g, "");
   const monthNav = (
     <View style={styles.monthNav}>
@@ -197,11 +232,12 @@ export default function SupervisorScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={sup?.name || "Supervisor"}
-        subtitle={`Supervisor${sup?.phone ? ` · ${sup.phone}` : ""}`}
-        fallbackHref="/supervisor-advances?mode=supervisor"
+        subtitle={`Supervisor${sup?.phone ? ` · ${sup.phone}` : ""}${sup?.disabled ? " · Disabled" : ""}`}
+        fallbackHref="/users"
         right={
-          phone ? (
-            <View style={{ flexDirection: "row" }}>
+          <View style={{ flexDirection: "row" }}>
+            {phone ? (
+              <>
               <Pressable testID="sup-call" onPress={() => Linking.openURL(`tel:${sup?.phone}`).catch(() => {})} style={styles.hdrBtn} accessibilityLabel="Call">
                 <Ionicons name="call-outline" size={20} color={colors.onBrand} />
               </Pressable>
@@ -213,8 +249,12 @@ export default function SupervisorScreen() {
               >
                 <Ionicons name="logo-whatsapp" size={20} color={colors.onBrand} />
               </Pressable>
-            </View>
-          ) : undefined
+              </>
+            ) : null}
+            <Pressable testID="sup-menu" onPress={() => setMenuOpen(true)} style={styles.hdrBtn} accessibilityLabel="More options">
+              <Ionicons name="ellipsis-vertical" size={20} color={colors.onBrand} />
+            </Pressable>
+          </View>
         }
       />
       <SegmentTabs<Tab>
@@ -225,10 +265,11 @@ export default function SupervisorScreen() {
           { key: "overview", label: "Overview" },
           { key: "attendance", label: "Attendance" },
           { key: "salary", label: "Salary", count: monthSalaries.length },
+          { key: "advance", label: "Advance" },
         ]}
       />
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: insets.bottom + 120 }}>
-        {monthNav}
+        {tab !== "advance" ? monthNav : null}
 
         {tab === "overview" ? (
           <>
@@ -264,7 +305,7 @@ export default function SupervisorScreen() {
 
             <Pressable
               testID="sup-advance-card"
-              onPress={() => router.push(`/supervisor-balance/${id}`)}
+              onPress={() => setTab("advance")}
               style={({ pressed }) => [listCard, styles.card, styles.rowBetween, pressed && { opacity: 0.85 }]}
             >
               <View>
@@ -272,7 +313,7 @@ export default function SupervisorScreen() {
                 <Text style={[styles.mid, advanceBal < 0 && { color: colors.error }]}>{rs(advanceBal)}{advanceBal < 0 ? " over-spent" : ""}</Text>
               </View>
               <View style={styles.rowCenter}>
-                <Text style={styles.link}>Ledger</Text>
+                <Text style={styles.link}>View</Text>
                 <Ionicons name="chevron-forward" size={16} color={colors.brand} />
               </View>
             </Pressable>
@@ -343,6 +384,12 @@ export default function SupervisorScreen() {
                   </Text>
                 </View>
                 <Text style={styles.rowAmt}>{rs(s.amount + (s.advanceDeducted || 0))}</Text>
+                <Pressable testID="sup-slip-pdf" onPress={() => onSlip(s, "pdf")} hitSlop={6} style={styles.delBtn} accessibilityLabel="Download salary slip">
+                  <Ionicons name="document-text-outline" size={18} color={colors.brand} />
+                </Pressable>
+                <Pressable testID="sup-slip-wa" onPress={() => onSlip(s, "wa")} hitSlop={6} style={styles.delBtn} accessibilityLabel="Share salary slip on WhatsApp">
+                  <Ionicons name="logo-whatsapp" size={18} color={colors.success} />
+                </Pressable>
                 <Pressable testID="sup-salary-delete" onPress={() => setDelId(s.id)} hitSlop={8} style={styles.delBtn} accessibilityLabel="Delete payment">
                   <Ionicons name="trash-outline" size={18} color={colors.muted} />
                 </Pressable>
@@ -350,10 +397,63 @@ export default function SupervisorScreen() {
             ))
           )
         ) : null}
+        {tab === "advance" ? (
+          <>
+            <View style={[listCard, styles.card]} testID="sup-adv-summary">
+              <Text style={styles.section}>Advance balance</Text>
+              <Text style={[styles.big, advanceBal < 0 && { color: colors.error }]} testID="sup-adv-balance">
+                {rs(advanceBal)}
+              </Text>
+              <Text style={styles.sub}>{advanceBal < 0 ? "Over-spent from own pocket" : "Money with supervisor"}</Text>
+              <View style={styles.statRow}>
+                {(
+                  [
+                    ["Given", advTotals.given],
+                    ["Used", advTotals.used],
+                    ["Settled", advTotals.settled],
+                  ] as const
+                ).map(([l, v], i) => (
+                  <View key={l} style={[styles.statCol, i > 0 && styles.statDiv]}>
+                    <Text style={styles.statLabel}>{l}</Text>
+                    <Text style={styles.statValue}>{rs(v)}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+            <View style={[styles.rowBetween, { marginBottom: spacing.sm }]}>
+              <Text style={styles.section}>Advance History</Text>
+              <Pressable testID="sup-adv-ledger" onPress={() => router.push(`/supervisor-balance/${id}`)} style={styles.linkBtn}>
+                <Text style={styles.link}>Full Ledger</Text>
+              </Pressable>
+            </View>
+            {advRows.length === 0 ? (
+              <View style={[listCard, styles.card, { alignItems: "center", paddingVertical: spacing.xl }]}>
+                <Ionicons name="wallet-outline" size={28} color={colors.muted} />
+                <Text style={[styles.sub, { marginTop: spacing.sm }]}>No advance given yet</Text>
+              </View>
+            ) : (
+              advRows.map((r) => (
+                <View key={r.id} testID="sup-adv-row" style={[listCard, styles.rowBetween]}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.rowTitle}>{r.kind === "advance" ? "Advance given" : "Settled"}</Text>
+                    <Text style={styles.sub} numberOfLines={1}>
+                      {[r.date.split("-").reverse().join("-"), r.paymentMethod, r.givenBy ? `by ${r.givenBy}` : null, r.note].filter(Boolean).join(" · ")}
+                    </Text>
+                  </View>
+                  <Text style={[styles.rowAmt, r.kind !== "advance" && { color: colors.onSurface }]}>{rs(r.amount)}</Text>
+                </View>
+              ))
+            )}
+          </>
+        ) : null}
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-        <Button testID="sup-pay-salary" label="Pay Salary" onPress={monthly ? openPay : () => { setSalaryText(""); setSalaryOpen(true); }} fullWidth />
+        {tab === "advance" ? (
+          <Button testID="sup-give-advance" label="Give Advance" onPress={() => setAdvOpen(true)} fullWidth />
+        ) : (
+          <Button testID="sup-pay-salary" label="Pay Salary" onPress={monthly ? openPay : () => { setSalaryText(""); setSalaryOpen(true); }} fullWidth />
+        )}
       </View>
 
       <Modal visible={salaryOpen} transparent animationType="slide" onRequestClose={() => setSalaryOpen(false)} avoidKeyboard>
@@ -394,9 +494,68 @@ export default function SupervisorScreen() {
           </ScrollView>
           <View style={{ height: spacing.md }} />
           <Field testID="sup-pay-note" label="Note" icon="create-outline" value={note} onChangeText={setNote} placeholder="Reference / remarks" />
+          <View style={{ height: spacing.sm }} />
           <Button testID="sup-pay-save" label={saving ? "Saving…" : "Save Payment"} onPress={onPay} disabled={saving} fullWidth />
         </View>
       </Modal>
+
+      <AdvanceModal
+        state={advOpen && sup ? { kind: "supervisor", targetId: sup.id, name: sup.name } : null}
+        onClose={() => setAdvOpen(false)}
+        onSaved={() => {
+          setAdvOpen(false);
+          load();
+        }}
+      />
+
+      <ActionSheet
+        testID="sup-menu-sheet"
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={sup?.name}
+        subtitle="Supervisor"
+        actions={[
+          { key: "edit", label: "Edit Supervisor", ionicon: "create-outline", tone: "brand", testID: "sup-menu-edit", onPress: () => router.push(`/users?editId=${id}&from=sup` as any) },
+          {
+            key: "toggle",
+            label: sup?.disabled ? "Enable Supervisor" : "Disable Supervisor",
+            ionicon: sup?.disabled ? "checkmark-circle-outline" : "pause-circle-outline",
+            tone: sup?.disabled ? "brand" : "danger",
+            testID: "sup-menu-toggle",
+            onPress: async () => {
+              const next = !sup?.disabled;
+              await setUserDisabled(id!, next);
+              toast.show(next ? "Supervisor disabled" : "Supervisor enabled");
+              load();
+            },
+          },
+          { key: "delete", label: "Delete Supervisor", ionicon: "trash-outline", tone: "danger", testID: "sup-menu-delete", onPress: () => setConfirmDel(true) },
+        ]}
+      />
+
+      <ConfirmPopup
+        testID="sup-delete-confirm"
+        visible={confirmDel}
+        onClose={() => setConfirmDel(false)}
+        title={`Delete ${sup?.name || "supervisor"}?`}
+        subtitle="This supervisor will no longer be able to sign in."
+        actions={[
+          {
+            key: "del",
+            label: "Delete",
+            tone: "danger",
+            icon: "trash-outline",
+            instant: true,
+            testID: "sup-delete-yes",
+            onPress: async () => {
+              setConfirmDel(false);
+              await deleteUser(id!);
+              toast.show("Supervisor deleted");
+              router.replace("/users");
+            },
+          },
+        ]}
+      />
 
       <ConfirmPopup
         testID="sup-salary-delete-confirm"

@@ -645,7 +645,7 @@ function DateInput({
 
 /** Simplified Give Advance popup (Oct 2026): 4 inputs only — Amount,
     Date, Given By (free text) and Payment Method. */
-function AdvanceModal({
+export function AdvanceModal({
   state,
   onClose,
   onSaved,

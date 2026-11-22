@@ -101,7 +101,7 @@ export default function UsersScreen() {
   const router = useRouter();
   const toast = useToast();
   const { user: me, refresh } = useAuth();
-  const params = useLocalSearchParams<{ editId?: string }>();
+  const params = useLocalSearchParams<{ editId?: string; from?: string }>();
   const editId = params.editId;
 
   const [items, setItems] = useState<User[]>([]);
@@ -141,6 +141,7 @@ export default function UsersScreen() {
   // New-Admin fields (Super Admin → Add User → Role Admin) — same details
   // the self-Registration page collects.
   const [pin2, setPin2] = useState("");
+  const [salary, setSalary] = useState("");
   const [bizName, setBizName] = useState("");
   const [bizType, setBizType] = useState("");
   const [bizPickerOpen, setBizPickerOpen] = useState(false);
@@ -246,6 +247,7 @@ export default function UsersScreen() {
         // recover forgotten PINs). If it's blank the admin can either
         // leave it blank to keep the existing PIN, or type a new one.
         setPin(editing.pin || "");
+        setSalary(editing.monthlySalary ? String(editing.monthlySalary) : "");
         // Keep the real role — including super_admin — so the edit doesn't
         // silently downgrade the Super Admin.
         setRole(editing.role === "supervisor" ? "supervisor" : "admin");
@@ -313,6 +315,7 @@ export default function UsersScreen() {
     setRole("admin");
     setPermissions({ ...DEFAULT_ADMIN_PERMISSIONS });
     setPin2("");
+    setSalary("");
     setBizName("");
     setBizType("");
     setGmail("");
@@ -359,6 +362,7 @@ export default function UsersScreen() {
           phone: phone.trim(),
           // Only send `pin` when the admin actually typed a new one.
           ...(pinChanged ? { pin: pin.trim() } : {}),
+          ...(effectiveRole === "supervisor" ? { monthlySalary: parseFloat(salary) || 0 } : {}),
           role: effectiveRole,
           // Persist permissions for both supervisors AND admins so Super
           // Admin's per-Admin toggles stick. Super admin has full access
@@ -399,6 +403,9 @@ export default function UsersScreen() {
               ? tenantId
               : me?.id,
         } as any);
+        if (finalRole === "supervisor" && created?.id && parseFloat(salary) > 0) {
+          await updateUser(created.id, { monthlySalary: parseFloat(salary) } as any);
+        }
         // Super Admin-created Admins are active right away: the chosen
         // plan starts today (snapshot + history, "Created by Super Admin").
         if (newAdminForm && created?.id) {
@@ -427,6 +434,11 @@ export default function UsersScreen() {
       // AuthGate re-run can bounce the Super Admin back to the dashboard.
       if (editId && me?.id === editId) {
         await refresh();
+      }
+      // Edit opened from Supervisor Details → return there.
+      if (editId && params.from === "sup" && router.canGoBack()) {
+        router.back();
+        return;
       }
       await load();
       // Belt & braces — some Android WebViews reset the stack after Toast
@@ -931,6 +943,18 @@ export default function UsersScreen() {
                 }
               />
             ) : null}
+            {!editingSuper && (isAdmin || role === "supervisor") ? (
+              <Field
+                testID="user-salary"
+                label="Monthly Salary (optional)"
+                icon="cash-outline"
+                prefix="₹"
+                value={salary}
+                onChangeText={(t) => setSalary(t.replace(/[^\d.]/g, ""))}
+                keyboardType="decimal-pad"
+                placeholder="0"
+              />
+            ) : null}
             <SelectRow
               testID="user-role"
               icon="shield-checkmark-outline"
@@ -1350,7 +1374,11 @@ export default function UsersScreen() {
               <Pressable
                 key={u.id}
                 testID={`user-row-${u.id}`}
-                onPress={() => setRowSheet({ open: true, user: u })}
+                onPress={() =>
+                  u.role === "supervisor" && !isSuperAdmin
+                    ? router.push(`/supervisor/${u.id}` as any)
+                    : setRowSheet({ open: true, user: u })
+                }
                 style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
               >
                 <View style={[styles.avatar, { backgroundColor: av.bg }]}>
