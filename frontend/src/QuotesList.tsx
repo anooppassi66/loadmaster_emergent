@@ -48,7 +48,7 @@ import {
   sharePodPhotos,
   shareToWhatsApp,
 } from "./pdf";
-import { colors, monoFont, radius, spacing } from "./theme";
+import { colors, listCard, monoFont, radius, spacing } from "./theme";
 import { useToast } from "./Toast";
 import { useSyncedLoader } from "./sync";
 
@@ -1721,20 +1721,12 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...listCard,
     borderLeftWidth: 4,
     marginTop: spacing.md,
-    padding: spacing.md,
-    shadowColor: colors.onSurface,
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    marginBottom: 0,
   },
-  cardCompact: { marginTop: spacing.sm, paddingVertical: 10 },
+  cardCompact: { marginTop: spacing.sm },
   cardNoStripe: { borderLeftWidth: 1 },
   compactRowQuote: { marginTop: 6, paddingTop: 6, minHeight: 36 },
   compactInline: { flexDirection: "row", alignItems: "baseline", gap: 8 },

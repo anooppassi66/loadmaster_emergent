@@ -29,7 +29,7 @@ import {
   getMyAdminScope,
   listCreditNotes,
 } from "./store";
-import { colors, radius, spacing, input } from "./theme";
+import { colors, listCard, radius, spacing, input } from "./theme";
 import { useToast } from "./Toast";
 import type { CreditNote, CreditNoteRefund, QuoteRecord } from "./types";
 import { useAuth } from "./auth";
@@ -498,7 +498,7 @@ function ActBtn({ icon, label, onPress, tone, testID }: { icon: string; label: s
 
 const styles = StyleSheet.create({
   empty: { textAlign: "center", color: colors.muted, fontWeight: "600", paddingVertical: spacing.md },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: spacing.md, gap: 8, backgroundColor: colors.surface },
+  card: { ...listCard, marginBottom: 0, gap: 8 },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   badge: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.errorBg },
   badgeText: { color: colors.error, fontWeight: "900", fontSize: 12 },

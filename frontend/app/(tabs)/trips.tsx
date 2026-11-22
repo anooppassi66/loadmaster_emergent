@@ -35,7 +35,7 @@ import {
   getTripLinkedExpenses,
 } from "../../src/store";
 import type { Customer, Driver, LoadingPoint, Material, QuoteRecord, Trip, User, Vehicle } from "../../src/types";
-import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { colors, listCard, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { NewTripHighlight, NEW_TRIP_FLASH_MS, waitCardFadeOut } from "../../src/NewTripHighlight";
 import { takeNewTrip } from "../../src/newTripFlash";
@@ -2377,18 +2377,7 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 8,
-    shadowColor: "#1E3A8A",
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 1,
+    ...listCard,
   },
   cardRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   truckAvatar: {

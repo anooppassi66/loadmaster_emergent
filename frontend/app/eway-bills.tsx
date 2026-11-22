@@ -11,7 +11,7 @@ import { ewbApplies, ewbInterState, ewbLimit, ewbStatus, formatEwbNo, setEwbRule
 import { apiGetBusinessSettings } from "../src/api";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { formatCurrency, formatDate, formatInvNo, getMyAdminScope, listQuotes } from "../src/store";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, listCard, radius, spacing } from "../src/theme";
 import type { QuoteRecord } from "../src/types";
 
 type Tab = "all" | "not_generated" | "generated" | "expired" | "cancelled" | "excluded";
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   countOn: { backgroundColor: colors.onSurfaceInverse },
   countText: { fontSize: 11, fontWeight: "800", color: colors.onSurfaceSecondary },
   countTextOn: { color: colors.brandPrimary },
-  card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: 4, marginBottom: spacing.sm },
+  card: { ...listCard, gap: 4 },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   invNo: { fontSize: 15, fontWeight: "800", color: colors.brandPrimary },
   cust: { fontSize: 14, fontWeight: "700", color: colors.onSurface },

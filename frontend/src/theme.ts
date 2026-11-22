@@ -120,6 +120,17 @@ export function useTheme() {
 }
 
 /** One input standard for every screen (Add Trip style). */
+/** App standard LIST card (repeating rows: customers, trips, bills…):
+ *  flat, white, 1px border, radius 14, padding 12, 8px gap between cards. */
+export const listCard = {
+  backgroundColor: colors.surface,
+  borderWidth: 1,
+  borderColor: colors.border,
+  borderRadius: 14,
+  padding: 12,
+  marginBottom: 8,
+} as const;
+
 export const input = {
   height: 48,
   radius: 14,

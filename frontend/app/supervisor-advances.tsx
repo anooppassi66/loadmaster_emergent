@@ -32,7 +32,7 @@ import {
 import type { DriverAdvanceCard } from "../src/store";
 import { DateTextInput } from "../src/DateField";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, radius, spacing, input } from "../src/theme";
+import { colors, listCard, radius, spacing, input } from "../src/theme";
 import { ADVANCE_METHODS as PAYMENT_METHODS, AdvanceMethodChips, advanceMethodIcon, normalizeAdvanceMethod } from "../src/AdvanceMethodChips";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
@@ -1606,12 +1606,7 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   card: {
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    marginBottom: spacing.md,
+    ...listCard,
   },
   cardHealthy: {},
   cardMuted: {

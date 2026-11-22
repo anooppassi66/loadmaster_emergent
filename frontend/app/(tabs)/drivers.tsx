@@ -14,7 +14,7 @@ import MaterialCommunityIcons from "@react-native-vector-icons/material-design-i
 import { getDriverSummaries, listAttendance } from "../../src/store";
 import type { DriverSummary } from "../../src/store";
 import type { Attendance } from "../../src/types";
-import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { colors, listCard, monoFont, radius, spacing } from "../../src/theme";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { useAuth } from "../../src/auth";
 import { useSyncedLoader } from "../../src/sync";
@@ -506,12 +506,8 @@ function DriverRow({
 
 const styles = StyleSheet.create({
   card: {
+    ...listCard,
     marginHorizontal: spacing.lg,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    padding: spacing.md,
   },
   cardLabel: { color: colors.muted, fontSize: 13, fontWeight: "600" },
   attCard: { marginTop: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: 12 },
@@ -540,7 +536,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.lg,
+    borderRadius: 14,
     overflow: "hidden",
   },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: spacing.md, paddingVertical: 12, minHeight: 64 },

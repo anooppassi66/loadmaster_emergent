@@ -5,7 +5,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-nat
 import { AppText as Text } from "./AppText";
 import { getSupplierLedger, listSuppliers } from "./store";
 import type { Customer } from "./types";
-import { colors, monoFont, radius, spacing } from "./theme";
+import { colors, listCard, monoFont, spacing } from "./theme";
 import { useSafeAreaInsets } from "./safeArea";
 import { useSyncedLoader } from "./sync";
 import { EmptyScene } from "./HomeToday";
@@ -111,15 +111,10 @@ const styles = StyleSheet.create({
   search: { marginTop: spacing.md, marginBottom: spacing.md },
   searchInput: { flex: 1, minWidth: 0, fontSize: 15, color: colors.onSurface },
   card: {
+    ...listCard,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
   },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.warningBg, alignItems: "center", justifyContent: "center" },
   avatarText: { fontSize: 16, fontWeight: "800", color: colors.warningStrong },

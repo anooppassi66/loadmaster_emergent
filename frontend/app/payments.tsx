@@ -7,7 +7,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { useToast } from "../src/Toast";
-import { colors, radius, spacing, input } from "../src/theme";
+import { colors, listCard, radius, spacing, input } from "../src/theme";
 import {
   api,
   apiSubPaymentMarkPaid,
@@ -350,8 +350,7 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
   chipTextOn: { color: colors.onBrandPrimary },
   card: {
-    backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1,
-    borderColor: colors.border, padding: spacing.md, marginBottom: spacing.md,
+    ...listCard,
   },
   top: { flexDirection: "row", alignItems: "center", gap: 8 },
   name: { fontSize: 15, fontWeight: "800", color: colors.onSurface },

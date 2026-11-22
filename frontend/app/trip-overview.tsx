@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { NewTripHighlight, waitCardFadeOut } from "../src/NewTripHighlight";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, listCard, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
 import { ListSkeleton } from "../src/ListSkeleton";
 import {
@@ -970,12 +970,7 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 15, fontWeight: "700", color: colors.onSurface, marginTop: 8 },
   emptyHint: { fontSize: 13, color: colors.muted, textAlign: "center", marginTop: 4 },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    ...listCard,
     gap: 6,
   },
   cardHeader: {

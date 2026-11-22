@@ -16,7 +16,7 @@ import {
 } from "../src/store";
 import type { VehicleSummary } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, listCard, monoFont, radius, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
 import { ActionSheet } from "../src/ActionSheet";
 
@@ -613,12 +613,7 @@ const styles = StyleSheet.create({
   },
   section: { paddingHorizontal: spacing.lg, marginTop: spacing.sm },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    ...listCard,
     gap: 10,
   },
   cardHeader: {

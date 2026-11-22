@@ -6,7 +6,7 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
-import { colors, monoFont, radius, spacing } from "./theme";
+import { colors, listCard, monoFont, radius } from "./theme";
 
 const AVATAR_PALETTE: { bg: string; fg: string }[] = [
   { bg: "#DBEAFE", fg: "#1E3A8A" }, // blue
@@ -129,17 +129,11 @@ export function CustomerCard({
 
 const styles = StyleSheet.create({
   card: {
+    ...listCard,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     minHeight: 64,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: spacing.sm,
   },
   avatar: {
     width: 40,

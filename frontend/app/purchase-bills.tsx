@@ -13,7 +13,7 @@ import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, listCard, monoFont, radius, spacing } from "../src/theme";
 import {
   formatCurrency,
   formatDate,
@@ -364,12 +364,7 @@ const styles = StyleSheet.create({
   },
   tabTextActive: { color: "#FFFFFF" },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    ...listCard,
   },
   cardHeader: {
     flexDirection: "row",
