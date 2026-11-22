@@ -29,7 +29,7 @@ import { setSessionToken, setRefreshToken } from "../src/sessionToken";
 import { setPendingRegistration } from "../src/pendingRegistration";
 import { getDeviceId, getDeviceLabel } from "../src/deviceId";
 import { useAuth } from "../src/auth";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, radius, spacing, input, fieldLabelStyle } from "../src/theme";
 import { useToast } from "../src/Toast";
 import type { User } from "../src/types";
 
@@ -71,12 +71,12 @@ export default function LoginScreen() {
       heroH,
       cardOverlap,
       cardPad: Math.round(20 * s),
-      inputH: Math.round(52 * s),
-      buttonH: Math.round(52 * s),
+      inputH: input.height,
+      buttonH: 48,
       gap: Math.round(12 * s),
       titleSize: Math.round(28 * s),
       subtitleSize: Math.round(14 * s),
-      inputFontSize: Math.round(16 * s),
+      inputFontSize: 15,
     };
   }, [winW, winH, insets.top, insets.bottom]);
 
@@ -432,11 +432,13 @@ export default function LoginScreen() {
           </Text>
 
           {/* Phone */}
+          <Text style={[styles.fieldLabel, { marginTop: layout.gap + 8 }]}>
+            Phone Number <Text style={styles.req}>*</Text>
+          </Text>
           <View
             style={[
               styles.inputRow,
               {
-                marginTop: layout.gap + 4,
                 height: layout.inputH,
                 paddingHorizontal: 14,
               },
@@ -445,7 +447,7 @@ export default function LoginScreen() {
             ]}
           >
             <View style={styles.iconLeft}>
-              <Ionicons name="call-outline" size={Math.round(20 * layout.s)} color="#0F172A" />
+              <Ionicons name="call-outline" size={18} color={colors.onSurface} />
             </View>
             <Text style={[styles.ccPrefix, { fontSize: layout.inputFontSize }]}>+91</Text>
             <TextInput
@@ -471,11 +473,13 @@ export default function LoginScreen() {
           ) : null}
 
           {/* PIN */}
+          <Text style={[styles.fieldLabel, { marginTop: spacing.md }]}>
+            PIN <Text style={styles.req}>*</Text>
+          </Text>
           <View
             style={[
               styles.inputRow,
               {
-                marginTop: layout.gap,
                 height: layout.inputH,
                 paddingHorizontal: 14,
               },
@@ -484,7 +488,7 @@ export default function LoginScreen() {
             ]}
           >
             <View style={styles.iconLeft}>
-              <Ionicons name="lock-closed-outline" size={Math.round(20 * layout.s)} color="#0F172A" />
+              <Ionicons name="lock-closed-outline" size={18} color={colors.onSurface} />
             </View>
             <TextInput
               testID="login-pin"
@@ -516,7 +520,7 @@ export default function LoginScreen() {
             >
               <Ionicons
                 name={showPin ? "eye-outline" : "eye-off-outline"}
-                size={Math.round(18 * layout.s)}
+                size={18}
                 color="#64748B"
               />
             </Pressable>
@@ -555,7 +559,7 @@ export default function LoginScreen() {
               // glyph ("Logi") — Android measures Inter with
               // letterSpacing slightly too narrow (client report).
               maxFontSizeMultiplier={1.2}
-              style={[styles.loginBtnText, { fontSize: Math.round(17 * layout.s) }]}
+              style={[styles.loginBtnText, { fontSize: 16 }]}
             >
               {"Login"}
             </Text>
@@ -592,7 +596,7 @@ export default function LoginScreen() {
                 size={Math.round(18 * layout.s)}
                 color={colors.brand}
               />
-              <Text style={[styles.registerBtnText, { fontSize: Math.round(15 * layout.s) }]}>
+              <Text style={[styles.registerBtnText, { fontSize: 16 }]}>
                 Create Super Admin
               </Text>
             </Pressable>
@@ -616,7 +620,7 @@ export default function LoginScreen() {
                 // Same clip fix as the Login button — without the cap the
                 // label wrapped and "Admin" was cut off (client report).
                 maxFontSizeMultiplier={1.2}
-                style={[styles.registerBtnText, { fontSize: Math.round(15 * layout.s) }]}
+                style={[styles.registerBtnText, { fontSize: 16 }]}
               >
                 Create Business Account
               </Text>
@@ -915,25 +919,26 @@ const styles = StyleSheet.create({
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 12,
+    borderRadius: input.radius,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: colors.border,
   },
+  fieldLabel: { ...fieldLabelStyle },
+  req: { color: colors.error },
   iconLeft: {
-    width: 30,
+    width: 18,
     height: 30,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 4,
+    marginRight: spacing.sm,
   },
   ccPrefix: { color: "#0F172A", fontWeight: "700", marginRight: spacing.sm },
   textInput: {
     flex: 1,
     fontSize: 14,
     color: "#0F172A",
-    // Semibold — the login phone/PIN are the app's hero inputs.
-    fontWeight: "600",
+    fontWeight: "400",
     minWidth: 0,
     paddingVertical: Platform.OS === "ios" ? 12 : 6,
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null),
@@ -949,7 +954,7 @@ const styles = StyleSheet.create({
   inputFocused: { borderColor: colors.brand, borderWidth: 1.5 },
   staffHint: { marginTop: 10, textAlign: "center", color: colors.muted, fontSize: 12, fontWeight: "500" },
   loginBtn: {
-    borderRadius: 12,
+    borderRadius: 14,
     backgroundColor: LOGIN_AMBER,
     flexDirection: "row",
     alignItems: "center",
@@ -1035,7 +1040,7 @@ const styles = StyleSheet.create({
   },
   // Outlined red "Register as Admin" button below the divider
   registerBtn: {
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1.5,
     borderColor: colors.brand,
     backgroundColor: "#FFFFFF",

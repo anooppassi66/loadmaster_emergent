@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only visual-consistency test of /login and /register-admin at 390x844 and 360x640 (Playwright DOM measurements + screenshots). PASS: every input row is 48px high, 14px radius, 1px #E2E8F0 border, 15px input font on both pages. On login the focused field gets a navy border (rgb 26,54,93). Login, Create Business Account and Continue buttons are all 48px with 14px radius. The red '*' shows on all 7 registration labels and both login labels. The 3:1 banner (2000x667) renders at winW/3 (390x130, 360x120) with no horizontal crop. The ra-wordmark is readable and does not overlap the back button. No horizontal overflow at either viewport. The PIN row sits side by side (170px + 170px at 390, 159px + 159px at 360) with errors inline below each field. Regression PASS: empty submit shows 6 inline errors and a mismatched PIN shows 'PINs do not match'. Admin Ravi 9666505054 / 2288 signs in automatically on the 4th PIN digit and lands on the Home dashboard (Prasara Aggregates). Minor visual deviations listed below. No accounts were created.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Login PIN eye toggle icon", "issue": "The size is Math.round(18 * layout.s), so it renders at 15px at 360x640 and 19px at 390x844. It is not 18px like every other input icon. Reference: app/login.tsx:523", "testID": "login-toggle-pin", "priority": "low"},
+      {"component": "Register banner bottom edge", "issue": "The card uses marginTop -12 (cardOverlap 12), so the bottom 12px of the 3:1 banner sits under the card. The checkmark badge at the bottom right is partly hidden, so the banner is not strictly shown in full. Reference: app/register-admin.tsx:61,272", "testID": "ra-wordmark", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Login vs Register inputs", "issues": [
+        "The text starts at different positions. Login wraps the icon in a 30px box with marginRight 4, so text starts at x=70. Register uses an 18px icon with marginRight 8, so text starts at x=62. That is an 8px horizontal difference, so the inputs are not pixel-identical (login.tsx:929-935 vs register-admin.tsx:653-659).",
+        "Only login shows a navy border on focus. Register inputs have no focus state (this matches the spec, but it is an inconsistency between the two pages).",
+        "Button label fonts differ: Login is 17*s (18px at 390), Create Business Account is 15*s, and Continue is a fixed 16px."
+      ]},
+      {"screen": "Login 360x640", "issues": ["The page needs about 95px of vertical scroll to reach Create Business Account and the staff hint. Scrolling works and nothing is clipped, but the code comment's claim that 'the entire page ALWAYS fits on one screen' does not hold on small phones."]},
+      {"screen": "Register (dead code)", "issues": ["layout.inputH, buttonH (52*s), gap, inputFontSize and labelSize are computed but unused. Inputs and buttons use fixed theme values. Safe to remove."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/login_390.png", ".screenshots/reg_390.png", ".screenshots/reg_360_errs.png", ".screenshots/login_360_scrolled.png"],
+  "action_items": [
+    "login.tsx:523 — set the eye icon size to a fixed 18 to match the 18px icon spec.",
+    "Optional: align the login icon wrapper (width 30, marginRight 4) with register (18px icon, marginRight 8) so the input text starts at the same x on both pages.",
+    "Optional: set register cardOverlap to 0, or give the banner 12px of extra height, if the banner must be fully visible."
+  ],
+  "critical_code_review_comments": [
+    "register-admin.tsx: the layout memo computes several unused values (inputH, buttonH, gap, inputFontSize, labelSize).",
+    "login.tsx is over 1270 lines, with many unused legacy styles (topRow, gsmText, materialsStrip, features, etc.). It should be trimmed or split."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "95%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Measure via input.parentElement getBoundingClientRect/getComputedStyle. The register banner is 2000x667. Ravi 9666505054/2288 signs in automatically and lands on '/'."
+}

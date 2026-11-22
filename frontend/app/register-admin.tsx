@@ -54,11 +54,11 @@ export default function RegisterAdminScreen() {
   const layout = useMemo(() => {
     const usableH = Math.max(winH - insets.top - insets.bottom, 480);
     const s = Math.max(0.72, Math.min(1.05, usableH / 760));
-    const heroH = Math.min(usableH * 0.30, winW / 1.547);
+    const heroH = winW / 3; // 3:1 banner shows in full, no crop
     return {
       s,
       heroH,
-      cardOverlap: Math.round(28 * s),
+      cardOverlap: 0,
       cardPad: Math.round(20 * s),
       inputH: Math.round(48 * s),
       buttonH: Math.round(52 * s),
@@ -237,16 +237,16 @@ export default function RegisterAdminScreen() {
         {/* Fixed hero image — sits at the top just like on the Login
             screen. Bounded to 30% of usable height so the form has
             plenty of room below. */}
-        <Image
-          source={require("../assets/images/loadmaster-hero.jpg")}
-          resizeMode="cover"
-          style={{
-            width: winW,
-            height: layout.heroH + insets.top,
-            paddingTop: insets.top,
-            backgroundColor: "#FFFFFF",
-          }}
-        />
+        <View style={{ paddingTop: insets.top, backgroundColor: "#FBF7F0" }}>
+          <Image
+            source={require("../assets/images/register-banner.jpg")}
+            resizeMode="cover"
+            style={{ width: winW, height: layout.heroH }}
+          />
+          <Text testID="ra-wordmark" style={[styles.wordmark, { top: insets.top + 10 }]}>
+            Load<Text style={{ color: "#F59E0B" }}>Master</Text>
+          </Text>
+        </View>
         {/* Back arrow floats on the hero image's top-left corner so it
             takes no space above the form. */}
         <Pressable
@@ -311,7 +311,7 @@ export default function RegisterAdminScreen() {
             {/* Business type — required (client request, Oct 2026).
                 Captured on the user record to tailor features later. */}
             <View style={{ marginBottom: spacing.md }}>
-              <Text style={styles.fieldLabel}>Business Type</Text>
+              <Text style={styles.fieldLabel}>Business Type <Text style={styles.req}>*</Text></Text>
               <Pressable
                 testID="ra-biztype"
                 onPress={() => setBizPickerOpen(true)}
@@ -643,7 +643,7 @@ function IconField(props: {
 }) {
   return (
     <View style={{ marginBottom: props.compact ? spacing.sm : spacing.md }}>
-      <Text style={styles.fieldLabel}>{props.label}</Text>
+      <Text style={styles.fieldLabel}>{props.label} <Text style={styles.req}>*</Text></Text>
       <View
         style={[
           styles.inputRow,
@@ -745,16 +745,17 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   fieldLabel: { ...fieldLabelStyle },
+  req: { color: colors.error },
+  wordmark: { position: "absolute", left: 0, right: 0, textAlign: "center", fontSize: 20, fontWeight: "900", color: colors.onSurface },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: input.radius,
-    paddingHorizontal: spacing.md,
-    paddingVertical: Platform.OS === "ios" ? 14 : 4,
+    paddingHorizontal: 14,
     backgroundColor: colors.surface,
-    minHeight: input.height,
+    height: input.height,
   },
   ccPrefix: { fontSize: 15, fontWeight: "700", color: colors.onSurface, marginRight: spacing.sm },
   input: {
@@ -763,7 +764,7 @@ const styles = StyleSheet.create({
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null),
     fontSize: 15,
     color: colors.onSurface,
-    paddingVertical: Platform.OS === "ios" ? 0 : 12,
+    paddingVertical: 0,
   },
   errorText: {
     marginTop: 6,
