@@ -4,7 +4,6 @@ import React from "react";
 import {
   Pressable,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
@@ -46,8 +45,7 @@ export function ScreenHeader({
 }) {
   const main = variant === "main";
   const insets = useSafeAreaInsets();
-  // Small phones (<360px): long titles drop to 15px and may wrap to 2 lines.
-  const narrow = useWindowDimensions().width < 360;
+  // Title: always 18px (main 22px), one line, ends with "…" if too long.
   const router = useRouter();
   const onBack = () => {
     if (router.canGoBack()) {
@@ -75,10 +73,8 @@ export function ScreenHeader({
         <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
           <View style={styles.titleRow}>
             <Text
-              style={[styles.title, main && styles.titleMain, { flexShrink: 1 }, narrow && title.length > 14 ? { fontSize: 15, lineHeight: 18 } : null]}
-              numberOfLines={narrow && title.length > 14 ? 2 : 1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
+              style={[styles.title, main && styles.titleMain, { flexShrink: 1 }]}
+              numberOfLines={1}
             >
               {title}
             </Text>
@@ -131,5 +127,5 @@ const styles = StyleSheet.create({
   // Detail pages: 18px title + 12px subtitle (main pages: 22px).
   title: { color: "#fff", fontSize: 18, fontWeight: "800", letterSpacing: -0.2 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
-  subtitle: { color: "#CBD5E1", fontSize: 12, fontWeight: "500", marginTop: 1 },
+  subtitle: { color: "#CBD5E1", fontSize: 12, fontWeight: "500", marginTop: 2 },
 });

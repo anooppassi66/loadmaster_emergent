@@ -1,0 +1,34 @@
+{
+  "summary": "Checked ScreenHeader title and subtitle text and styles at 390px and 340px, logged in as admin Ravi (9666505054/2288). 15 routes tested at each width: /monthly-expense-report, /business-settings, /add-payment, Drivers tab, /trip-overview, /add-purchase-bill, /quote, GST customer Raky, Non-GST customer Twins, /manage, /add-vehicle, /add-material, /supervisor-balance/<Gopi>, /credit-note and /subscription-plans. Every subtitle matches the brief exactly. Detail-page titles are 18px with nowrap and text-overflow ellipsis, at both widths. Subtitles are 12px with marginTop 2px. The header is 56px tall on every detail page; the Drivers tab is the 'main' variant, so its title is 22px and the header 57px including the 1px divider. No horizontal overflow, no page errors and no red screens. One visible problem: on Non-GST customers who have a phone number, the Call and menu buttons leave too little room, so the subtitle is cut off ('Non-GST customer · Ledger & state…' at 390px, 'Non-GST customer · Ledg…' at 340px). One code problem: adjustsFontSizeToFit with minimumFontScale 0.75 is still on the title. Web ignores it, but on iOS and Android it will shrink long titles to 13.5px instead of keeping 18px and showing an ellipsis.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Customer detail header (Non-GST)", "issue": "The subtitle 'Non-GST customer · Ledger & statement' is cut off whenever the Call and menu buttons are shown. Available width is 214px at 390px and 164px at 340px; the text needs 232px. The GST variant fits at 340px (212px).", "testID": "n/a", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer detail (340px)", "issues": ["The bottom 'Record Payment' button label is cut off to 'Record Paym…'. This was not part of this change."]}
+    ],
+    "react_native_issues": [
+      {"component": "ScreenHeader title", "issue": "The title still has adjustsFontSizeToFit and minimumFontScale={0.75}. On native, long titles will shrink to 13.5px before an ellipsis appears, which goes against the rule 'always 1 line at 18px'. Web ignores these props, so web tests pass. The comment at line 48 still describes the old 15px / 2-line behaviour. Reference: /app/frontend/src/ScreenHeader.tsx:48,78-79"},
+      {"component": "Trip Overview header", "issue": "The screen passes an onBack prop that ScreenHeader does not accept (a TypeScript prop error). The prop is ignored and the default back button logic runs. Reference: /app/frontend/app/trip-overview.tsx:418"}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Remove adjustsFontSizeToFit and minimumFontScale from the ScreenHeader title so native keeps 18px and shows an ellipsis. Also update the stale comment at ScreenHeader.tsx:48.",
+    "Shorten the Non-GST customer subtitle (e.g. 'Non-GST · Ledger & statement') or accept the truncation. It is cut off at both 390px and 340px when the Call button is shown.",
+    "Remove the unsupported onBack prop from trip-overview.tsx:418."
+  ],
+  "critical_code_review_comments": [
+    "credit-note.tsx:213 shows 'Against INV-xxx' when opened from an invoice. 'Reduce amount on an issued invoice' only appears on the picker and empty states. This is probably intended, but it differs from the brief.",
+    "Not exercised in the UI (checked in code only, and the strings match the brief): the edit-mode subtitle on Add Payment ('Change amount, date or method') and the E-Way Bill subtitle with the invoice number."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% text/style checks (30/30); 1 low-severity truncation"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sign-in API is POST /api/signin {phone,pin,deviceId:'e2e-test-device-1'} and returns token. Ravi IDs: GST customer Raky mvrhkqbz-emnml7k, Non-GST customer Twins mvlxy911-bn785vg, supervisor Gopi mvqhp4a5-dq5zcby. To measure the header: find the leaf div whose text is the subtitle; its parentElement is the title column and parentElement.parentElement is the header wrap. page.goto after the UI login keeps the session.",
+  "rca_of_issue": ""
+}

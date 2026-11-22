@@ -182,7 +182,7 @@ export default function DriversScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Drivers" noBack variant="main" />
+      <ScreenHeader title="Drivers" subtitle="Your team, attendance & performance" noBack variant="main" />
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 168 }}

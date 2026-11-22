@@ -4879,3 +4879,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Main tab pages (Parties, Trips, P&L, Drivers) → white header + dark title + divider (ScreenHeader variant=main, useDarkStatusBar); detail pages keep navy. SegmentTabs counts are pill badges (99+) — iteration 394
 - Header standard: safe area + 56px; main pages 22px title + 12px context subtitle (Parties get/pay, Trips period·count, P&L range); P&L +Expense 40px pill; detail headers 18px title — iteration 396
 - Typography standard (theme.type): main 22/800, inner 18/800, sheet 17/800, section 12/700 CAPS muted, sub 12/500; weight 900 removed from titles — iteration 397
+- Header subtitles on every page (purpose text), Monthly Expenses Report renamed, titles always 1 line 18px — iteration 398

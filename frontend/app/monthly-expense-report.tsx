@@ -179,7 +179,7 @@ export default function MonthlyExpenseReportPage() {
 
   return (
     <View style={styles.page}>
-      <ScreenHeader title="Monthly Expense Report" subtitle="Bhatta + driver expenses, by month" />
+      <ScreenHeader title="Monthly Expenses Report" subtitle="Driver bhatta & expenses, month by month" />
       <View style={styles.monthRow}>
         <Pressable
           testID="monthly-expense-prev"

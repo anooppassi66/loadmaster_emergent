@@ -344,6 +344,7 @@ export default function AddPurchaseBillScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={editing ? "Edit Purchase Bill" : "Add Purchase Bill"}
+        subtitle="Enter supplier invoice for GST input"
         fallbackHref="/purchase-bills"
       />
       <KeyboardAvoidingView

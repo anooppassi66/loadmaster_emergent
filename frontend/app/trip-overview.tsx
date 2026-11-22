@@ -414,7 +414,7 @@ export default function TripOverviewScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title="Trip Overview"
-        onBack={() => router.back()}
+        subtitle="Assign drivers to new & pending trips"
       />
       <SegmentTabs
         testIDPrefix="trip-overview-tab"

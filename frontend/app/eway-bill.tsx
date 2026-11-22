@@ -287,14 +287,14 @@ export default function EwayBillScreen() {
   if (inv && !ewbApplies(inv))
     return (
       <View style={styles.screen}>
-        <ScreenHeader title="E-Way Bill" />
+        <ScreenHeader title="E-Way Bill" subtitle="Generate e-way bill for this invoice" />
         <Text style={styles.blocked}>E-Way Bills are only for issued GST tax invoices.</Text>
       </View>
     );
   if (inv && !st)
     return (
       <View style={styles.screen}>
-        <ScreenHeader title="E-Way Bill" subtitle={formatInvNo(inv.number)} />
+        <ScreenHeader title="E-Way Bill" subtitle={`Generate e-way bill · ${formatInvNo(inv.number)}`} />
         <Text style={styles.blocked} testID="ewb-not-required">
           E-Way Bill is not required — consignment value is not above {formatCurrency(ewbLimit(inv))}.
         </Text>
@@ -304,7 +304,7 @@ export default function EwayBillScreen() {
   const locked = cancelled || excluded || isDirectEwb;
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="E-Way Bill" subtitle={inv ? formatInvNo(inv.number) : "Loading…"} />
+      <ScreenHeader title="E-Way Bill" subtitle={inv ? `Generate e-way bill · ${formatInvNo(inv.number)}` : "Generate e-way bill for this invoice"} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <KeyboardAwareScrollView bottomOffset={120} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {inv && st ? (

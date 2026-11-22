@@ -1363,7 +1363,7 @@ export default function CustomerLedgerScreen() {
       />
       <ScreenHeader
         title={customer?.name || "Customer"}
-        subtitle={customer ? (isGstCust ? "GST" : "NON-GST") : "Statement"}
+        subtitle={customer ? `${isGstCust ? "GST" : "Non-GST"} · Ledger & statement` : "Ledger & statement"}
         right={
           <View style={styles.headerActions}>
             {customer?.phone ? (

@@ -203,14 +203,14 @@ export default function CreateCreditNote() {
   if (!isAdmin)
     return (
       <View style={styles.screen}>
-        <ScreenHeader title="Create Credit Note" />
+        <ScreenHeader title="Create Credit Note" subtitle="Reduce amount on an issued invoice" />
         <Text style={styles.blocked}>Only the business owner can issue credit notes.</Text>
       </View>
     );
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Create Credit Note" subtitle={inv ? `Against ${formatInvNo(inv.number)}` : invoiceId ? "Loading…" : "Select the reference invoice"} />
+      <ScreenHeader title="Create Credit Note" subtitle={inv ? `Against ${formatInvNo(inv.number)}` : invoiceId ? "Loading…" : "Reduce amount on an issued invoice"} />
       {!invoiceId ? (
         <PickerModal
           testID="cn-pick-invoice"

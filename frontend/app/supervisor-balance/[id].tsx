@@ -2,7 +2,7 @@ import { fmtDate } from "../../src/dateFormat";
 import { useLoadingPopup } from "../../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   Image,
@@ -58,7 +58,6 @@ import { useAuth } from "../../src/auth";
  * the supervisor whose id matches the current session).
  */
 export default function SupervisorBalanceDetailScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   // `type=driver` reuses this same screen to render a driver's advance
@@ -748,7 +747,7 @@ export default function SupervisorBalanceDetailScreen() {
       <View style={[styles.root, { paddingTop: insets.top }]}>
         <ScreenHeader
           title={isDriver ? "Driver Balance" : "Supervisor Balance"}
-          onBack={() => router.back()}
+          subtitle="Advances given & expenses spent"
         />
         <View style={styles.emptyBox}>
           <Text style={styles.emptyTxt}>Loading…</Text>
@@ -761,8 +760,7 @@ export default function SupervisorBalanceDetailScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title={isDriver ? driverName : supervisor?.name || ""}
-        subtitle="Advance & expense ledger"
-        onBack={() => router.back()}
+        subtitle="Advances given & expenses spent"
       />
       <ScrollView
         contentContainerStyle={{

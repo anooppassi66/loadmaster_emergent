@@ -973,6 +973,7 @@ export default function QuoteScreen() {
                 : "Create Invoice"
               : "Get Quote"
         }
+        subtitle="Add items, tax & customer details"
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

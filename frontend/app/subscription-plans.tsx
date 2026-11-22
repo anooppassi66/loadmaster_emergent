@@ -85,7 +85,7 @@ export default function SubscriptionPlansScreen() {
   if (user?.role !== "super_admin") {
     return (
       <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-        <ScreenHeader title="Subscription Plans" subtitle="Super Admin only" />
+        <ScreenHeader title="Subscription Plans" subtitle="Create & edit plans shown at signup" />
         <View style={styles.empty}>
           <Ionicons name="lock-closed" size={36} color={colors.muted} />
           <Text style={styles.emptyText}>Only the Super Admin can manage plans.</Text>
@@ -96,7 +96,7 @@ export default function SubscriptionPlansScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Subscription Plans" subtitle="Shown on the Registration page" />
+      <ScreenHeader title="Subscription Plans" subtitle="Create & edit plans shown at signup" />
       <SegmentTabs
         testIDPrefix="plans-tab"
         value={tab}
