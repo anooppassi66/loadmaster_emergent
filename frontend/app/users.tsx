@@ -1892,9 +1892,9 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 0.4,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.6,
     textTransform: "uppercase",
     color: colors.muted,
     marginBottom: spacing.sm,

@@ -733,7 +733,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   title: {
-    fontWeight: "900",
+    fontWeight: "800",
     color: colors.onSurface,
     textAlign: "center",
     letterSpacing: -0.4,

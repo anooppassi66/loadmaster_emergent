@@ -580,10 +580,10 @@ const styles = StyleSheet.create({
   // Fields already carry their own 12px bottom margin, so no extra gap here.
   detailsCard: { gap: 0, paddingBottom: spacing.xs },
   groupTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
-    color: colors.onSurfaceSecondary,
-    letterSpacing: 0.8,
+    color: colors.muted,
+    letterSpacing: 0.6,
     marginBottom: 0,
     textTransform: "uppercase",
   },

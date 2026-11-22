@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surface,
   },
-  title: { fontSize: 24, fontWeight: "900", color: colors.onSurface, marginTop: spacing.sm },
+  title: { fontSize: 24, fontWeight: "800", color: colors.onSurface, marginTop: spacing.sm },
   subtitle: { fontSize: 13, color: colors.muted, marginTop: 4 },
   card: { marginTop: spacing.lg },
   cardTitle: { fontSize: 17, fontWeight: "800", color: colors.onSurface },

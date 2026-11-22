@@ -1,0 +1,40 @@
+{
+  "summary": "Frontend typography standard check at 390px. BLOCKER found and fixed: the app was a blank white page because the Metro bundle failed with 'SyntaxError: src/theme.ts: Identifier type has already been declared (124:13)'. The new `export const type` in theme.ts duplicated the existing `type` scale at line 91. I renamed the new one to `typeStd`; nothing references its keys (mainTitle, sheetTitle, section, sub). After the fix I checked these logins: Ravi admin, Task admin (for the supplier sheet) and driver Sand. Screens checked: Home, Parties, Trips (Nov and Oct with date group headers), P&L, Drivers, /settings, Users, Supervisor Advances, Driver detail, GST Pending, Add Purchase Bill, Create New Trip (Book Trip), Profile, Manage, Business Settings, Add Expense, supplier detail, and Driver Dashboard. Section headers measured through computed styles: QUICK CREATE, TODAY, RECENT PAYMENTS, TOP DUES, DAILY BREAKDOWN, ALL DRIVERS (2), STORAGE/MANAGE/ABOUT, ALL USERS (1), SUPERVISORS/DRIVERS, WHAT TO DO, TRIP DETAILS, MATERIALS & LOADS, ACCOUNT/SECURITY/BUSINESS/PLAN, all Manage groups, ASSIGNED LOADS and the Trips date headers. All are 12px Inter-Bold, letterSpacing 0.6, uppercase, rgb(100,116,139). No horizontal overflow (scrollWidth 390), no clipping, no console errors, no red screens. Sheets: driver Bhatta sheet title 'Bhatta and Expenses' is 17px. The shared ActionSheet title is 16px (Trips filter 'Filter by', supplier menu 'Suresh', driver profile sheet). Deviations from the brief: the /settings header is 46px, transparent, with no divider, not '56px white with divider'. The bills sheet title is grey uppercase 17px. Business Settings section heads were not converted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "src/theme.ts", "issue": "CRITICAL (fixed by T1): there were two `export const type` declarations (line 91 and the new one at line 124). Babel threw 'Identifier type has already been declared', the bundle failed and every route showed a blank white page. T1 renamed the new one to `typeStd` (unused). The main agent should decide whether to merge it into `type` or delete it.", "testID": "n/a", "priority": "CRITICAL"},
+      {"component": "Settings tab header", "issue": "The brief says 'Settings header now 56px white with divider', but app/(tabs)/settings.tsx styles.header only has padding. Measured: height 46px, backgroundColor transparent, borderBottomWidth 0. The git diff for settings.tsx only touches groupTitle. Note: /settings has href:null and nothing links to it, so it is only reachable by URL.", "testID": "n/a", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Sheets / ActionSheet", "issues": ["src/ActionSheet.tsx styles.title (line ~282) is fontSize 16, not the 17 sheet standard. This affects the Trips filter sheet 'Filter by', the supplier menu sheet title, the driver profile sheet and every other ActionSheet consumer.", "src/ActionPopup.tsx styles.title is 19px (only the weight changed from 900 to 800), which is inconsistent with the 17px popup title standard."]},
+      {"screen": "Bills (app/bills.tsx:708 sheetTitle)", "issue_note": "context mismatch", "issues": ["sheetTitle went from 13px to 17px but keeps color muted, textTransform uppercase and letterSpacing 0.4. It was a small caps label ('DC 123  CLIENT' / 'RST No. ...'), so it now renders as a loud 17px grey ALL-CAPS title with numberOfLines=1 that truncates long client names. Use colors.onSurface without uppercase (title style), or keep it as a 12px caps section label."]},
+      {"screen": "Business Settings", "issues": ["app/business-settings.tsx:446 sectionHead (BRANDING, BUSINESS CONTACT, GST & TAX) is still 11.5px/800, letterSpacing 0.8, color onSurfaceSecondary (darker), x=18. It does not match the 12/700/0.6 muted standard used on Profile and Manage."]},
+      {"screen": "Supplier/Customer detail ledger", "issues": ["The date group header '22 NOV 2026' is 12px uppercase muted but has letterSpacing normal, not 0.6 (supplier/[id].tsx was not part of the change)."]},
+      {"screen": "Profile / Manage vs others", "issues": ["Section headers on Profile and Manage sit at x=20 while cards start at x=16. On Settings, P&L, GST Pending and Drivers they sit at x=16. A small horizontal inconsistency."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Resolve the duplicate `type` export in src/theme.ts: T1 renamed the new one to `typeStd`. Merge it into `type` or delete it, and do NOT add a second `export const type`.",
+    "Implement the Settings header (56px, white background, 1px bottom divider) in app/(tabs)/settings.tsx styles.header, or update the brief.",
+    "Set src/ActionSheet.tsx styles.title fontSize to 17 (and consider 17 for the ActionPopup title, currently 19).",
+    "app/bills.tsx sheetTitle: drop the muted color and uppercase (use onSurface, normal case) or revert to a small caps label.",
+    "app/business-settings.tsx sectionHead: apply the 12/700/0.6 muted standard.",
+    "Optional: supplier/customer detail date headers need letterSpacing 0.6; align Profile and Manage section header indent (20) with the other screens (16)."
+  ],
+  "critical_code_review_comments": [
+    "theme.ts now has two type-scale objects with overlapping keys (pageTitle 18/700 vs 18/800, cardTitle 15/600 vs 15/700). Keep one source of truth.",
+    "driver/[id].tsx styles.sectionTitle was restyled but is never used (dead style).",
+    "240 `fontWeight: \"900\"` remain on non-title styles. AppText maps every weight from 700 up to Inter-Bold, so there is no visual difference, but it contradicts the 'Weight 900 is not used' comment."
+  ],
+  "updated_files": ["/app/frontend/src/theme.ts (renamed the duplicate `export const type` to `typeStd` to fix the bundle SyntaxError)"],
+  "success_rate": {"backend": "N/A", "frontend": "85% (all requested screens render with consistent section headers after the bundle fix; Settings header and ActionSheet 17px title not as specified)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login with localStorage gsm:device_id=e2e-test-device-1. AppText maps fontWeight to Inter-* fontFamily, so the computed fontWeight is always 400; check fontFamily (Inter-Bold) instead. Ravi driver Sand id mv25g46y-dbcc6lx; Task supplier Suresh mwrnam9e-zu6whob. Ravi now has supervisor Gopi 9111111110 (not created by T1). Trips Oct 2026 has 19 trips with date headers. Neither Ravi nor Task had bills on /bills, so the bills sheet was only reviewed in code. If the app shows a blank page, check expo.out.log for a SyntaxError first.",
+  "rca_of_issue": "Blank app RCA: the commit added `export const type = {mainTitle, pageTitle, sheetTitle, section, cardTitle, sub}` at theme.ts:124, but `export const type` already exists at line 91. Babel rejects a duplicate const in module scope, so Metro failed to bundle theme.ts (expo.out.log line ~207498) and the web preview rendered empty. Fix: rename or merge."
+}

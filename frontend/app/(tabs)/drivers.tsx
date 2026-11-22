@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   summaryValue: { flexShrink: 1, fontFamily: monoFont, fontSize: 26, fontWeight: "800", color: colors.onSurface },
   marginText: { fontSize: 12, fontWeight: "700", color: colors.success },
   listHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
+  sectionTitle: { fontSize: 12, fontWeight: "700", color: colors.muted, letterSpacing: 0.6, textTransform: "uppercase" },
   listCard: {
     marginHorizontal: spacing.lg,
     backgroundColor: colors.surface,

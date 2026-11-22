@@ -1484,9 +1484,9 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 12,
-    fontWeight: "900",
-    color: colors.onSurface,
-    letterSpacing: 0.4,
+    fontWeight: "700",
+    color: colors.muted,
+    letterSpacing: 0.6,
     textTransform: "uppercase",
   },
   sectionCountPill: {
@@ -1863,7 +1863,7 @@ const modalStyles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontWeight: "900",
+    fontWeight: "800",
     color: colors.onSurface,
   },
   hint: {

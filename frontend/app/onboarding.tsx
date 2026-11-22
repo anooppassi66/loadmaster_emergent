@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: "uppercase",
   },
-  title: { color: "#fff", fontSize: 24, fontWeight: "900", marginTop: 6 },
+  title: { color: "#fff", fontSize: 24, fontWeight: "800", marginTop: 6 },
   sub: { color: "#CBD5E1", fontSize: 13, marginTop: 6, lineHeight: 18 },
   card: {
     backgroundColor: colors.surface,

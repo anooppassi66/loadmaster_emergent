@@ -203,7 +203,7 @@ const s = StyleSheet.create({
   btnText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800", letterSpacing: 0.3 },
   backdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.55)", justifyContent: "center", padding: spacing.lg },
   sheet: { width: "100%", maxWidth: 460, alignSelf: "center", backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg },
-  sheetTitle: { fontSize: 18, fontWeight: "900", color: colors.onSurface, marginBottom: spacing.xs },
+  sheetTitle: { fontSize: 17, fontWeight: "800", color: colors.onSurface, marginBottom: spacing.xs },
   feat: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
   featText: { flex: 1, fontSize: 13.5, color: colors.onSurface },
   calc: { marginTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },

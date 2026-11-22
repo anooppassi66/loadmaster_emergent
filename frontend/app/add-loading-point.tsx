@@ -370,11 +370,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   groupTitle: {
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.6,
     color: colors.muted,
     marginBottom: spacing.sm,
+    textTransform: "uppercase",
   },
   empty: {
     alignItems: "center",

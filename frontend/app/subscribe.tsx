@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.lg,
   },
-  title: { fontSize: 20, fontWeight: "900", color: colors.onSurface, textAlign: "center" },
+  title: { fontSize: 20, fontWeight: "800", color: colors.onSurface, textAlign: "center" },
   sub: { fontSize: 13.5, color: colors.onSurfaceSecondary, textAlign: "center", lineHeight: 19 },
   section: { fontSize: 13, fontWeight: "800", color: colors.muted, marginBottom: spacing.sm },
   card: {

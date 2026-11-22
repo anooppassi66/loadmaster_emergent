@@ -129,7 +129,7 @@ const s = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   sheetHead: { flexDirection: "row", alignItems: "center", marginBottom: spacing.sm },
-  sheetTitle: { flex: 1, fontSize: 16, fontWeight: "800", color: colors.onSurface },
+  sheetTitle: { flex: 1, fontSize: 17, fontWeight: "800", color: colors.onSurface },
   close: {
     width: 40,
     height: 40,

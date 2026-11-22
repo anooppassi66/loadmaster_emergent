@@ -1372,10 +1372,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   sectionTitle: {
-    color: colors.onSurface,
-    fontSize: 15,
-    fontWeight: "800",
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
     marginBottom: spacing.md,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
   },
   emptyCard: {
     backgroundColor: colors.surface,

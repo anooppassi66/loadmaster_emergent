@@ -2012,12 +2012,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   sectionLabel: {
-    fontSize: 11,
-    fontWeight: "900",
+    fontSize: 12,
+    fontWeight: "700",
     color: colors.muted,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
     marginTop: spacing.md,
     marginBottom: spacing.sm,
+    textTransform: "uppercase",
   },
   profileCard: {
     backgroundColor: colors.surface,
@@ -2339,8 +2340,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   sheetTitle: {
-    fontSize: 16,
-    fontWeight: "900",
+    fontSize: 17,
+    fontWeight: "800",
     color: colors.onSurface,
     letterSpacing: -0.2,
   },

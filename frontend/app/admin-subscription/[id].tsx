@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   datesRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   dateBox: { flex: 1, backgroundColor: colors.surfaceTertiary, borderRadius: radius.md, padding: spacing.md },
   dateValue: { fontSize: 15, fontWeight: "800", color: colors.onSurface, marginTop: 4 },
-  sectionTitle: { fontSize: 15, fontWeight: "900", color: colors.onSurface, marginBottom: 4 },
+  sectionTitle: { fontSize: 12, fontWeight: "700", color: colors.muted, marginBottom: 4, letterSpacing: 0.6, textTransform: "uppercase" },
   listRow: { paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
   rowMain: { fontSize: 13, fontWeight: "700", color: colors.onSurface },
   rowSub: { fontSize: 11.5, color: colors.muted, marginTop: 2 },

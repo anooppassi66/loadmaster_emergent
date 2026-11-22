@@ -498,12 +498,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   groupTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.6,
     color: colors.muted,
     marginBottom: spacing.xs + 2,
     marginLeft: spacing.xs,
+    textTransform: "uppercase",
   },
   groupCard: {
     backgroundColor: colors.surface,

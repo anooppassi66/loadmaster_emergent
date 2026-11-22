@@ -87,5 +87,5 @@ const s = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surfaceTertiary,
   },
-  title: { fontSize: 15, fontWeight: "900", color: colors.onSurface, letterSpacing: -0.2 },
+  title: { fontSize: 15, fontWeight: "800", color: colors.onSurface, letterSpacing: -0.2 },
 });

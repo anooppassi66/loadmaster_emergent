@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 19,
-    fontWeight: "900",
+    fontWeight: "800",
     color: colors.onSurface,
     textAlign: "center",
     marginTop: spacing.sm,

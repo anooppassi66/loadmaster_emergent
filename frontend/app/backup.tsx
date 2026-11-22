@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     fontSize: 18,
-    fontWeight: "900",
+    fontWeight: "800",
     color: colors.onSurface,
     letterSpacing: -0.2,
   },

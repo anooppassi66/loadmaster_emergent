@@ -1275,13 +1275,14 @@ const styles = StyleSheet.create({
   },
   // Grouped-settings label above each block (Account / Security / …).
   sectionLabel: {
-    fontSize: 11.5,
-    fontWeight: "600",
-    color: colors.onSurfaceSecondary,
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
+    letterSpacing: 0.6,
     marginTop: spacing.md,
     marginBottom: spacing.sm,
     marginLeft: 4,
+    textTransform: "uppercase",
   },
   saveBar: { ...footerBar, },
   // Edit Business Profile — nested white logo card (matches the Business

@@ -705,10 +705,10 @@ const styles = StyleSheet.create({
     marginVertical: 8,
   },
   sheetTitle: {
-    fontSize: 13,
-    fontWeight: "800",
+    fontSize: 12,
+    fontWeight: "700",
     color: colors.muted,
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
     textTransform: "uppercase",
     marginBottom: 8,
   },

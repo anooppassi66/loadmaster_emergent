@@ -1931,10 +1931,12 @@ const styles = StyleSheet.create({
   emptyRowText: { flex: 1, fontSize: 14, color: colors.onSurfaceSecondary },
   emptyRowLink: { minHeight: 44, justifyContent: "center", alignSelf: "center" },
   sectionTitle: {
-    color: colors.onSurface,
-    fontSize: 15,
-    fontWeight: "600",
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
     marginBottom: spacing.sm,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
   },
   link: {
     color: colors.brand,

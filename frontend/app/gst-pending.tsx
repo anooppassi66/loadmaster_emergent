@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 12,
-    fontWeight: "900",
+    fontWeight: "700",
     color: colors.muted,
     letterSpacing: 0.6,
     textTransform: "uppercase",

@@ -164,7 +164,7 @@ const s = StyleSheet.create({
     maxHeight: "85%",
   },
   grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: spacing.md },
-  sheetTitle: { fontSize: 18, fontWeight: "800", color: colors.onSurface, marginBottom: spacing.lg },
+  sheetTitle: { fontSize: 17, fontWeight: "800", color: colors.onSurface, marginBottom: spacing.lg },
   step: { flexDirection: "row", gap: spacing.md },
   rail: { alignItems: "center", width: 36 },
   stepIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },

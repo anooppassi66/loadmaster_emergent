@@ -214,19 +214,25 @@ function prettyKey(k: string): string {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  // Main page header standard: 56px, 22/800 title, 1px divider.
   header: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingVertical: 6,
+    minHeight: 56,
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   title: { fontSize: 22, fontWeight: "800", color: colors.onSurface },
   groupTitle: {
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.6,
     color: colors.muted,
     marginTop: spacing.md,
     marginBottom: spacing.sm,
+    textTransform: "uppercase",
   },
   row: {
     flexDirection: "row",

@@ -2066,7 +2066,7 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 12, fontWeight: "500", color: colors.muted, marginTop: 1 },
   greetText: {
     fontSize: 16,
-    fontWeight: "900",
+    fontWeight: "800",
     color: colors.onSurface,
     letterSpacing: -0.1,
   },
@@ -2685,10 +2685,11 @@ const styles = StyleSheet.create({
   sectionTitle: {
     // Date never truncates — the count pill gives way instead.
     flexShrink: 0,
-    fontSize: 14,
-    fontWeight: "800",
-    color: colors.onSurface,
-    letterSpacing: 0.1,
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
   },
   sectionPill: {
     flexShrink: 1,

@@ -866,7 +866,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontWeight: "900",
+    fontWeight: "800",
     color: colors.onSurface,
   },
   subtitle: {

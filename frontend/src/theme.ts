@@ -90,8 +90,13 @@ export const font = {
  */
 export const type = {
   appName: { fontSize: 17, fontWeight: "600" as const },
-  pageTitle: { fontSize: 18, fontWeight: "700" as const },
-  sectionHead: { fontSize: 11, fontWeight: "700" as const, letterSpacing: 0.6 },
+  // Header standard: main tab page 22/800, inner page 18/800, sheet 17/800,
+  // section header 12/700 CAPS muted, sub-text 12/500. No weight 900.
+  mainTitle: { fontSize: 22, fontWeight: "800" as const },
+  pageTitle: { fontSize: 18, fontWeight: "800" as const },
+  sheetTitle: { fontSize: 17, fontWeight: "800" as const },
+  sectionHead: { fontSize: 12, fontWeight: "700" as const, letterSpacing: 0.6 },
+  sub: { fontSize: 12, fontWeight: "500" as const },
   cardTitle: { fontSize: 15, fontWeight: "600" as const },
   heroAmount: { fontSize: 26, fontWeight: "700" as const },
   statAmount: { fontSize: 16, fontWeight: "700" as const },

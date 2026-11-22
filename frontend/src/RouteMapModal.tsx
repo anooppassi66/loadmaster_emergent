@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 17,
-    fontWeight: "900",
+    fontWeight: "800",
     color: colors.onSurface,
     letterSpacing: 0.3,
   },

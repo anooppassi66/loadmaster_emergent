@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     paddingHorizontal: 2,
   },
-  sectionHead: { color: colors.onSurfaceSecondary, fontWeight: "800", fontSize: 11.5, letterSpacing: 0.8 },
+  sectionHead: { color: colors.muted, fontWeight: "700", fontSize: 12, letterSpacing: 0.6 },
   sectionNote: { color: colors.muted, fontWeight: "600", fontSize: 11.5 },
   card: {
     backgroundColor: colors.surface,

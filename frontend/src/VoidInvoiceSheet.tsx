@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: spacing.sm,
   },
-  title: { fontSize: 17, fontWeight: "900", color: colors.onSurface, textAlign: "center" },
+  title: { fontSize: 17, fontWeight: "800", color: colors.onSurface, textAlign: "center" },
   body: { fontSize: 12.5, color: colors.onSurfaceSecondary, textAlign: "center", marginTop: 6, lineHeight: 18 },
   note: { fontSize: 12, color: colors.brandPrimary, fontWeight: "700", textAlign: "center", marginTop: 8 },
   warn: { fontSize: 11.5, color: colors.error, fontWeight: "700", textAlign: "center", marginTop: 8 },

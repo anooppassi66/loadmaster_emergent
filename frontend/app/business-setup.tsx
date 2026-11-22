@@ -234,7 +234,7 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   wrap: { width: "100%", maxWidth: 640, alignSelf: "center" },
   wordmark: { fontSize: 26, fontWeight: "900", textAlign: "center", marginTop: spacing.md },
-  title: { fontSize: 22, fontWeight: "900", color: colors.onSurface, textAlign: "center", marginTop: spacing.md },
+  title: { fontSize: 22, fontWeight: "800", color: colors.onSurface, textAlign: "center", marginTop: spacing.md },
   sub: { fontSize: 13.5, color: colors.onSurfaceSecondary, textAlign: "center", marginTop: 4, lineHeight: 19 },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.md, marginTop: spacing.lg, gap: spacing.xs },
   logoRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginBottom: spacing.sm },

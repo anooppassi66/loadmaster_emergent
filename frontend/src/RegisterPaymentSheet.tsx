@@ -158,7 +158,7 @@ export function RegisterPaymentSheet({
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.55)", justifyContent: "center", padding: spacing.lg },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, alignItems: "center" },
-  title: { fontSize: 18, fontWeight: "900", color: colors.onSurface, marginTop: spacing.sm },
+  title: { fontSize: 18, fontWeight: "800", color: colors.onSurface, marginTop: spacing.sm },
   plan: { fontSize: 15, fontWeight: "800", color: colors.brandPrimary, marginTop: 4 },
   sub: { fontSize: 13, color: colors.onSurfaceSecondary, textAlign: "center", marginTop: spacing.sm, lineHeight: 19 },
   row: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: spacing.md },

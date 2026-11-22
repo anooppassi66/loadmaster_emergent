@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   title: {
-    fontSize: 16,
+    fontSize: 17,
     lineHeight: 22,
     paddingTop: 2,
     fontWeight: "800",
@@ -310,13 +310,14 @@ const styles = StyleSheet.create({
   },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 64 },
   sectionLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.6,
     color: colors.muted,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     paddingBottom: 2,
+    textTransform: "uppercase",
   },
   sectionGap: {
     borderTopWidth: StyleSheet.hairlineWidth,
