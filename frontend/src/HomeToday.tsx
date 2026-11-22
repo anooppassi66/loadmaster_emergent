@@ -2,7 +2,7 @@ import React from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
-import { colors, radius, spacing } from "./theme";
+import { colors, spacing } from "./theme";
 import { formatCurrency } from "./store";
 import type { Payment, Trip } from "./types";
 
@@ -70,12 +70,9 @@ export function EmptyScene({ title, hint }: { title: string; hint?: string }) {
 
 const s = StyleSheet.create({
   card: {
+    // Flat — sits inside the Home "Today" section card.
     flexDirection: "row",
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.xs,
   },
   cell: { flex: 1, paddingHorizontal: spacing.md, minWidth: 0 },
   cellDivider: { borderLeftWidth: 1, borderLeftColor: colors.divider },

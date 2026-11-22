@@ -840,7 +840,8 @@ export default function HomeScreen() {
             Each visible tile checks its permission gate first; hidden
             tiles are silently skipped so the grid stays symmetrical
             for any role. */}
-        <View style={[styles.section, styles.sectionGap]}>
+        <View style={styles.sectionCard} testID="home-section-blue">
+          <SectionTint tone="blue" />
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Quick Create</Text>
           </View>
@@ -942,8 +943,11 @@ export default function HomeScreen() {
 
         {/* Today at a glance — sits right under Quick Create (admins). */}
         {me?.role !== "supervisor" ? (
-          <View style={[styles.section, styles.sectionGap]}>
-            <Text style={styles.sectionTitle}>Today</Text>
+          <View style={styles.sectionCard} testID="home-section-amber">
+          <SectionTint tone="amber" />
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Today</Text>
+            </View>
             <HomeToday
               trips={allTripsList}
               payments={allPayments}
@@ -961,11 +965,13 @@ export default function HomeScreen() {
         {me?.role !== "supervisor" ? (
         <>
         {/* Recent payments (last 3) — Admin/Super Admin only */}
-        <View style={[styles.section, styles.sectionGap]}>
+        <View style={styles.sectionCard} testID="home-section-green">
+          <SectionTint tone="green" />
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Recent Payments</Text>
             <Pressable
               testID="home-view-all-payments"
+              style={{ minHeight: 44, justifyContent: "center" }}
               onPress={() => router.push("/received-payments")}
               hitSlop={8}
             >
@@ -1032,11 +1038,13 @@ export default function HomeScreen() {
 
         {/* Top dues — the few customers who owe the most (Zoho-style
             simple rows; the full list lives in the Customers tab). */}
-        <View style={[styles.section, styles.sectionGap]}>
+        <View style={styles.sectionCard} testID="home-section-slate">
+          <SectionTint tone="slate" />
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Top Dues</Text>
             <Pressable
               testID="home-view-all-customers"
+              style={{ minHeight: 44, justifyContent: "center" }}
               onPress={() => router.push("/(tabs)/customers")}
               hitSlop={8}
             >
@@ -1510,7 +1518,7 @@ function ActionTile({
 
 const styles = StyleSheet.create({
   // One continuous white surface: header → summary → quick create (Zoho-style).
-  root: { flex: 1, backgroundColor: colors.surface },
+  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   fixedHeader: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
@@ -1628,12 +1636,17 @@ const styles = StyleSheet.create({
   statSep: { width: 1, height: 28, backgroundColor: colors.divider },
   statLbl: { fontSize: 11, color: colors.muted, fontWeight: "500" },
   statVal: { fontSize: 13, fontWeight: "700", color: colors.onSurface, marginTop: 2, fontFamily: monoFont },
-  listCard: {
+  // Lists sit flat inside their section card (the card owns the border).
+  listCard: {},
+  sectionCard: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    padding: spacing.lg,
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: spacing.lg,
+    overflow: "hidden",
   },
   listRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
   listDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
@@ -1977,11 +1990,7 @@ const styles = StyleSheet.create({
     // Zoho-style: one white card, 4 compact icon+label items per row.
     flexDirection: "row",
     flexWrap: "wrap",
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.lg,
+    paddingVertical: spacing.sm,
     rowGap: spacing.lg,
   },
   actionTileCompact: { width: "25%", minHeight: 84, paddingHorizontal: 2, paddingVertical: spacing.sm, gap: 8 },
@@ -2371,3 +2380,22 @@ const styles = StyleSheet.create({
   },
 
 });
+
+// Very light bottom tint per section (≈3–4%), white at the top.
+const SECTION_TINTS = {
+  blue: "#EEF4FF",
+  amber: "#FFF7E6",
+  green: "#EDF9F1",
+  slate: "#F1F4F9",
+} as const;
+function SectionTint({ tone }: { tone: keyof typeof SECTION_TINTS }) {
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={[colors.surface, SECTION_TINTS[tone]]}
+      start={{ x: 0, y: 0.35 }}
+      end={{ x: 0, y: 1 }}
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+    />
+  );
+}

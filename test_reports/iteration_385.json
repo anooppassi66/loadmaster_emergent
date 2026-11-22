@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only visual check of the Home Dashboard section cards, logged in as Admin Ravi (9666505054 / 2288) at 390x844. The 4th PIN digit logs in automatically. All 4 section cards render: home-section-blue, amber, green and slate. Each is white with radius 16, a 1px #E2E8F0 border, the heading inside the card and a very light bottom gradient tint. Tint colours: #EEF4FF, #FFF7E6, #EDF9F1 and #F1F4F9. The page background is #F8FAFC. No section has a nested full-border child (0 found), so there are no double borders. No text is clipped. Hero cards are unchanged. Navigation passed for all 7 Quick Create tiles, the More sheet (and Manage inside it), both View all links, the Today strip, a recent payment row and a top dues row. Pull-to-refresh could not be checked on web. Supervisor view was not tested because no supervisor account exists and the request said not to create data. Section text and data are unchanged: Top Dues adds up to To Collect (₹3,54,067.80).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home", "issues": [
+        "The section gap is 12px (marginTop: spacing.md = 12), not the 16px described. Card padding is also 12px. Use spacing.lg if 16px was intended. Reference: app/(tabs)/index.tsx sectionCard (~line 1637).",
+        "The 'Today' heading is a plain sectionTitle and is not inside sectionHeaderRow (minHeight 32). Its heading-to-content spacing is slightly tighter than the other 3 cards. This is minor.",
+        "The tap area of the 'View all' links is 47x16 plus hitSlop 8, so about 32px tall. That is below the 44px minimum. This was already like this before the change."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/home1.png", ".screenshots/home2.png", ".screenshots/more.png"],
+  "action_items": [
+    "Optional: set the sectionCard marginTop (and padding) to spacing.lg (16) to match the 16px gap in the spec.",
+    "Optional: wrap the 'Today' title in sectionHeaderRow so all section headings are spaced the same.",
+    "Optional: raise the hitSlop on the View all links so the tap area reaches 44px."
+  ],
+  "critical_code_review_comments": [
+    "SectionTint is an absolutely positioned LinearGradient with pointerEvents='none', placed under content in a card with overflow:hidden. This is correct, and it does not block taps.",
+    "The tint colours, gradient start (y=0.35) and border are set as literal hex values outside the theme. Moving them into theme.ts would be cleaner."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of executed checks (pull-to-refresh and supervisor not verified)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The root URL lands on Create Account, so open /login directly. login-phone, then type the PIN into login-pin; it logs in on the 4th digit. Section cards are home-section-blue, amber, green and slate. RN-web RefreshControl cannot be triggered with a pull on web. There is no supervisor account in test_credentials."
+}
