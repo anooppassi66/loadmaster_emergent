@@ -1,5 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -80,7 +80,8 @@ export default function LoginScreen() {
     };
   }, [winW, winH, insets.top, insets.bottom]);
 
-  const [phone, setPhone] = useState("");
+  const { phone: phoneParam } = useLocalSearchParams<{ phone?: string }>();
+  const [phone, setPhone] = useState(() => (phoneParam || "").replace(/\D/g, "").slice(-10));
   const [pin, setPin] = useState("");
   const pinState = pin;
   const [showPin, setShowPin] = useState(false);
@@ -140,7 +141,7 @@ export default function LoginScreen() {
       /* offline — keep the local answer */
     }
     const lastPhone = await AsyncStorage.getItem("gsm:last_login_phone");
-    if (lastPhone) setPhone(lastPhone);
+    if (lastPhone) setPhone((cur) => cur || lastPhone);
   }, []);
 
   useEffect(() => {

@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the redesigned Forgot PIN (/forgot-pin) screen at 390x844 and 360x640. All /api/forgot-pin/{lookup,send-otp,verify-otp,reset} calls were mocked with page.route, so no real PIN was changed (the backend log shows no reset, verify-otp or PUT /users calls). Everything requested PASSED. Tapping login-forgot opens /forgot-pin. The header is white with a 40px back chip (forgot-back), followed by the title, subtitle and the 3-step stepper; the active dot is navy rgb(26,54,93) and completed steps show a check. Step 1 has one 'Mobile Number *' label with a red star rgb(220,38,38), the placeholder '10-digit mobile number' and the hint. The amber #FDB913 Continue button is 48px tall. One tap on Continue calls lookup and then send-otp, and there is no Send OTP button. Entering '12345' shows the inline error 'Enter your 10-digit mobile number', turns the field red and makes no API call. A mocked 'No Gmail ID linked' error shows the 'How to fix this' help box, which goes away when you type. Step 2 shows 'Sent to g***@gmail.com', the 6 boxes and keeps focus on the OTP input. The 'Code expires in 5:00' timer counts down live. 'Resend in 1:00' counts down too and changes to 'Resend code' after 60s; tapping it calls send-otp again and restarts both timers. The spam hint shows, and Verify stays disabled until all 6 digits are entered. A wrong code verifies automatically once and shows the error in red with all 6 boxes red; a manual Verify tap sends one more call. Pasting '123456' with Ctrl+V verifies automatically exactly once and moves to step 3. Step 3 shows New PIN and Confirm PIN side by side, the eye toggles switch the fields between hidden and visible, and the errors 'PINs do not match' and 'New PIN must be 4 digits' appear without calling the API. Reset sends {resetToken, newPin}, then the success screen (green check) appears without the stepper or the Back to Login link. Go to Login opens /login?phone=9666505054 with the phone already filled in. Only minor issues remain.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/forgot-pin step 2", "issues": ["The 'OTP sent to g***@gmail.com' toast briefly covers the top header area next to the back chip (it is temporary and does not block anything)."]},
+      {"screen": "/forgot-pin done", "issues": ["The back chip stays on the success screen and calls router.back(), which goes to /login without the phone filled in. Hiding it on the done step, or sending it to goLogin, would be more consistent."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/fp_step1_390.png", ".screenshots/fp_nogmail.png", ".screenshots/fp_wrong.png", ".screenshots/fp360_mismatch.png", ".screenshots/fp360_done.png", ".screenshots/fp360_login.png"],
+  "action_items": [
+    "Optional: on the done step, hide forgot-back or make it call goLogin so the phone is still filled in.",
+    "Optional: once otpExpiresIn reaches 0, disable forgot-verify-otp (it is enabled now whenever 6 digits are entered)."
+  ],
+  "critical_code_review_comments": [
+    "forgot-pin.tsx onReset: after the server reset succeeds, updateUser(match.id, {pin}) also calls pushUpdate('users', id, ...) on the backend whenever this device has a cached users list. That is a redundant PUT that may be unauthenticated or use another user's stale session. It also writes the plaintext PIN into the local cache. Consider updating only the local pinHash and skipping the network push.",
+    "listUsers().find(u => u.phone.replace(/\\D/g,'').endsWith(phone)) can match a different user whose number has the same last 10 digits. This is low risk."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only, endpoints mocked)", "frontend": "100%"},
+  "seed_data_creation": "None. All forgot-pin endpoints were mocked in the browser, and Ravi's PIN was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Mock with page.route('**/api/forgot-pin/**'). Errors come from the JSON 'detail' field. The OTP input testID is forgot-otp (a hidden input over the boxes). Clipboard paste works after grant_permissions(['clipboard-read','clipboard-write']) and Ctrl+V. Auto-verify moves to step 3 right away, so do not query forgot-otp after a valid paste. The resend cooldown is real time (60s); use wait_for_timeout(58000) after reaching step 2."
+}
