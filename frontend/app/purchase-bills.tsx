@@ -1,3 +1,4 @@
+import { SegmentTabs } from "../src/SegmentTabs";
 import { appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -117,20 +118,15 @@ export default function PurchaseBillsScreen() {
         title="Purchase Bills"
         subtitle={`${pending.length} pending  ${filed.length} filed`}
       />
-      <View style={styles.tabsWrap}>
-        <TabBtn
-          testID="tab-pending"
-          label={`Pending (${pending.length})`}
-          active={tab === "pending"}
-          onPress={() => setTab("pending")}
-        />
-        <TabBtn
-          testID="tab-filed"
-          label={`Filed (${filed.length})`}
-          active={tab === "filed"}
-          onPress={() => setTab("filed")}
-        />
-      </View>
+      <SegmentTabs
+        testIDPrefix="tab"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: "pending", label: "Pending", count: pending.length },
+          { key: "filed", label: "Filed", count: filed.length },
+        ]}
+      />
       <ScrollView
         contentContainerStyle={{
           padding: spacing.lg,
@@ -203,29 +199,6 @@ export default function PurchaseBillsScreen() {
   );
 }
 
-function TabBtn({
-  testID,
-  label,
-  active,
-  onPress,
-}: {
-  testID: string;
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      style={[styles.tab, active && styles.tabActive]}
-    >
-      <Text style={[styles.tabText, active && styles.tabTextActive]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
 
 function BillCard({
   bill,

@@ -1,3 +1,4 @@
+import { SearchBar } from "../../src/SearchBar";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { PrimaryFab, useFabCollapse } from "../../src/PrimaryFab";
 import { SupplierList } from "../../src/SupplierList";
@@ -9,7 +10,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
+import { AppText as Text } from "../../src/AppText";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
@@ -282,16 +283,15 @@ export default function CustomersScreen() {
           })}
         </View>
         <View style={styles.searchRow}>
-          <TextInput
+          <SearchBar
             testID="customers-search"
             value={query}
             onChangeText={setQuery}
             placeholder="Search customers"
-            placeholderTextColor={colors.muted}
             // Cap system font scaling so an enlarged phone font can't
             // stretch the row past its parent (same rule as Trips).
             maxFontSizeMultiplier={1.2}
-            style={styles.search}
+            style={{ flex: 1, minWidth: 0 }}
           />
           <Pressable
             testID="customers-sort-btn"
@@ -713,14 +713,14 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   // All / GST / Non-GST segmented tabs above the search bar.
-  // Filter chips (app standard: 32px pills) — GST / Non-GST filter.
+  // Filter chips (app standard: 36px pills) — GST / Non-GST filter.
   tabsRow: {
     flexDirection: "row",
     gap: spacing.sm,
     marginBottom: spacing.sm,
   },
   tabBtn: {
-    height: 32,
+    height: 36,
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,

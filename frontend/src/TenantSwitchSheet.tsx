@@ -1,10 +1,11 @@
+import { SearchBar } from "./SearchBar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useToast } from "./Toast";
 import { Modal } from "./AppModal";
-import { AppText as Text, AppTextInput as TextInput } from "./AppText";
+import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import { apiGetMeSilent, apiSetPinnedTenants } from "./api";
 import { pickAvatarColor } from "./CustomerCard";
@@ -188,23 +189,13 @@ export function TenantSwitchSheet({ visible, onClose, admins, selectedId, onSele
             <Ionicons name="close" size={22} color={colors.muted} />
           </Pressable>
         </View>
-        <View style={styles.searchBox}>
-          <Ionicons name="search" size={16} color={colors.muted} />
-          <TextInput
-            testID="tenant-search"
-            value={q}
-            onChangeText={setQ}
-            placeholder="Search name, business or mobile"
-            placeholderTextColor={colors.muted}
-            style={styles.searchInput}
-            autoCorrect={false}
-          />
-          {q ? (
-            <Pressable onPress={() => setQ("")} hitSlop={10} testID="tenant-search-clear">
-              <Ionicons name="close-circle" size={18} color={colors.muted} />
-            </Pressable>
-          ) : null}
-        </View>
+        <SearchBar
+          testID="tenant-search"
+          value={q}
+          onChangeText={setQ}
+          placeholder="Search name, business or mobile"
+          style={styles.searchBox}
+        />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.xl }}>
           {!q ? (
             <>
@@ -267,18 +258,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   title: { fontSize: 17, fontWeight: "800", color: colors.onSurface },
-  searchBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceSecondary,
-    marginBottom: spacing.md,
-  },
+  searchBox: { marginBottom: spacing.md },
   searchInput: { flex: 1, fontSize: 16, color: colors.onSurface, paddingVertical: 12 },
   sectionRow: {
     flexDirection: "row",

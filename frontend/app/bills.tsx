@@ -1,3 +1,4 @@
+import { SearchBar } from "../src/SearchBar";
 import { appAlert } from "../src/ActionPopup";
 import { fmtDate, fmtTime } from "../src/dateFormat";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -12,7 +13,7 @@ import {
   View,
 } from "react-native";
 import { Modal } from "../src/AppModal";
-import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
+import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
@@ -197,29 +198,14 @@ export default function BillsScreen() {
       >
         {bills.length > 0 ? (
           <>
-            <View style={styles.searchWrap}>
-              <Ionicons name="search" size={16} color={colors.muted} />
-              <TextInput
-                testID="bills-search"
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search ticket, vehicle or customer"
-                placeholderTextColor={colors.muted}
-                style={styles.searchInput}
-                returnKeyType="search"
-                autoCorrect={false}
-                autoCapitalize="none"
-              />
-              {query.length > 0 ? (
-                <Pressable
-                  testID="bills-search-clear"
-                  onPress={() => setQuery("")}
-                  hitSlop={8}
-                >
-                  <Ionicons name="close-circle" size={16} color={colors.muted} />
-                </Pressable>
-              ) : null}
-            </View>
+            <SearchBar
+              testID="bills-search"
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search ticket, vehicle or customer"
+              autoCapitalize="none"
+              style={styles.searchWrap}
+            />
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -513,18 +499,7 @@ function SheetAction({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  searchWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: Platform.OS === "ios" ? 12 : 6,
-    backgroundColor: colors.surface,
-    marginBottom: spacing.md,
-  },
+  searchWrap: { marginBottom: spacing.md },
   searchInput: {
     flex: 1,
     fontSize: 16,

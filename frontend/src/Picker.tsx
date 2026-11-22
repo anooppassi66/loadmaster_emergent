@@ -1,3 +1,4 @@
+import { SearchBar } from "./SearchBar";
 import { useLoadingPopup } from "./globalLoading";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -7,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { Modal } from "./AppModal";
-import { AppText as Text, AppTextInput as TextInput } from "./AppText";
+import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import { colors, radius, spacing } from "./theme";
 
@@ -119,11 +120,10 @@ export function PickerModal({
         {/* Search only for long lists — short lists (drivers, vehicles)
             stay compact like the Give Advance sheet. */}
         {options.length > 7 || q ? (
-          <TextInput
+          <SearchBar
             value={q}
             onChangeText={setQ}
             placeholder="Search"
-            placeholderTextColor={colors.muted}
             style={styles.search}
             testID="picker-search"
           />
@@ -162,7 +162,7 @@ export function PickerModal({
           ListEmptyComponent={
             <View style={{ padding: spacing.lg, alignItems: "center" }}>
               <Text style={{ color: colors.muted }}>
-                {emptyText || "Nothing here yet"}
+                {q ? "No matches" : emptyText || "Nothing here yet"}
               </Text>
             </View>
           }
@@ -305,19 +305,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
   },
   close: { fontSize: 16, color: colors.muted },
-  search: {
-    backgroundColor: colors.surfaceSecondary,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 14,
-    // Match the shared Field input typography (16px, regular, system
-    // font) so search boxes, dropdowns and text fields read identically.
-    fontSize: 16,
-    marginBottom: spacing.md,
-    color: colors.onSurface,
-  },
+  search: { marginBottom: spacing.md },
   headerAction: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,3 +1,4 @@
+import { SegmentTabs } from "../src/SegmentTabs";
 import { appAlert } from "../src/ActionPopup";
 import { fmtTime } from "../src/dateFormat";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -171,28 +172,16 @@ export default function DriverAllowancesScreen() {
         </View>
 
         {/* Pending / Paid tabs */}
-        <View style={styles.tabRow}>
-          <Pressable
-            testID="allowance-tab-pending"
-            onPress={() => setTab("pending")}
-            style={[styles.tab, tab === "pending" && styles.tabActive]}
-          >
-            <Text
-              style={[styles.tabText, tab === "pending" && styles.tabTextActive]}
-            >
-              Pending ({pending.length})
-            </Text>
-          </Pressable>
-          <Pressable
-            testID="allowance-tab-paid"
-            onPress={() => setTab("paid")}
-            style={[styles.tab, tab === "paid" && styles.tabActive]}
-          >
-            <Text style={[styles.tabText, tab === "paid" && styles.tabTextActive]}>
-              Paid ({paid.length})
-            </Text>
-          </Pressable>
-        </View>
+        <SegmentTabs
+          testIDPrefix="allowance-tab"
+          value={tab}
+          onChange={setTab}
+          style={{ marginTop: spacing.md, marginBottom: spacing.sm }}
+          tabs={[
+            { key: "pending", label: "Pending", count: pending.length },
+            { key: "paid", label: "Paid", count: paid.length },
+          ]}
+        />
 
         {/* Grid header — fixed columns keep the six fields separated */}
         <View style={styles.gridHeader}>

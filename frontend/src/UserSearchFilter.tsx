@@ -1,6 +1,6 @@
+import { SearchBar } from "./SearchBar";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Ionicons from "@react-native-vector-icons/ionicons";
-import { AppText as Text, AppTextInput as TextInput } from "./AppText";
+import { AppText as Text } from "./AppText";
 import { summarizeSubscription } from "./SubscriptionManager";
 import { SUBSCRIPTION_PLANS, type User } from "./types";
 import { colors, radius, spacing } from "./theme";
@@ -61,24 +61,12 @@ type Props = {
 export function UserSearchFilter({ query, onQuery, filter, onFilter, counts }: Props) {
   return (
     <View style={styles.wrap}>
-      <View style={styles.searchBox}>
-        <Ionicons name="search" size={16} color={colors.muted} />
-        <TextInput
-          testID="users-search"
-          value={query}
-          onChangeText={onQuery}
-          placeholder="Search name, business or mobile"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-        {query ? (
-          <Pressable testID="users-search-clear" onPress={() => onQuery("")} hitSlop={10}>
-            <Ionicons name="close-circle" size={18} color={colors.muted} />
-          </Pressable>
-        ) : null}
-      </View>
+      <SearchBar
+        testID="users-search"
+        value={query}
+        onChangeText={onQuery}
+        placeholder="Search name, business or mobile"
+      />
       {counts ? (
         <ScrollView
           horizontal

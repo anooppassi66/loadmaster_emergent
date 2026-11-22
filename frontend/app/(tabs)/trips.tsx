@@ -1,3 +1,5 @@
+import { SegmentTabs } from "../../src/SegmentTabs";
+import { SearchBar } from "../../src/SearchBar";
 import { ConfirmPopup } from "../../src/ActionPopup";
 import { formatDate as fmtDateStd, formatDateTime, fmtTime } from "../../src/dateFormat";
 import { customerBadge } from "../../src/gstin";
@@ -13,7 +15,7 @@ import {
   Platform,
 } from "react-native";
 import { Modal } from "../../src/AppModal";
-import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
+import { AppText as Text } from "../../src/AppText";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import { apiList } from "../../src/api";
 import {
@@ -1068,45 +1070,26 @@ export default function TripsScreen() {
         </Pressable>
       </View>
       {/* Segmented tabs — same control as the Customers page. */}
-      <View style={styles.segRow} accessibilityRole="tablist">
-        {(
+      <SegmentTabs
+        testIDPrefix="trips-tab"
+        value={tripTab}
+        onChange={setTripTab}
+        style={{ marginBottom: spacing.md }}
+        tabs={(
           [
             ["all", "All"],
             ["gst", "GST"],
             ["non_gst", "Non-GST"],
           ] as const
-        ).map(([k, label]) => {
-          const on = tripTab === k;
-          return (
-            <Pressable
-              key={k}
-              testID={`trips-tab-${k}`}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              aria-selected={on}
-              onPress={() => setTripTab(k)}
-              style={[styles.segBtn, on && styles.segBtnOn]}
-            >
-              <Text style={[styles.segText, on && styles.segTextOn]} numberOfLines={1}>
-                {label}
-              </Text>
-              <View style={[styles.segBadge, on && styles.segBadgeOn]}>
-                <Text style={[styles.segBadgeText, on && styles.segBadgeTextOn]} testID={`trips-count-${k}`}>
-                  {tiles[k].count}
-                </Text>
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
+        ).map(([k, label]) => ({ key: k, label, count: tiles[k].count, countTestID: `trips-count-${k}` }))}
+      />
       <View style={styles.searchWrap}>
         <View style={styles.searchRow}>
-          <TextInput
+          <SearchBar
             testID="trips-search"
             value={query}
             onChangeText={setQuery}
             placeholder="Search customer / DC / vehicle"
-            placeholderTextColor={colors.muted}
             // Single line — on narrow phones the long placeholder used
             // to wrap and its clipped second line showed up as faint
             // "…" dots under the search box (client report, Oct 2026).
@@ -1114,7 +1097,7 @@ export default function TripsScreen() {
             // Cap system font scaling so an enlarged phone font can't
             // stretch the row past its parent (same rule as trip chips).
             maxFontSizeMultiplier={1.2}
-            style={styles.search}
+            style={{ flex: 1, minWidth: 0 }}
           />
           <Pressable
             testID="trips-filter-btn"

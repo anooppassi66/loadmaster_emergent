@@ -1198,9 +1198,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  segOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  segText: { fontSize: 11.5, fontWeight: "700", color: colors.onSurfaceSecondary },
-  segTextOn: { color: colors.onBrand },
+  segOn: { backgroundColor: colors.brandTertiary, borderColor: colors.brand },
+  segText: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  segTextOn: { color: colors.brand, fontWeight: "600" },
   heroValue: {
     fontFamily: monoFont,
     color: "#fff",

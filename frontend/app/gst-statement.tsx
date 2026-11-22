@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { Modal } from "../src/AppModal";
+import { SearchBar } from "../src/SearchBar";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -826,23 +827,14 @@ export default function GstStatementScreen() {
         <View style={styles.listTitleRow}>
           <Text style={styles.listTitle}>INVOICES ({invoices.length})</Text>
         </View>
-        <View style={styles.searchWrap}>
-        <Ionicons name="search" size={16} color={colors.muted} />
-        <TextInput
+        <SearchBar
           testID="gst-search"
           placeholder="Customer / GSTIN / Invoice no."
-          placeholderTextColor={colors.muted}
           value={query}
           onChangeText={setQuery}
-          style={styles.searchInput}
           autoCapitalize="none"
+          style={styles.searchWrap}
         />
-        {query ? (
-          <Pressable onPress={() => setQuery("")} hitSlop={8}>
-            <Ionicons name="close-circle" size={16} color={colors.muted} />
-          </Pressable>
-        ) : null}
-      </View>
 
 
         {invoices.length === 0 ? (
@@ -1140,8 +1132,7 @@ const styles = StyleSheet.create({
   },
   periodArrow: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   periodLabel: { fontSize: 16, fontWeight: "800", color: colors.onSurface },
-  searchWrap: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, marginBottom: spacing.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingHorizontal: 12 },
-  searchInput: { flex: 1, height: 44, fontSize: 14, color: colors.onSurface },
+  searchWrap: { marginBottom: spacing.sm },
   summaryCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md },
   summaryTitle: { fontSize: 13, fontWeight: "600", color: colors.muted },
   summaryGrid: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },

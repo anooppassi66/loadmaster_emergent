@@ -4874,3 +4874,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Parties rename + tabs standard (Jun 2026): header & bottom tab 'Parties'; Customers|Suppliers use src/SegmentTabs.tsx (primary underline tabs 44px, counts); All/GST/Non-GST restyled as 32px pill filter chips. App standard: SegmentTabs for switching data sets, pill chips for filters.
 - Supplier Details screen parity (tabs, running balance, edit/delete payment, Add Purchase prefill, Statement PDF/WhatsApp) — DONE (iteration 390)
 - Home 'You'll Pay (Suppliers)' payables strip → opens Parties > Suppliers — DONE (iteration 391)
+- App-wide UI standard: SegmentTabs (44px underline) on Trips, Trip Overview, Driver Allowances, Subscription Plans, Quotes/Invoices, Purchase Bills, E-Way Bills (scrollable); shared SearchBar (44px, radius 12) on 12 screens; filter chips 36px — iteration 392

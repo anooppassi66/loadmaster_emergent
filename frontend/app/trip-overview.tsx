@@ -1,10 +1,10 @@
+import { SegmentTabs } from "../src/SegmentTabs";
 import { appAlert } from "../src/ActionPopup";
 import { PrimaryFab, useFabCollapse } from "../src/PrimaryFab";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../src/undoDelete";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -416,29 +416,12 @@ export default function TripOverviewScreen() {
         title="Trip Overview"
         onBack={() => router.back()}
       />
-      <View style={styles.tabsRow}>
-        <View style={styles.tabsInner}>
-          {TABS.map((t) => {
-            const isActive = active === t.key;
-            return (
-              <Pressable
-                key={t.key}
-                testID={`trip-overview-tab-${t.key}`}
-                onPress={() => setActive(t.key)}
-                style={[
-                  styles.tab,
-                  isActive && styles.tabActive,
-                  Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null,
-                ]}
-              >
-                <Text style={[styles.tabLabel, isActive && { color: colors.brand }]} numberOfLines={1}>
-                  {t.label} ({counts[t.key]})
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      <SegmentTabs
+        testIDPrefix="trip-overview-tab"
+        value={active}
+        onChange={setActive}
+        tabs={TABS.map((t) => ({ key: t.key, label: t.label, count: counts[t.key] }))}
+      />
 
       <ScrollView
         onScroll={fab.onScroll}

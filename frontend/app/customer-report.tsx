@@ -1142,7 +1142,7 @@ const styles = StyleSheet.create({
   },
   segmentBtn: {
     flex: 1,
-    paddingVertical: 10,
+    minHeight: 40,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 8,

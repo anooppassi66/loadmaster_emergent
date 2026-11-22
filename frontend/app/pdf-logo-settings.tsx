@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.45 },
   section: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
   seg: { flexDirection: "row", borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
-  segBtn: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, backgroundColor: colors.surface },
+  segBtn: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, backgroundColor: colors.surface },
   segOn: { backgroundColor: colors.brandTertiary },
   segText: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
   segTextOn: { color: colors.brandPrimary, fontWeight: "800" },

@@ -1,3 +1,4 @@
+import { SegmentTabs } from "../src/SegmentTabs";
 import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useCallback, useEffect, useState } from "react";
 import { formatDateTime } from "../src/dateFormat";
@@ -96,20 +97,15 @@ export default function SubscriptionPlansScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader title="Subscription Plans" subtitle="Shown on the Registration page" />
-      <View style={styles.tabs}>
-        {(["plans", "history"] as const).map((t) => (
-          <Pressable
-            key={t}
-            testID={`plans-tab-${t}`}
-            onPress={() => setTab(t)}
-            style={[styles.tab, tab === t && styles.tabActive]}
-          >
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === "plans" ? `Plans (${allPlans.length})` : "Change History"}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <SegmentTabs
+        testIDPrefix="plans-tab"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: "plans", label: "Plans", count: allPlans.length },
+          { key: "history", label: "Change History" },
+        ]}
+      />
       {loading ? (
         <ActivityIndicator color={colors.brandPrimary} style={{ marginTop: spacing.xl }} />
       ) : (

@@ -1,10 +1,11 @@
+import { SegmentTabs } from "../src/SegmentTabs";
 // E-Way Bills — one page for every issued GST invoice, grouped by
 // E-Way Bill status (Zoho-style): Not Generated, Generated, Expired,
 // Cancelled, Excluded. Tap a row to create / view its E-Way Bill.
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { AppText as Text } from "../src/AppText";
 import { ewbApplies, ewbInterState, ewbLimit, ewbStatus, formatEwbNo, setEwbRules, type EwbStatusKey } from "../src/ewayBill";
 import { apiGetBusinessSettings } from "../src/api";
@@ -71,21 +72,13 @@ export default function EwayBillsScreen() {
         title="E-Way Bills"
         subtitle={`${grouped.not_generated.length} not generated · ${grouped.generated.length} generated`}
       />
-      <View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-          {TABS.map((t) => {
-            const on = tab === t.key;
-            return (
-              <Pressable key={t.key} testID={`ewbs-tab-${t.key}`} onPress={() => setTab(t.key)} style={[styles.tab, on && styles.tabOn]}>
-                <Text style={[styles.tabText, on && styles.tabTextOn]}>{t.label}</Text>
-                <View style={[styles.count, on && styles.countOn]}>
-                  <Text style={[styles.countText, on && styles.countTextOn]}>{grouped[t.key].length}</Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
+      <SegmentTabs
+        scrollable
+        testIDPrefix="ewbs-tab"
+        value={tab}
+        onChange={setTab}
+        tabs={TABS.map((t) => ({ key: t.key, label: t.label, count: grouped[t.key].length }))}
+      />
       <FlatList
         data={data}
         keyExtractor={(r) => r.id}

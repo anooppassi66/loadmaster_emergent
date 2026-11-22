@@ -1,3 +1,4 @@
+import { SearchBar } from "../src/SearchBar";
 // Received Payments — every payment customers have paid to the business.
 // Opened from Home → "Received". (The /payments page is the Super Admin
 // subscription list and is unrelated to this.)
@@ -5,7 +6,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
-import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
+import { AppText as Text } from "../src/AppText";
 import { ListSkeleton } from "../src/ListSkeleton";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useSafeAreaInsets } from "../src/safeArea";
@@ -97,17 +98,13 @@ export default function ReceivedPaymentsScreen() {
                   {shown.length} payment{shown.length === 1 ? "" : "s"}
                 </Text>
               </View>
-              <View style={styles.search}>
-                <Ionicons name="search" size={18} color={colors.muted} />
-                <TextInput
-                  testID="received-payments-search"
-                  value={q}
-                  onChangeText={setQ}
-                  placeholder="Search customer, method, invoice"
-                  placeholderTextColor={colors.muted}
-                  style={styles.searchInput}
-                />
-              </View>
+              <SearchBar
+                testID="received-payments-search"
+                value={q}
+                onChangeText={setQ}
+                placeholder="Search customer, method, invoice"
+                style={styles.search}
+              />
             </View>
           }
           ListEmptyComponent={
@@ -172,18 +169,7 @@ const styles = StyleSheet.create({
   summaryLbl: { fontSize: 13, color: colors.onSurfaceSecondary, fontWeight: "500" },
   summaryAmt: { fontSize: 24, fontWeight: "700", color: colors.success, fontFamily: monoFont, marginTop: 4 },
   summaryHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  search: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    height: 44,
-    paddingHorizontal: spacing.md,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    marginBottom: spacing.md,
-  },
+  search: { marginBottom: spacing.md },
   searchInput: { flex: 1, fontSize: 14, color: colors.onSurface, paddingVertical: 0 },
   row: {
     flexDirection: "row",

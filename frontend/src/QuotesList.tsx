@@ -1,3 +1,5 @@
+import { SegmentTabs } from "./SegmentTabs";
+import { SearchBar } from "./SearchBar";
 import { appAlert } from "./ActionPopup";
 import { formatDateTime } from "./dateFormat";
 import { PrimaryFab, useFabCollapse } from "./PrimaryFab";
@@ -16,7 +18,7 @@ import {
 } from "react-native";
 import { DocPreviewFrame, fitHtmlToScreen, zoomableWebViewProps } from "./DocPreviewFrame";
 import { Modal } from "./AppModal";
-import { AppText as Text, AppTextInput as TextInput } from "./AppText";
+import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
@@ -731,51 +733,28 @@ export function QuotesList({
       />
       <View style={[styles.filters, fixedType === "invoice" && styles.filtersInv]}>
         {fixedType === "invoice" && !searchOpen ? null : (
-        <View style={[styles.searchRow, fixedType === "invoice" && { marginTop: spacing.sm }]}>
-          <Ionicons name="search" size={16} color={colors.muted} />
-          <TextInput
-            testID="qh-search"
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search number, customer, GSTIN"
-            placeholderTextColor={colors.muted}
-            style={styles.searchInput}
-            autoCorrect={false}
-            autoCapitalize="none"
-            autoFocus={fixedType === "invoice"}
-          />
-          {query ? (
-            <Pressable
-              onPress={() => setQuery("")}
-              hitSlop={10}
-              testID="qh-clear"
-            >
-              <Ionicons name="close-circle" size={18} color={colors.muted} />
-            </Pressable>
-          ) : null}
-        </View>
+        <SearchBar
+          testID="qh-search"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search number, customer, GSTIN"
+          autoCapitalize="none"
+          autoFocus={fixedType === "invoice"}
+          style={[{ marginBottom: 4 }, fixedType === "invoice" && { marginTop: spacing.sm }]}
+        />
         )}
         {fixedType ? null : (
-          <View style={styles.tabsRow}>
-            {(["all", "quote", "invoice"] as Tab[]).map((t) => (
-              <Pressable
-                key={t}
-                testID={`qh-tab-${t}`}
-                onPress={() => setTab(t)}
-                style={[styles.tab, tab === t && styles.tabActive]}
-              >
-                <Text
-                  style={[styles.tabText, tab === t && styles.tabTextActive]}
-                >
-                  {t === "all"
-                    ? "All"
-                    : t === "quote"
-                      ? "Quotes"
-                      : "Invoices"}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <SegmentTabs<Tab>
+            testIDPrefix="qh-tab"
+            value={tab}
+            onChange={setTab}
+            style={{ marginHorizontal: -spacing.lg, marginBottom: -spacing.sm, marginTop: spacing.xs, borderBottomWidth: 0 }}
+            tabs={[
+              { key: "all", label: "All" },
+              { key: "quote", label: "Quotes" },
+              { key: "invoice", label: "Invoices" },
+            ]}
+          />
         )}
         {fixedType === "invoice" ? (
           <View style={styles.invTabsBar}>
@@ -1719,25 +1698,26 @@ const styles = StyleSheet.create({
   },
   statusChip: {
     flex: 1,
-    paddingVertical: 6,
+    height: 36,
+    justifyContent: "center",
     alignItems: "center",
     borderRadius: 999,
-    backgroundColor: colors.surfaceSecondary,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
   },
   statusChipActive: {
-    backgroundColor: colors.brandSecondary,
-    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brand,
   },
   statusChipText: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 0.4,
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.onSurfaceSecondary,
   },
   statusChipTextActive: {
-    color: colors.onBrandSecondary,
+    color: colors.brand,
+    fontWeight: "600",
   },
 
   card: {

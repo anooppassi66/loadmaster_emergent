@@ -1,3 +1,4 @@
+import { SearchBar } from "../src/SearchBar";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -6,7 +7,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
+import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
@@ -113,17 +114,13 @@ export default function AttendanceListScreen() {
         title="Attendance"
         subtitle="Pick a driver to mark or view"
       />
-      <View style={styles.searchWrap}>
-        <Ionicons name="search" size={16} color={colors.muted} />
-        <TextInput
-          testID="attendance-search"
-          value={q}
-          onChangeText={setQ}
-          placeholder="Search driver name or phone"
-          placeholderTextColor={colors.muted}
-          style={styles.searchInput}
-        />
-      </View>
+      <SearchBar
+        testID="attendance-search"
+        value={q}
+        onChangeText={setQ}
+        placeholder="Search driver name or phone"
+        style={styles.searchWrap}
+      />
       <ScrollView
         contentContainerStyle={{
           padding: spacing.lg,
@@ -218,19 +215,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: spacing.xl,
   },
-  searchWrap: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-  },
+  searchWrap: { marginHorizontal: spacing.lg, marginTop: spacing.md },
   searchInput: {
     flex: 1,
     color: colors.onSurface,

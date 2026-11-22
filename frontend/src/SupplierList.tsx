@@ -1,8 +1,8 @@
+import { SearchBar } from "./SearchBar";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
-import Ionicons from "@react-native-vector-icons/ionicons";
-import { AppText as Text, AppTextInput as TextInput } from "./AppText";
+import { AppText as Text } from "./AppText";
 import { getSupplierLedger, listSuppliers } from "./store";
 import type { Customer } from "./types";
 import { colors, monoFont, radius, spacing } from "./theme";
@@ -55,14 +55,11 @@ export function SupplierList() {
             <Text style={styles.sumSub}>{rows.length} {rows.length === 1 ? "supplier" : "suppliers"}</Text>
           </View>
           <View style={styles.search}>
-            <Ionicons name="search" size={18} color={colors.muted} />
-            <TextInput
+            <SearchBar
               testID="suppliers-search"
               value={q}
               onChangeText={setQ}
               placeholder="Search suppliers"
-              placeholderTextColor={colors.muted}
-              style={styles.searchInput}
             />
           </View>
         </View>
@@ -111,19 +108,7 @@ const styles = StyleSheet.create({
   sumLbl: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
   sumAmt: { fontFamily: monoFont, fontSize: 24, fontWeight: "800", color: colors.onSurface, marginTop: 4 },
   sumSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  search: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    height: 48,
-    paddingHorizontal: 14,
-    marginTop: spacing.md,
-    marginBottom: spacing.md,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
+  search: { marginTop: spacing.md, marginBottom: spacing.md },
   searchInput: { flex: 1, minWidth: 0, fontSize: 15, color: colors.onSurface },
   card: {
     flexDirection: "row",

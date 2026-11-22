@@ -1,3 +1,4 @@
+import { SearchBar } from "../../src/SearchBar";
 import { footerBar, footerPadBottom } from "../../src/footerBar";
 import { useLoadingPopup } from "../../src/globalLoading";
 import { toDate, fmtTime } from "../../src/dateFormat";
@@ -2202,18 +2203,14 @@ export default function CustomerLedgerScreen() {
                   Today / Month to Date / Previous Month / All) live in
                   this dropdown now (reference design, Oct 2026). */}
               <View style={styles.stmtSearchRow}>
-                <View style={styles.stmtSearchBox}>
-                  <Ionicons name="search" size={16} color={colors.muted} />
-                  <TextInput
-                    testID="stmt-search"
-                    placeholder="Search entries"
-                    placeholderTextColor={colors.muted}
-                    value={stmtSearch}
-                    onChangeText={setStmtSearch}
-                    style={styles.stmtSearchInput}
-                    autoCapitalize="none"
-                  />
-                </View>
+                <SearchBar
+                  testID="stmt-search"
+                  placeholder="Search entries"
+                  value={stmtSearch}
+                  onChangeText={setStmtSearch}
+                  autoCapitalize="none"
+                  style={{ flex: 1, minWidth: 0 }}
+                />
                 <Pressable
                   testID="stmt-range-dropdown"
                   onPress={() => setStmtFilterSheetOpen(true)}

@@ -1,0 +1,39 @@
+{
+  "summary": "Frontend-only UI-consistency test (SegmentTabs + SearchBar refactor) at 390x844. Logins used: Ravi 9666505054/2288, Task 6363636363/2288 and Super Admin Sandeep 9666888937/1111 (deviceId e2e-test-device-1). No red screens and no pageerrors. No horizontal page overflow (scrollWidth=390 on every screen tested). Every SearchBar measured exactly 44px tall, 12px radius, 1px border, white background and 14px font, and each showed a working <testID>-clear button that empties the input: trips-search, customers-search, suppliers-search, qh-search, received-payments-search, attendance-search, stmt-search, users-search and picker-search. bills-search is only rendered when bills exist; Ravi has 0 bills, so it was not visible. Every SegmentTabs bar is 44px high with a navy rgb(26,54,93) underline only on the active tab, and switching works on trips-tab-all/gst/non_gst, trip-overview-tab-new/pending/cancelled, allowance-tab-pending/paid, tab-pending/filed, qh-tab-all/quote/invoice and plans-tab-plans/history. Trips counts were checked for Oct 2026: All 19 / GST 0 / Non-GST 19. The GST tab gives 0 loads and Non-GST gives 19. Searching 'Twins' narrows the counts to 11/0/11 ('11 of 19 loads'), and clearing restores 19. Customers All/GST/Non-GST chips are 36px pills: active rgb(239,246,255) with a navy border, inactive white. P&L range chips are 36px pills in the same style. CRITICAL BUG FOUND AND FIXED: on E-Way Bills, all 6 scrollable tabs collapsed to 28px wide with invisible labels. SegmentTabs used tabScroll {flex:0}, which RN-web turns into flex-basis 0%. After the fix the tabs are 58-140px wide, scroll horizontally (Excluded scrolls into view when tapped) and switch correctly. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SegmentTabs scrollable (E-Way Bills)", "issue": "FIXED by testing agent: tabScroll {flex:0} on RN-web gives flex-basis 0%, so every tab was 28px wide and its label was invisible. Changed to tabFill {flex:1} for fixed tabs and tabScroll {flexShrink:0, paddingHorizontal:14} for scrollable tabs.", "testID": "ewbs-tab-*", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Quotes & Invoices (QuotesList)", "issues": ["The status filter row qh-status-filter-all/draft/sent/paid is still 26px-high chips with a 10px font. It is not the 36px FilterChip pill standard and its active colour differs (rgb(219,234,254) with no navy border). Reference: src/QuotesList.tsx:800,1699.", "qh-tab-* tabs show no count beside the label, even though there are 4 saved records. The bar also overrides borderBottomWidth:0, unlike the Parties style. Reference: src/QuotesList.tsx:747-756.", "The search box sits above the tabs with about 4px gap below the header (y=72 vs header bottom 68). Trips and Parties put the tabs first."]},
+      {"screen": "All SearchBars (web preview)", "issues": ["When focused, the inner TextInput shows the browser's default focus outline, so a dark rectangle appears inside the bordered 44px box (seen on customers-search, suppliers-search, trips-search, stmt-search and picker-search). Add outlineStyle:'none' (web) to SearchBar's s.input. Reference: src/SearchBar.tsx:67."]},
+      {"screen": "P&L", "issues": ["There are now 6 range chips (Today, Yesterday, This Month, Last Month, All, Custom). At 390px, 'Last Month' is clipped and All/Custom are off-screen (x=390 and x=439), so the user has to scroll horizontally. The code comment says all five should fit on one row."]},
+      {"screen": "GST Statement", "issues": ["gst-search is still a hand-rolled input (16px icon, its own styles) and does not use the shared SearchBar. Reference: app/gst-statement.tsx:829-845."]},
+      {"screen": "Picker (Assign to Admin)", "issues": ["When a search has no match, it shows emptyText 'No Admin users yet. Create one from Manage → Users.' This is misleading; it should say 'No matches'. Reference: src/Picker.tsx and app/add-customer.tsx:582."]},
+      {"screen": "LocationPickerModal", "issues": ["The map 'Search address or place…' input does not use SearchBar: no search icon and different styling. Reference: src/LocationPickerModal.tsx."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_392.json"],
+  "action_items": [
+    "Review the SegmentTabs fix the testing agent made in src/SegmentTabs.tsx (scrollable tabs no longer use flex:0).",
+    "Switch the QuotesList status filters (qh-status-filter-*) to the 36px FilterChip pill style. Optionally add counts to qh-tab-* and keep the standard bottom border.",
+    "Add outlineStyle:'none' to the SearchBar input on web to remove the focus ring that appears inside the search box.",
+    "Migrate gst-search (gst-statement.tsx) and the LocationPickerModal search to SearchBar.",
+    "P&L range chips: make the 6 chips fit at 390px, or accept horizontal scroll and update the code comment.",
+    "Picker: show a 'No matches' message when the search query returns nothing."
+  ],
+  "critical_code_review_comments": [
+    "SegmentTabs: flex:0 on RN-web means flex-basis 0%. Use flexGrow/flexShrink longhands instead (now fixed).",
+    "Picker shows its search box when options.length > 7 || q. This is fine: clearing the query on a list of 7 or fewer options hides the box again, as intended."
+  ],
+  "updated_files": ["/app/frontend/src/SegmentTabs.tsx"],
+  "success_rate": {"backend": "N/A", "frontend": "95% (1 critical tab-layout bug found and fixed; remaining items are style inconsistencies)"},
+  "seed_data_creation": "None; no data was created or modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1. Filling login-pin auto-submits, so do not click login-submit (global-loading-blocker intercepts it). Ravi's current month (Nov 2026) has 0 visible trips; tap trips-month-prev to get to Oct 2026 (19 non-GST trips). Ravi has only 3 customers, so the picker search does not render. Use Super Admin → /add-customer → add-customer-owner to get a picker with more than 7 options. Customer ledger stmt-search is behind ledger-view-pdf-btn on /customer/mvlxy911-bn785vg (Twins). Tabs render role='tab' (aria-selected is not exposed); detect the active tab via the underline (lastElementChild backgroundColor rgb(26,54,93)).",
+  "rca_of_issue": "E-Way Bills tabs invisible: SegmentTabs style was [s.tab {flex:1}, s.tabScroll {flex:0}]. In react-native-web, flex:0 resolves to flex: 0 0 0%, so inside the horizontal ScrollView each Pressable's width was just its 2x14px padding, and the nowrap/overflow-hidden label was clipped to 0. Fix: apply flex:1 only to non-scrollable tabs and give scrollable tabs flexShrink:0 with auto basis."
+}
