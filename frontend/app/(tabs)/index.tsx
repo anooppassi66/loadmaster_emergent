@@ -65,7 +65,8 @@ import { SuperAdminCenter } from "../../src/SuperAdminCenter";
 import { isGstCustomer } from "../../src/CustomerDetailsCard";
 
 /** Home amounts: drop a trailing ".00" (paise kept only when present). */
-const homeAmt = (n: number) => formatCurrency(n).replace(/\.00$/, "");
+// Home shows whole rupees (paise stay on invoices/PDFs).
+const homeAmt = (n: number) => formatCurrency(Math.round(n)).replace(/\.00$/, "");
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -429,12 +430,12 @@ export default function HomeScreen() {
                 onError={() => setLogoFailed(true)}
               />
             ) : (
-              <View style={[styles.heroLogo, styles.logoPlaceholder]}>
-                <Ionicons
-                  name="image-outline"
-                  size={20}
-                  color={colors.muted}
-                />
+              <View style={[styles.heroLogo, styles.logoPlaceholder]} testID="home-logo-initial">
+                {businessName ? (
+                  <Text style={styles.logoInitial}>{businessName.trim().charAt(0).toUpperCase()}</Text>
+                ) : (
+                  <Ionicons name="image-outline" size={20} color={colors.muted} />
+                )}
               </View>
             )}
           </Pressable>
@@ -1536,7 +1537,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderLeftWidth: 4,
     borderLeftColor: colors.brand,
-    borderRadius: 14,
+    borderRadius: 16,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
@@ -1550,7 +1551,7 @@ const styles = StyleSheet.create({
   sumTile: {
     flex: 1,
     minHeight: 84,
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: spacing.md,
     paddingHorizontal: 10,
     justifyContent: "space-between",
@@ -1675,11 +1676,11 @@ const styles = StyleSheet.create({
   logoWrap: {
     position: "relative",
   },
+  logoInitial: { fontSize: 20, fontWeight: "800", color: colors.brand },
   logoPlaceholder: {
-    backgroundColor: colors.surfaceSecondary,
+    backgroundColor: colors.brandTertiary,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderStyle: "dashed",
+    borderColor: colors.brandSecondary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1990,10 +1991,10 @@ const styles = StyleSheet.create({
     // Zoho-style: one white card, 4 compact icon+label items per row.
     flexDirection: "row",
     flexWrap: "wrap",
-    paddingVertical: spacing.sm,
-    rowGap: spacing.lg,
+    paddingTop: spacing.xs,
+    rowGap: spacing.sm,
   },
-  actionTileCompact: { width: "25%", minHeight: 84, paddingHorizontal: 2, paddingVertical: spacing.sm, gap: 8 },
+  actionTileCompact: { width: "25%", minHeight: 80, paddingHorizontal: 2, paddingVertical: 4, gap: 8 },
   actionIconCompact: { width: 52, height: 52, borderRadius: 26 },
   actionIconPressed: { backgroundColor: colors.brandSecondary },
   actionLabelCompact: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },

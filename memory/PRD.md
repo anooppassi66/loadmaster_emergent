@@ -4866,3 +4866,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Required * (Jun 2026): one red star app-wide via src/RequiredStar.tsx (withRequiredStar in Field/SelectRow/DateField/BillPhotoField/MultiPhotoField; RequiredStar for inline labels).
 - Forgot PIN redesign (Jun 2026): white auth-style header, Stepper with ✓, OTP auto-sent on Continue, shared src/OtpBoxes.tsx (6 boxes, auto-verify), live expiry/resend timers, New/Confirm PIN side by side with eye, amber 48px buttons, Go to Login prefills phone (login reads ?phone=).
 - Home dashboard visual (Jun 2026): grey page bg, each section (Quick Create/Today/Recent Payments/Top Dues) is a white bordered radius-16 card with a subtle bottom tint (blue/amber/green/slate); inner lists/grid/Today flat.
+- Home final polish: hero cards radius 16, tighter Quick Create grid, whole-rupee amounts on Home (homeAmt rounds), business initial shown when no logo.
