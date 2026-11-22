@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only regression check after the navigation animation change (root Stack slide_from_right 250ms, createFormOptions slide_from_bottom 280ms or slide_from_right when editId is set, (tabs) fade 200ms, Tabs fade 150ms, ActionSheet Reanimated SlideInDown 250ms). Tested as Admin Ravi (9666505054 / 2288) at 390x844 in the web preview. Login on the 4th PIN digit works. All 7 Quick Create tiles open the correct route and header-back returns to Home: Book Trip -> /create-new-trip, Receive -> /add-payment, Invoice -> /quote?type=invoice, Expense -> /add-expense, Customer -> /add-customer, Purchase -> /add-purchase-bill, Assign Trip -> /trip-overview. The More sheet opens and all 5 options plus Cancel are present. Backdrop tap closes it and Cancel closes it. Add Trip opens /add-trip and back works. Drivers opens the driver-sheet, and backdrop tap closes it. Driver Performance opens /drivers. Manage and 8 of its sub-pages open and back works: profile, add-material, add-vehicle, add-loading-point, users, business-settings, backup, customer-report. Opening /manage directly and pressing back falls back to Home. Tab switching works for Home, Customers, Trips and P&L, including rapid switching, with no blank screens. Customer detail opens and back returns to /customers. Customer edit (/add-customer?editId) opens prefilled and back returns to the same customer page. On the Drivers page the period sheet and sort sheet open, their options are tappable and close the sheet, and backdrop tap closes them with no leftover backdrop. Driver detail menu -> Edit Driver (/add-driver?editId) opens prefilled and back returns to driver detail; the menu reopens and Cancel closes it. The Delete Customer confirm dialog opens and Cancel closes it with no stuck overlay (nothing was deleted). No console errors or page errors appeared in any run; only the existing shadow / pointerEvents / useNativeDriver deprecation warnings. The animations themselves could not be checked visually because native-stack animations do not run on web.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Receive Payment auto-opened customer picker", "issue": "If Receive is tapped about 2s after login, the auto-opened picker shows 'No customers yet' even though Ravi has 3 customers. It opens after listCustomers() returns, but the local store is still empty right after login. When opened later, the picker lists all 3 customers. This was there before the animation change and is unrelated to it. Reference: app/add-payment.tsx:128-137", "testID": "home-action-record-payment", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "ActionSheet exit animation", "issue": "The sheet has entering={SlideInDown} but no exiting animation. On close it fades out with the Modal (animationType='fade') instead of sliding down, so open and close do not mirror each other. Reference: src/ActionSheet.tsx:79-80"},
+      {"component": "Create-form back gesture direction (iOS)", "issue": "createFormOptions slides the form up from the bottom but keeps the default horizontal edge-swipe gesture (gestureEnabled: true). On iOS the swipe-back moves the screen sideways while it came in vertically. Consider gestureDirection: 'vertical' for the slide_from_bottom case. Reference: app/_layout.tsx:369-375"}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_386.json"],
+  "action_items": [
+    "Optional: add exiting={SlideOutDown.duration(200)} to the ActionSheet Animated.View so closing mirrors opening (src/ActionSheet.tsx:80).",
+    "Optional: in createFormOptions, set gestureDirection: 'vertical' when there is no editId so the iOS dismiss gesture matches the slide-up push.",
+    "Low: in add-payment, open the customer picker only after customers have synced, or show a loading state, so 'No customers yet' does not appear just after login.",
+    "Check the animations on a device or in Expo Go (native-stack animations do not run in the web preview)."
+  ],
+  "critical_code_review_comments": [
+    "createFormOptions works as a function-form Stack.Screen option. It reads route.params.editId, so edit flows use slide_from_right and create flows use slide_from_bottom. Both flows were checked on web.",
+    "The Tabs screenOptions animation 'fade' with transitionSpec timing 150ms is valid for expo-router 57 JS tabs. Rapid tab switching left no screen stuck at opacity 0.",
+    "No deprecated packages (expo-av, expo-barcode-scanner, expo-background-fetch) were found in app/ or src/."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of the regression flows tested"},
+  "seed_data_creation": "None. No data was created, edited or deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open /login directly and enter the PIN into login-pin; it logs in on the 4th digit. Ravi's bottom bar has only tab-index, tab-customers, tab-trips and tab-pnl. To reach Drivers, use home-action-more -> home-action-driver -> driver-sheet-performance. On customer detail, ledger-details-edit appears only after expanding 'Customer Details'; menu-edit-customer is in the ledger-menu-btn sheet. Driver edit is driver-menu-btn -> driver-edit. Add Payment auto-opens a customer PickerModal; press Escape before tapping header-back-btn."
+}

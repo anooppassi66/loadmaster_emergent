@@ -12,7 +12,7 @@ export default function TabsLayout() {
   usePoll(5000);
   return (
     <Tabs
-      screenOptions={{ headerShown: false }}
+      screenOptions={{ headerShown: false, animation: "fade", transitionSpec: { animation: "timing", config: { duration: 150 } } }}
       tabBar={(props) => <BottomTabBar {...props} />}
     >
       <Tabs.Screen name="index" options={{ title: "Home" }} />

@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import Animated, { SlideInDown, SlideOutDown } from "react-native-reanimated";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
@@ -74,7 +75,10 @@ export function ActionSheet({
       onRequestClose={onClose}
     >
       <Pressable style={styles.backdrop} onPress={onClose} testID="sheet-backdrop" />
-      <View
+      {/* Backdrop fades (Modal), the sheet itself slides up — app standard. */}
+      <Animated.View
+        entering={SlideInDown.duration(250)}
+        exiting={SlideOutDown.duration(200)}
         testID={testID}
         style={[
           styles.sheet,
@@ -209,7 +213,7 @@ export function ActionSheet({
             <Text style={styles.cancelText} numberOfLines={1}>Cancel</Text>
           </Pressable>
         )}
-      </View>
+      </Animated.View>
     </Modal>
   );
 }

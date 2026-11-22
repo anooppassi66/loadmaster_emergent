@@ -364,6 +364,21 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/** Add/Create forms slide up from the bottom; the same form opened to
+ *  EDIT (editId) pushes from the right like any inner page. */
+const createFormOptions = ({ route }: { route: { params?: object } }) => {
+  const editing = !!(route.params as any)?.editId;
+  return {
+    presentation: "card" as const,
+    animation: (editing ? "slide_from_right" : "slide_from_bottom") as
+      | "slide_from_right"
+      | "slide_from_bottom",
+    // Swipe-to-close follows the direction the form came in from.
+    gestureDirection: (editing ? "horizontal" : "vertical") as "horizontal" | "vertical",
+    animationDuration: 280,
+  };
+};
+
 export default function RootLayout() {
   useEffect(() => {
     seedIfEmpty().catch(() => {});
@@ -444,22 +459,27 @@ export default function RootLayout() {
                 screenOptions={{
                   headerShown: false,
                   contentStyle: { backgroundColor: colors.surfaceSecondary },
+                  // Navigation standard: inner/detail pages push from the
+                  // right on BOTH platforms; back reverses it.
+                  animation: "slide_from_right",
+                  animationDuration: 250,
+                  gestureEnabled: true,
                 }}
               >
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: "fade", animationDuration: 200 }} />
                 <Stack.Screen name="onboarding" options={{ presentation: "card" }} />
                 <Stack.Screen name="register-admin" options={{ presentation: "card" }} />
                 <Stack.Screen name="register-subscription" options={{ presentation: "card", gestureEnabled: false }} />
                 <Stack.Screen name="login" options={{ presentation: "card" }} />
                 <Stack.Screen name="users" options={{ presentation: "card" }} />
-                <Stack.Screen name="add-trip" options={{ presentation: "card" }} />
-                <Stack.Screen name="add-payment" options={{ presentation: "card" }} />
-                <Stack.Screen name="add-customer" options={{ presentation: "card" }} />
-                <Stack.Screen name="add-material" options={{ presentation: "card" }} />
-                <Stack.Screen name="add-vehicle" options={{ presentation: "card" }} />
-                <Stack.Screen name="add-loading-point" options={{ presentation: "card" }} />
-                <Stack.Screen name="add-driver" options={{ presentation: "card" }} />
-                <Stack.Screen name="add-expense" options={{ presentation: "card" }} />
+                <Stack.Screen name="add-trip" options={createFormOptions} />
+                <Stack.Screen name="add-payment" options={createFormOptions} />
+                <Stack.Screen name="add-customer" options={createFormOptions} />
+                <Stack.Screen name="add-material" options={createFormOptions} />
+                <Stack.Screen name="add-vehicle" options={createFormOptions} />
+                <Stack.Screen name="add-loading-point" options={createFormOptions} />
+                <Stack.Screen name="add-driver" options={createFormOptions} />
+                <Stack.Screen name="add-expense" options={createFormOptions} />
                 <Stack.Screen name="customer/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver-dashboard" options={{ presentation: "card" }} />
@@ -469,8 +489,8 @@ export default function RootLayout() {
                 <Stack.Screen name="business-settings" options={{ presentation: "card" }} />
                 <Stack.Screen name="gst-pending" options={{ presentation: "card" }} />
                 <Stack.Screen name="purchase-bills" options={{ presentation: "card" }} />
-                <Stack.Screen name="add-purchase-bill" options={{ presentation: "card" }} />
-                <Stack.Screen name="quote" options={{ presentation: "card" }} />
+                <Stack.Screen name="add-purchase-bill" options={createFormOptions} />
+                <Stack.Screen name="quote" options={createFormOptions} />
                 <Stack.Screen name="quotes-history" options={{ presentation: "card" }} />
                 <Stack.Screen name="backup" options={{ presentation: "card" }} />
                 <Stack.Screen name="manage" options={{ presentation: "card" }} />
@@ -484,7 +504,7 @@ export default function RootLayout() {
                 <Stack.Screen name="trip-overview" options={{ presentation: "card" }} />
                 <Stack.Screen name="vehicle-roi" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver-allowances" options={{ presentation: "card" }} />
-                <Stack.Screen name="create-new-trip" options={{ presentation: "card" }} />
+                <Stack.Screen name="create-new-trip" options={createFormOptions} />
                 <Stack.Screen name="subscribe" options={{ presentation: "card", gestureEnabled: false }} />
                 <Stack.Screen name="business-setup" options={{ presentation: "card", gestureEnabled: false }} />
               </Stack>
