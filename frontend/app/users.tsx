@@ -43,6 +43,7 @@ import { useAuth } from "../src/auth";
 import { colors, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { ActionSheet } from "../src/ActionSheet";
+import { PrimaryFab, useFabCollapse } from "../src/PrimaryFab";
 import { useToast } from "../src/Toast";
 import { pickAvatarColor } from "../src/CustomerCard";
 import {
@@ -98,6 +99,7 @@ const BIZ_TYPES = [
 
 export default function UsersScreen() {
   const insets = useSafeAreaInsets();
+  const fab = useFabCollapse();
   const router = useRouter();
   const toast = useToast();
   const { user: me, refresh } = useAuth();
@@ -641,9 +643,11 @@ export default function UsersScreen() {
         <KeyboardAwareScrollView
           bottomOffset={24}
           ref={scrollRef}
+          onScroll={fab.onScroll}
+          scrollEventThrottle={16}
           contentContainerStyle={{
             padding: spacing.lg,
-            paddingBottom: insets.bottom + spacing.xl,
+            paddingBottom: insets.bottom + 96,
           }}
           keyboardShouldPersistTaps="handled"
         >
@@ -724,18 +728,6 @@ export default function UsersScreen() {
               />
             </View>
           )}
-
-          <View style={styles.addUserWrap}>
-            <Button
-              testID="open-add-user"
-              label={me?.role === "super_admin" ? "+ Add User" : "+ Add Supervisor"}
-              onPress={() => {
-                reset();
-                setFormOpen(true);
-              }}
-              fullWidth
-            />
-          </View>
 
 
           <Modal
@@ -1491,6 +1483,19 @@ export default function UsersScreen() {
         </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
 
+      {!formOpen ? (
+        <PrimaryFab
+          testID="open-add-user"
+          label={me?.role === "super_admin" ? "Add User" : "Add Supervisor"}
+          onPress={() => {
+            reset();
+            setFormOpen(true);
+          }}
+          collapsed={fab.collapsed}
+          bottom={insets.bottom + spacing.lg}
+        />
+      ) : null}
+
       {/* Business type picker — same sheet as the Registration page. */}
       <ActionSheet
         testID="user-biztype-sheet"
@@ -1876,9 +1881,6 @@ const styles = StyleSheet.create({
   },
   forbid: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
   forbidTitle: { fontSize: 14, color: colors.muted, textAlign: "center", paddingHorizontal: spacing.xl },
-  addUserWrap: {
-    marginBottom: spacing.md,
-  },
   formBackdrop: {
     flex: 1,
     backgroundColor: colors.overlay,
