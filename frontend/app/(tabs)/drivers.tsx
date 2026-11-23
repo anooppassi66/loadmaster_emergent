@@ -205,7 +205,7 @@ export default function DriversScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 168 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
         onScroll={fab.onScroll}
         scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -349,7 +349,6 @@ export default function DriversScreen() {
           label="Add Driver"
           onPress={() => router.push("/add-driver")}
           collapsed={fab.collapsed}
-          onTabs
         />
       ) : null}
 

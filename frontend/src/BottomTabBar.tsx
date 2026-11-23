@@ -284,6 +284,9 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   // 3-button-nav phones, every screen size.
   const bottomPad = useBottomBarPad(spacing.sm);
 
+  // Drivers page is a pushed detail screen (← Back in header) — no bottom bar.
+  if (state.routes[state.index]?.name === "drivers") return null;
+
   return (
     <View
       style={{
