@@ -980,7 +980,7 @@ export default function TripsScreen() {
                 All Trips
               </Text>
               <Text style={styles.subtitle} numberOfLines={1} testID="trips-header-sub">
-                {`${periodLabel} · ${tiles.all.count} ${tiles.all.count === 1 ? "trip" : "trips"}`}
+                Track every load
               </Text>
             </>
           )}
@@ -1085,7 +1085,7 @@ export default function TripsScreen() {
             ["gst", "GST"],
             ["non_gst", "Non-GST"],
           ] as const
-        ).map(([k, label]) => ({ key: k, label, count: tiles[k].count, countTestID: `trips-count-${k}` }))}
+        ).map(([k, label]) => ({ key: k, label }))}
       />
       <View style={styles.searchWrap}>
         <View style={styles.searchRow}>

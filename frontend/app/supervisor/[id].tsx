@@ -264,7 +264,7 @@ export default function SupervisorScreen() {
         tabs={[
           { key: "overview", label: "Overview" },
           { key: "attendance", label: "Attendance" },
-          { key: "salary", label: "Salary", count: monthSalaries.length },
+          { key: "salary", label: "Salary" },
           { key: "advance", label: "Advance" },
         ]}
       />

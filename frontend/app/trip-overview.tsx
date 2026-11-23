@@ -202,7 +202,6 @@ export default function TripOverviewScreen() {
     return b;
   }, [trips, today]);
 
-  const counts = { new: buckets.new.length, pending: buckets.pending.length, cancelled: buckets.cancelled.length };
   const filtered = buckets[active];
 
   /** Date-grouped view of the active tab. Group order: TODAY first, then
@@ -420,7 +419,7 @@ export default function TripOverviewScreen() {
         testIDPrefix="trip-overview-tab"
         value={active}
         onChange={setActive}
-        tabs={TABS.map((t) => ({ key: t.key, label: t.label, count: counts[t.key] }))}
+        tabs={TABS.map((t) => ({ key: t.key, label: t.label }))}
       />
 
       <ScrollView

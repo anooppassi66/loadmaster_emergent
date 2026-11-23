@@ -106,7 +106,6 @@ export default function SupplierDetailScreen() {
     return g;
   }, [shown]);
   const lastPaid = allRows.find((r) => r.amount < 0);
-  const nPurch = allRows.filter((r) => r.amount > 0).length;
 
   const openPay = async (payId?: string) => {
     setErr(undefined);
@@ -263,9 +262,9 @@ export default function SupplierDetailScreen() {
             value={filter}
             onChange={setFilter}
             tabs={[
-              { key: "all", label: "All", count: allRows.length },
-              { key: "purchases", label: "Purchases", count: nPurch },
-              { key: "payments", label: "Payments", count: allRows.length - nPurch },
+              { key: "all", label: "All" },
+              { key: "purchases", label: "Purchases" },
+              { key: "payments", label: "Payments" },
             ]}
           />
         </View>

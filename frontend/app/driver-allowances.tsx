@@ -178,8 +178,8 @@ export default function DriverAllowancesScreen() {
           onChange={setTab}
           style={{ marginTop: spacing.md, marginBottom: spacing.sm }}
           tabs={[
-            { key: "pending", label: "Pending", count: pending.length },
-            { key: "paid", label: "Paid", count: paid.length },
+            { key: "pending", label: "Pending" },
+            { key: "paid", label: "Paid" },
           ]}
         />
 

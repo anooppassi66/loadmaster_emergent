@@ -77,7 +77,7 @@ export default function EwayBillsScreen() {
         testIDPrefix="ewbs-tab"
         value={tab}
         onChange={setTab}
-        tabs={TABS.map((t) => ({ key: t.key, label: t.label, count: grouped[t.key].length }))}
+        tabs={TABS.map((t) => ({ key: t.key, label: t.label }))}
       />
       <FlatList
         data={data}

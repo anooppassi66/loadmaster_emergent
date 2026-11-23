@@ -32,13 +32,11 @@ import { ListSkeleton } from "../../src/ListSkeleton";
 
 export default function CustomersScreen() {
   const [party, setParty] = useState<"customers" | "suppliers">("customers");
-  const [supplierCount, setSupplierCount] = useState(0);
   const [payable, setPayable] = useState(0);
   // Refresh on tab switch AND on screen focus (e.g. back from a deleted supplier).
   useFocusEffect(
     useCallback(() => {
       listSuppliers().then(async (l) => {
-        setSupplierCount(l.length);
         const bals = await Promise.all(l.map(async (s) => (await getSupplierLedger(s.id)).toPay));
         setPayable(bals.reduce((a, b) => a + Math.max(0, b), 0));
       }).catch(() => {});
@@ -247,8 +245,8 @@ export default function CustomersScreen() {
           value={party}
           onChange={setParty}
           tabs={[
-            { key: "customers", label: "Customers", count: tabStats.all.count, countTestID: "khata-count-customers" },
-            { key: "suppliers", label: "Suppliers", count: supplierCount, countTestID: "khata-count-suppliers" },
+            { key: "customers", label: "Customers" },
+            { key: "suppliers", label: "Suppliers" },
           ]}
         />
 

@@ -6,9 +6,6 @@ import { colors, spacing } from "./theme";
 export type SegmentTab<K extends string> = {
   key: K;
   label: string;
-  count?: number;
-  /** Optional testID on the count text (e.g. "trips-count-all"). */
-  countTestID?: string;
 };
 
 /** App standard PRIMARY tabs (switch the data set): white bar, 44px,
@@ -45,13 +42,6 @@ export function SegmentTabs<K extends string>({
         <Text style={[s.label, on && s.labelOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
           {t.label}
         </Text>
-        {typeof t.count === "number" ? (
-          <View style={[s.badge, on && s.badgeOn]}>
-            <Text testID={t.countTestID} style={[s.badgeText, on && s.badgeTextOn]}>
-              {t.count > 99 ? "99+" : t.count}
-            </Text>
-          </View>
-        ) : null}
         <View style={[s.underline, on && s.underlineOn]} />
       </Pressable>
     );
@@ -88,19 +78,6 @@ const s = StyleSheet.create({
   tabScroll: { flexShrink: 0, paddingHorizontal: 14 },
   label: { flexShrink: 1, fontSize: 14, fontWeight: "600", color: colors.onSurfaceSecondary },
   labelOn: { color: colors.brand, fontWeight: "800" },
-  // Same count badge as the Customers All / GST / Non-GST chips.
-  badge: {
-    minWidth: 20,
-    height: 18,
-    paddingHorizontal: 6,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.border,
-  },
-  badgeOn: { backgroundColor: colors.brand },
-  badgeText: { fontSize: 11, fontWeight: "600", color: colors.onSurfaceSecondary },
-  badgeTextOn: { color: colors.onBrand },
   underline: { position: "absolute", left: 12, right: 12, bottom: 0, height: 2, borderRadius: 1 },
   underlineOn: { backgroundColor: colors.brand },
 });

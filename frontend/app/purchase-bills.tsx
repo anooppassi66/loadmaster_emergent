@@ -123,8 +123,8 @@ export default function PurchaseBillsScreen() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { key: "pending", label: "Pending", count: pending.length },
-          { key: "filed", label: "Filed", count: filed.length },
+          { key: "pending", label: "Pending" },
+          { key: "filed", label: "Filed" },
         ]}
       />
       <ScrollView

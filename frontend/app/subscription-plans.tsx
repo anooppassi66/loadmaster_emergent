@@ -102,7 +102,7 @@ export default function SubscriptionPlansScreen() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { key: "plans", label: "Plans", count: allPlans.length },
+          { key: "plans", label: "Plans" },
           { key: "history", label: "Change History" },
         ]}
       />
