@@ -1293,7 +1293,7 @@ export default function SupervisorBalanceDetailScreen() {
             />
             <TextInput
               testID="advance-note"
-              placeholder="Note (optional)"
+              placeholder="Add a note"
               placeholderTextColor={colors.muted}
               value={note}
               onChangeText={setNote}
@@ -1376,7 +1376,7 @@ export default function SupervisorBalanceDetailScreen() {
             />
             <TextInput
               testID="fuel-note"
-              placeholder="Pump / Litres (optional)"
+              placeholder="Pump / Litres"
               placeholderTextColor={colors.muted}
               value={fuelNote}
               onChangeText={setFuelNote}
@@ -1491,7 +1491,7 @@ export default function SupervisorBalanceDetailScreen() {
             />
             <TextInput
               testID="settle-note"
-              placeholder="Note (optional)"
+              placeholder="Add a note"
               placeholderTextColor={colors.muted}
               value={note}
               onChangeText={setNote}
@@ -1618,7 +1618,7 @@ export default function SupervisorBalanceDetailScreen() {
               style={styles.input}
             />
 
-            <Text style={styles.editLbl}>Remarks (optional)</Text>
+            <Text style={styles.editLbl}>Remarks</Text>
             <TextInput
               testID="edit-note"
               value={editNote}

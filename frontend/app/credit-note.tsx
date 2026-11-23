@@ -320,7 +320,7 @@ export default function CreateCreditNote() {
                 </>
               )}
 
-              <Text style={styles.section}>{reason === "other" ? "REASON DETAILS (REQUIRED)" : "NOTE (OPTIONAL)"}</Text>
+              <Text style={styles.section}>{reason === "other" ? "REASON DETAILS *" : "NOTE"}</Text>
               <TextInput
                 testID="cn-note"
                 value={note}

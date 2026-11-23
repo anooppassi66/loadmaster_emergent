@@ -593,7 +593,7 @@ export default function AddPaymentScreen() {
           </View>
           <Field
             testID="add-payment-ref"
-            label="Reference / Note (optional)"
+            label="Reference / Note"
             placeholder="UTR, cheque no, remarks"
             value={refNote}
             onChangeText={setRefNote}

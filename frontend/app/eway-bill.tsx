@@ -395,9 +395,9 @@ export default function EwayBillScreen() {
                 ) : null}
                 <Text style={styles.hint}>Transport mode: Road</Text>
                 <View style={styles.twoCol}>
-                  <Input label="Transporter Name (optional)" testID="ewb-transporter-name" value={f.transporterName || ""} onChange={(t) => set({ transporterName: t })} editable={!locked} />
+                  <Input label="Transporter Name" testID="ewb-transporter-name" value={f.transporterName || ""} onChange={(t) => set({ transporterName: t })} editable={!locked} />
                   <Input
-                    label="Transporter ID (optional)"
+                    label="Transporter ID"
                     testID="ewb-transporter-id"
                     value={f.transporterId || ""}
                     onChange={(t) => set({ transporterId: t.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 15) })}

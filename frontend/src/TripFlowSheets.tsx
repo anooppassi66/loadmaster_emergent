@@ -1106,7 +1106,7 @@ export function EndTripSheet({
           sheet, with AppLock suspension built in. */}
       <View style={styles.groupCard}>
         <MultiPhotoField
-          label="POD Photos (optional)"
+          label="POD Photos"
           titlePrefix="POD"
           items={podItems}
           onChange={setPodItems}

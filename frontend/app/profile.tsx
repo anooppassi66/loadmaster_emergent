@@ -632,7 +632,7 @@ export default function ProfileScreen() {
               label={
                 me.role === "super_admin"
                   ? "Gmail (for new-admin alerts)"
-                  : "Gmail (optional)"
+                  : "Gmail"
               }
               placeholder="you@gmail.com"
               value={gmail}

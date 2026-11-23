@@ -1423,7 +1423,7 @@ function SettleModal({
               </View>
               <Text style={modalStyles.checkboxLabel}>Custom Amount</Text>
             </Pressable>
-            <Text style={modalStyles.lbl}>Who Received (optional)</Text>
+            <Text style={modalStyles.lbl}>Who Received</Text>
             <TextInput
               testID="settle-received-by"
               placeholder="Enter Name"

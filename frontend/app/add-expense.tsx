@@ -520,12 +520,12 @@ export default function AddExpenseScreen() {
 
           <Field
             testID="add-expense-note"
-            label="Note (optional)"
+            label="Note"
             value={note}
             onChangeText={setNote}
           />
           <BillPhotoField
-            label="Bill Photo (optional)"
+            label="Bill Photo"
             value={billPhoto}
             onChange={(u) => setBillPhoto(u || "")}
             testID="add-expense-bill-photo"

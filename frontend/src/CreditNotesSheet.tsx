@@ -434,7 +434,7 @@ export function CreditNotesSheet({
           testID="cn-refund-note"
           value={refundNote}
           onChangeText={setRefundNote}
-          placeholder="Note (optional)"
+          placeholder="Add a note"
           placeholderTextColor={colors.muted}
           style={styles.input}
         />

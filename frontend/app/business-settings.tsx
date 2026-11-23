@@ -349,7 +349,7 @@ export default function BusinessSettingsScreen() {
             <Field
               testID="business-bank-branch"
               icon="git-branch-outline"
-              label="Branch (Optional)"
+              label="Branch"
               placeholder="Enter Branch"
               value={bankBranch}
               onChangeText={setBankBranch}

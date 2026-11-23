@@ -1026,7 +1026,7 @@ function Bill1Form({
         />
       </GroupCard>
 
-      <GroupCard title="FOOTER (optional)" tone={colors.info}>
+      <GroupCard title="FOOTER" tone={colors.info}>
         <Field
           testID="bill1-footer1"
           label="Footer Line 1"

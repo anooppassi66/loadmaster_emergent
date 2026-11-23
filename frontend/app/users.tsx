@@ -958,7 +958,7 @@ export default function UsersScreen() {
               <>
               <Field
                 testID="user-salary"
-                label="Monthly Salary (optional)"
+                label="Monthly Salary"
                 icon="cash-outline"
                 prefix="₹"
                 value={salary}

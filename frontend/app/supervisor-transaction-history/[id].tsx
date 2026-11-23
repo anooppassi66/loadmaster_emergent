@@ -613,7 +613,7 @@ export default function SupervisorTransactionHistoryScreen() {
               </Text>
             </Pressable>
 
-            <Text style={styles.editLbl}>Remarks (optional)</Text>
+            <Text style={styles.editLbl}>Remarks</Text>
             <TextInput
               testID="edit-note"
               value={editNote}

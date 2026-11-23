@@ -1107,7 +1107,7 @@ export default function QuoteScreen() {
                 <Field
                   testID="quote-po-number"
                   icon={winW < 380 ? undefined : "document-attach-outline"}
-                  label="PO No (Optional)"
+                  label="PO No"
                   placeholder="Customer PO"
                   value={poNumber}
                   onChangeText={(t) => setPoNumber(t.toUpperCase())}
@@ -1324,7 +1324,7 @@ export default function QuoteScreen() {
                 />
                 <Field
                   testID={`quote-line-${idx}-desc`}
-                  label="Description (Optional)"
+                  label="Description"
                   placeholder="Write description"
                   value={l.description}
                   onChangeText={(t) => updateLine(idx, { description: t.slice(0, 120) })}
@@ -1496,7 +1496,7 @@ export default function QuoteScreen() {
 
           <Field
             testID="quote-notes"
-            label="Notes (Optional)"
+            label="Notes"
             placeholder="Looking forward for your business."
             value={notes}
             onChangeText={setNotes}

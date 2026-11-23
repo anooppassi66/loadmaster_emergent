@@ -936,7 +936,7 @@ export default function NotificationsScreen() {
             />
 
             <View style={{ marginBottom: spacing.md }}>
-              <Text style={styles.modalLabel}>Note (optional)</Text>
+              <Text style={styles.modalLabel}>Note</Text>
               <TextInput
                 testID="notif-edit-note"
                 value={editModal.note}

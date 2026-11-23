@@ -349,7 +349,7 @@ export default function AddCustomerScreen() {
           />
           <Field
             testID="add-customer-address"
-            label="Address (optional)"
+            label="Address"
             icon="location-outline"
             placeholder="Address"
             value={address}
@@ -414,7 +414,7 @@ export default function AddCustomerScreen() {
             <View>
               <Field
                 testID="add-customer-gstin"
-                label="GSTIN (optional)"
+                label="GSTIN"
                 icon="document-text-outline"
                 placeholder="GSTIN"
                 value={gstin}
@@ -495,7 +495,7 @@ export default function AddCustomerScreen() {
           ) : null}
           {/* Money fields — Opening + Advance share one row; Credit Days
               sits alone below at half width so the block stays compact. */}
-          <Text style={styles.moneyHead}>Balances (optional)</Text>
+          <Text style={styles.moneyHead}>Balances</Text>
           <View style={styles.moneyRow}>
           <View style={{ flex: 1 }}>
           <Field

@@ -2062,7 +2062,7 @@ export default function CustomerLedgerScreen() {
             />
 
             <View style={{ marginBottom: spacing.md }}>
-              <Text style={styles.modalLabel}>Note (optional)</Text>
+              <Text style={styles.modalLabel}>Note</Text>
               <TextInput
                 testID="followup-note"
                 value={followUpModal.note}

@@ -612,7 +612,7 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                   >
                     {permsReviewed
                       ? "Permissions reviewed"
-                      : "Review admin permissions (optional)"}
+                      : "Review admin permissions"}
                   </Text>
                   {!permsReviewed ? (
                     <Ionicons
@@ -677,7 +677,7 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                   placeholder={
                     planPickerFor === "extend" || planPickerFor === "renew"
                       ? "Reason (required, saved in audit log)"
-                      : "Reason / note (optional)"
+                      : "Reason / note"
                   }
                   placeholderTextColor={colors.muted}
                   style={styles.reasonInput}

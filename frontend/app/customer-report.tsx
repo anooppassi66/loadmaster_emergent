@@ -971,7 +971,7 @@ export default function CustomerReportScreen() {
             />
             <Field
               testID="sig-left-name"
-              label="Name (optional)"
+              label="Name"
               value={sigs.leftName}
               onChangeText={(v) => setSigField("leftName", v)}
               placeholder="Enter Name"
@@ -988,7 +988,7 @@ export default function CustomerReportScreen() {
             />
             <Field
               testID="sig-right-name"
-              label="Name (optional)"
+              label="Name"
               value={sigs.rightName}
               onChangeText={(v) => setSigField("rightName", v)}
               placeholder="Enter Name"

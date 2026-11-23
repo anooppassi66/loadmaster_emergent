@@ -182,7 +182,7 @@ export default function BusinessSetupScreen() {
                 )}
               </Pressable>
               <View style={{ flex: 1 }}>
-                <Text style={s.label}>Business Logo (Optional)</Text>
+                <Text style={s.label}>Business Logo</Text>
                 <Pressable onPress={pickLogo} hitSlop={8} style={{ minHeight: 32, justifyContent: "center" }}>
                   <Text style={s.link}>{logo ? "Change logo" : "Upload logo"}</Text>
                 </Pressable>
@@ -203,7 +203,7 @@ export default function BusinessSetupScreen() {
             <Field testID="bs-phone" label="Mobile Number *" value={phone} onChangeText={(t) => { setPhone(t.replace(/\D/g, "").slice(0, 10)); clear("phone"); }} placeholder="10-digit mobile number" keyboardType="number-pad" maxLength={10} error={errors.phone} />
             <Field testID="bs-email" label="Email ID *" value={email} onChangeText={(t) => { setEmail(t); clear("email"); }} placeholder="name@gmail.com" keyboardType="email-address" autoCapitalize="none" error={errors.email} />
             <Field testID="bs-address" label="Address *" value={address} onChangeText={(t) => { setAddress(t); clear("address"); }} placeholder="Door no, street, city, PIN code" multiline error={errors.address} />
-            <Field testID="bs-gstin" label="GSTIN (Optional)" value={gstin} onChangeText={onGstin} placeholder="15-character GSTIN" autoCapitalize="characters" maxLength={15} error={errors.gstin} />
+            <Field testID="bs-gstin" label="GSTIN" value={gstin} onChangeText={onGstin} placeholder="15-character GSTIN" autoCapitalize="characters" maxLength={15} error={errors.gstin} />
             {gstBusy ? (
               <View style={s.gstRow}>
                 <ActivityIndicator size="small" color={colors.brandPrimary} />

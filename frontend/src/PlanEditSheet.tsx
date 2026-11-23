@@ -213,7 +213,7 @@ function PlanEditForm({
           />
           <Field
             testID="plan-f-badge"
-            label="Badge (optional)"
+            label="Badge"
             placeholder="e.g. Most Popular"
             value={f.badge}
             onChangeText={(v) => set({ badge: v })}
