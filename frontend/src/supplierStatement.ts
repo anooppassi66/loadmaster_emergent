@@ -26,8 +26,9 @@ export function buildSupplierStatement(input: {
       bal += r.amount;
       if (r.amount > 0) purchases += r.amount;
       else paid -= r.amount;
-      return `<tr><td class="d">${dmy(r.date)}</td><td><div class="t">${esc(r.title)}</div>${r.sub ? `<div class="sub">${esc(r.sub)}</div>` : ""}</td>
-        <td class="n">${r.amount > 0 ? money(r.amount) : ""}</td><td class="n pd">${r.amount < 0 ? money(r.amount) : ""}</td>
+      const lines = [r.sub, r.qtyLabel && `Qty: ${r.qtyLabel}`].filter(Boolean) as string[];
+      return `<tr><td class="d">${dmy(r.date)}</td><td><div class="t">${esc(r.title)}</div>${lines.map((l) => `<div class="sub">${esc(l)}</div>`).join("")}</td>
+        <td class="n pd">${r.amount < 0 ? money(r.amount) : ""}</td><td class="n">${r.amount > 0 ? money(r.amount) : ""}</td>
         <td class="n b">${money(bal)}${bal < 0 ? " Adv" : ""}</td></tr>`;
     })
     .join("");
@@ -71,10 +72,10 @@ tr{page-break-inside:avoid;break-inside:avoid}
 <div class="party"><div><div class="kicker">Statement For</div><div class="name">${esc(supplier.name)}</div>${meta ? `<div class="muted">${meta}</div>` : ""}</div>
 <div class="due"><div class="kicker">${balLabel}</div><b>${money(bal)}</b></div></div>
 <div class="sum"><div><span>Opening</span><b>${money(opening)}</b></div><div><span>Purchases</span><b>${money(purchases)}</b></div><div><span>Paid</span><b>${money(paid)}</b></div><div class="acc"><span>${balLabel}</span><b>${money(bal)}</b></div></div>
-<table><colgroup><col style="width:15%"/><col style="width:37%"/><col style="width:16%"/><col style="width:16%"/><col style="width:16%"/></colgroup>
-<thead><tr><th>Date</th><th>Particulars</th><th class="n">Purchase</th><th class="n">Paid</th><th class="n">Balance</th></tr></thead>
+<table><colgroup><col style="width:13%"/><col style="width:39%"/><col style="width:16%"/><col style="width:16%"/><col style="width:16%"/></colgroup>
+<thead><tr><th>Date</th><th>Description</th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th></tr></thead>
 <tbody><tr><td class="d">${dmy(from)}</td><td><div class="t">Opening Balance</div></td><td></td><td></td><td class="n b">${money(opening)}</td></tr>${body}
-<tr class="tot"><td></td><td>Total</td><td class="n">${money(purchases)}</td><td class="n">${money(paid)}</td><td class="n">${money(bal)}${bal < 0 ? " Adv" : ""}</td></tr></tbody></table>
+<tr class="tot"><td></td><td>Total</td><td class="n">${money(paid)}</td><td class="n">${money(purchases)}</td><td class="n">${money(bal)}${bal < 0 ? " Adv" : ""}</td></tr></tbody></table>
 <div class="foot"><span>Generated on ${generated}</span><span>LoadMaster</span></div>
 </body></html>`;
   const summary = `${business ? business + "\n" : ""}Statement for ${supplier.name} (${dmy(from)} to ${dmy(to)})\nPurchases: ${money(purchases)}\nPaid: ${money(paid)}\n${bal >= 0 ? "Balance to pay" : "Advance"}: ${money(bal)}`;

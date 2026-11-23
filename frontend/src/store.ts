@@ -4604,6 +4604,8 @@ export type SupplierLedgerRow = {
   photo?: string;
   /** Optional third line (e.g. "Qty: 23.890 × ₹500"). */
   extra?: string;
+  /** Quantity with unit for statements (e.g. "23.600 Ton"). */
+  qtyLabel?: string;
   /** Source record id (trip / purchase bill / payment). */
   refId: string;
 };
@@ -4663,6 +4665,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       title: "Purchase",
       sub: b.note || undefined,
       extra: b.qty && b.rate ? `Qty: ${b.qty.toFixed(3)} × ₹${b.rate.toLocaleString("en-IN")}` : undefined,
+      qtyLabel: b.qty ? `${Number(b.qty).toFixed(3)}${b.unit ? ` ${b.unit}` : ""}` : undefined,
       amount: Number(b.amount) || 0,
       photo: b.photo || undefined,
     });
