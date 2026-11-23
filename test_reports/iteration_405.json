@@ -1,0 +1,47 @@
+{
+  "summary": "Tested the redesigned GST Invoice Tracker and the separated Supplier money ledger as admin Ravi at 390x844. Backend pytest: 9/9 passed. purchase_bills saves gstPercent and reminderDate, and they persist through PATCH (filed/undo). supplier_purchases create/list/PATCH/DELETE work, and invalid rows (amount 0, no supplierId) return 422 while unauthenticated calls return 401. Both are included in /sync. Frontend: all requested flows passed. /purchase-bills shows the 'Invoice Tracker' header with Filing Pending | Completed tabs. FAB opens 'Add GST Invoice'. Leaving vendor, invoice no and bill amount empty shows their errors. 50000 @18% gives ₹9,000.00 / ₹59,000.00, and the 5/0/28/12% chips also calculate correctly. The default reminder is 20/12/2026 for invoice date 23/11. It follows invoice date changes (15/12→20/01/2027, 10/10→20/11) and stays fixed once the user edits it. A saved invoice shows a red 'GST Filing Check due' badge when the reminder is on or before today, and 'Reminder 25 Dec 2026' otherwise. Mark Filed moves it to Completed with a 'Completed' badge; Undo moves it back. Edit preloads GST 12% and the reminder. Delete with confirm works. Supplier page: Add Purchase opens an 'Add Purchase' bottom sheet with amount, date and note (no payment method), and an empty amount shows 'Enter an amount'. Saving ₹2,500 adds a '+ ₹2,500' Purchase row and You'll Pay goes from ₹1,000 to ₹3,500. Tapping the row opens 'Edit Purchase' with a delete button; editing to 3000 gives ₹4,000. Pay Supplier ₹500 (5 method chips) gives ₹3,500. Deleting the purchase gives ₹500. The GST Invoices link opens /purchase-bills?supplierId=..., which shows only that supplier's invoices (0 at first). Adding from there pre-fills the vendor and GSTIN and links supplierId. The link then shows '1 pending filing', and the ledger balance does not change. The Notifications 'GST Filing Check' count goes from 1 to 2 and counts only due invoices that are not filed. No page errors. All TEST_ data has been cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/customers/{id} (supplier)", "issue": "The supplier cascade does not delete supplier_purchases: _CUSTOMER_LINKED_COLLECTIONS and the partyType=='supplier' branch only cover purchase_bills/payments, so orphan supplier_purchases rows remain (reproduced with iter405_orphan_check.py). Reference: /app/backend/server.py:4478-4513"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add GST Invoice validation", "issue": "Field errors ('Vendor name is required' etc.) stay on screen after the user fills the fields; they only clear on the next Save tap.", "testID": "pb-seller-name / pb-invoice-no / pb-taxable", "priority": "low"},
+      {"component": "Supplier-filtered Invoice Tracker header", "issue": "The header falls back to 'Invoice Tracker' when the supplier has no invoices yet, because the title uses bills[0].sellerName instead of the supplier name. Reference: /app/frontend/app/purchase-bills.tsx:125", "testID": "", "priority": "low"}
+    ],
+    "integration_issues": [
+      {"flow": "Notifications GST Filing Check", "issue": "notifications.tsx still applies the old rule 'only show from the 14th of the month' (today >= 14 ? pend.length : 0). An invoice with a reminder on, say, the 5th will not show until the 14th, which contradicts the reminder-date spec. The Home bell badge (index.tsx:251) has no such gate, so the two counts can disagree on days 1-13. Reference: /app/frontend/app/notifications.tsx:105-108", "affected_testIDs": ["purchase-bill-reminder-card"]},
+      {"flow": "Due-date comparison", "issue": "listPendingPurchaseBills and purchase-bills todayYmd use new Date().toISOString().slice(0,10), which is the UTC date. In IST between 00:00 and 05:30 'today' is still yesterday, so due badges and counts lag by one day. Use the local date instead. Reference: /app/frontend/src/store.ts:1524, /app/frontend/app/purchase-bills.tsx:36", "affected_testIDs": ["bill-status-<id>", "purchase-bill-reminder-card"]},
+      {"flow": "Supplier ledger data migration", "issue": "The DB has 2 existing non-test purchase_bills with a supplierId. Under the old design they were counted in the supplier ledger; they are now excluded, so those suppliers' 'You'll Pay' balances silently drop. Consider a one-time migration that converts them into supplier_purchases, or tell the user.", "affected_testIDs": ["supplier-to-pay"]}
+    ],
+    "design_issues": [
+      {"screen": "Invoice Tracker / Delete confirm", "issues": ["The Delete/Cancel buttons in the delete popup and the Filing Pending/Completed tabs have no testIDs (they were tested by text)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_405_gst_invoice_supplier_purchases.py",
+    "/app/backend/tests/iter405_orphan_check.py",
+    "/app/backend/tests/iter405_helper.py",
+    "/app/test_reports/pytest/pytest_iter405.xml"
+  ],
+  "action_items": [
+    "Add supplier_purchases to the supplier delete cascade in server.py (delete_many({'supplierId': oid})), and remove local gsm:supplier_purchases rows in the frontend deleteCustomer.",
+    "Remove the 'today >= 14' gate in notifications.tsx so the GST Filing Check card follows reminder dates only (and matches the Home badge).",
+    "Use the local date (not toISOString UTC) for 'today' in listPendingPurchaseBills and purchase-bills.tsx todayYmd.",
+    "Decide on a migration for the 2 legacy purchase_bills linked to suppliers that no longer count toward the ledger balance.",
+    "Optional: clear field errors on change in add-purchase-bill.tsx; use the supplier name in the filtered tracker header when the list is empty; add testIDs to the tabs and the delete confirm buttons."
+  ],
+  "critical_code_review_comments": [
+    "add-purchase-bill.tsx also requires Invoice Date, but it always has a default value, so this does not matter.",
+    "Row testIDs in supplier/[id].tsx (supplier-txn-<kind>) are not unique per row; consider adding the id."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (9/9) + 1 minor cascade gap", "frontend": "100% of requested flows passed"},
+  "seed_data_creation": "Only TEST_ data was created: supplier TEST_sup_82a6cbee, 3 bills, 1 supplier purchase, 1 payment, plus pytest rows. All were deleted by id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open /login directly. Set localStorage gsm:device_id=e2e-test-device-1 before logging in as Ravi 9666505054/2288. DateField accepts DD/MM/YYYY through fill(). Bill ids come from the data-testid 'bill-open-<id>'. Create a TEST_ supplier with python iter405_helper.py mksup, and use show/delbill/delsup for cleanup. Container date was 23 Nov 2026 during this test. Notification card testID: purchase-bill-reminder-card."
+}

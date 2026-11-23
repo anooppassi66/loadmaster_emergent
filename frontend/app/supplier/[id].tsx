@@ -8,12 +8,17 @@ import { HeaderActions } from "../../src/HeaderActions";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import {
   addSupplierPayment,
+  addSupplierPurchase,
   deleteCustomer,
   deletePayment,
+  deleteSupplierPurchase,
   getCustomer,
   getPayment,
   getSupplierLedger,
+  getSupplierPurchase,
+  listPurchaseBills,
   updatePayment,
+  updateSupplierPurchase,
 } from "../../src/store";
 import { ActionSheet } from "../../src/ActionSheet";
 import type { SupplierLedgerRow } from "../../src/store";
@@ -65,6 +70,9 @@ export default function SupplierDetailScreen() {
   // Pay sheet (new or editing an existing payment).
   const [payOpen, setPayOpen] = useState(false);
   const [editPayId, setEditPayId] = useState<string | null>(null);
+  // Same sheet records a manual credit purchase (balance ↑) or a payment (balance ↓).
+  const [sheetKind, setSheetKind] = useState<"pay" | "purchase">("pay");
+  const [gstPending, setGstPending] = useState(0);
   const [amount, setAmount] = useState("");
   const [payDate, setPayDate] = useState(todayDmy());
   const [method, setMethod] = useState<string>("Cash");
@@ -82,6 +90,7 @@ export default function SupplierDetailScreen() {
     if (!id) return;
     setSup(await getCustomer(id));
     setLed(await getSupplierLedger(id));
+    setGstPending((await listPurchaseBills()).filter((b) => b.supplierId === id && b.returnStatus !== "filed").length);
   }, [id]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useSyncedLoader(load);
@@ -94,7 +103,7 @@ export default function SupplierDetailScreen() {
     const asc = [...led.rows]
       .map((r) => ({ ...r, day: ymd(r.date) }))
       .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.amount < 0 ? 1 : 0) - (b.amount < 0 ? 1 : 0)));
-    return asc.map((r) => ({ ...r, balance: (bal += r.info ? 0 : r.amount) })).reverse();
+    return asc.map((r) => ({ ...r, balance: (bal += r.amount) })).reverse();
   }, [led]);
   const shown = allRows.filter((r) => (filter === "all" ? true : filter === "purchases" ? r.amount > 0 : r.amount < 0));
   const groups = useMemo(() => {
@@ -108,8 +117,20 @@ export default function SupplierDetailScreen() {
   }, [shown]);
   const lastPaid = allRows.find((r) => r.amount < 0);
 
+  const openPurchase = async (purchaseId?: string) => {
+    setErr(undefined);
+    setSheetKind("purchase");
+    const p = purchaseId ? await getSupplierPurchase(purchaseId) : undefined;
+    setEditPayId(p ? p.id : null);
+    setAmount(p ? String(p.amount) : "");
+    setPayDate(p ? ymdToDmy(ymd(p.date)) : todayDmy());
+    setNote(p?.note || "");
+    setPayOpen(true);
+  };
+
   const openPay = async (payId?: string) => {
     setErr(undefined);
+    setSheetKind("pay");
     if (payId) {
       const p = await getPayment(payId);
       if (!p) return;
@@ -139,7 +160,11 @@ export default function SupplierDetailScreen() {
     const date = new Date(y, m - 1, d, now.getHours(), now.getMinutes()).toISOString();
     setSaving(true);
     try {
-      if (editPayId) {
+      if (sheetKind === "purchase") {
+        if (editPayId) await updateSupplierPurchase(editPayId, { amount: amt, date, note: note.trim() });
+        else await addSupplierPurchase({ supplierId: id!, amount: amt, date, note: note.trim() });
+        toast.success(editPayId ? "Purchase updated" : "Purchase added");
+      } else if (editPayId) {
         await updatePayment(editPayId, { amount: amt, date, method: method as any, note: note.trim() });
         toast.success("Payment updated");
       } else {
@@ -157,7 +182,7 @@ export default function SupplierDetailScreen() {
 
   const onRowPress = (r: Row) => {
     if (r.kind === "payment") openPay(r.refId);
-    else if (r.kind === "purchase_bill") router.push(`/add-purchase-bill?editId=${r.refId}`);
+    else if (r.kind === "purchase") openPurchase(r.refId);
     else router.push(`/add-trip?editId=${r.refId}`);
   };
 
@@ -248,6 +273,17 @@ export default function SupplierDetailScreen() {
           </View>
         </View>
 
+        <Pressable
+          testID="supplier-gst-invoices"
+          onPress={() => router.push(`/purchase-bills?supplierId=${id}`)}
+          style={({ pressed }) => [styles.gstLink, pressed && { opacity: 0.85 }]}
+        >
+          <Ionicons name="document-text-outline" size={18} color={colors.brandPrimary} />
+          <Text style={styles.gstLinkText}>GST Invoices</Text>
+          {gstPending > 0 ? <Text style={styles.gstLinkBadge}>{gstPending} pending filing</Text> : null}
+          <Ionicons name="chevron-forward" size={16} color={colors.muted} style={{ marginLeft: "auto" }} />
+        </Pressable>
+
         <View style={styles.tabsWrap}>
           <SegmentTabs<Filter>
             testIDPrefix="supplier-tab"
@@ -264,7 +300,7 @@ export default function SupplierDetailScreen() {
         {led && shown.length === 0 ? (
           <EmptyScene
             title={filter === "payments" ? "No payments yet" : filter === "purchases" ? "No purchases yet" : "No transactions yet"}
-            hint="Add a purchase bill, link a Loading Point, or record a payment"
+            hint="Add a purchase, link a Loading Point, or record a payment"
           />
         ) : (
           groups.map((g) => (
@@ -282,7 +318,7 @@ export default function SupplierDetailScreen() {
                     >
                       <View style={[styles.dot, { backgroundColor: out ? colors.successBg : colors.warningBg }]}>
                         <Ionicons
-                          name={out ? "arrow-up" : r.kind === "purchase_bill" ? "document-text-outline" : "cube-outline"}
+                          name={out ? "arrow-up" : r.kind === "purchase" ? "cart-outline" : "cube-outline"}
                           size={16}
                           color={out ? colors.success : colors.warningStrong}
                         />
@@ -292,8 +328,8 @@ export default function SupplierDetailScreen() {
                         {r.sub ? <Text style={styles.rowSub} numberOfLines={1}>{r.sub}</Text> : null}
                       </View>
                       <View style={{ alignItems: "flex-end" }}>
-                        <Text style={[styles.rowAmt, { color: out ? colors.success : r.info ? colors.muted : colors.onSurface }]}>
-                          {r.info ? "" : out ? "− " : "+ "}{rs(r.amount)}
+                        <Text style={[styles.rowAmt, { color: out ? colors.success : colors.onSurface }]}>
+                          {out ? "− " : "+ "}{rs(r.amount)}
                         </Text>
                         <Text style={styles.rowBal}>Bal {rs(r.balance)}{r.balance < 0 ? " Adv" : ""}</Text>
                       </View>
@@ -308,7 +344,7 @@ export default function SupplierDetailScreen() {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
         <View style={{ flex: 1 }}>
-          <Button testID="supplier-add-bill-btn" variant="secondary" label="Add Purchase" onPress={() => router.push(`/add-purchase-bill?supplierId=${id}`)} fullWidth />
+          <Button testID="supplier-add-bill-btn" variant="secondary" label="Add Purchase" onPress={() => openPurchase()} fullWidth />
         </View>
         <View style={{ flex: 1 }}>
           <Button testID="supplier-pay-btn" label="Pay Supplier" onPress={() => openPay()} fullWidth />
@@ -394,7 +430,9 @@ export default function SupplierDetailScreen() {
         <Pressable style={styles.backdrop} onPress={() => setPayOpen(false)} />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]} testID="supplier-pay-sheet">
           <View style={styles.sheetHdr}>
-            <Text style={[styles.sheetTitle, { marginBottom: 0 }]}>{editPayId ? "Edit Payment" : `Pay ${sup?.name || "Supplier"}`}</Text>
+            <Text style={[styles.sheetTitle, { marginBottom: 0 }]}>
+              {sheetKind === "purchase" ? (editPayId ? "Edit Purchase" : "Add Purchase") : editPayId ? "Edit Payment" : `Pay ${sup?.name || "Supplier"}`}
+            </Text>
             {editPayId ? (
               <Pressable testID="supplier-pay-delete" onPress={() => setDelPayOpen(true)} hitSlop={8} style={styles.sheetIcon} accessibilityLabel="Delete payment">
                 <Ionicons name="trash-outline" size={20} color={colors.error} />
@@ -412,8 +450,10 @@ export default function SupplierDetailScreen() {
             placeholder="0"
             error={err}
           />
-          <DateField testID="supplier-pay-date" label="Payment Date" value={payDate} onChange={setPayDate} compact />
+          <DateField testID="supplier-pay-date" label={sheetKind === "purchase" ? "Purchase Date" : "Payment Date"} value={payDate} onChange={setPayDate} compact />
           <View style={{ height: spacing.md }} />
+          {sheetKind === "pay" ? (
+          <>
           <Text style={styles.methodLbl}>Payment Method</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
             {PAYMENT_METHODS.map((m) => (
@@ -428,19 +468,21 @@ export default function SupplierDetailScreen() {
             ))}
           </ScrollView>
           <View style={{ height: spacing.md }} />
+          </>
+          ) : null}
           <Field testID="supplier-pay-note" label="Note" icon="create-outline" value={note} onChangeText={setNote} placeholder="Reference / remarks" />
-          <Button testID="supplier-pay-save" label={saving ? "Saving…" : editPayId ? "Update Payment" : "Save Payment"} onPress={onPay} disabled={saving} fullWidth />
+          <Button testID="supplier-pay-save" label={saving ? "Saving…" : sheetKind === "purchase" ? (editPayId ? "Update Purchase" : "Save Purchase") : editPayId ? "Update Payment" : "Save Payment"} onPress={onPay} disabled={saving} fullWidth />
         </View>
         <ConfirmPopup
           testID="supplier-pay-delete-confirm"
           visible={delPayOpen}
           onClose={() => setDelPayOpen(false)}
-          title="Delete this payment?"
-          subtitle="The supplier balance will go up by this amount."
+          title={sheetKind === "purchase" ? "Delete this purchase?" : "Delete this payment?"}
+          subtitle={sheetKind === "purchase" ? "The supplier balance will go down by this amount." : "The supplier balance will go up by this amount."}
           actions={[
             {
               key: "del",
-              label: "Delete Payment",
+              label: "Delete",
               tone: "danger",
               icon: "trash-outline",
               instant: true,
@@ -449,8 +491,9 @@ export default function SupplierDetailScreen() {
                 setDelPayOpen(false);
                 if (!editPayId) return;
                 try {
-                  await deletePayment(editPayId);
-                  toast.success("Payment deleted");
+                  if (sheetKind === "purchase") await deleteSupplierPurchase(editPayId);
+                  else await deletePayment(editPayId);
+                  toast.success("Deleted");
                   setPayOpen(false);
                   load();
                 } catch (e: any) {
@@ -489,6 +532,20 @@ export default function SupplierDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  gstLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  gstLinkText: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  gstLinkBadge: { fontSize: 11, fontWeight: "700", color: colors.warningStrong, backgroundColor: colors.warningBg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   summary: {
     backgroundColor: colors.surface,
     borderWidth: 1,

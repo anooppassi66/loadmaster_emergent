@@ -771,6 +771,18 @@ class Expense(BaseModel):
     updatedAt: str = Field(default_factory=now_iso)
 
 
+class SupplierPurchase(BaseModel):
+    """Manual credit purchase from a supplier (Supplier ledger only)."""
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    supplierId: str
+    amount: float = Field(gt=0)
+    date: str
+    note: Optional[str] = ""
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
 class SupervisorSalary(BaseModel):
     """One salary pay-out to a supervisor for a given month (YYYY-MM)."""
     id: str = Field(default_factory=new_id)
@@ -864,6 +876,8 @@ class PurchaseBill(BaseModel):
     vehicleId: Optional[str] = None
     paidDate: Optional[str] = None
     invoiceStatus: Optional[str] = "received"
+    gstPercent: Optional[float] = None
+    reminderDate: Optional[str] = None  # DD-MM-YYYY GST filing check
     invoiceNo: Optional[str] = ""
     invoiceDate: Optional[str] = ""
     taxableAmount: float = 0
@@ -4497,6 +4511,8 @@ async def _delete_customer_cascade(
         # Supplier: its linked purchase bills go too; loading points unlink.
         res = await db.purchase_bills.delete_many({"supplierId": oid})
         counts["purchase_bills"] = counts.get("purchase_bills", 0) + (res.deleted_count or 0)
+        res = await db.supplier_purchases.delete_many({"supplierId": oid})
+        counts["supplier_purchases"] = res.deleted_count or 0
         await db.loading_points.update_many({"supplierId": oid}, {"$set": {"supplierId": None, "updatedAt": now}})
 
     await db.customers.update_one(
@@ -4786,6 +4802,7 @@ async def credit_note_audit(creditNoteId: str, me: Optional[Dict[str, Any]] = De
 make_crud("purchase_bills", "purchase_bills", PurchaseBill)
 make_crud("supervisor_ledger", "supervisor_ledger", SupervisorLedger)
 make_crud("supervisor_salaries", "supervisor_salaries", SupervisorSalary)
+make_crud("supplier_purchases", "supplier_purchases", SupplierPurchase)
 
 
 # Business collections that can hold soft-deleted rows — the purge
@@ -4805,6 +4822,7 @@ _PURGEABLE = [
     "purchase_bills",
     "supervisor_ledger",
     "supervisor_salaries",
+    "supplier_purchases",
 ]
 
 
@@ -4876,6 +4894,7 @@ async def sync(since: Optional[str] = None, me: Optional[Dict[str, Any]] = Depen
         "purchase_bills": await _fetch("purchase_bills"),
         "supervisor_ledger": await _fetch("supervisor_ledger"),
         "supervisor_salaries": await _fetch("supervisor_salaries"),
+        "supplier_purchases": await _fetch("supplier_purchases"),
         "system_notifications": await _fetch("system_notifications"),
         "loading_points": await _fetch("loading_points"),
     }

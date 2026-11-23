@@ -249,8 +249,7 @@ export default function HomeScreen() {
     // save time on Add Trip, so this list is always empty.
     if (me?.role !== "supervisor") {
       const pend = await listPendingPurchaseBills();
-      const today = new Date().getDate();
-      setPendingPurchaseCount(today >= 14 ? pend.length : 0);
+      setPendingPurchaseCount(pend.length);
     } else {
       setPendingPurchaseCount(0);
     }

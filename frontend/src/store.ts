@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, CreditNote, CreditNoteRefund, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, SupervisorSalary, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, CreditNote, CreditNoteRefund, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, SupervisorSalary, SupplierPurchase, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { emitSync, purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
@@ -26,6 +26,7 @@ const K = {
   systemNotifications: "gsm:system_notifications",
   supervisorLedger: "gsm:supervisor_ledger",
   supervisorSalaries: "gsm:supervisor_salaries",
+  supplierPurchases: "gsm:supplier_purchases",
   seeded: "gsm:seeded_v1",
   users: "gsm:users",
   session: "gsm:session",
@@ -1453,6 +1454,8 @@ export async function addPurchaseBill(input: {
   vehicleId?: string | null;
   paidDate?: string;
   invoiceStatus?: "pending" | "received";
+  gstPercent?: number;
+  reminderDate?: string;
 }): Promise<PurchaseBill> {
   const list = await listAllPurchaseBillsRaw();
   const scope = await getMyAdminScope();
@@ -1466,6 +1469,8 @@ export async function addPurchaseBill(input: {
     vehicleId: input.vehicleId || null,
     paidDate: input.paidDate,
     invoiceStatus: input.invoiceStatus || "received",
+    gstPercent: input.gstPercent,
+    reminderDate: input.reminderDate,
     invoiceNo: input.invoiceNo.trim(),
     invoiceDate: input.invoiceDate,
     taxableAmount: input.taxableAmount || 0,
@@ -1514,9 +1519,55 @@ export async function deletePurchaseBill(id: string): Promise<void> {
   pushDelete("purchase_bills", id);
 }
 
-/** Purchase bills for the current admin whose GST return is still pending. */
+/** GST invoices whose filing check is due today or earlier (no reminder = due). */
 export async function listPendingPurchaseBills(): Promise<PurchaseBill[]> {
-  return (await listPurchaseBills()).filter((b) => b.invoiceStatus !== "pending" && b.returnStatus !== "filed");
+  const n = new Date();
+  const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+  const toYmd = (v?: string) => {
+    const m = (v || "").match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : (v || "").slice(0, 10);
+  };
+  return (await listPurchaseBills()).filter(
+    (b) => b.returnStatus !== "filed" && (!b.reminderDate || toYmd(b.reminderDate) <= today),
+  );
+}
+
+// ---------------- Supplier manual purchases (ledger only) ----------------
+export async function listSupplierPurchases(supplierId: string): Promise<SupplierPurchase[]> {
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(await readList<SupplierPurchase>(K.supplierPurchases), scope).filter(
+    (r) => r.supplierId === supplierId && !(r as any).deleted,
+  );
+}
+export async function getSupplierPurchase(id: string): Promise<SupplierPurchase | undefined> {
+  return (await readList<SupplierPurchase>(K.supplierPurchases)).find((r) => r.id === id);
+}
+export async function addSupplierPurchase(input: { supplierId: string; amount: number; date: string; note?: string }): Promise<SupplierPurchase> {
+  const list = await readList<SupplierPurchase>(K.supplierPurchases);
+  const row: SupplierPurchase = {
+    id: uid(),
+    adminId: await getMyAdminScope(),
+    supplierId: input.supplierId,
+    amount: input.amount,
+    date: input.date,
+    note: input.note || "",
+    createdAt: new Date().toISOString(),
+  };
+  list.push(row);
+  await writeList(K.supplierPurchases, list);
+  pushEntity("supplier_purchases", row);
+  return row;
+}
+export async function updateSupplierPurchase(id: string, patch: Partial<Pick<SupplierPurchase, "amount" | "date" | "note">>): Promise<void> {
+  const list = await readList<SupplierPurchase>(K.supplierPurchases);
+  const next = { ...patch, updatedAt: new Date().toISOString() };
+  await writeList(K.supplierPurchases, list.map((r) => (r.id === id ? { ...r, ...next } : r)));
+  pushUpdate("supplier_purchases", id, next);
+}
+export async function deleteSupplierPurchase(id: string): Promise<void> {
+  const list = await readList<SupplierPurchase>(K.supplierPurchases);
+  await writeList(K.supplierPurchases, list.filter((r) => r.id !== id));
+  await pushDelete("supplier_purchases", id);
 }
 
 
@@ -1999,12 +2050,13 @@ export async function deleteCustomer(id: string): Promise<void> {
   //
   // RAW reads so we only remove the customer's own rows and never
   // silently drop cross-tenant records from local cache.
-  const [customers, trips, payments, quotes, purchaseBills] = await Promise.all([
+  const [customers, trips, payments, quotes, purchaseBills, supPurchases] = await Promise.all([
     listAllCustomersRaw(),
     listAllTripsRaw(),
     listAllPaymentsRaw(),
     readList<QuoteRecord>(K.quotes),
     readList<PurchaseBill>(K.purchaseBills),
+    readList<SupplierPurchase>(K.supplierPurchases),
   ]);
 
   // Collect ids of every child row we're about to drop — the outbox
@@ -2039,8 +2091,16 @@ export async function deleteCustomer(id: string): Promise<void> {
     }
     return true;
   });
+  const filteredSupPurchases = supPurchases.filter((b) => {
+    if (b.supplierId === id) {
+      linkedIds.push(b.id);
+      return false;
+    }
+    return true;
+  });
 
   await Promise.all([
+    writeList(K.supplierPurchases, filteredSupPurchases),
     writeList(
       K.customers,
       customers.filter((c) => c.id !== id),
@@ -4537,19 +4597,17 @@ export async function bulkConvertReadyDrafts(): Promise<{
 // ---------------- Khata Book → Suppliers ledger ----------------
 export type SupplierLedgerRow = {
   id: string;
-  kind: "purchase_trip" | "purchase_bill" | "payment" | "paid_at_loading";
+  kind: "purchase_trip" | "purchase" | "payment" | "paid_at_loading";
   date: string;
   title: string;
   sub?: string;
   amount: number; // + = we owe more, − = we paid
-  /** Invoice Tracker entry — shown for reference, never changes balance. */
-  info?: boolean;
   /** Source record id (trip / purchase bill / payment). */
   refId: string;
 };
 
 /** Ledger for one supplier: opening + purchases (trips from the supplier's
- *  loading points, purchase bills) − payments made ("out"). */
+ *  loading points, manual purchases) − payments made ("out"). */
 export async function getSupplierLedger(supplierId: string): Promise<{
   rows: SupplierLedgerRow[];
   opening: number;
@@ -4561,11 +4619,10 @@ export async function getSupplierLedger(supplierId: string): Promise<{
   const [lps, trips, bills, pays] = await Promise.all([
     listLoadingPoints(),
     listTrips(),
-    listPurchaseBills(),
+    listSupplierPurchases(supplierId),
     readList<Payment>(K.payments),
   ]);
   const lpIds = new Set(lps.filter((l) => l.supplierId === supplierId).map((l) => l.id));
-  const supName = (sup?.name || "").trim().toLowerCase();
   const rows: SupplierLedgerRow[] = [];
   for (const t of trips) {
     if (!t.loadingPointId || !lpIds.has(t.loadingPointId) || t.status === "cancelled") continue;
@@ -4594,19 +4651,16 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       });
     }
   }
+  // Manual credit purchases. GST invoices (Invoice Tracker) never touch the ledger.
   for (const b of bills) {
-    const match = b.supplierId ? b.supplierId === supplierId : (b.sellerName || "").trim().toLowerCase() === supName;
-    if (!match || !supName) continue;
-    const [dd, mm, yy] = (b.invoiceDate || b.paidDate || "").split("-");
     rows.push({
-      id: `b-${b.id}`,
+      id: `sp-${b.id}`,
       refId: b.id,
-      kind: "purchase_bill",
-      date: yy ? `${yy}-${mm}-${dd}` : b.createdAt,
-      title: b.invoiceStatus === "pending" ? `${b.category || "Purchase"} · Invoice pending` : `Purchase Bill ${b.invoiceNo}`,
-      sub: [b.invoiceStatus === "pending" ? "Invoice pending" : "Invoice tracking", b.sellerGstin].filter(Boolean).join(" · "),
-      amount: Number(b.totalAmount) || 0,
-      info: true,
+      kind: "purchase",
+      date: b.date,
+      title: "Purchase",
+      sub: b.note || undefined,
+      amount: Number(b.amount) || 0,
     });
   }
   for (const p of pays) {
@@ -4623,7 +4677,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
   }
   rows.sort((a, b) => (a.date < b.date ? 1 : -1));
   const opening = Number(sup?.openingBalance) || 0;
-  const purchases = rows.filter((r) => r.amount > 0 && !r.info).reduce((s2, r) => s2 + r.amount, 0);
+  const purchases = rows.filter((r) => r.amount > 0).reduce((s2, r) => s2 + r.amount, 0);
   const paid = -rows.filter((r) => r.amount < 0).reduce((s2, r) => s2 + r.amount, 0);
   return { rows, opening, purchases, paid, toPay: opening + purchases - paid };
 }

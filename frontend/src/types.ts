@@ -865,6 +865,9 @@ export type PurchaseBill = {
   paidDate?: string;
   /** "pending" = paid, vendor invoice not yet received. Missing = received (legacy). */
   invoiceStatus?: "pending" | "received";
+  gstPercent?: number;
+  /** DD-MM-YYYY date to run the "GST Filing Check" reminder. */
+  reminderDate?: string;
   invoiceNo: string;
   invoiceDate: string; // DD-MM-YYYY on the wire (displayed as DD/MM/YYYY; formatDate tolerates legacy ISO)
   taxableAmount: number;
@@ -930,3 +933,15 @@ export type Order = {
   updatedAt?: string;
 };
 
+
+/** Manual credit purchase from a supplier — Supplier ledger only. */
+export type SupplierPurchase = {
+  id: string;
+  adminId?: string | null;
+  supplierId: string;
+  amount: number;
+  date: string; // ISO
+  note?: string;
+  createdAt: string;
+  updatedAt?: string;
+};

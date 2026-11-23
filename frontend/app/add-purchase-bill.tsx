@@ -19,8 +19,7 @@ import * as ImageManipulator from "expo-image-manipulator";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { withNativePickerSuspension } from "../src/AppLock";
 import { colors, monoFont, radius, spacing, fieldLabelStyle } from "../src/theme";
-import { Button, Field, SelectRow } from "../src/ui";
-import { PickerModal } from "../src/Picker";
+import { Button, Field } from "../src/ui";
 import { ActionSheet } from "../src/ActionSheet";
 import { DateField } from "../src/DateField";
 import { useToast } from "../src/Toast";
@@ -32,9 +31,8 @@ import {
   getPurchaseBill,
   StorageQuotaError,
   updatePurchaseBill,
-  listVehicles,
+  formatCurrency,
 } from "../src/store";
-import type { Vehicle } from "../src/types";
 
 /**
  * Compress + resize a picked image so the resulting base64 stays under
@@ -59,20 +57,7 @@ async function compressNativeImage(uri: string): Promise<string | null> {
   }
 }
 
-const CATEGORIES: { key: string; icon: string }[] = [
-  { key: "Material", icon: "cube-outline" },
-  { key: "Tyres", icon: "ellipse-outline" },
-  { key: "Spare Parts", icon: "construct-outline" },
-  { key: "Service", icon: "build-outline" },
-  { key: "Repairs", icon: "hammer-outline" },
-  { key: "Other", icon: "ellipsis-horizontal-circle-outline" },
-];
-const VEHICLE_CATS = ["Tyres", "Spare Parts", "Service", "Repairs"];
-
-const GSTR2B_OPTIONS = [
-  { id: "pending", label: "Pending" },
-  { id: "verified", label: "Verified" },
-];
+const GST_RATES = [0, 5, 12, 18, 28];
 
 function pad2(n: number) {
   return String(n).padStart(2, "0");
@@ -94,32 +79,31 @@ function toDMY(value: string): string {
 function todayDMY(): string {
   return dmyFromDate(new Date());
 }
+/** Default GST filing reminder: 20th of the month after the invoice (GSTR-3B). */
+function defaultReminder(invoiceDmy: string): string {
+  const [, mm, yy] = toDMY(invoiceDmy).split("-").map((x) => parseInt(x, 10));
+  const d = isNaN(mm) ? new Date() : new Date(yy, mm - 1, 1);
+  return dmyFromDate(new Date(d.getFullYear(), d.getMonth() + 1, 20));
+}
 
 export default function AddPurchaseBillScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   // supplierId: opened from a Supplier ledger → seller prefilled & linked.
-  // receive=1: opened from "Mark Received" → invoice section pre-opened.
-  const params = useLocalSearchParams<{ editId?: string; supplierId?: string; receive?: string }>();
+  const params = useLocalSearchParams<{ editId?: string; supplierId?: string }>();
   const editing = !!params.editId;
 
   const [sellerName, setSellerName] = useState("");
-  const [category, setCategory] = useState("Material");
-  const [vehicleId, setVehicleId] = useState<string | null>(null);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [showVehiclePicker, setShowVehiclePicker] = useState(false);
-  const [paidDate, setPaidDate] = useState(() => todayDMY());
-  const [invStatus, setInvStatus] = useState<"pending" | "received">("pending");
+  const [gstRate, setGstRate] = useState(18);
+  const [reminder, setReminder] = useState("");
+  const [reminderTouched, setReminderTouched] = useState(false);
   const [gstin, setGstin] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
   const [invoiceDate, setInvoiceDate] = useState(() => todayDMY());
   const [taxable, setTaxable] = useState("");
-  const [total, setTotal] = useState("");
-  const [gstr2b, setGstr2b] = useState<"pending" | "verified">("pending");
   const [note, setNote] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>();
-  const [showGstrPicker, setShowGstrPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   useLoadingPopup(saving, "Saving...");
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -127,28 +111,19 @@ export default function AddPurchaseBillScreen() {
   // (client request, Oct 2026). Create mode only; billPhoto NOT drafted.
   const billDraft = useFormDraft(
     "add-purchase-bill",
-    { sellerName, gstin, invoiceNo, invoiceDate, taxable, total, gstr2b, note, category, paidDate, invStatus, vehicleId },
+    { sellerName, gstin, invoiceNo, invoiceDate, taxable, gstRate, reminder, note },
     (d) => {
       if (d.sellerName !== undefined) setSellerName(String(d.sellerName));
-      if (d.category !== undefined) setCategory(String(d.category));
-      if (d.vehicleId !== undefined) setVehicleId(d.vehicleId ? String(d.vehicleId) : null);
-      if (d.paidDate !== undefined) setPaidDate(String(d.paidDate));
-      if (d.invStatus !== undefined) setInvStatus(d.invStatus === "received" ? "received" : "pending");
+      if (d.gstRate !== undefined) setGstRate(Number(d.gstRate) || 0);
+      if (d.reminder !== undefined) setReminder(String(d.reminder));
       if (d.gstin !== undefined) setGstin(String(d.gstin));
       if (d.invoiceNo !== undefined) setInvoiceNo(String(d.invoiceNo));
       if (d.invoiceDate !== undefined) setInvoiceDate(String(d.invoiceDate));
       if (d.taxable !== undefined) setTaxable(String(d.taxable));
-      if (d.total !== undefined) setTotal(String(d.total));
-      if (d.gstr2b !== undefined)
-        setGstr2b(d.gstr2b as "pending" | "verified");
       if (d.note !== undefined) setNote(String(d.note));
     },
     { enabled: !editing },
   );
-
-  useEffect(() => {
-    listVehicles().then(setVehicles).catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (editing || !params.supplierId) return;
@@ -165,32 +140,34 @@ export default function AddPurchaseBillScreen() {
       const b = await getPurchaseBill(params.editId!);
       if (!b) return;
       setSellerName(b.sellerName);
-      setCategory(b.category || "Material");
-      setVehicleId(b.vehicleId || null);
-      setPaidDate(b.paidDate ? toDMY(b.paidDate) : toDMY(b.invoiceDate || b.createdAt));
-      setInvStatus(params.receive === "1" || b.invoiceStatus !== "pending" ? "received" : "pending");
       setGstin(b.sellerGstin || "");
       setInvoiceNo(b.invoiceNo || "");
       setInvoiceDate(b.invoiceDate ? toDMY(b.invoiceDate) : todayDMY());
-      setTaxable(b.taxableAmount ? String(b.taxableAmount) : "");
-      setTotal(b.totalAmount ? String(b.totalAmount) : "");
-      setGstr2b(b.gstr2bStatus === "verified" ? "verified" : "pending");
+      const base = b.taxableAmount || b.totalAmount || 0;
+      setTaxable(base ? String(base) : "");
+      setGstRate(
+        typeof b.gstPercent === "number"
+          ? b.gstPercent
+          : b.taxableAmount && b.totalAmount > b.taxableAmount
+            ? Math.round(((b.totalAmount - b.taxableAmount) / b.taxableAmount) * 100)
+            : 0,
+      );
+      if (b.reminderDate) {
+        setReminder(toDMY(b.reminderDate));
+        setReminderTouched(true);
+      }
       setNote(b.note || "");
       setBillPhoto(b.billPhoto);
     })();
-  }, [editing, params.editId, params.receive]);
+  }, [editing, params.editId]);
 
   const validate = () => {
     const e: Record<string, string | undefined> = {};
     if (!sellerName.trim()) e.sellerName = "Vendor name is required";
-    if (invStatus === "received") {
-      if (!invoiceNo.trim()) e.invoiceNo = "Invoice number is required";
-      if (!invoiceDate) e.invoiceDate = "Invoice date is required";
-    }
+    if (!invoiceNo.trim()) e.invoiceNo = "Invoice number is required";
+    if (!invoiceDate) e.invoiceDate = "Invoice date is required";
     const tax = parseFloat(taxable);
-    const tot = parseFloat(total);
-    if (isNaN(tot) || tot <= 0) e.total = "Amount must be > 0";
-    if (invStatus === "received" && !isNaN(tax) && tax > tot) e.taxable = "Taxable must be ≤ total";
+    if (isNaN(tax) || tax <= 0) e.taxable = "Bill amount must be > 0";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -309,32 +286,35 @@ export default function AddPurchaseBillScreen() {
     }
   };
 
+  // Reminder follows the invoice date until the user picks one.
+  const reminderValue = reminderTouched ? reminder : defaultReminder(invoiceDate);
+  const billAmt = parseFloat(taxable) || 0;
+  const gstAmt = Math.round(billAmt * gstRate) / 100;
+  const invTotal = Math.round((billAmt + gstAmt) * 100) / 100;
+
   const onSave = async () => {
     if (!validate()) return;
     setSaving(true);
-    const rec = invStatus === "received";
     const payload = {
       sellerName: sellerName.trim(),
-      category,
-      vehicleId: VEHICLE_CATS.includes(category) ? vehicleId : null,
-      paidDate: toDMY(paidDate),
-      invoiceStatus: invStatus,
+      invoiceStatus: "received" as const,
       sellerGstin: gstin.trim(),
-      invoiceNo: rec ? invoiceNo.trim() : "",
-      invoiceDate: rec ? toDMY(invoiceDate) : "",
-      taxableAmount: rec ? parseFloat(taxable) || 0 : 0,
-      totalAmount: parseFloat(total) || 0,
-      gstr2bStatus: rec ? gstr2b : "pending",
+      invoiceNo: invoiceNo.trim(),
+      invoiceDate: toDMY(invoiceDate),
+      taxableAmount: billAmt,
+      gstPercent: gstRate,
+      totalAmount: invTotal,
+      reminderDate: toDMY(reminderValue),
       billPhoto,
       note: note.trim(),
     };
     const doSave = async () => {
       if (editing && params.editId) {
         await updatePurchaseBill(params.editId, payload);
-        toast.success(params.receive === "1" ? "Invoice marked received" : "Entry updated");
+        toast.success("Invoice updated");
       } else {
         await addPurchaseBill({ ...payload, supplierId: params.supplierId });
-        toast.success(rec ? "Invoice saved" : "Saved — invoice pending");
+        toast.success("Invoice saved — filing reminder set");
       }
       billDraft.clear();
       router.back();
@@ -381,8 +361,8 @@ export default function AddPurchaseBillScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title={editing ? (params.receive === "1" ? "Invoice Received" : "Edit Entry") : "Add Invoice Entry"}
-        subtitle="Track vendor invoice & filing"
+        title={editing ? "Edit Invoice" : "Add GST Invoice"}
+        subtitle="GST filing follow-up & reminder"
         fallbackHref="/purchase-bills"
       />
       <KeyboardAvoidingView
@@ -406,76 +386,12 @@ export default function AddPurchaseBillScreen() {
             error={errors.sellerName}
             autoCapitalize="words"
           />
-          <Text style={fieldLabelStyle}>Category *</Text>
-          <View style={styles.chips}>
-            {CATEGORIES.map((c) => {
-              const on = category === c.key;
-              return (
-                <Pressable
-                  key={c.key}
-                  testID={`pb-cat-${c.key.replace(/\s/g, "-").toLowerCase()}`}
-                  onPress={() => setCategory(c.key)}
-                  style={[styles.chip, on && styles.chipOn]}
-                >
-                  <Ionicons name={c.icon as any} size={14} color={on ? colors.onBrand : colors.onSurfaceSecondary} />
-                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{c.key}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {VEHICLE_CATS.includes(category) ? (
-            <SelectRow
-              testID="pb-vehicle"
-              label="Vehicle"
-              placeholder="Select vehicle"
-              value={vehicles.find((v) => v.id === vehicleId)?.number || ""}
-              onPress={() => setShowVehiclePicker(true)}
-            />
-          ) : null}
-          <Field
-            testID="pb-total"
-            label="Amount Paid *"
-            value={total}
-            onChangeText={setTotal}
-            placeholder="0.00"
-            prefix="₹"
-            keyboardType="decimal-pad"
-            error={errors.total}
-          />
-          <DateField testID="pb-paid-date" label="Paid Date" value={paidDate} onChange={setPaidDate} />
-
-          <Text style={fieldLabelStyle}>Invoice</Text>
-          <View style={styles.statusRow}>
-            {(["pending", "received"] as const).map((k) => {
-              const on = invStatus === k;
-              return (
-                <Pressable
-                  key={k}
-                  testID={`pb-inv-${k}`}
-                  onPress={() => setInvStatus(k)}
-                  style={[styles.statusBtn, on && (k === "pending" ? styles.statusPendingOn : styles.statusReceivedOn)]}
-                >
-                  <Ionicons
-                    name={k === "pending" ? "time-outline" : "checkmark-circle-outline"}
-                    size={16}
-                    color={on ? (k === "pending" ? colors.warningStrong : colors.success) : colors.muted}
-                  />
-                  <Text style={[styles.statusText, on && { color: k === "pending" ? colors.warningStrong : colors.success }]}>
-                    {k === "pending" ? "Pending" : "Received"}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {invStatus === "received" ? (
-          <>
           <Field
             testID="pb-invoice-no"
             label="Invoice No. *"
             value={invoiceNo}
             onChangeText={setInvoiceNo}
-            placeholder="Enter Invoice Number"
+            placeholder="Vendor invoice number"
             error={errors.invoiceNo}
           />
           <DateField
@@ -487,13 +403,35 @@ export default function AddPurchaseBillScreen() {
           />
           <Field
             testID="pb-taxable"
-            label="Taxable Amount"
+            label="Bill Amount *"
             value={taxable}
             onChangeText={setTaxable}
-            placeholder="0.00"
+            placeholder="Amount before GST"
+            prefix="₹"
             keyboardType="decimal-pad"
             error={errors.taxable}
           />
+          <Text style={fieldLabelStyle}>GST %</Text>
+          <View style={styles.chips}>
+            {GST_RATES.map((g) => {
+              const on = gstRate === g;
+              return (
+                <Pressable key={g} testID={`pb-gst-${g}`} onPress={() => setGstRate(g)} style={[styles.chip, on && styles.chipOn]}>
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{g}%</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={styles.calcBox} testID="pb-calc">
+            <View style={styles.calcRow}>
+              <Text style={styles.calcLabel}>GST Amount</Text>
+              <Text style={styles.calcVal} testID="pb-gst-amount">{formatCurrency(gstAmt)}</Text>
+            </View>
+            <View style={[styles.calcRow, styles.calcTotalRow]}>
+              <Text style={styles.calcTotalLabel}>Invoice Total</Text>
+              <Text style={styles.calcTotalVal} testID="pb-invoice-total">{formatCurrency(invTotal)}</Text>
+            </View>
+          </View>
           <Field
             testID="pb-seller-gstin"
             label="Vendor GSTIN"
@@ -503,15 +441,16 @@ export default function AddPurchaseBillScreen() {
             autoCapitalize="characters"
             maxLength={15}
           />
-          <SelectRow
-            testID="pb-gstr2b"
-            label="GSTR-2B Status"
-            placeholder="Pending"
-            value={
-              gstr2b === "verified" ? "Verified" : "Pending"
-            }
-            onPress={() => setShowGstrPicker(true)}
+          <DateField
+            testID="pb-reminder-date"
+            label="Reminder Date"
+            value={reminderValue}
+            onChange={(v) => {
+              setReminder(v);
+              setReminderTouched(true);
+            }}
           />
+          <Text style={styles.hint}>You will get a GST filing check reminder on this date.</Text>
 
           <Text style={fieldLabelStyle}>Invoice Photo</Text>
           {billPhoto ? (
@@ -539,8 +478,6 @@ export default function AddPurchaseBillScreen() {
               <Text style={styles.uploadHint}>Camera or gallery — JPG / PNG</Text>
             </Pressable>
           )}
-          </>
-          ) : null}
 
           <ActionSheet
             visible={photoChooser}
@@ -586,7 +523,7 @@ export default function AddPurchaseBillScreen() {
         >
           <Button singleLine
             testID="pb-save"
-            label={editing ? (params.receive === "1" ? "Save Invoice" : "Update") : "Save"}
+            label={editing ? "Update" : "Save"}
             onPress={onSave}
             disabled={saving}
             fullWidth
@@ -594,20 +531,6 @@ export default function AddPurchaseBillScreen() {
         </View>
       </KeyboardAvoidingView>
 
-      <PickerModal
-        visible={showVehiclePicker}
-        onClose={() => setShowVehiclePicker(false)}
-        title="Vehicle"
-        options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
-        onSelect={(id) => setVehicleId(id)}
-      />
-      <PickerModal
-        visible={showGstrPicker}
-        onClose={() => setShowGstrPicker(false)}
-        title="GSTR-2B Status"
-        options={GSTR2B_OPTIONS}
-        onSelect={(id) => setGstr2b(id as "pending" | "verified")}
-      />
     </View>
   );
 }
@@ -680,6 +603,14 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
   chipText: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
   chipTextOn: { color: colors.onBrand },
+  calcBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, padding: spacing.md, marginBottom: spacing.md, gap: 6 },
+  calcRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  calcLabel: { fontSize: 13, color: colors.muted },
+  calcVal: { fontSize: 14, fontWeight: "600", color: colors.onSurface },
+  calcTotalRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 6 },
+  calcTotalLabel: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  calcTotalVal: { fontSize: 16, fontWeight: "800", color: colors.onSurface },
+  hint: { fontSize: 12, color: colors.muted, marginTop: -spacing.sm, marginBottom: spacing.md },
   statusRow: { flexDirection: "row", gap: 8, marginBottom: spacing.md },
   statusBtn: {
     flex: 1,

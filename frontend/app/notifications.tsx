@@ -100,12 +100,10 @@ export default function NotificationsScreen() {
     setAll(list);
     // Bill-photo reminder retired — the Add Trip form now REQUIRES a
     // bill photo at save time, so trips can never be saved without one.
-    // Purchase bill (GST return) reminder — admin-only.
+    // GST Filing Check — admin-only; due by each invoice's reminder date.
     if (!isSupervisor) {
       const pend = await listPendingPurchaseBills();
-      // Only nudge from the 14th onward, matching the GST reminder cycle.
-      const today = new Date().getDate();
-      setPendingPurchaseCount(today >= 14 ? pend.length : 0);
+      setPendingPurchaseCount(pend.length);
     } else {
       setPendingPurchaseCount(0);
     }
@@ -492,9 +490,9 @@ export default function NotificationsScreen() {
               <Ionicons name="receipt" size={20} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.pbTitle}>Invoice Tracker</Text>
+              <Text style={styles.pbTitle}>GST Filing Check</Text>
               <Text style={styles.pbSub}>
-                Received vendor invoices waiting for return filing.
+                Vendor GST invoices due for filing check.
               </Text>
               <Text style={styles.pbMeta}>
                 {pendingPurchaseCount} pending  Tap to open →
