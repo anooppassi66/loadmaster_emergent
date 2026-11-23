@@ -1,0 +1,45 @@
+{
+  "summary": "Supplier 'Add Purchase' redesign (qty x rate auto amount, unit chips, Purchase Date, Description, Photo/Invoice) tested on backend (pytest 7/7) and UI at 390x844 as admin Ravi. All requested flows work: sheet 'Add Purchase'; 10 x 1200 -> auto box ₹12,000; clearing qty brings back manual Amount; qty only (no rate) keeps manual Amount; empty save shows 'Enter an amount'; save with only qty x rate works; ledger title 'Purchase · 10 Ton × ₹1,200'; You'll Pay +12000; Edit Purchase prefills qty/rate/unit, changing to CFT/₹1,500 + description + photo (attached via web file chooser) updates to 'Purchase · 10 CFT × ₹1,500' with the description as the sub line and a 40px thumbnail; tapping the thumbnail opens the full preview and does not open the edit sheet; manual purchase shows 'Purchase'; delete works and persists to the backend; Pay Supplier sheet has no qty/rate/unit/photo fields (5 method chips, Note, Payment Date). No deprecated Expo packages found in the files under test.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST/PATCH /api/supplier_purchases", "issue": "qty/rate are Optional[float] with no ge/gt validation, so negative qty/rate are accepted. The server also does not check that amount ≈ qty×rate (the frontend computes it)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supplier ledger row", "issues": ["When a row has a photo thumbnail, the title 'Purchase · 10 CFT × ₹1,500' is cut off at 390px ('Purchase · 10 CFT × …') and the rate is hidden. Suggest moving qty×rate to the sub line or allowing 2 lines."]},
+      {"screen": "Add/Edit Purchase sheet", "issues": ["Unit chips (Ton/CFT/Unit/Qty) are about 54x36px, below the 44pt touch-target minimum.", "The sheet changes height when the auto-amount box replaces the Amount field (small layout jump).", "The 'Purchase Photo' title prop passed to BillPhotoPreview does not show in the full preview (only 1/1 and the action icons appear)."]},
+      {"screen": "Supplier ledger ordering", "issues": ["Within the same day, rows show oldest at the top (the screen sorts by day only, then reverses), so a purchase added later in the day appears below an earlier one. Ref: app/supplier/[id].tsx:110-113"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_406_supplier_purchase_qty_rate_photo.py",
+    "/app/backend/tests/iter406_helper.py",
+    "/app/test_reports/pytest/pytest_iter406.xml"
+  ],
+  "action_items": [
+    "Optional: add ge=0/gt=0 validation for qty and rate in the SupplierPurchase model.",
+    "Optional: stop the purchase title being cut off when a thumbnail is present (move qty×rate to the sub line or allow numberOfLines=2).",
+    "Optional: raise unit chip height to 44px.",
+    "Optional: onPay rebuilds the date from the current time on every edit, so editing a purchase overwrites its original time of day (app/supplier/[id].tsx:174-176). Keep the original time when the date has not changed.",
+    "Optional: sort same-day ledger rows newest first."
+  ],
+  "critical_code_review_comments": [
+    "BillThumb is a Pressable nested inside the row Pressable. On web, tapping the thumb opened only the preview (verified), but please check on native too.",
+    "Photos are stored as base64 data URIs in the supplier_purchases docs and sent via /api/sync. They are compressed to 1024px at quality 0.6, but many photos will make the sync payload large.",
+    "The supplier/[id].tsx screen is 678 lines, close to the 700-line limit."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_406_supplier_purchase_qty_rate_photo.py",
+    "/app/backend/tests/iter406_helper.py"
+  ],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "TEST_sup_ui406 supplier plus purchases TEST_sp_ui406_photo, mwt493mp-u3oox64 and mwt4b3vq-lx61bx7 (the last was deleted through the UI). All were deleted by id afterwards. Pytest data was deleted by id at teardown.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use python /app/backend/tests/iter406_helper.py mksup|show|del (export EXPO_PUBLIC_BACKEND_URL first) to create/clean TEST_sup_ui406 with a photo purchase. Field inputs: use 'input[data-testid=X], [data-testid=X] input'. The photo add button testID is supplier-purchase-photo-camera, then supplier-purchase-photo-choose-gallery opens the web file chooser (expect_file_chooser works). The container date was 23 Nov 2026."
+}

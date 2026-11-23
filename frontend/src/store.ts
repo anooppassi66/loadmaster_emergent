@@ -1542,14 +1542,13 @@ export async function listSupplierPurchases(supplierId: string): Promise<Supplie
 export async function getSupplierPurchase(id: string): Promise<SupplierPurchase | undefined> {
   return (await readList<SupplierPurchase>(K.supplierPurchases)).find((r) => r.id === id);
 }
-export async function addSupplierPurchase(input: { supplierId: string; amount: number; date: string; note?: string }): Promise<SupplierPurchase> {
+type PurchaseFields = Pick<SupplierPurchase, "amount" | "date" | "note" | "qty" | "unit" | "rate" | "photo">;
+export async function addSupplierPurchase(input: { supplierId: string } & PurchaseFields): Promise<SupplierPurchase> {
   const list = await readList<SupplierPurchase>(K.supplierPurchases);
   const row: SupplierPurchase = {
     id: uid(),
     adminId: await getMyAdminScope(),
-    supplierId: input.supplierId,
-    amount: input.amount,
-    date: input.date,
+    ...input,
     note: input.note || "",
     createdAt: new Date().toISOString(),
   };
@@ -1558,7 +1557,7 @@ export async function addSupplierPurchase(input: { supplierId: string; amount: n
   pushEntity("supplier_purchases", row);
   return row;
 }
-export async function updateSupplierPurchase(id: string, patch: Partial<Pick<SupplierPurchase, "amount" | "date" | "note">>): Promise<void> {
+export async function updateSupplierPurchase(id: string, patch: Partial<PurchaseFields>): Promise<void> {
   const list = await readList<SupplierPurchase>(K.supplierPurchases);
   const next = { ...patch, updatedAt: new Date().toISOString() };
   await writeList(K.supplierPurchases, list.map((r) => (r.id === id ? { ...r, ...next } : r)));
@@ -4602,6 +4601,7 @@ export type SupplierLedgerRow = {
   title: string;
   sub?: string;
   amount: number; // + = we owe more, − = we paid
+  photo?: string;
   /** Source record id (trip / purchase bill / payment). */
   refId: string;
 };
@@ -4659,8 +4659,9 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       kind: "purchase",
       date: b.date,
       title: "Purchase",
-      sub: b.note || undefined,
+      sub: [b.qty && b.rate ? `${b.qty} ${b.unit || ""} × ₹${b.rate.toLocaleString("en-IN")}`.replace("  ", " ") : null, b.note].filter(Boolean).join(" · ") || undefined,
       amount: Number(b.amount) || 0,
+      photo: b.photo || undefined,
     });
   }
   for (const p of pays) {

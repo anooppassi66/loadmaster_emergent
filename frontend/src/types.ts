@@ -940,8 +940,13 @@ export type SupplierPurchase = {
   adminId?: string | null;
   supplierId: string;
   amount: number;
+  /** Optional Qty × Rate breakdown (amount = qty × rate when both set). */
+  qty?: number | null;
+  unit?: string | null;
+  rate?: number | null;
   date: string; // ISO
-  note?: string;
+  note?: string; // Description
+  photo?: string | null;
   createdAt: string;
   updatedAt?: string;
 };

@@ -4890,3 +4890,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: SegmentTabs no longer show count badges app-wide (Trips, Parties, Supplier, Supervisor, Purchase Bills, E-Way, Trip Overview, Allowances, Plans). Trips header subtitle = 'Track every load'. Filter chips keep counts.
 - Jun 2026: Purchase Bills → Invoice Tracker (tabs Invoice Pending | Received | Filed; category, vehicle, paidDate, invoiceStatus). Tracker entries are info-only in supplier ledger (no balance change).
 - Jun 2026 v2: Invoice Tracker = GST filing only (Invoice No/Date, Bill Amount, GST%, auto GST/Total, Reminder Date default 20th next month; tabs Filing Pending | Completed; ?supplierId filter). Supplier ledger fully separate: new supplier_purchases collection (Add Purchase sheet), tracker entries not in ledger.
+- Jun 2026: Supplier Add Purchase sheet: Qty × Rate auto Amount, units Ton|CFT|Unit|Qty, Description, Photo (thumbnail + preview in ledger).

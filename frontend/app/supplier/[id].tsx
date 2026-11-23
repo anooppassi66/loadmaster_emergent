@@ -4,6 +4,8 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../../src/AppText";
 import { ScreenHeader } from "../../src/ScreenHeader";
+import { BillPhotoField } from "../../src/BillPhotoField";
+import { BillPhotoPreview, BillThumb } from "../../src/BillPhotoPreview";
 import { HeaderActions } from "../../src/HeaderActions";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import {
@@ -73,6 +75,11 @@ export default function SupplierDetailScreen() {
   // Same sheet records a manual credit purchase (balance ↑) or a payment (balance ↓).
   const [sheetKind, setSheetKind] = useState<"pay" | "purchase">("pay");
   const [gstPending, setGstPending] = useState(0);
+  const [qty, setQty] = useState("");
+  const [rate, setRate] = useState("");
+  const [unit, setUnit] = useState("Ton");
+  const [photo, setPhoto] = useState<string | undefined>();
+  const [viewPhoto, setViewPhoto] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [payDate, setPayDate] = useState(todayDmy());
   const [method, setMethod] = useState<string>("Cash");
@@ -125,6 +132,10 @@ export default function SupplierDetailScreen() {
     setAmount(p ? String(p.amount) : "");
     setPayDate(p ? ymdToDmy(ymd(p.date)) : todayDmy());
     setNote(p?.note || "");
+    setQty(p?.qty ? String(p.qty) : "");
+    setRate(p?.rate ? String(p.rate) : "");
+    setUnit(p?.unit || "Ton");
+    setPhoto(p?.photo || undefined);
     setPayOpen(true);
   };
 
@@ -149,8 +160,13 @@ export default function SupplierDetailScreen() {
     setPayOpen(true);
   };
 
+  // Purchase: Qty × Rate fills Amount automatically; else type Amount directly.
+  const q = parseFloat(qty);
+  const rt = parseFloat(rate);
+  const autoAmt = sheetKind === "purchase" && q > 0 && rt > 0 ? Math.round(q * rt * 100) / 100 : null;
+
   const onPay = async () => {
-    const amt = parseFloat(amount);
+    const amt = autoAmt ?? parseFloat(amount);
     if (!(amt > 0)) {
       setErr("Enter an amount");
       return;
@@ -161,8 +177,17 @@ export default function SupplierDetailScreen() {
     setSaving(true);
     try {
       if (sheetKind === "purchase") {
-        if (editPayId) await updateSupplierPurchase(editPayId, { amount: amt, date, note: note.trim() });
-        else await addSupplierPurchase({ supplierId: id!, amount: amt, date, note: note.trim() });
+        const fields = {
+          amount: amt,
+          date,
+          note: note.trim(),
+          qty: autoAmt ? q : null,
+          rate: autoAmt ? rt : null,
+          unit: autoAmt ? unit : null,
+          photo: photo || null,
+        };
+        if (editPayId) await updateSupplierPurchase(editPayId, fields);
+        else await addSupplierPurchase({ supplierId: id!, ...fields });
         toast.success(editPayId ? "Purchase updated" : "Purchase added");
       } else if (editPayId) {
         await updatePayment(editPayId, { amount: amt, date, method: method as any, note: note.trim() });
@@ -327,6 +352,9 @@ export default function SupplierDetailScreen() {
                         <Text style={styles.rowTitle} numberOfLines={1}>{r.title}</Text>
                         {r.sub ? <Text style={styles.rowSub} numberOfLines={1}>{r.sub}</Text> : null}
                       </View>
+                      {r.photo ? (
+                        <BillThumb uri={r.photo} size={40} onPress={() => setViewPhoto(r.photo!)} testID="supplier-txn-photo" />
+                      ) : null}
                       <View style={{ alignItems: "flex-end" }}>
                         <Text style={[styles.rowAmt, { color: out ? colors.success : colors.onSurface }]}>
                           {out ? "− " : "+ "}{rs(r.amount)}
@@ -426,6 +454,8 @@ export default function SupplierDetailScreen() {
         ]}
       />
 
+      <BillPhotoPreview visible={!!viewPhoto} uri={viewPhoto || undefined} title="Purchase Photo" onClose={() => setViewPhoto(null)} />
+
       <Modal visible={payOpen} transparent animationType="slide" onRequestClose={() => setPayOpen(false)} avoidKeyboard>
         <Pressable style={styles.backdrop} onPress={() => setPayOpen(false)} />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]} testID="supplier-pay-sheet">
@@ -439,6 +469,32 @@ export default function SupplierDetailScreen() {
               </Pressable>
             ) : null}
           </View>
+          {sheetKind === "purchase" ? (
+            <>
+              <View style={styles.qtyRow}>
+                <View style={{ flex: 1 }}>
+                  <Field testID="supplier-purchase-qty" label="Quantity" value={qty} onChangeText={(t) => setQty(t.replace(/[^\d.]/g, ""))} keyboardType="decimal-pad" placeholder="0" />
+                </View>
+                <Text style={styles.times}>×</Text>
+                <View style={{ flex: 1 }}>
+                  <Field testID="supplier-purchase-rate" label="Rate" prefix="₹" value={rate} onChangeText={(t) => setRate(t.replace(/[^\d.]/g, ""))} keyboardType="decimal-pad" placeholder="0" />
+                </View>
+              </View>
+              <View style={styles.unitRow}>
+                {["Ton", "CFT", "Unit", "Qty"].map((u) => (
+                  <Pressable key={u} testID={`supplier-purchase-unit-${u}`} onPress={() => setUnit(u)} style={[styles.chip, styles.unitChip, unit === u && styles.chipOn]}>
+                    <Text style={[styles.chipText, unit === u && styles.chipTextOn]}>{u}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          ) : null}
+          {autoAmt !== null ? (
+            <View style={styles.autoAmt} testID="supplier-purchase-auto-amount">
+              <Text style={styles.autoAmtLbl}>Amount</Text>
+              <Text style={styles.autoAmtVal}>{rs(autoAmt)}</Text>
+            </View>
+          ) : (
           <Field
             testID="supplier-pay-amount"
             label="Amount *"
@@ -450,6 +506,7 @@ export default function SupplierDetailScreen() {
             placeholder="0"
             error={err}
           />
+          )}
           <DateField testID="supplier-pay-date" label={sheetKind === "purchase" ? "Purchase Date" : "Payment Date"} value={payDate} onChange={setPayDate} compact />
           <View style={{ height: spacing.md }} />
           {sheetKind === "pay" ? (
@@ -470,7 +527,17 @@ export default function SupplierDetailScreen() {
           <View style={{ height: spacing.md }} />
           </>
           ) : null}
-          <Field testID="supplier-pay-note" label="Note" icon="create-outline" value={note} onChangeText={setNote} placeholder="Reference / remarks" />
+          <Field
+            testID="supplier-pay-note"
+            label={sheetKind === "purchase" ? "Description" : "Note"}
+            icon="create-outline"
+            value={note}
+            onChangeText={setNote}
+            placeholder={sheetKind === "purchase" ? "e.g. Robo Sand – Site 2" : "Reference / remarks"}
+          />
+          {sheetKind === "purchase" ? (
+            <BillPhotoField testID="supplier-purchase-photo" label="Photo / Invoice" value={photo} onChange={setPhoto} compact emptyText="Add Photo" />
+          ) : null}
           <Button testID="supplier-pay-save" label={saving ? "Saving…" : sheetKind === "purchase" ? (editPayId ? "Update Purchase" : "Save Purchase") : editPayId ? "Update Payment" : "Save Payment"} onPress={onPay} disabled={saving} fullWidth />
         </View>
         <ConfirmPopup
@@ -532,6 +599,13 @@ export default function SupplierDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  qtyRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
+  times: { fontSize: 18, fontWeight: "700", color: colors.muted, marginTop: 38 },
+  unitRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md },
+  unitChip: { minHeight: 44, minWidth: 56, justifyContent: "center", alignItems: "center" },
+  autoAmt: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: spacing.md, marginBottom: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
+  autoAmtLbl: { fontSize: 13, fontWeight: "600", color: colors.muted },
+  autoAmtVal: { fontSize: 20, fontWeight: "800", color: colors.onSurface },
   gstLink: {
     flexDirection: "row",
     alignItems: "center",

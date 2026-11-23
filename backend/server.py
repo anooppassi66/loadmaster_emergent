@@ -777,8 +777,12 @@ class SupplierPurchase(BaseModel):
     adminId: Optional[str] = None
     supplierId: str
     amount: float = Field(gt=0)
+    qty: Optional[float] = Field(default=None, ge=0)
+    unit: Optional[str] = None
+    rate: Optional[float] = Field(default=None, ge=0)
     date: str
-    note: Optional[str] = ""
+    note: Optional[str] = ""  # Description
+    photo: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
