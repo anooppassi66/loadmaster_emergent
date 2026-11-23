@@ -77,7 +77,7 @@ export default function SupplierDetailScreen() {
   const [gstPending, setGstPending] = useState(0);
   const [qty, setQty] = useState("");
   const [rate, setRate] = useState("");
-  const [unit, setUnit] = useState("Ton");
+  const [origDate, setOrigDate] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | undefined>();
   const [viewPhoto, setViewPhoto] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
@@ -106,10 +106,10 @@ export default function SupplierDetailScreen() {
   const allRows = useMemo<Row[]>(() => {
     if (!led) return [];
     let bal = led.opening;
-    // Same day: purchases before payments (bills carry no time of day).
+    // Same day: by saved time, so the latest entry shows on top.
     const asc = [...led.rows]
       .map((r) => ({ ...r, day: ymd(r.date) }))
-      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.amount < 0 ? 1 : 0) - (b.amount < 0 ? 1 : 0)));
+      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     return asc.map((r) => ({ ...r, balance: (bal += r.amount) })).reverse();
   }, [led]);
   const shown = allRows.filter((r) => (filter === "all" ? true : filter === "purchases" ? r.amount > 0 : r.amount < 0));
@@ -134,7 +134,7 @@ export default function SupplierDetailScreen() {
     setNote(p?.note || "");
     setQty(p?.qty ? String(p.qty) : "");
     setRate(p?.rate ? String(p.rate) : "");
-    setUnit(p?.unit || "Ton");
+    setOrigDate(p?.date || null);
     setPhoto(p?.photo || undefined);
     setPayOpen(true);
   };
@@ -173,7 +173,11 @@ export default function SupplierDetailScreen() {
     }
     const [d, m, y] = payDate.split("-").map(Number);
     const now = new Date();
-    const date = new Date(y, m - 1, d, now.getHours(), now.getMinutes()).toISOString();
+    // Editing on the same day keeps the original time (list order stays put).
+    const date =
+      editPayId && origDate && ymd(origDate) === `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`
+        ? origDate
+        : new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds()).toISOString();
     setSaving(true);
     try {
       if (sheetKind === "purchase") {
@@ -183,7 +187,7 @@ export default function SupplierDetailScreen() {
           note: note.trim(),
           qty: autoAmt ? q : null,
           rate: autoAmt ? rt : null,
-          unit: autoAmt ? unit : null,
+          unit: null,
           photo: photo || null,
         };
         if (editPayId) await updateSupplierPurchase(editPayId, fields);
@@ -351,6 +355,7 @@ export default function SupplierDetailScreen() {
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={styles.rowTitle} numberOfLines={1}>{r.title}</Text>
                         {r.sub ? <Text style={styles.rowSub} numberOfLines={1}>{r.sub}</Text> : null}
+                        {r.extra ? <Text style={styles.rowSub} numberOfLines={1}>{r.extra}</Text> : null}
                       </View>
                       {r.photo ? (
                         <BillThumb uri={r.photo} size={40} onPress={() => setViewPhoto(r.photo!)} testID="supplier-txn-photo" />
@@ -463,11 +468,16 @@ export default function SupplierDetailScreen() {
             <Text style={[styles.sheetTitle, { marginBottom: 0 }]}>
               {sheetKind === "purchase" ? (editPayId ? "Edit Purchase" : "Add Purchase") : editPayId ? "Edit Payment" : `Pay ${sup?.name || "Supplier"}`}
             </Text>
-            {editPayId ? (
-              <Pressable testID="supplier-pay-delete" onPress={() => setDelPayOpen(true)} hitSlop={8} style={styles.sheetIcon} accessibilityLabel="Delete payment">
-                <Ionicons name="trash-outline" size={20} color={colors.error} />
+            <View style={{ flexDirection: "row" }}>
+              {editPayId ? (
+                <Pressable testID="supplier-pay-delete" onPress={() => setDelPayOpen(true)} hitSlop={8} style={styles.sheetIcon} accessibilityLabel="Delete">
+                  <Ionicons name="trash-outline" size={20} color={colors.error} />
+                </Pressable>
+              ) : null}
+              <Pressable testID="supplier-pay-close" onPress={() => setPayOpen(false)} hitSlop={8} style={styles.sheetIcon} accessibilityLabel="Close">
+                <Ionicons name="close" size={22} color={colors.onSurface} />
               </Pressable>
-            ) : null}
+            </View>
           </View>
           {/* Fields scroll; Save stays pinned below so it is always visible. */}
           <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -481,13 +491,6 @@ export default function SupplierDetailScreen() {
                 <View style={{ flex: 1 }}>
                   <Field testID="supplier-purchase-rate" label="Rate" prefix="₹" value={rate} onChangeText={(t) => setRate(t.replace(/[^\d.]/g, ""))} keyboardType="decimal-pad" placeholder="0" />
                 </View>
-              </View>
-              <View style={styles.unitRow}>
-                {["Ton", "CFT", "Unit", "Qty"].map((u) => (
-                  <Pressable key={u} testID={`supplier-purchase-unit-${u}`} onPress={() => setUnit(u)} style={[styles.chip, styles.unitChip, unit === u && styles.chipOn]}>
-                    <Text style={[styles.chipText, unit === u && styles.chipTextOn]}>{u}</Text>
-                  </Pressable>
-                ))}
               </View>
             </>
           ) : null}
@@ -535,7 +538,7 @@ export default function SupplierDetailScreen() {
             icon="create-outline"
             value={note}
             onChangeText={setNote}
-            placeholder={sheetKind === "purchase" ? "e.g. Robo Sand – Site 2" : "Reference / remarks"}
+            placeholder={sheetKind === "purchase" ? "" : "Reference / remarks"}
           />
           {sheetKind === "purchase" ? (
             <BillPhotoField testID="supplier-purchase-photo" label="Photo / Invoice" value={photo} onChange={setPhoto} compact emptyText="Add Photo" />
@@ -605,8 +608,6 @@ export default function SupplierDetailScreen() {
 const styles = StyleSheet.create({
   qtyRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
   times: { fontSize: 18, fontWeight: "700", color: colors.muted, marginTop: 38 },
-  unitRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md },
-  unitChip: { minHeight: 44, minWidth: 56, justifyContent: "center", alignItems: "center" },
   autoAmt: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: spacing.md, marginBottom: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
   autoAmtLbl: { fontSize: 13, fontWeight: "600", color: colors.muted },
   autoAmtVal: { fontSize: 20, fontWeight: "800", color: colors.onSurface },
