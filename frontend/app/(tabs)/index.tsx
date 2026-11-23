@@ -1230,7 +1230,7 @@ export default function HomeScreen() {
                   tone: "brand" as const,
                   testID: "home-action-driver",
                   section: "STAFF",
-                  hint: "Team, attendance, advance",
+                  hint: "Driver attendance, advance",
                   onPress: () => router.push("/(tabs)/drivers"),
                 },
               ]

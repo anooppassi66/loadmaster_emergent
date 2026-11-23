@@ -638,8 +638,8 @@ export default function UsersScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title="Manage Users"
-        subtitle="Each user signs in with their phone number and PIN"
+        title={isAdmin ? "Manage Supervisors" : "Manage Users"}
+        subtitle={isAdmin ? "Salary, attendance, advance & access" : "Each user signs in with their phone number and PIN"}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
