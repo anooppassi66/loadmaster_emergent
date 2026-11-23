@@ -282,14 +282,14 @@ export default function CustomersScreen() {
                 <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>
                   {label}
                 </Text>
-                <View style={[styles.tabBadge, on && styles.tabBadgeOn]}>
-                  <Text style={[styles.tabBadgeText, on && styles.tabBadgeTextOn]} testID={`customers-tab-${k}-count`}>
-                    {tabStats[k].count}
-                  </Text>
-                </View>
-                {/* Amber dot = some customers here have trips not yet invoiced. */}
-                {k === "gst" && tabStats.gst.pending > 0 ? (
-                  <View style={styles.pendingDot} testID="customers-gst-pending-dot" accessible accessibilityLabel="GST trips pending invoice" />
+                {/* "All" repeats the Customers tab count → no badge. The
+                    GST-pending dot lives only on the filter icon. */}
+                {k !== "all" ? (
+                  <View style={[styles.tabBadge, on && styles.tabBadgeOn]}>
+                    <Text style={[styles.tabBadgeText, on && styles.tabBadgeTextOn]} testID={`customers-tab-${k}-count`}>
+                      {tabStats[k].count}
+                    </Text>
+                  </View>
                 ) : null}
               </Pressable>
             );
