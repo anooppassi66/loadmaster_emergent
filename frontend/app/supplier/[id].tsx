@@ -469,6 +469,8 @@ export default function SupplierDetailScreen() {
               </Pressable>
             ) : null}
           </View>
+          {/* Fields scroll; Save stays pinned below so it is always visible. */}
+          <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {sheetKind === "purchase" ? (
             <>
               <View style={styles.qtyRow}>
@@ -538,6 +540,8 @@ export default function SupplierDetailScreen() {
           {sheetKind === "purchase" ? (
             <BillPhotoField testID="supplier-purchase-photo" label="Photo / Invoice" value={photo} onChange={setPhoto} compact emptyText="Add Photo" />
           ) : null}
+          </ScrollView>
+          <View style={{ height: spacing.md }} />
           <Button testID="supplier-pay-save" label={saving ? "Saving…" : sheetKind === "purchase" ? (editPayId ? "Update Purchase" : "Save Purchase") : editPayId ? "Update Payment" : "Save Payment"} onPress={onPay} disabled={saving} fullWidth />
         </View>
         <ConfirmPopup
@@ -666,6 +670,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: spacing.lg,
+    maxHeight: "90%",
   },
   sheetHdr: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.md },
   sheetIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
