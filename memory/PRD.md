@@ -4886,3 +4886,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Jun 2026 — Supervisor single flow
 - Manage Users → Add Supervisor (optional Monthly Salary) → list → tap row opens Supervisor Details (Overview | Attendance | Salary | Advance). Edit/Disable/Delete in details ⋮ menu. Home 'Supervisor Advance' quick action removed (Give Advance → drivers only). Deleting supervisor removes their salary/ledger/attendance rows.
+- Jun 2026: Invoices New pill inline next to number; highlight 2.5s tint + left accent; New Bill speed-dial icons 40px/20px, gap 12, label 15px. Parties 'All' chip count removed, GST dot only on filter icon. More Actions STAFF section: Drivers + Supervisors (→/users).

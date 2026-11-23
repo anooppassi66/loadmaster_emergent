@@ -21,6 +21,7 @@ import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { WebView } from "react-native-webview";
 import { cacheGstLock, countInvoicedTrips, creditNotesAsPayments, deleteQuote, formatCurrency, formatDate, formatInvNo, getAllCustomerBalances, getMyAdminScope, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
 import { CreditNotesSheet } from "./CreditNotesSheet";
@@ -1019,7 +1020,7 @@ export function QuotesList({
                     : colors.border;
             const open = detailed || expandedId === rec.id;
             return (
-              <NewTripHighlight key={rec.id} active={rec.id === flashId} removing={rec.id === fadingId}>
+              <NewTripHighlight key={rec.id} active={rec.id === flashId} removing={rec.id === fadingId} showBadge={false}>
               <View
                 style={[
                   styles.card,
@@ -1060,6 +1061,11 @@ export function QuotesList({
                       <Text style={[styles.rowNumber, styles.rowNumberFull]} testID={`qh-number-${rec.id}`}>
                         {formatInvNo(rec.number)}
                       </Text>
+                      {rec.id === flashId ? (
+                        <Animated.View entering={FadeIn.duration(250)} exiting={FadeOut.duration(300)} style={styles.newPill} testID={`qh-new-pill-${rec.id}`}>
+                          <Text style={styles.newPillText}>New</Text>
+                        </Animated.View>
+                      ) : null}
                       {!open ? (
                         <Text style={styles.compactDate} numberOfLines={1} testID={`qh-compact-date-${rec.id}`}>
                           {formatDate(rec.date + "T00:00:00")}
@@ -2012,6 +2018,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
+  newPill: { backgroundColor: colors.successBg, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, marginLeft: 6 },
+  newPillText: { color: colors.success, fontSize: 11, fontWeight: "700" },
   headerNewBtn: {
     flexDirection: "row",
     alignItems: "center",

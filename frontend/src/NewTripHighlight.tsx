@@ -14,7 +14,7 @@ import { spacing } from "./theme";
 
 const BADGE_MS = 3500;
 const FADE_IN_MS = 350;
-const TINT_MS = 1000;
+const TINT_MS = 2500;
 /** Delete fade + collapse length — callers wait this long before removing the row. */
 export const CARD_FADE_OUT_MS = 320;
 const haptic = (kind: "success" | "light") => {
@@ -28,7 +28,7 @@ export const waitCardFadeOut = () =>
   new Promise<void>((r) => setTimeout(r, CARD_FADE_OUT_MS));
 
 // ONE animation system for every Trip / Invoice card:
-//  • active   → fade-in + 8px slide-down + 1s soft green tint + "✓ New" badge
+//  • active   → fade-in + 8px slide-down + 2.5s soft green tint/left accent + "✓ New" badge
 //               + success haptic (add / convert / Draft→Sent)
 //  • removing → fade + slight shrink + height collapse so the cards below
 //               glide up (no jump) + light haptic; caller removes the row after
@@ -169,7 +169,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     bottom: spacing.sm,
     borderRadius: 12,
-    backgroundColor: "rgba(22,163,74,0.10)",
+    backgroundColor: "rgba(22,163,74,0.08)",
+    // Thin green accent on the left edge, fades with the wash.
+    borderLeftWidth: 3,
+    borderLeftColor: "#16A34A",
   },
   badge: {
     position: "absolute",

@@ -87,7 +87,7 @@ export function FabSpeedDial({
               accessibilityLabel="Close menu"
               style={({ pressed }) => [s.close, pressed && { opacity: 0.85 }]}
             >
-              <Ionicons name="close" size={26} color={colors.onSurface} />
+              <Ionicons name="close" size={24} color={colors.onSurface} />
             </Pressable>
           </Animated.View>
         </View>
@@ -128,7 +128,7 @@ function Item({
       >
         <Text style={s.label} numberOfLines={1}>{a.label}</Text>
         <View style={[s.tile, { backgroundColor: a.color }]}>
-          <Ionicons name={a.icon as any} size={22} color="#FFFFFF" />
+          <Ionicons name={a.icon as any} size={20} color="#FFFFFF" />
         </View>
       </Pressable>
     </Animated.View>
@@ -137,10 +137,10 @@ function Item({
 
 const s = StyleSheet.create({
   overlay: { backgroundColor: "rgba(15,23,42,0.85)" },
-  stack: { position: "absolute", alignItems: "flex-end", gap: 18 },
-  item: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 48, paddingRight: 4 },
+  stack: { position: "absolute", alignItems: "flex-end", gap: 12 },
+  item: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingRight: 6 },
   label: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "600",
     color: "#FFFFFF",
     letterSpacing: 0.2,
@@ -148,9 +148,9 @@ const s = StyleSheet.create({
     textShadowRadius: 4,
   },
   tile: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000",
@@ -160,9 +160,9 @@ const s = StyleSheet.create({
     elevation: 4,
   },
   close: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
