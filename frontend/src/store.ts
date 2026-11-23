@@ -4661,7 +4661,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       kind: "purchase",
       date: b.date,
       title: "Purchase",
-      sub: b.note ? `Description: ${b.note}` : undefined,
+      sub: b.note || undefined,
       extra: b.qty && b.rate ? `Qty: ${b.qty.toFixed(3)} × ₹${b.rate.toLocaleString("en-IN")}` : undefined,
       amount: Number(b.amount) || 0,
       photo: b.photo || undefined,

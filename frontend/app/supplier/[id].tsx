@@ -5,7 +5,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../../src/AppText";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { BillPhotoField } from "../../src/BillPhotoField";
-import { BillPhotoPreview, BillThumb } from "../../src/BillPhotoPreview";
+import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { HeaderActions } from "../../src/HeaderActions";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import {
@@ -358,7 +358,15 @@ export default function SupplierDetailScreen() {
                         {r.extra ? <Text style={styles.rowSub} numberOfLines={1}>{r.extra}</Text> : null}
                       </View>
                       {r.photo ? (
-                        <BillThumb uri={r.photo} size={40} onPress={() => setViewPhoto(r.photo!)} testID="supplier-txn-photo" />
+                        <Pressable
+                          testID="supplier-txn-photo"
+                          onPress={() => setViewPhoto(r.photo!)}
+                          hitSlop={8}
+                          style={styles.attachBtn}
+                          accessibilityLabel="Open photo"
+                        >
+                          <Ionicons name="attach" size={18} color={colors.brandPrimary} />
+                        </Pressable>
                       ) : null}
                       <View style={{ alignItems: "flex-end" }}>
                         <Text style={[styles.rowAmt, { color: out ? colors.success : colors.onSurface }]}>
@@ -607,6 +615,7 @@ export default function SupplierDetailScreen() {
 
 const styles = StyleSheet.create({
   qtyRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
+  attachBtn: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceSecondary },
   times: { fontSize: 18, fontWeight: "700", color: colors.muted, marginTop: 38 },
   autoAmt: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: spacing.md, marginBottom: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
   autoAmtLbl: { fontSize: 13, fontWeight: "600", color: colors.muted },

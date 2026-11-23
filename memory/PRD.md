@@ -4892,3 +4892,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026 v2: Invoice Tracker = GST filing only (Invoice No/Date, Bill Amount, GST%, auto GST/Total, Reminder Date default 20th next month; tabs Filing Pending | Completed; ?supplierId filter). Supplier ledger fully separate: new supplier_purchases collection (Add Purchase sheet), tracker entries not in ledger.
 - Jun 2026: Supplier Add Purchase sheet: Qty × Rate auto Amount, units Ton|CFT|Unit|Qty, Description, Photo (thumbnail + preview in ledger).
 - Jun 2026: Add Purchase sheet: unit chips removed, ✕ close, blank Description placeholder; ledger card lines 'Description: …' + 'Qty: x.xxx × ₹rate'; same-day rows newest first; edit keeps original time.
+- Jun 2026: Purchase card: description text only, Qty line, small 📎 icon opens photo.
