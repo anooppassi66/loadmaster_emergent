@@ -66,6 +66,7 @@ import type {
   Vehicle,
 } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
+import { HeaderActions } from "../../src/HeaderActions";
 import { CustomerDetailsCard, isGstCustomer } from "../../src/CustomerDetailsCard";
 import { computeDebitStatus, type DebitStatus } from "../../src/ledgerStatus";
 import { colors, monoFont, radius, spacing, input, fieldLabelStyle } from "../../src/theme";
@@ -1365,27 +1366,13 @@ export default function CustomerLedgerScreen() {
         title={customer?.name || "Customer"}
         subtitle={customer ? `${isGstCust ? "GST" : "Non-GST"} · Ledger & statement` : "Ledger & statement"}
         right={
-          <View style={styles.headerActions}>
-            {customer?.phone ? (
-              <Pressable
-                testID="ledger-call-btn"
-                onPress={() => Linking.openURL(`tel:${customer.phone}`).catch(() => {})}
-                style={[styles.menuBtn, styles.callBtn]}
-                hitSlop={8}
-                accessibilityLabel={`Call ${customer.name}`}
-              >
-                <Ionicons name="call" size={18} color="#FFFFFF" />
-              </Pressable>
-            ) : null}
-            <Pressable
-              testID="ledger-menu-btn"
-              onPress={() => setMenuOpen(true)}
-              style={styles.menuBtn}
-              hitSlop={8}
-            >
-              <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
-            </Pressable>
-          </View>
+          <HeaderActions
+            phone={customer?.phone}
+            name={customer?.name}
+            onMore={() => setMenuOpen(true)}
+            callTestID="ledger-call-btn"
+            moreTestID="ledger-menu-btn"
+          />
         }
       />
 
@@ -3767,22 +3754,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   footerBtnText: { color: "#fff", fontWeight: "500", fontSize: 14, letterSpacing: 0.2 },
-  menuBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.08)",
-  },
-  callBtn: {
-    backgroundColor: colors.success,
-  },
-  headerActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
   followUpPill: {
     marginBottom: spacing.md,
     alignSelf: "center",

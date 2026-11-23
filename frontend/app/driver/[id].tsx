@@ -46,6 +46,7 @@ import type {
   Vehicle,
 } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
+import { HeaderActions } from "../../src/HeaderActions";
 import { ActionSheet } from "../../src/ActionSheet";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { pickAvatarColor } from "../../src/CustomerCard";
@@ -611,14 +612,13 @@ export default function DriverDetailsScreen() {
         title={driver?.name || "Driver"}
         subtitle={driver?.phone || "Driver details"}
         right={
-          <Pressable
-            testID="driver-menu-btn"
-            onPress={() => setMenuOpen(true)}
-            style={styles.menuBtn}
-            hitSlop={8}
-          >
-            <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />
-          </Pressable>
+          <HeaderActions
+            phone={driver?.phone}
+            name={driver?.name}
+            onMore={() => setMenuOpen(true)}
+            callTestID="driver-call-btn"
+            moreTestID="driver-menu-btn"
+          />
         }
       />
       <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
@@ -1682,14 +1682,6 @@ function StatCell({
 }
 
 const styles = StyleSheet.create({
-  menuBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.08)",
-  },
   secCard: {
     marginHorizontal: spacing.lg,
     backgroundColor: colors.surface,

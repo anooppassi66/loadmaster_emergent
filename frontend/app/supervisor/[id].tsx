@@ -4,6 +4,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../../src/AppText";
 import { ScreenHeader } from "../../src/ScreenHeader";
+import { HeaderActions } from "../../src/HeaderActions";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import {
   addSupervisorSalary,
@@ -235,26 +236,13 @@ export default function SupervisorScreen() {
         subtitle={`Supervisor${sup?.phone ? ` · ${sup.phone}` : ""}${sup?.disabled ? " · Disabled" : ""}`}
         fallbackHref="/users"
         right={
-          <View style={{ flexDirection: "row" }}>
-            {phone ? (
-              <>
-              <Pressable testID="sup-call" onPress={() => Linking.openURL(`tel:${sup?.phone}`).catch(() => {})} style={styles.hdrBtn} accessibilityLabel="Call">
-                <Ionicons name="call-outline" size={20} color={colors.onBrand} />
-              </Pressable>
-              <Pressable
-                testID="sup-whatsapp"
-                onPress={() => Linking.openURL(`https://wa.me/${phone.length === 10 ? `91${phone}` : phone}`).catch(() => {})}
-                style={styles.hdrBtn}
-                accessibilityLabel="WhatsApp"
-              >
-                <Ionicons name="logo-whatsapp" size={20} color={colors.onBrand} />
-              </Pressable>
-              </>
-            ) : null}
-            <Pressable testID="sup-menu" onPress={() => setMenuOpen(true)} style={styles.hdrBtn} accessibilityLabel="More options">
-              <Ionicons name="ellipsis-vertical" size={20} color={colors.onBrand} />
-            </Pressable>
-          </View>
+          <HeaderActions
+            phone={phone ? sup?.phone : undefined}
+            name={sup?.name}
+            onMore={() => setMenuOpen(true)}
+            callTestID="sup-call"
+            moreTestID="sup-menu"
+          />
         }
       />
       <SegmentTabs<Tab>
@@ -515,6 +503,16 @@ export default function SupervisorScreen() {
         title={sup?.name}
         subtitle="Supervisor"
         actions={[
+          ...(phone
+            ? [{
+                key: "wa",
+                label: "WhatsApp",
+                ionicon: "logo-whatsapp",
+                tone: "success" as const,
+                testID: "sup-whatsapp",
+                onPress: () => Linking.openURL(`https://wa.me/${phone.length === 10 ? `91${phone}` : phone}`).catch(() => {}),
+              }]
+            : []),
           { key: "edit", label: "Edit Supervisor", ionicon: "create-outline", tone: "brand", testID: "sup-menu-edit", onPress: () => router.push(`/users?editId=${id}&from=sup` as any) },
           {
             key: "toggle",
@@ -591,7 +589,6 @@ export default function SupervisorScreen() {
 }
 
 const styles = StyleSheet.create({
-  hdrBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   monthNav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.md },
   navBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   monthText: { fontSize: 15, fontWeight: "700", color: colors.onSurface },

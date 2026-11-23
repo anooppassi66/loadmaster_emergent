@@ -4,6 +4,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../../src/AppText";
 import { ScreenHeader } from "../../src/ScreenHeader";
+import { HeaderActions } from "../../src/HeaderActions";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import {
   addSupplierPayment,
@@ -212,22 +213,13 @@ export default function SupplierDetailScreen() {
         subtitle={sup?.phone || "Supplier ledger"}
         fallbackHref="/customers"
         right={
-          <View style={{ flexDirection: "row" }}>
-            {phoneDigits ? (
-              <Pressable
-                testID="supplier-call"
-                onPress={() => Linking.openURL(`tel:${sup?.phone}`).catch(() => {})}
-                hitSlop={8}
-                style={styles.hdrBtn}
-                accessibilityLabel="Call supplier"
-              >
-                <Ionicons name="call-outline" size={20} color={colors.onBrand} />
-              </Pressable>
-            ) : null}
-            <Pressable testID="supplier-menu" onPress={() => setMenuOpen(true)} hitSlop={8} style={styles.hdrBtn} accessibilityLabel="More actions">
-              <Ionicons name="ellipsis-vertical" size={20} color={colors.onBrand} />
-            </Pressable>
-          </View>
+          <HeaderActions
+            phone={phoneDigits ? sup?.phone : undefined}
+            name={sup?.name}
+            onMore={() => setMenuOpen(true)}
+            callTestID="supplier-call"
+            moreTestID="supplier-menu"
+          />
         }
       />
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: insets.bottom + 120 }}>
@@ -497,7 +489,6 @@ export default function SupplierDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  hdrBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   summary: {
     backgroundColor: colors.surface,
     borderWidth: 1,
