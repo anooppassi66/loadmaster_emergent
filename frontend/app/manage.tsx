@@ -221,8 +221,8 @@ export default function ManageScreen() {
         {hasAccess(me, "canAccessReports") ? (
           <Row
             icon="receipt-outline"
-            label="Purchase Bills"
-            hint="Track GSTR-2B & return filing status"
+            label="Invoice Tracker"
+            hint="Vendor invoices pending, received & filed"
             testID="manage-purchase-bills"
             onPress={() => router.push("/purchase-bills")}
           />

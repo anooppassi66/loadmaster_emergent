@@ -862,7 +862,7 @@ export default function HomeScreen() {
                   threeCol
                   iconSet="mdi"
                   iconName="file-document-outline"
-                  label="Purchase Bills"
+                  label="Invoice Tracker"
                   onPress={() => router.push("/purchase-bills")}
                   iconColor="#0891B2"
                 />

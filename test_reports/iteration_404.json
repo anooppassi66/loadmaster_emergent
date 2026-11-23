@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the Invoice Tracker backend and frontend as admin Ravi at 390x844. Backend pytest: 6/6 passed. A pending entry with no invoiceNo/invoiceDate is accepted and saved with category, vehicleId and paidDate. Updating it to received and then filed works. A row with no invoiceStatus defaults to received/Material. A missing sellerName returns 422. /sync includes the new fields, and deleted rows are gone. Frontend: all requested flows passed. /purchase-bills and Manage → Invoice Tracker show the 'Invoice Tracker' header with Invoice Pending, Received and Filed tabs. In the add form, all six category chips work. The vehicle selector shows only for Tyres, Spare Parts, Service and Repairs. Invoice No/Date/Taxable/GSTIN/GSTR-2B/Photo show only when Received is chosen. Empty save shows the vendor and amount errors. A pending save (vendor + amount) appears in the Invoice Pending tab with the badge, the category, vehicle TS31TA0524 and 'Paid <date>' in the card details line, and a Mark Received button. Mark Received opens a form titled 'Invoice Received' with Received already selected. An empty Invoice No shows 'Invoice number is required', and Taxable > total is rejected. After saving, the entry moves to Received; 'Return Filed – OK' moves it to Filed. Notifications 'Invoice Tracker' count ignores pending entries: no card with only pending entries, 1 with the legacy bill, 2 after receiving, 1 after filing. A true legacy row (invoiceStatus/category removed in Mongo) shows in Received. From the supplier page, Add Purchase opens the form with the vendor and GSTIN filled in. The ledger shows the pending row dated by paid date (05 Nov) and the received row by invoice date (08 Nov), and the amount to pay updates. Editing a pending entry and deleting it (popup 'TEST_MatVendor_UI. This cannot be undone.') both work. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BillCard card details line", "issue": "When there is no vehicle (Material/Other, legacy rows, or Service/Repairs without a vehicle), the line shows a double separator: 'Material ·  · Paid 23 Nov 2026' and 'Material ·  · LEG-404  10 Nov 2026'. The array passed to .join(' · ') includes an undefined vehicleNo; add .filter(Boolean). Reference: /app/frontend/app/purchase-bills.tsx:247", "testID": "bill-<id>", "priority": "MEDIUM"},
+      {"component": "Mark Received on a supplier-linked pending entry", "issue": "A pending save sends sellerGstin '' (add-purchase-bill.tsx:322). The supplier's GSTIN that was filled in is dropped, so when the user later taps Mark Received the Vendor GSTIN field is empty. Verified with a supplier that has GSTIN 36AAAAA0000A1Z5. Keep the GSTIN on pending saves, or fill it from the supplier on receive. Reference: /app/frontend/app/add-purchase-bill.tsx:322", "testID": "pb-seller-gstin", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "add-purchase-bill", "issues": ["Category chips are 82x36, below the 44px touch target"]},
+      {"screen": "purchase-bills", "issues": ["Card action buttons (Delete, Mark Received, Return Filed – OK) are about 37px tall, below 44px", "Received/Filed cards show invoice no and date with two spaces and no separator ('TEST-UI-404  23 Nov 2026')"]},
+      {"screen": "Home (supervisor quick tiles)", "issues": ["home-sup-purchase-bills tile is still labelled 'Purchase Bills' instead of 'Invoice Tracker'. Reference: /app/frontend/app/(tabs)/index.tsx:865"]},
+      {"screen": "notifications", "issues": ["The Invoice Tracker card says 'Vendor invoices pending or waiting for return filing', but its count leaves out invoice-pending entries (as required). The wording could be 'Invoices received, return filing pending'"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_404_invoice_tracker.py", "/app/backend/tests/iter404_helper.py", "/app/test_reports/pytest/pytest_iter404.xml"],
+  "action_items": [
+    "Fix the double ' ·  · ' separator in the BillCard details line by filtering empty parts (purchase-bills.tsx:247)",
+    "Keep the supplier GSTIN on pending saves, or fill it in on Mark Received (add-purchase-bill.tsx:322)",
+    "Optional: rename the supervisor Home tile 'Purchase Bills' to 'Invoice Tracker'; make chips and card buttons at least 44px tall; adjust the notification card wording",
+    "Product check: entries are 'Amount Paid', but in the supplier ledger they are added as purchases (You'll Pay +, Paid ₹0) unless a separate payment is recorded. Confirm this is intended"
+  ],
+  "critical_code_review_comments": [
+    "listPendingPurchaseBills correctly excludes invoiceStatus==='pending'. Both notifications.tsx and Home use it",
+    "The supplier ledger matches bills by supplierId or, if that is missing, by a case-insensitive sellerName. Entries added from /purchase-bills whose vendor text equals a supplier name will appear in that supplier's ledger and raise its You'll Pay (store.ts ~4596)",
+    "billPhoto is still sent in the payload when status is pending, but it cannot be picked then. Harmless"
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_404_invoice_tracker.py (new)", "/app/backend/tests/iter404_helper.py (new)"],
+  "success_rate": {"backend": "100%", "frontend": "100% of requested flows (2 minor UI bugs)"},
+  "seed_data_creation": "Created and then deleted by id: TEST_ purchase bills (UI and API), TEST_legacy404 (invoiceStatus unset in Mongo on that id only) and supplier TEST_sup404. No TEST_ bills are left for Ravi.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open /login directly; the root URL shows Create Account. Ravi 9666505054/2288. Ravi has no purchase bills by default. Vehicle picker option ids look like picker-option-<vehicleId> (e.g. mtvgkkim-vy4nk20 = TS31TA0524). DateField accepts typed DD/MM/YYYY through fill(). The notification card testID is purchase-bill-reminder-card and only shows from the 14th of the month. Use iter404_helper.py show/delete for cleanup.",
+  "rca_of_issue": "Double separator: [category, vehicleNo, x].join(' · ') with vehicleNo undefined gives an empty middle part. Lost GSTIN: onSave sets sellerGstin to rec ? gstin : '' for pending saves."
+}

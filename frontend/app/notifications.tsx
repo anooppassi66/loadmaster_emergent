@@ -492,9 +492,9 @@ export default function NotificationsScreen() {
               <Ionicons name="receipt" size={20} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.pbTitle}>Purchase Bill Reminder</Text>
+              <Text style={styles.pbTitle}>Invoice Tracker</Text>
               <Text style={styles.pbSub}>
-                You have purchase bills pending for return verification.
+                Received vendor invoices waiting for return filing.
               </Text>
               <Text style={styles.pbMeta}>
                 {pendingPurchaseCount} pending  Tap to open →

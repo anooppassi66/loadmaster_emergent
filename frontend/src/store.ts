@@ -1449,6 +1449,10 @@ export async function addPurchaseBill(input: {
   gstr2bStatus?: "pending" | "verified";
   note?: string;
   supplierId?: string;
+  category?: string;
+  vehicleId?: string | null;
+  paidDate?: string;
+  invoiceStatus?: "pending" | "received";
 }): Promise<PurchaseBill> {
   const list = await listAllPurchaseBillsRaw();
   const scope = await getMyAdminScope();
@@ -1458,6 +1462,10 @@ export async function addPurchaseBill(input: {
     supplierId: input.supplierId || null,
     sellerName: input.sellerName.trim(),
     sellerGstin: input.sellerGstin?.trim().toUpperCase() || "",
+    category: input.category || "Material",
+    vehicleId: input.vehicleId || null,
+    paidDate: input.paidDate,
+    invoiceStatus: input.invoiceStatus || "received",
     invoiceNo: input.invoiceNo.trim(),
     invoiceDate: input.invoiceDate,
     taxableAmount: input.taxableAmount || 0,
@@ -1508,7 +1516,7 @@ export async function deletePurchaseBill(id: string): Promise<void> {
 
 /** Purchase bills for the current admin whose GST return is still pending. */
 export async function listPendingPurchaseBills(): Promise<PurchaseBill[]> {
-  return (await listPurchaseBills()).filter((b) => b.returnStatus !== "filed");
+  return (await listPurchaseBills()).filter((b) => b.invoiceStatus !== "pending" && b.returnStatus !== "filed");
 }
 
 
@@ -4534,6 +4542,8 @@ export type SupplierLedgerRow = {
   title: string;
   sub?: string;
   amount: number; // + = we owe more, − = we paid
+  /** Invoice Tracker entry — shown for reference, never changes balance. */
+  info?: boolean;
   /** Source record id (trip / purchase bill / payment). */
   refId: string;
 };
@@ -4587,15 +4597,16 @@ export async function getSupplierLedger(supplierId: string): Promise<{
   for (const b of bills) {
     const match = b.supplierId ? b.supplierId === supplierId : (b.sellerName || "").trim().toLowerCase() === supName;
     if (!match || !supName) continue;
-    const [dd, mm, yy] = (b.invoiceDate || "").split("-");
+    const [dd, mm, yy] = (b.invoiceDate || b.paidDate || "").split("-");
     rows.push({
       id: `b-${b.id}`,
       refId: b.id,
       kind: "purchase_bill",
       date: yy ? `${yy}-${mm}-${dd}` : b.createdAt,
-      title: `Purchase Bill ${b.invoiceNo}`,
-      sub: b.sellerGstin || undefined,
+      title: b.invoiceStatus === "pending" ? `${b.category || "Purchase"} · Invoice pending` : `Purchase Bill ${b.invoiceNo}`,
+      sub: [b.invoiceStatus === "pending" ? "Invoice pending" : "Invoice tracking", b.sellerGstin].filter(Boolean).join(" · "),
       amount: Number(b.totalAmount) || 0,
+      info: true,
     });
   }
   for (const p of pays) {
@@ -4612,7 +4623,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
   }
   rows.sort((a, b) => (a.date < b.date ? 1 : -1));
   const opening = Number(sup?.openingBalance) || 0;
-  const purchases = rows.filter((r) => r.amount > 0).reduce((s2, r) => s2 + r.amount, 0);
+  const purchases = rows.filter((r) => r.amount > 0 && !r.info).reduce((s2, r) => s2 + r.amount, 0);
   const paid = -rows.filter((r) => r.amount < 0).reduce((s2, r) => s2 + r.amount, 0);
   return { rows, opening, purchases, paid, toPay: opening + purchases - paid };
 }

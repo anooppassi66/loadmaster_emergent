@@ -18,6 +18,7 @@ import {
   formatCurrency,
   formatDate,
   listPurchaseBills,
+  listVehicles,
   markPurchaseBillPending,
   markPurchaseBillReturnFiled,
   deletePurchaseBill,
@@ -27,14 +28,16 @@ import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import { ListSkeleton } from "../src/ListSkeleton";
 
-type Tab = "pending" | "filed";
+type Tab = "invoice" | "pending" | "filed";
+const isInvPending = (b: PurchaseBill) => b.invoiceStatus === "pending";
 
 export default function PurchaseBillsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const [bills, setBills] = useState<PurchaseBill[]>([]);
-  const [tab, setTab] = useState<Tab>("pending");
+  const [vehNo, setVehNo] = useState<Record<string, string>>({});
+  const [tab, setTab] = useState<Tab>("invoice");
   const [refreshing, setRefreshing] = useState(false);
 
   // True only after the FIRST data fetch completes — keeps skeletons
@@ -43,6 +46,7 @@ export default function PurchaseBillsScreen() {
 
   const load = useCallback(async () => {
     setBills(await listPurchaseBills());
+    listVehicles().then((vs) => setVehNo(Object.fromEntries(vs.map((v) => [v.id, v.number])))).catch(() => {});
     setFirstLoadDone(true);
   }, []);
 
@@ -63,16 +67,18 @@ export default function PurchaseBillsScreen() {
     }
   };
 
-  const { pending, filed } = useMemo(() => {
+  // Invoice Pending → Received (to file) → Filed.
+  const { awaiting, pending, filed } = useMemo(() => {
+    const a: PurchaseBill[] = [];
     const p: PurchaseBill[] = [];
     const f: PurchaseBill[] = [];
     for (const b of bills) {
-      (b.returnStatus === "filed" ? f : p).push(b);
+      (isInvPending(b) ? a : b.returnStatus === "filed" ? f : p).push(b);
     }
-    return { pending: p, filed: f };
+    return { awaiting: a, pending: p, filed: f };
   }, [bills]);
 
-  const visible = tab === "pending" ? pending : filed;
+  const visible = tab === "invoice" ? awaiting : tab === "pending" ? pending : filed;
 
   const onMarkFiled = async (b: PurchaseBill) => {
     await markPurchaseBillReturnFiled(b.id);
@@ -97,8 +103,8 @@ export default function PurchaseBillsScreen() {
       }
     };
     appAlert(
-      "Delete purchase bill?",
-      `${b.sellerName}  ${b.invoiceNo}. This cannot be undone.`,
+      "Delete this entry?",
+      `${[b.sellerName, b.invoiceNo].filter(Boolean).join(" · ")}. This cannot be undone.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -115,15 +121,16 @@ export default function PurchaseBillsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title="Purchase Bills"
-        subtitle={`${pending.length} pending  ${filed.length} filed`}
+        title="Invoice Tracker"
+        subtitle="Track vendor invoices & filing"
       />
       <SegmentTabs
         testIDPrefix="tab"
         value={tab}
         onChange={setTab}
         tabs={[
-          { key: "pending", label: "Pending" },
+          { key: "invoice", label: "Invoice Pending" },
+          { key: "pending", label: "Received" },
           { key: "filed", label: "Filed" },
         ]}
       />
@@ -141,28 +148,32 @@ export default function PurchaseBillsScreen() {
         ) : visible.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons
-              name={tab === "pending" ? "receipt-outline" : "checkmark-done-circle"}
+              name={tab === "filed" ? "checkmark-done-circle" : "receipt-outline"}
               size={44}
-              color={tab === "pending" ? colors.muted : colors.success}
+              color={tab === "filed" ? colors.success : colors.muted}
             />
             <Text style={styles.emptyTitle}>
-              {tab === "pending"
-                ? "No pending purchase bills"
-                : "No filed purchase bills yet"}
+              {tab === "invoice"
+                ? "No invoices pending"
+                : tab === "pending"
+                  ? "Nothing to file"
+                  : "No filed invoices yet"}
             </Text>
             <Text style={styles.emptyHint}>
-              {tab === "pending"
-                ? "Add a purchase bill you need to verify against GSTR-2B."
-                : "Bills you mark as filed will appear here."}
+              {tab === "invoice"
+                ? "Paid a vendor but no invoice yet? Add it here to track."
+                : tab === "pending"
+                  ? "Received invoices waiting for return filing appear here."
+                  : "Invoices you mark as filed will appear here."}
             </Text>
-            {tab === "pending" ? (
+            {tab !== "filed" ? (
               <Pressable
                 testID="purchase-bills-empty-add"
                 onPress={() => router.push("/add-purchase-bill")}
                 style={({ pressed }) => [styles.emptyCta, pressed && { opacity: 0.9 }]}
               >
                 <Ionicons name="add" size={18} color={colors.onBrand} />
-                <Text style={styles.emptyCtaText}>Add Purchase Bill</Text>
+                <Text style={styles.emptyCtaText}>Add Invoice Entry</Text>
               </Pressable>
             ) : null}
           </View>
@@ -171,6 +182,7 @@ export default function PurchaseBillsScreen() {
             <BillCard
               key={b.id}
               bill={b}
+              vehicleNo={b.vehicleId ? vehNo[b.vehicleId] : undefined}
               onEdit={() =>
                 router.push({
                   pathname: "/add-purchase-bill",
@@ -178,6 +190,9 @@ export default function PurchaseBillsScreen() {
                 })
               }
               onMarkFiled={() => onMarkFiled(b)}
+              onMarkReceived={() =>
+                router.push({ pathname: "/add-purchase-bill", params: { editId: b.id, receive: "1" } })
+              }
               onMarkPending={() => onMarkPending(b)}
               onDelete={() => onDelete(b)}
             />
@@ -204,16 +219,21 @@ function BillCard({
   bill,
   onEdit,
   onMarkFiled,
+  onMarkReceived,
   onMarkPending,
   onDelete,
+  vehicleNo,
 }: {
   bill: PurchaseBill;
+  vehicleNo?: string;
   onEdit: () => void;
   onMarkFiled: () => void;
+  onMarkReceived: () => void;
   onMarkPending: () => void;
   onDelete: () => void;
 }) {
   const isFiled = bill.returnStatus === "filed";
+  const awaiting = isInvPending(bill);
   const gstrLabel =
     bill.gstr2bStatus === "verified" ? "Verified" : "Pending";
   return (
@@ -224,7 +244,7 @@ function BillCard({
             {bill.sellerName}
           </Text>
           <Text style={styles.cardMeta}>
-            {bill.invoiceNo}  {formatDate(bill.invoiceDate)}
+            {[bill.category || "Material", vehicleNo, awaiting ? `Paid ${formatDate(bill.paidDate || bill.createdAt)}` : `${bill.invoiceNo} · ${formatDate(bill.invoiceDate)}`].filter(Boolean).join(" · ")}
           </Text>
           {bill.sellerGstin ? (
             <Text style={styles.cardGstin}>GSTIN: {bill.sellerGstin}</Text>
@@ -233,11 +253,32 @@ function BillCard({
         <View style={{ alignItems: "flex-end" }}>
           <Text style={styles.cardAmount}>{formatCurrency(bill.totalAmount)}</Text>
           <Text style={styles.cardTaxable}>
-            Taxable {formatCurrency(bill.taxableAmount || 0)}
+            {awaiting ? "Paid" : `Taxable ${formatCurrency(bill.taxableAmount || 0)}`}
           </Text>
         </View>
       </Pressable>
 
+      {awaiting ? (
+        <>
+          <View style={styles.badgeRow}>
+            <View style={[styles.badge, { backgroundColor: "#FEF3C7" }]}>
+              <Ionicons name="time-outline" size={12} color="#92400E" />
+              <Text style={[styles.badgeText, { color: "#92400E" }]}>Invoice Pending</Text>
+            </View>
+          </View>
+          <View style={styles.actionsRow}>
+            <Pressable testID={`bill-delete-${bill.id}`} onPress={onDelete} style={[styles.actionBtn, styles.actionBtnDanger]}>
+              <Ionicons name="trash-outline" size={14} color={colors.error} />
+              <Text style={styles.actionBtnDangerText}>Delete</Text>
+            </Pressable>
+            <Pressable testID={`bill-mark-received-${bill.id}`} onPress={onMarkReceived} style={[styles.actionBtn, styles.actionBtnPrimary]}>
+              <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
+              <Text style={styles.actionBtnPrimaryText}>Mark Received</Text>
+            </Pressable>
+          </View>
+        </>
+      ) : (
+      <>
       <View style={styles.badgeRow}>
         <View
           style={[
@@ -333,6 +374,8 @@ function BillCard({
             <Text style={styles.actionBtnPrimaryText}>Return Filed – OK</Text>
           </Pressable>
         </View>
+      )}
+      </>
       )}
     </View>
   );

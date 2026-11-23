@@ -32,7 +32,9 @@ import {
   getPurchaseBill,
   StorageQuotaError,
   updatePurchaseBill,
+  listVehicles,
 } from "../src/store";
+import type { Vehicle } from "../src/types";
 
 /**
  * Compress + resize a picked image so the resulting base64 stays under
@@ -56,6 +58,16 @@ async function compressNativeImage(uri: string): Promise<string | null> {
     return null;
   }
 }
+
+const CATEGORIES: { key: string; icon: string }[] = [
+  { key: "Material", icon: "cube-outline" },
+  { key: "Tyres", icon: "ellipse-outline" },
+  { key: "Spare Parts", icon: "construct-outline" },
+  { key: "Service", icon: "build-outline" },
+  { key: "Repairs", icon: "hammer-outline" },
+  { key: "Other", icon: "ellipsis-horizontal-circle-outline" },
+];
+const VEHICLE_CATS = ["Tyres", "Spare Parts", "Service", "Repairs"];
 
 const GSTR2B_OPTIONS = [
   { id: "pending", label: "Pending" },
@@ -88,10 +100,17 @@ export default function AddPurchaseBillScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   // supplierId: opened from a Supplier ledger → seller prefilled & linked.
-  const params = useLocalSearchParams<{ editId?: string; supplierId?: string }>();
+  // receive=1: opened from "Mark Received" → invoice section pre-opened.
+  const params = useLocalSearchParams<{ editId?: string; supplierId?: string; receive?: string }>();
   const editing = !!params.editId;
 
   const [sellerName, setSellerName] = useState("");
+  const [category, setCategory] = useState("Material");
+  const [vehicleId, setVehicleId] = useState<string | null>(null);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [showVehiclePicker, setShowVehiclePicker] = useState(false);
+  const [paidDate, setPaidDate] = useState(() => todayDMY());
+  const [invStatus, setInvStatus] = useState<"pending" | "received">("pending");
   const [gstin, setGstin] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
   const [invoiceDate, setInvoiceDate] = useState(() => todayDMY());
@@ -108,9 +127,13 @@ export default function AddPurchaseBillScreen() {
   // (client request, Oct 2026). Create mode only; billPhoto NOT drafted.
   const billDraft = useFormDraft(
     "add-purchase-bill",
-    { sellerName, gstin, invoiceNo, invoiceDate, taxable, total, gstr2b, note },
+    { sellerName, gstin, invoiceNo, invoiceDate, taxable, total, gstr2b, note, category, paidDate, invStatus, vehicleId },
     (d) => {
       if (d.sellerName !== undefined) setSellerName(String(d.sellerName));
+      if (d.category !== undefined) setCategory(String(d.category));
+      if (d.vehicleId !== undefined) setVehicleId(d.vehicleId ? String(d.vehicleId) : null);
+      if (d.paidDate !== undefined) setPaidDate(String(d.paidDate));
+      if (d.invStatus !== undefined) setInvStatus(d.invStatus === "received" ? "received" : "pending");
       if (d.gstin !== undefined) setGstin(String(d.gstin));
       if (d.invoiceNo !== undefined) setInvoiceNo(String(d.invoiceNo));
       if (d.invoiceDate !== undefined) setInvoiceDate(String(d.invoiceDate));
@@ -122,6 +145,10 @@ export default function AddPurchaseBillScreen() {
     },
     { enabled: !editing },
   );
+
+  useEffect(() => {
+    listVehicles().then(setVehicles).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (editing || !params.supplierId) return;
@@ -138,26 +165,32 @@ export default function AddPurchaseBillScreen() {
       const b = await getPurchaseBill(params.editId!);
       if (!b) return;
       setSellerName(b.sellerName);
+      setCategory(b.category || "Material");
+      setVehicleId(b.vehicleId || null);
+      setPaidDate(b.paidDate ? toDMY(b.paidDate) : toDMY(b.invoiceDate || b.createdAt));
+      setInvStatus(params.receive === "1" || b.invoiceStatus !== "pending" ? "received" : "pending");
       setGstin(b.sellerGstin || "");
-      setInvoiceNo(b.invoiceNo);
-      setInvoiceDate(toDMY(b.invoiceDate));
+      setInvoiceNo(b.invoiceNo || "");
+      setInvoiceDate(b.invoiceDate ? toDMY(b.invoiceDate) : todayDMY());
       setTaxable(b.taxableAmount ? String(b.taxableAmount) : "");
       setTotal(b.totalAmount ? String(b.totalAmount) : "");
       setGstr2b(b.gstr2bStatus === "verified" ? "verified" : "pending");
       setNote(b.note || "");
       setBillPhoto(b.billPhoto);
     })();
-  }, [editing, params.editId]);
+  }, [editing, params.editId, params.receive]);
 
   const validate = () => {
     const e: Record<string, string | undefined> = {};
-    if (!sellerName.trim()) e.sellerName = "Seller name is required";
-    if (!invoiceNo.trim()) e.invoiceNo = "Invoice number is required";
-    if (!invoiceDate) e.invoiceDate = "Invoice date is required";
+    if (!sellerName.trim()) e.sellerName = "Vendor name is required";
+    if (invStatus === "received") {
+      if (!invoiceNo.trim()) e.invoiceNo = "Invoice number is required";
+      if (!invoiceDate) e.invoiceDate = "Invoice date is required";
+    }
     const tax = parseFloat(taxable);
     const tot = parseFloat(total);
-    if (isNaN(tot) || tot <= 0) e.total = "Total amount must be > 0";
-    if (!isNaN(tax) && tax > tot) e.taxable = "Taxable must be ≤ total";
+    if (isNaN(tot) || tot <= 0) e.total = "Amount must be > 0";
+    if (invStatus === "received" && !isNaN(tax) && tax > tot) e.taxable = "Taxable must be ≤ total";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -279,24 +312,29 @@ export default function AddPurchaseBillScreen() {
   const onSave = async () => {
     if (!validate()) return;
     setSaving(true);
+    const rec = invStatus === "received";
     const payload = {
       sellerName: sellerName.trim(),
+      category,
+      vehicleId: VEHICLE_CATS.includes(category) ? vehicleId : null,
+      paidDate: toDMY(paidDate),
+      invoiceStatus: invStatus,
       sellerGstin: gstin.trim(),
-      invoiceNo: invoiceNo.trim(),
-      invoiceDate: toDMY(invoiceDate),
-      taxableAmount: parseFloat(taxable) || 0,
+      invoiceNo: rec ? invoiceNo.trim() : "",
+      invoiceDate: rec ? toDMY(invoiceDate) : "",
+      taxableAmount: rec ? parseFloat(taxable) || 0 : 0,
       totalAmount: parseFloat(total) || 0,
-      gstr2bStatus: gstr2b,
+      gstr2bStatus: rec ? gstr2b : "pending",
       billPhoto,
       note: note.trim(),
     };
     const doSave = async () => {
       if (editing && params.editId) {
         await updatePurchaseBill(params.editId, payload);
-        toast.success("Purchase bill updated");
+        toast.success(params.receive === "1" ? "Invoice marked received" : "Entry updated");
       } else {
         await addPurchaseBill({ ...payload, supplierId: params.supplierId });
-        toast.success("Purchase bill added");
+        toast.success(rec ? "Invoice saved" : "Saved — invoice pending");
       }
       billDraft.clear();
       router.back();
@@ -333,7 +371,7 @@ export default function AddPurchaseBillScreen() {
           ],
         );
       } else {
-        toast.error(e?.message || "Could not save purchase bill");
+        toast.error(e?.message || "Could not save entry");
       }
     } finally {
       setSaving(false);
@@ -343,8 +381,8 @@ export default function AddPurchaseBillScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title={editing ? "Edit Purchase Bill" : "Add Purchase Bill"}
-        subtitle="Enter supplier invoice for GST input"
+        title={editing ? (params.receive === "1" ? "Invoice Received" : "Edit Entry") : "Add Invoice Entry"}
+        subtitle="Track vendor invoice & filing"
         fallbackHref="/purchase-bills"
       />
       <KeyboardAvoidingView
@@ -361,22 +399,77 @@ export default function AddPurchaseBillScreen() {
         >
           <Field
             testID="pb-seller-name"
-            label="Seller Name *"
+            label="Vendor / Supplier *"
             value={sellerName}
             onChangeText={setSellerName}
-            placeholder="Enter Seller Name"
+            placeholder="Supplier or shop name"
             error={errors.sellerName}
             autoCapitalize="words"
           />
+          <Text style={fieldLabelStyle}>Category *</Text>
+          <View style={styles.chips}>
+            {CATEGORIES.map((c) => {
+              const on = category === c.key;
+              return (
+                <Pressable
+                  key={c.key}
+                  testID={`pb-cat-${c.key.replace(/\s/g, "-").toLowerCase()}`}
+                  onPress={() => setCategory(c.key)}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Ionicons name={c.icon as any} size={14} color={on ? colors.onBrand : colors.onSurfaceSecondary} />
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{c.key}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {VEHICLE_CATS.includes(category) ? (
+            <SelectRow
+              testID="pb-vehicle"
+              label="Vehicle"
+              placeholder="Select vehicle"
+              value={vehicles.find((v) => v.id === vehicleId)?.number || ""}
+              onPress={() => setShowVehiclePicker(true)}
+            />
+          ) : null}
           <Field
-            testID="pb-seller-gstin"
-            label="Seller GSTIN"
-            value={gstin}
-            onChangeText={(t) => setGstin(t.toUpperCase())}
-            placeholder="15-digit GSTIN"
-            autoCapitalize="characters"
-            maxLength={15}
+            testID="pb-total"
+            label="Amount Paid *"
+            value={total}
+            onChangeText={setTotal}
+            placeholder="0.00"
+            prefix="₹"
+            keyboardType="decimal-pad"
+            error={errors.total}
           />
+          <DateField testID="pb-paid-date" label="Paid Date" value={paidDate} onChange={setPaidDate} />
+
+          <Text style={fieldLabelStyle}>Invoice</Text>
+          <View style={styles.statusRow}>
+            {(["pending", "received"] as const).map((k) => {
+              const on = invStatus === k;
+              return (
+                <Pressable
+                  key={k}
+                  testID={`pb-inv-${k}`}
+                  onPress={() => setInvStatus(k)}
+                  style={[styles.statusBtn, on && (k === "pending" ? styles.statusPendingOn : styles.statusReceivedOn)]}
+                >
+                  <Ionicons
+                    name={k === "pending" ? "time-outline" : "checkmark-circle-outline"}
+                    size={16}
+                    color={on ? (k === "pending" ? colors.warningStrong : colors.success) : colors.muted}
+                  />
+                  <Text style={[styles.statusText, on && { color: k === "pending" ? colors.warningStrong : colors.success }]}>
+                    {k === "pending" ? "Pending" : "Received"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {invStatus === "received" ? (
+          <>
           <Field
             testID="pb-invoice-no"
             label="Invoice No. *"
@@ -402,13 +495,13 @@ export default function AddPurchaseBillScreen() {
             error={errors.taxable}
           />
           <Field
-            testID="pb-total"
-            label="Total Invoice Amount *"
-            value={total}
-            onChangeText={setTotal}
-            placeholder="0.00"
-            keyboardType="decimal-pad"
-            error={errors.total}
+            testID="pb-seller-gstin"
+            label="Vendor GSTIN"
+            value={gstin}
+            onChangeText={(t) => setGstin(t.toUpperCase())}
+            placeholder="15-digit GSTIN"
+            autoCapitalize="characters"
+            maxLength={15}
           />
           <SelectRow
             testID="pb-gstr2b"
@@ -420,7 +513,7 @@ export default function AddPurchaseBillScreen() {
             onPress={() => setShowGstrPicker(true)}
           />
 
-          <Text style={fieldLabelStyle}>GST Bill Photo</Text>
+          <Text style={fieldLabelStyle}>Invoice Photo</Text>
           {billPhoto ? (
             <View style={styles.photoWrap}>
               <Image source={{ uri: billPhoto }} style={styles.photo} />
@@ -442,15 +535,17 @@ export default function AddPurchaseBillScreen() {
               ]}
             >
               <Ionicons name="cloud-upload" size={20} color={colors.brandPrimary} />
-              <Text style={styles.uploadText}>Upload GST Bill</Text>
+              <Text style={styles.uploadText}>Upload Invoice</Text>
               <Text style={styles.uploadHint}>Camera or gallery — JPG / PNG</Text>
             </Pressable>
           )}
+          </>
+          ) : null}
 
           <ActionSheet
             visible={photoChooser}
             onClose={() => setPhotoChooser(false)}
-            title="GST Bill Photo"
+            title="Invoice Photo"
             subtitle="Camera or gallery"
             testID="pb-photo-source"
             actions={[
@@ -491,7 +586,7 @@ export default function AddPurchaseBillScreen() {
         >
           <Button singleLine
             testID="pb-save"
-            label={editing ? "Update Bill" : "Save Bill"}
+            label={editing ? (params.receive === "1" ? "Save Invoice" : "Update") : "Save"}
             onPress={onSave}
             disabled={saving}
             fullWidth
@@ -499,6 +594,13 @@ export default function AddPurchaseBillScreen() {
         </View>
       </KeyboardAvoidingView>
 
+      <PickerModal
+        visible={showVehiclePicker}
+        onClose={() => setShowVehiclePicker(false)}
+        title="Vehicle"
+        options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
+        onSelect={(id) => setVehicleId(id)}
+      />
       <PickerModal
         visible={showGstrPicker}
         onClose={() => setShowGstrPicker(false)}
@@ -563,6 +665,37 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   footer: { ...footerBar, },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: spacing.md },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  chipOn: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
+  chipText: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
+  chipTextOn: { color: colors.onBrand },
+  statusRow: { flexDirection: "row", gap: 8, marginBottom: spacing.md },
+  statusBtn: {
+    flex: 1,
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  statusPendingOn: { borderColor: colors.warningStrong, backgroundColor: colors.warningBg },
+  statusReceivedOn: { borderColor: colors.success, backgroundColor: colors.successBg },
+  statusText: { fontSize: 14, fontWeight: "700", color: colors.muted },
 });
 
 // Suppress unused warnings

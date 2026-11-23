@@ -858,6 +858,13 @@ export type PurchaseBill = {
   supplierId?: string | null;
   sellerName: string;
   sellerGstin?: string;
+  /** Invoice Tracker category (Material, Tyres, Spare Parts, Service, Repairs, Other). */
+  category?: string;
+  vehicleId?: string | null;
+  /** DD-MM-YYYY date the vendor was paid. */
+  paidDate?: string;
+  /** "pending" = paid, vendor invoice not yet received. Missing = received (legacy). */
+  invoiceStatus?: "pending" | "received";
   invoiceNo: string;
   invoiceDate: string; // DD-MM-YYYY on the wire (displayed as DD/MM/YYYY; formatDate tolerates legacy ISO)
   taxableAmount: number;

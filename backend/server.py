@@ -858,8 +858,14 @@ class PurchaseBill(BaseModel):
     supplierId: Optional[str] = None
     sellerName: str
     sellerGstin: Optional[str] = ""
-    invoiceNo: str
-    invoiceDate: str
+    # Invoice Tracker: what was bought + whether the vendor invoice has
+    # arrived. Legacy rows (no invoiceStatus) are treated as "received".
+    category: Optional[str] = "Material"
+    vehicleId: Optional[str] = None
+    paidDate: Optional[str] = None
+    invoiceStatus: Optional[str] = "received"
+    invoiceNo: Optional[str] = ""
+    invoiceDate: Optional[str] = ""
     taxableAmount: float = 0
     totalAmount: float = 0
     billPhoto: Optional[str] = None

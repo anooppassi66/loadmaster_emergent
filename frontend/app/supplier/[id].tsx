@@ -94,7 +94,7 @@ export default function SupplierDetailScreen() {
     const asc = [...led.rows]
       .map((r) => ({ ...r, day: ymd(r.date) }))
       .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.amount < 0 ? 1 : 0) - (b.amount < 0 ? 1 : 0)));
-    return asc.map((r) => ({ ...r, balance: (bal += r.amount) })).reverse();
+    return asc.map((r) => ({ ...r, balance: (bal += r.info ? 0 : r.amount) })).reverse();
   }, [led]);
   const shown = allRows.filter((r) => (filter === "all" ? true : filter === "purchases" ? r.amount > 0 : r.amount < 0));
   const groups = useMemo(() => {
@@ -292,8 +292,8 @@ export default function SupplierDetailScreen() {
                         {r.sub ? <Text style={styles.rowSub} numberOfLines={1}>{r.sub}</Text> : null}
                       </View>
                       <View style={{ alignItems: "flex-end" }}>
-                        <Text style={[styles.rowAmt, { color: out ? colors.success : colors.onSurface }]}>
-                          {out ? "− " : "+ "}{rs(r.amount)}
+                        <Text style={[styles.rowAmt, { color: out ? colors.success : r.info ? colors.muted : colors.onSurface }]}>
+                          {r.info ? "" : out ? "− " : "+ "}{rs(r.amount)}
                         </Text>
                         <Text style={styles.rowBal}>Bal {rs(r.balance)}{r.balance < 0 ? " Adv" : ""}</Text>
                       </View>
