@@ -50,7 +50,7 @@ import {
   SubscriptionManager,
   summarizeSubscription,
 } from "../src/SubscriptionManager";
-import { PermissionModal } from "../src/PermissionModal";
+import { PermissionModal, SENSITIVE_PERMISSIONS } from "../src/PermissionModal";
 import { TenantBusinessCard } from "../src/TenantBusinessCard";
 import { newPayInput, PaymentFields, payToApi, type PayInput } from "../src/PaymentFields";
 import {
@@ -272,6 +272,7 @@ export default function UsersScreen() {
   // edit form is rendered above the list — without this, the tap looks
   // like it did nothing because the form is scrolled out of view.
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  const formScrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   useEffect(() => {
     if (!editId) return;
     // Retry a few times because the form takes a moment to lay out —
@@ -352,7 +353,11 @@ export default function UsersScreen() {
       }
     }
     setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) {
+      // Bring the first invalid field (top of the form) into view.
+      formScrollRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
 
     setBusy(true);
     try {
@@ -748,14 +753,19 @@ export default function UsersScreen() {
               />
               <View style={styles.formSheet}>
                 <KeyboardAwareScrollView
+                  ref={formScrollRef}
                   bottomOffset={24}
                   keyboardShouldPersistTaps="handled"
                   contentContainerStyle={{ paddingBottom: spacing.lg }}
                 >
           <View style={styles.card}>
             <Text style={styles.cardTitle}>
-              {editId ? "Edit User" : "Add New User"}
+              {isAdmin ? (editId ? "Edit Supervisor" : "Add Supervisor") : editId ? "Edit User" : "Add New User"}
             </Text>
+            {isAdmin ? (
+              <Text style={styles.cardSub}>Signs in with phone number &amp; 4-digit PIN</Text>
+            ) : null}
+            {!newAdminForm && !editingSuper && (isAdmin || role === "supervisor") ? <Text style={styles.formSection}>Basic Details</Text> : null}
             {/* Same inputs + design as the User Registration page
                 (register-admin.tsx). Only Role & Permissions below are
                 Super-Admin specific. */}
@@ -789,7 +799,7 @@ export default function UsersScreen() {
               testID="user-name"
               icon="person-outline"
               label="Name *"
-              placeholder="Enter your name"
+              placeholder={isAdmin ? "Supervisor full name" : "Enter full name"}
               value={name}
               onChangeText={(t) => {
                 setName(t);
@@ -818,7 +828,8 @@ export default function UsersScreen() {
               testID="user-phone"
               icon="call-outline"
               label="Phone Number *"
-              placeholder="Enter 10-digit phone number"
+              placeholder="10-digit mobile number"
+              prefix="+91"
               value={phone}
               onChangeText={(t) => {
                 setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
@@ -868,16 +879,19 @@ export default function UsersScreen() {
                 {errors.payment ? <Text style={styles.payErr}>{errors.payment}</Text> : null}
               </>
             ) : null}
+            {!newAdminForm && !editingSuper && (isAdmin || role === "supervisor") ? <Text style={styles.formSection}>Login PIN</Text> : null}
+            <View style={!editId ? styles.pinRow : undefined}>
+            <View style={!editId ? styles.pinCol : undefined}>
             <Field
               testID="user-pin"
               icon="lock-closed-outline"
-              label={editId ? "4-digit PIN" : "Set 4 Digit PIN *"}
+              label={editId ? "4-digit PIN" : "PIN *"}
               value={pin}
               onChangeText={(t) => {
                 setPin(t.replace(/[^\d]/g, "").slice(0, 4));
                 setErrors((e) => ({ ...e, pin: undefined }));
               }}
-              placeholder={editId ? "Leave blank to keep current PIN" : "Enter 4-digit PIN"}
+              placeholder={editId ? "Leave blank to keep current PIN" : "4 digits"}
               keyboardType="number-pad"
               secureTextEntry={!showPin}
               maxLength={4}
@@ -897,6 +911,7 @@ export default function UsersScreen() {
                 </Pressable>
               }
             />
+            </View>
             {editId && !pin ? (
               <Text style={styles.pinHint}>
                 🔒 This user hasn&apos;t re-saved their PIN yet, so it
@@ -905,6 +920,7 @@ export default function UsersScreen() {
               </Text>
             ) : null}
             {!editId ? (
+              <View style={styles.pinCol}>
               <Field
                 testID="user-pin2"
                 icon="lock-closed-outline"
@@ -914,7 +930,7 @@ export default function UsersScreen() {
                   setPin2(t.replace(/[^\d]/g, "").slice(0, 4));
                   setErrors((e) => ({ ...e, pin2: undefined }));
                 }}
-                placeholder="Re-enter 4-digit PIN"
+                placeholder="Re-enter"
                 keyboardType="number-pad"
                 secureTextEntry={!showPin2}
                 maxLength={4}
@@ -934,8 +950,12 @@ export default function UsersScreen() {
                   </Pressable>
                 }
               />
+              </View>
             ) : null}
+            </View>
+            {!newAdminForm && !editingSuper && (isAdmin || role === "supervisor") ? <Text style={styles.formSection}>Salary</Text> : null}
             {!editingSuper && (isAdmin || role === "supervisor") ? (
+              <>
               <Field
                 testID="user-salary"
                 label="Monthly Salary (optional)"
@@ -946,7 +966,10 @@ export default function UsersScreen() {
                 keyboardType="decimal-pad"
                 placeholder="0"
               />
+              <Text style={styles.pinHint}>Absent days are cut from salary; half days by half.</Text>
+              </>
             ) : null}
+            {!isAdmin ? (
             <SelectRow
               testID="user-role"
               icon="shield-checkmark-outline"
@@ -964,14 +987,9 @@ export default function UsersScreen() {
                 setRolePickerOpen(true);
               }}
             />
-
-            {isAdmin && !editingSuper && !editId ? (
-              <Text style={styles.roleLockHint}>
-                Admins can only add Supervisors. Contact the Super Admin to
-                create another Admin.
-              </Text>
             ) : null}
 
+            {!newAdminForm && !editingSuper && (isAdmin || role === "supervisor") ? <Text style={styles.formSection}>Access</Text> : null}
             {(editingSuper ? null : (isAdmin ? true : role === "supervisor")) ? (
               <View style={styles.permBox} testID="supervisor-permissions-box">
                 <View style={styles.permHeaderRow}>
@@ -1132,28 +1150,23 @@ export default function UsersScreen() {
               </View>
             ) : null}
 
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <Button
-                  testID="user-submit"
-                  label={editId ? "Update" : me?.role === "super_admin" ? "Add User" : "Add Supervisor"}
-                  onPress={onSubmit}
-                  disabled={busy}
-                  fullWidth
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Button
-                  testID="user-cancel-edit"
-                  label="Cancel"
-                  variant="secondary"
-                  onPress={reset}
-                  fullWidth
-                />
-              </View>
-            </View>
           </View>
                 </KeyboardAwareScrollView>
+                <View style={[styles.formFooter, { paddingBottom: insets.bottom + spacing.sm }]}>
+                  <View style={{ flex: 1 }}>
+                    <Button testID="user-cancel-edit" label="Cancel" variant="secondary" onPress={reset} fullWidth singleLine />
+                  </View>
+                  <View style={{ flex: 2 }}>
+                    <Button
+                      testID="user-submit"
+                      label={editId ? "Update" : me?.role === "super_admin" ? "Add User" : "Add Supervisor"}
+                      onPress={onSubmit}
+                      disabled={busy}
+                      fullWidth
+                      singleLine
+                    />
+                  </View>
+                </View>
               </View>
             </View>
           </Modal>
@@ -1489,6 +1502,8 @@ export default function UsersScreen() {
           label={me?.role === "super_admin" ? "Add User" : "Add Supervisor"}
           onPress={() => {
             reset();
+            // New supervisors start WITHOUT owner-level access.
+            if (isAdmin) setPermissions({ ...DEFAULT_ADMIN_PERMISSIONS, ...Object.fromEntries(SENSITIVE_PERMISSIONS.map((k) => [k, false])) });
             setFormOpen(true);
           }}
           collapsed={fab.collapsed}
@@ -1872,12 +1887,25 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     marginTop: 2,
   },
-  roleLockHint: {
-    color: colors.muted,
+  cardSub: { fontSize: 12, color: colors.muted, marginTop: -spacing.sm, marginBottom: spacing.sm },
+  formSection: {
     fontSize: 11,
-    marginTop: 6,
-    marginBottom: 4,
-    fontStyle: "italic",
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: colors.muted,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  pinRow: { flexDirection: "row", gap: spacing.sm },
+  pinCol: { flex: 1, minWidth: 0 },
+  formFooter: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
   },
   forbid: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
   forbidTitle: { fontSize: 14, color: colors.muted, textAlign: "center", paddingHorizontal: spacing.xl },

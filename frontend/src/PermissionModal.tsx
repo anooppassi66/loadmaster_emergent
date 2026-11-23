@@ -19,18 +19,35 @@ import { colors, radius, spacing } from "./theme";
 import { ADMIN_PERMISSION_MODULES, type UserPermissions } from "./types";
 import { Button } from "./ui";
 
+const GROUPS: { title: string; keys: (keyof UserPermissions)[] }[] = [
+  { title: "Sales", keys: ["canAccessCustomers", "canAccessTrips", "canAccessPayments", "canAccessQuotesInvoices", "canCreateBill"] },
+  { title: "Fleet", keys: ["canAccessDrivers", "canAccessVehicles", "canAccessMaterials", "canAccessExpenses"] },
+  { title: "Reports", keys: ["canAccessReports", "canViewDashboardAnalytics"] },
+  { title: "Admin", keys: ["canManageSupervisors", "canEditBranding"] },
+];
+/** Owner-level access — flagged so it is never granted by accident. */
+export const SENSITIVE_PERMISSIONS: (keyof UserPermissions)[] = [
+  "canManageSupervisors",
+  "canEditBranding",
+  "canViewDashboardAnalytics",
+];
+
 function PermToggle({
   testID,
   label,
   hint,
   value,
   onChange,
+  sensitive,
+  first,
 }: {
   testID?: string;
   label: string;
   hint?: string;
   value: boolean;
   onChange: (v: boolean) => void;
+  sensitive?: boolean;
+  first?: boolean;
 }) {
   return (
     <Pressable
@@ -38,12 +55,17 @@ function PermToggle({
       onPress={() => onChange(!value)}
       style={({ pressed }) => [
         styles.permRow,
+        !first && styles.permDivider,
         pressed && { opacity: 0.85 },
       ]}
-      hitSlop={4}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
     >
       <View style={{ flex: 1, paddingRight: 12 }}>
-        <Text style={styles.permLabel}>{label}</Text>
+        <View style={styles.labelRow}>
+          <Text style={[styles.permLabel, !value && { color: colors.muted }]}>{label}</Text>
+          {sensitive ? <Text style={styles.sensTag}>Sensitive</Text> : null}
+        </View>
         {hint ? <Text style={styles.permHint}>{hint}</Text> : null}
       </View>
       <View
@@ -147,55 +169,44 @@ export function PermissionModal({
                 {granted}/{total}
               </Text>
             </View>
+            <Pressable testID="perm-select-all" onPress={() => setAll(!allOn)} hitSlop={8} style={styles.allLink}>
+              <Text style={styles.allLinkText}>{allOn ? "Clear all" : "Select all"}</Text>
+            </Pressable>
           </View>
           <Text style={styles.subtitle}>
-            Toggle the features this{" "}
-            {subject === "supervisor" ? "Supervisor" : "Admin"} can open. Tap
-            Save to apply.
+            Choose what this {subject === "supervisor" ? "supervisor" : "admin"} can open
           </Text>
 
-          <Pressable
-            testID="perm-select-all"
-            onPress={() => setAll(!allOn)}
-            style={({ pressed }) => [
-              styles.selectAllRow,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <View style={styles.selectAllInner}>
-              <Ionicons
-                name={allOn ? "checkmark-done-circle" : "checkmark-circle-outline"}
-                size={18}
-                color={allOn ? colors.brandPrimary : colors.muted}
-              />
-              <Text style={styles.selectAllText}>
-                {allOn ? "Deselect All" : "Select All"}
-              </Text>
-            </View>
-            <Text style={styles.selectAllHint}>
-              {allOn ? "Turn every module off" : "Grant every module at once"}
-            </Text>
-          </Pressable>
-
           <ScrollView
-            style={{ maxHeight: 380 }}
+            style={{ flex: 1 }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}
             showsVerticalScrollIndicator
           >
-            {visibleModules.map((mod) => {
-              const v = draft[mod.key];
-              const on = v === undefined || v === null ? true : Boolean(v);
+            {GROUPS.map((g) => {
+              const mods = visibleModules.filter((m) => g.keys.includes(m.key));
+              if (!mods.length) return null;
               return (
-                <PermToggle
-                  key={mod.key}
-                  testID={`modal-perm-${mod.key}`}
-                  label={mod.label}
-                  hint={mod.description}
-                  value={on}
-                  onChange={(nv) =>
-                    setDraft((p) => ({ ...p, [mod.key]: nv }))
-                  }
-                />
+                <View key={g.title}>
+                  <Text style={styles.groupTitle}>{g.title}</Text>
+                  <View style={styles.groupCard}>
+                    {mods.map((mod, i) => {
+                      const v = draft[mod.key];
+                      const on = v === undefined || v === null ? true : Boolean(v);
+                      return (
+                        <PermToggle
+                          key={mod.key}
+                          testID={`modal-perm-${mod.key}`}
+                          label={mod.label}
+                          hint={mod.description}
+                          value={on}
+                          first={i === 0}
+                          sensitive={SENSITIVE_PERMISSIONS.includes(mod.key)}
+                          onChange={(nv) => setDraft((p) => ({ ...p, [mod.key]: nv }))}
+                        />
+                      );
+                    })}
+                  </View>
+                </View>
               );
             })}
             {visibleModules.length === 0 ? (
@@ -208,21 +219,10 @@ export function PermissionModal({
 
           <View style={styles.footer}>
             <View style={{ flex: 1 }}>
-              <Button
-                testID="perm-cancel"
-                label="Cancel"
-                variant="secondary"
-                onPress={onCancel}
-                fullWidth
-              />
+              <Button testID="perm-cancel" label="Cancel" variant="secondary" onPress={onCancel} fullWidth singleLine />
             </View>
-            <View style={{ flex: 1 }}>
-              <Button
-                testID="perm-save"
-                label="Save Permissions"
-                onPress={() => onSave(draft)}
-                fullWidth
-              />
+            <View style={{ flex: 2 }}>
+              <Button testID="perm-save" label="Save" onPress={() => onSave(draft)} fullWidth singleLine />
             </View>
           </View>
         </View>
@@ -236,10 +236,35 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 8,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    minHeight: 56,
   },
+  permDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  labelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  sensTag: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: colors.warningStrong,
+    backgroundColor: colors.warningBg,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  groupTitle: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: colors.muted,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  groupCard: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: "hidden" },
+  allLink: { paddingHorizontal: 4, minHeight: 32, justifyContent: "center", marginLeft: 4 },
+  allLinkText: { fontSize: 13, fontWeight: "700", color: colors.brand },
   permLabel: {
-    flex: 1,
     fontSize: 13,
     color: colors.onSurface,
     fontWeight: "700",
@@ -272,6 +297,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
+    height: "90%",
   },
   grabber: {
     alignSelf: "center",
@@ -317,32 +343,6 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     textAlign: "center",
     lineHeight: 18,
-  },
-  selectAllRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceSecondary,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: spacing.xs,
-  },
-  selectAllInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  selectAllText: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.onSurface,
-  },
-  selectAllHint: {
-    fontSize: 11,
-    color: colors.muted,
   },
   footer: {
     flexDirection: "row",
