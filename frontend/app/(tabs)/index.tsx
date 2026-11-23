@@ -1230,23 +1230,23 @@ export default function HomeScreen() {
                   ionicon: "car-outline",
                   tone: "brand" as const,
                   testID: "home-action-driver",
-                  section: "DRIVERS",
+                  section: "STAFF",
                   hint: "Add drivers, see performance",
                   onPress: () => setTimeout(() => setDriverSheetOpen(true), 250),
                 },
               ]
             : []),
-          ...(hasRoleAtLeast(me?.role, "admin") && hasAccess(me, "canAccessDrivers")
+          ...(me?.role === "admin"
             ? [
                 {
-                  key: "advance",
-                  label: "Give Advance",
-                  ionicon: "wallet-outline",
+                  key: "supervisors",
+                  label: "Supervisors",
+                  ionicon: "briefcase-outline",
                   tone: "brand" as const,
-                  testID: "home-action-advance-give",
-                  section: "DRIVERS",
-                  hint: "Pay money to a driver",
-                  onPress: () => router.push("/supervisor-advances?mode=driver"),
+                  testID: "home-action-supervisors",
+                  section: "STAFF",
+                  hint: "Salary, attendance, advance",
+                  onPress: () => router.push("/users"),
                 },
               ]
             : []),
