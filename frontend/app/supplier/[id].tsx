@@ -38,6 +38,7 @@ import { ConfirmPopup } from "../../src/ActionPopup";
 import { buildSupplierStatement } from "../../src/supplierStatement";
 import { docFileName, downloadPdf, shareToWhatsApp } from "../../src/pdf";
 import { ownerBrandName } from "../../src/bizDetails";
+import { StatementPreview } from "../../src/StatementPreview";
 
 const rs = (n: number) => `₹${Math.round(Math.abs(n)).toLocaleString("en-IN")}`;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -92,6 +93,7 @@ export default function SupplierDetailScreen() {
   const [from, setFrom] = useState(todayDmy());
   const [to, setTo] = useState(todayDmy());
   const [busy, setBusy] = useState<"pdf" | "wa" | null>(null);
+  const [previewHtml, setPreviewHtml] = useState("");
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -251,10 +253,23 @@ export default function SupplierDetailScreen() {
       if (kind === "pdf") await downloadPdf(html, filename);
       else await shareToWhatsApp({ html, summary, phone: sup?.phone, filename });
       setStmtOpen(false);
+      setPreviewHtml("");
     } catch (e: any) {
       toast.error(e?.message || "Could not create statement");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const onPreview = async () => {
+    if (dmyToYmd(from) > dmyToYmd(to)) {
+      toast.error("From date must be before To date");
+      return;
+    }
+    try {
+      setPreviewHtml((await makeStatement()).html);
+    } catch (e: any) {
+      toast.error(e?.message || "Could not create statement");
     }
   };
 
@@ -399,7 +414,7 @@ export default function SupplierDetailScreen() {
         title={sup?.name || "Supplier"}
         subtitle="Supplier actions"
         actions={[
-          { key: "stmt", label: "Statement PDF", ionicon: "document-text-outline", tone: "brand", testID: "supplier-menu-statement", onPress: openStatement },
+          { key: "stmt", label: "Supplier Statement", hint: "Preview, download or share", ionicon: "document-text-outline", tone: "brand", testID: "supplier-menu-statement", onPress: openStatement },
           ...(phoneDigits
             ? [
                 {
@@ -599,15 +614,34 @@ export default function SupplierDetailScreen() {
               <DateField testID="supplier-stmt-to" label="To" value={to} onChange={setTo} compact />
             </View>
           </View>
-          <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg }}>
+          <View style={{ marginTop: spacing.lg }}>
+            <Button
+              testID="supplier-stmt-preview"
+              label="Preview Statement"
+              icon={<Ionicons name="eye-outline" size={18} color={colors.onBrand} />}
+              onPress={onPreview}
+              disabled={!!busy}
+              fullWidth
+            />
+          </View>
+          <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button testID="supplier-stmt-download" variant="secondary" label={busy === "pdf" ? "Preparing…" : "Download PDF"} onPress={() => onStatement("pdf")} disabled={!!busy} fullWidth />
+            </View>
             <View style={{ flex: 1 }}>
               <Button testID="supplier-stmt-whatsapp" variant="secondary" label={busy === "wa" ? "Preparing…" : "WhatsApp"} onPress={() => onStatement("wa")} disabled={!!busy} fullWidth />
             </View>
-            <View style={{ flex: 1 }}>
-              <Button testID="supplier-stmt-download" label={busy === "pdf" ? "Preparing…" : "Download PDF"} onPress={() => onStatement("pdf")} disabled={!!busy} fullWidth />
-            </View>
           </View>
         </View>
+        <StatementPreview
+          visible={!!previewHtml}
+          html={previewHtml}
+          title={`${sup?.name || "Supplier"} · ${from} – ${to}`}
+          busy={busy}
+          onClose={() => setPreviewHtml("")}
+          onDownload={() => onStatement("pdf")}
+          onWhatsApp={() => onStatement("wa")}
+        />
       </Modal>
     </View>
   );

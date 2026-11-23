@@ -1,0 +1,33 @@
+{
+  "summary": "Supplier Statement Preview tested on the frontend at 390x844, logged in as admin Ravi, using a TEST_ supplier seeded through the API (purchase 12,000 and payment 5,000). Every requested flow passed (6/6). The ⋯ menu shows 'Supplier Statement' with the hint 'Preview, download or share'. The sheet has From/To dates, which default to the first transaction date and today. It shows the primary 'Preview Statement' button with 'Download PDF' and 'WhatsApp' side by side below it. Preview opens a full-screen modal titled '<name> · from – to'. Its iframe shows the business name, SUPPLIER STATEMENT, the statement period, Statement For + supplier name + mobile, 4 summary cards (Opening/Purchases/Paid/Balance to Pay), the table with an Opening row and a Total row, and 'Generated on'. The WhatsApp and Download PDF footer buttons are visible. A narrower date range correctly moves earlier rows into Opening (Opening 12,000, Purchases 0, Paid 5,000, Balance 7,000). Back closes the preview and returns to the sheet. Download PDF from the preview opens a blob tab with the statement HTML, raises no page errors, keeps the app URL unchanged and closes both the preview and the sheet. From after To shows the toast 'From date must be before To date' on Preview (no preview opens) and on Download. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supplier Statement sheet / preview", "issues": [
+        "The sheet and preview footer buttons are 40px tall, below the 44px touch-target minimum.",
+        "The preview header title is cut off at 390px ('TEST_Supplier407 · 10-01-2026 – 23-...'). Consider showing the dates on a second subtitle line.",
+        "Date formats don't match: the date fields show 10/01/2026 but the preview title and PDF show 10-01-2026.",
+        "At 'Fit' scale on a 390px screen the document text is very small (about 6–7px). It can be zoomed with the +/- control."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter407_helper.py"],
+  "action_items": [
+    "(Low) Wrap onPreview in supplier/[id].tsx (lines 264-270) in try/catch with toast.error. If makeStatement/ownerBrandName rejects, the rejection goes unhandled and the user gets no feedback.",
+    "(Low) Web download: window.open runs after async awaits, so a real browser may block the popup. The fallback then sets window.location.href to the blob URL and navigates away from the app (src/pdf.ts ~1049-1063). Consider building the HTML before opening the window, or opening the window synchronously first.",
+    "(Low) Make the buttons at least 44px tall and keep the preview title from being cut off."
+  ],
+  "critical_code_review_comments": [
+    "onPreview has no try/catch and no busy state. Tapping it twice quickly builds the statement twice (harmless).",
+    "supplier/[id].tsx is 724 lines, over the 700-line guideline. Consider extracting the statement sheet and the pay sheet into components."
+  ],
+  "updated_files": ["/app/backend/tests/iter407_helper.py"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_sup_ui407 (supplier) + TEST_sp_ui407 (purchase) + TEST_pay_ui407 (payment) under Ravi via the API, then deleted all three by id (all returned 200).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use python /app/backend/tests/iter407_helper.py mksup|del (export EXPO_PUBLIC_BACKEND_URL first) to create/delete the TEST_ supplier. Log in with localStorage gsm:device_id=e2e-test-device-1, then go to /supplier/TEST_sup_ui407. Date inputs: fill 'input[data-testid=supplier-stmt-from]' with digits only, e.g. '11012026'. Read the preview iframe text with page.frames[1]. Web download opens a blob popup. Container date is 23 Nov 2026."
+}
