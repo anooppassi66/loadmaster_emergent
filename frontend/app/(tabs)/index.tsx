@@ -58,7 +58,7 @@ import { WelcomeCard } from "../../src/WelcomeCard";
 import { TenantSwitchSheet } from "../../src/TenantSwitchSheet";
 import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
-import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
+import { useAuth, hasAccess } from "../../src/auth";
 import { useIsSupplier } from "../../src/useIsSupplier";
 import { shouldShowGstReminder } from "../../src/gstReminder";
 import { isPlanEndingSoon } from "../../src/SubscriptionManager";
@@ -139,7 +139,6 @@ export default function HomeScreen() {
   const [saUsers, setSaUsers] = useState<User[]>([]);
   const [inAppNotifCount, setInAppNotifCount] = useState(0);
   // Driver quick-action bottom sheet (New Driver / Driver Performance).
-  const [driverSheetOpen, setDriverSheetOpen] = useState(false);
   // Live count of trips in "new"/"loading" shown as a badge on the
   // Trip Overview quick-action tile.
   const [newTripCount, setNewTripCount] = useState(0);
@@ -1231,8 +1230,8 @@ export default function HomeScreen() {
                   tone: "brand" as const,
                   testID: "home-action-driver",
                   section: "STAFF",
-                  hint: "Add drivers, see performance",
-                  onPress: () => setTimeout(() => setDriverSheetOpen(true), 250),
+                  hint: "Team, attendance, advance",
+                  onPress: () => router.push("/(tabs)/drivers"),
                 },
               ]
             : []),
@@ -1296,20 +1295,6 @@ export default function HomeScreen() {
           on the Advances page which shows driver cards with inline
           Give Advance / Settle Paid popups. */}
 
-      {/* Driver quick action — bottom sheet with three options:
-          New Driver, Driver Performance and Driver Advance. */}
-      <ActionSheet
-        testID="driver-sheet"
-        visible={driverSheetOpen}
-        onClose={() => setDriverSheetOpen(false)}
-        title="Driver"
-        subtitle="Choose an option"
-        actions={[
-          { key: "new", label: "New Driver", hint: "Add a driver to your team", ionicon: "person-add-outline", testID: "driver-sheet-new", onPress: () => router.push("/add-driver") },
-          { key: "perf", label: "Driver Performance", hint: "Trips and earnings per driver", ionicon: "trending-up-outline", testID: "driver-sheet-performance", onPress: () => router.push("/(tabs)/drivers") },
-          { key: "adv", label: "Driver Advance", hint: "Pay or settle driver advances", ionicon: "wallet-outline", testID: "driver-sheet-advance", onPress: () => router.push("/supervisor-advances?mode=driver") },
-        ]}
-      />
     </View>
   );
 }

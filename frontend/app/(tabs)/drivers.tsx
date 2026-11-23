@@ -188,7 +188,21 @@ export default function DriversScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Drivers" subtitle="Your team, attendance & performance" noBack variant="main" />
+      <ScreenHeader
+        title="Drivers"
+        subtitle="Your team, attendance & performance"
+        fallbackHref="/"
+        right={
+          <Pressable
+            testID="drivers-advance-btn"
+            onPress={() => router.push("/supervisor-advances?mode=driver")}
+            style={styles.hdrBtn}
+            accessibilityLabel="Driver advances"
+          >
+            <Ionicons name="wallet-outline" size={22} color={colors.onBrand} />
+          </Pressable>
+        }
+      />
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 168 }}
@@ -533,6 +547,7 @@ function DriverRow({
 }
 
 const styles = StyleSheet.create({
+  hdrBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   card: {
     ...listCard,
     marginHorizontal: spacing.lg,
