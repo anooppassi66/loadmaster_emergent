@@ -365,54 +365,58 @@ export function buildLedgerHTML(input: {
 <style>
   * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
   body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .brand-bar { background: #1A365D; color: #fff; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; }
-  .brand-bar .left { display: flex; align-items: center; gap: 12px; }
-  .brand-bar .brand-logo { width: 44px; height: 44px; flex-shrink: 0; object-fit: contain; border-radius: 8px; background: #fff; padding: 2px; }
-  .brand-bar .brand-name { font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-weight: 700; letter-spacing: 0.4px; font-size: 19px; line-height: 1.2; color: #fff; }
-  .brand-bar .app-name { font-weight: 800; font-size: 14px; letter-spacing: 0.3px; opacity: 0.95; }
-  .container { padding: 18px 24px 24px; }
-  h1 { text-align: center; font-size: 19px; margin: 0 0 4px; }
-  .phone { text-align: center; color: #475569; font-size: 12px; }
-  .range { text-align: center; color: #64748B; font-size: 12px; margin: 4px 0 16px; }
-  .summary { display: table; width: 100%; border: 1px solid #E2E8F0; border-radius: 10px; margin-bottom: 14px; }
-  .summary .cell { display: table-cell; width: 25%; padding: 13px 10px; text-align: center; border-right: 1px solid #F1F5F9; vertical-align: middle; }
-  .summary .cell:last-child { border-right: 0; }
-  .summary .label { font-size: 10px; color: #64748B; letter-spacing: 0.5px; font-weight: 700; }
-  .summary .val { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 15px; font-weight: 800; margin-top: 4px; }
-  .summary .sub2 { font-size: 10px; color: #94A3B8; margin-top: 2px; }
-  .val.debit { color: #DC2626; }
-  .val.credit { color: #16A34A; }
-  .val.net { color: ${net >= 0 ? "#DC2626" : "#16A34A"}; font-size: 17px; }
-  .entries-line { font-size: 11px; color: #475569; font-weight: 600; margin: 0 0 6px 2px; }
-  table { width: 100%; border-collapse: collapse; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 11px; table-layout: fixed; }
-  th { background: #F1F5F9; color: #334155; text-align: left; padding: 8px 8px; font-size: 9.5px; letter-spacing: 0.4px; font-weight: 800; border-bottom: 1px solid #E2E8F0; }
+  body { font-variant-numeric: tabular-nums; font-size: 11px; line-height: 1.4; }
+  .container { padding: 20px 24px 24px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 2px solid #0F172A; }
+  .top .left { display: flex; align-items: center; gap: 10px; }
+  .brand-logo { width: 40px; height: 40px; flex-shrink: 0; object-fit: contain; border-radius: 6px; }
+  .brand { font-size: 18px; font-weight: 800; letter-spacing: 0.3px; margin: 0; }
+  .kicker { font-size: 9px; font-weight: 700; letter-spacing: 1.4px; color: #64748B; text-transform: uppercase; margin-top: 2px; }
+  .period { text-align: right; font-size: 10px; color: #475569; }
+  .period b { display: block; color: #0F172A; font-size: 11px; white-space: nowrap; }
+  .party { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 14px; }
+  .party .name { font-size: 14px; font-weight: 700; margin-top: 2px; }
+  .muted { color: #64748B; font-size: 10px; }
+  .due { text-align: right; }
+  .due b { display: block; font-size: 16px; white-space: nowrap; color: ${net >= 0 ? "#DC2626" : "#16A34A"}; }
+  .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+  .sum > div { border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 10px; min-width: 0; }
+  .sum span { display: block; font-size: 9px; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+  .sum b { display: block; font-size: 13px; margin-top: 3px; white-space: nowrap; text-align: right; }
+  .sum i { display: block; font-style: normal; font-size: 9px; color: #94A3B8; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sum .acc { border-color: ${net >= 0 ? "#FCA5A5" : "#86EFAC"}; background: ${net >= 0 ? "#FEF2F2" : "#F0FDF4"}; }
+  .sum .acc b { color: ${net >= 0 ? "#DC2626" : "#16A34A"}; }
+  .entries-line { font-size: 10px; color: #64748B; font-weight: 600; margin: 0 0 6px 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+  thead { display: table-header-group; }
+  th { background: #F1F5F9; color: #334155; text-align: left; padding: 7px 8px; font-size: 9px; letter-spacing: 0.6px; font-weight: 700; text-transform: uppercase; border-top: 1px solid #CBD5E1; border-bottom: 1px solid #CBD5E1; }
   th.numh, td.num { text-align: right; }
   th.balh, td.bal { text-align: right; }
-  td { padding: 8px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
-  tr { page-break-inside: avoid; }
-  col.c-date { width: 11%; }
-  col.c-det { width: 43%; }
+  td { padding: 7px 8px; border-bottom: 1px solid #E2E8F0; vertical-align: top; }
+  tr { page-break-inside: avoid; break-inside: avoid; }
+  col.c-date { width: 14%; }
+  col.c-det { width: 38%; }
   col.c-debit { width: 15%; }
-  col.c-credit { width: 14%; }
-  col.c-bal { width: 17%; }
+  col.c-credit { width: 15%; }
+  col.c-bal { width: 18%; }
   td.dt { color: #334155; white-space: nowrap; }
   td.det { color: #0F172A; word-break: break-word; }
-  td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
-  td.d { background: #FDF2F4; color: #0F172A; }
-  td.c { background: #F0FDF4; color: #0F172A; }
-  td.bal { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-weight: 700; white-space: nowrap; }
+  td.num { white-space: nowrap; }
+  td.d { color: #0F172A; }
+  td.c { color: #15803D; }
+  td.bal { font-weight: 700; white-space: nowrap; }
   td.bal.dr { color: #DC2626; }
   td.bal.cr { color: #16A34A; }
-  .mhead td { background: #F8FAFC; border-top: 1px solid #E2E8F0; }
-  .mhead .mname { font-weight: 800; color: #334155; }
-  .mtotal td { background: #F8FAFC; font-weight: 700; border-bottom: 1px solid #E2E8F0; }
-  .gtotal td { background: #F1F5F9; font-weight: 800; border-top: 2px solid #CBD5E1; }
-  .opn { color: #1A365D; font-weight: 700; }
-  .adv { color: #16A34A; font-weight: 700; }
+  .mhead td { background: #F8FAFC; }
+  .mhead .mname { font-weight: 800; color: #334155; text-transform: uppercase; font-size: 10px; letter-spacing: 0.6px; }
+  .mtotal td { font-weight: 700; color: #334155; border-bottom: 1px solid #CBD5E1; }
+  .gtotal td { background: #F8FAFC; font-weight: 800; border-top: 1.5px solid #0F172A; border-bottom: 1.5px solid #0F172A; }
+  .opn { color: #0F172A; font-weight: 600; }
+  .adv { color: #16A34A; font-weight: 600; }
   .billicon { color: #16A34A; font-weight: 800; }
-  .sub-line { display: flex; align-items: center; gap: 12px; margin-top: 3px; font-size: 9.5px; color: #64748B; }
+  .sub-line { display: flex; align-items: center; gap: 12px; margin-top: 2px; font-size: 9.5px; color: #64748B; }
   .sub-line .site { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .viewbill { color: #1A365D; font-weight: 700; text-decoration: none; border: 1px solid #CBD5E1; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+  .viewbill { color: #1A365D; font-weight: 700; text-decoration: none; border: 1px solid #CBD5E1; border-radius: 4px; padding: 0 6px; white-space: nowrap; }
   .bm { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 50; align-items: center; justify-content: center; padding: 20px; }
   .bm.open { display: flex; }
   .bm .card { background: #fff; border-radius: 12px; padding: 12px; max-width: 92vw; max-height: 86vh; display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -420,8 +424,7 @@ export function buildLedgerHTML(input: {
   .bm .na { padding: 28px 24px; color: #64748B; font-size: 13px; font-weight: 600; }
   .bm .close { background: #1A365D; color: #fff; border: 0; border-radius: 8px; padding: 9px 22px; font-weight: 700; font-size: 13px; cursor: pointer; }
   @media print { .bm { display: none !important; } }
-  .footer { margin-top: 18px; color: #64748B; font-size: 10.5px; display: flex; justify-content: space-between; align-items: center; }
-  .footer .wm { color: #64748B; font-weight: 500; letter-spacing: 0.3px; font-size: 10px; border: 1px solid #CBD5E1; border-radius: 6px; padding: 3px 10px; white-space: nowrap; }
+  .footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #E2E8F0; color: #94A3B8; font-size: 9px; display: flex; justify-content: space-between; align-items: center; }
   .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
   @media print { .save-btn { display: none; } }
   @page { size: A4 portrait; margin: 10mm; }
@@ -429,36 +432,23 @@ export function buildLedgerHTML(input: {
 </head>
 <body>
   <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
-  <div class="brand-bar">
-    <div class="left">
-      ${logo ? `<img class="brand-logo" src="${esc(logo)}" alt="logo"/>` : ""}
-      <div class="brand-name">${esc(brand)}</div>
-    </div>
-  </div>
   <div class="container">
-    <h1>${esc(customer.name)} Statement</h1>
-    ${customer.phone ? `<div class="phone">Phone Number : ${esc(customer.phone)}</div>` : ""}
-    <div class="range">(${esc(from)} - ${esc(to)})</div>
-
-    <div class="summary">
-      <div class="cell">
-        <div class="label">Opening Balance</div>
-        <div class="val">₹${p2(Math.abs(opening))}</div>
-        <div class="sub2">(on ${esc(from)})</div>
+    <div class="top">
+      <div class="left">
+        ${logo ? `<img class="brand-logo" src="${esc(logo)}" alt="logo"/>` : ""}
+        <div><h1 class="brand">${esc(brand)}</h1><div class="kicker">Customer Statement</div></div>
       </div>
-      <div class="cell">
-        <div class="label">Total Debit(-)</div>
-        <div class="val debit">₹${p2(totalDebit)}</div>
-      </div>
-      <div class="cell">
-        <div class="label">Total Credit(+)</div>
-        <div class="val credit">₹${p2(creditShown)}</div>
-      </div>
-      <div class="cell">
-        <div class="label">Net Balance</div>
-        <div class="val net">₹${p2(Math.abs(net))}</div>
-        <div class="sub2">(${esc(netLabel)})</div>
-      </div>
+      <div class="period">Statement Period<b>${esc(from)} – ${esc(to)}</b></div>
+    </div>
+    <div class="party">
+      <div><div class="kicker">Statement For</div><div class="name">${esc(customer.name)}</div>${customer.phone ? `<div class="muted">Mobile: ${esc(customer.phone)}</div>` : ""}</div>
+      <div class="due"><div class="kicker">Net Balance</div><b>₹${p2(Math.abs(net))}</b><div class="muted">${esc(netLabel)}</div></div>
+    </div>
+    <div class="sum">
+      <div><span>Opening Balance</span><b>₹${p2(Math.abs(opening))}</b><i>on ${esc(from)}</i></div>
+      <div><span>Total Debit(-)</span><b>₹${p2(totalDebit)}</b></div>
+      <div><span>Total Credit(+)</span><b>₹${p2(creditShown)}</b></div>
+      <div class="acc"><span>Net Balance</span><b>₹${p2(Math.abs(net))}</b><i>${esc(netLabel)}</i></div>
     </div>
 
     <div class="entries-line">No. of Entries: ${rows.length} (All)</div>
@@ -493,7 +483,7 @@ export function buildLedgerHTML(input: {
       </tbody>
     </table>
 
-    <div class="footer"><span>Report Generated : ${esc(genTime)} | ${esc(genDate)}</span><span class="wm">Install LoadMaster App</span></div>
+    <div class="footer"><span>Generated on ${esc(genDate)}, ${esc(genTime)}</span><span>LoadMaster</span></div>
   </div>
   <div class="bm" id="bm" onclick="if(event.target===this)this.classList.remove('open')">
     <div class="card"><div id="bmBody"></div><button class="close" onclick="document.getElementById('bm').classList.remove('open')">Close</button></div>
