@@ -233,6 +233,7 @@ export default function CustomerLedgerScreen() {
   type StmtFilter = "all" | "yesterday" | "today" | "mtd" | "prev_month" | "custom";
   const [stmtFilter, setStmtFilter] = useState<StmtFilter>("all");
   const [stmtFilterSheetOpen, setStmtFilterSheetOpen] = useState(false);
+  const [stmtSearchOpen, setStmtSearchOpen] = useState(false);
   // Statement List screen (client-requested flow, Oct 2026): "View
   // Statements" opens THIS full-screen list of the window's transactions
   // — the PDF preview opens only when the user taps Preview there.
@@ -400,7 +401,16 @@ export default function CustomerLedgerScreen() {
 
   const inWindow = (isoDate: string): boolean => {
     if (!filterWindow) return true;
-    const d = (isoDate || "").slice(0, 10);
+    // Full timestamps (e.g. IST midnight stored as 18:30Z) → LOCAL day,
+    // so the filter matches the day headers shown in the list.
+    const raw = isoDate || "";
+    let d = raw.slice(0, 10);
+    if (raw.length > 10) {
+      const dt = new Date(raw);
+      if (!isNaN(dt.getTime())) {
+        d = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      }
+    }
     return d >= filterWindow.fromIso && d <= filterWindow.toIso;
   };
 
@@ -640,10 +650,9 @@ export default function CustomerLedgerScreen() {
         .join(" ")
         .toLowerCase();
     if (r.kind === "invoice")
-      return [formatInvNo(r.number), "invoice"].join(" ").toLowerCase();
+      return [formatInvNo(r.number), ...(r.items || []).map((i) => i.name || ""), "invoice"].join(" ").toLowerCase();
     return [
       materialName(r.materialId, r.materialName),
-      vehicleNum(r.vehicleId, r.vehicleNumber),
       (r as { siteLandmark?: string }).siteLandmark || "",
       "trip",
     ]
@@ -2007,9 +2016,10 @@ export default function CustomerLedgerScreen() {
             >
               <Ionicons name="arrow-back" size={22} color={colors.onSurface} />
             </Pressable>
-            <Text style={styles.pdfPreviewTitle} numberOfLines={1}>
-              Statement{customer ? `  ${customer.name}` : ""}
-            </Text>
+            <View style={{ flex: 1, minWidth: 0, alignItems: "center" }}>
+              <Text style={styles.pdfPreviewTitle} numberOfLines={1}>Statement</Text>
+              {customer ? <Text style={styles.stmtHeadSub} numberOfLines={1}>{customer.name}</Text> : null}
+            </View>
             <View style={{ width: 36 }} />
           </View>
 
@@ -2027,77 +2037,61 @@ export default function CustomerLedgerScreen() {
                 Net Balance + the summary strip stay pinned (reference
                 design, client request Oct 2026). */}
             <View>
-              {/* Date range cards — tap to pick a custom From/To range. */}
-              <View style={styles.stmtDateRow}>
-                <Pressable
-                  testID="stmt-date-start"
-                  onPress={() => {
-                    setStmtRangeFrom(filterFrom);
-                    setStmtRangeTo(filterTo);
-                    setStmtRangeOpen(true);
-                  }}
-                  style={({ pressed }) => [styles.stmtDateCard, pressed && { opacity: 0.85 }]}
-                >
-                  <Ionicons name="calendar-outline" size={16} color={colors.brand} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.stmtDateLabel}>START DATE</Text>
-                    <Text style={styles.stmtDateValue}>
-                      {filterWindow ? formatDate(filterWindow.fromIso) : "Beginning"}
-                    </Text>
-                  </View>
-                </Pressable>
-                <Pressable
-                  testID="stmt-date-end"
-                  onPress={() => {
-                    setStmtRangeFrom(filterFrom);
-                    setStmtRangeTo(filterTo);
-                    setStmtRangeOpen(true);
-                  }}
-                  style={({ pressed }) => [styles.stmtDateCard, pressed && { opacity: 0.85 }]}
-                >
-                  <Ionicons name="calendar-outline" size={16} color={colors.brand} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.stmtDateLabel}>END DATE</Text>
-                    <Text style={styles.stmtDateValue}>
-                      {filterWindow ? formatDate(filterWindow.toIso) : "Today"}
-                    </Text>
-                  </View>
-                </Pressable>
-              </View>
-
-              {/* Search + date-range dropdown — the presets (Yesterday /
-                  Today / Month to Date / Previous Month / All) live in
-                  this dropdown now (reference design, Oct 2026). */}
+              {/* One period bar: tap → presets / custom range; 🔍 toggles search. */}
               <View style={styles.stmtSearchRow}>
-                <SearchBar
-                  testID="stmt-search"
-                  placeholder="Search entries"
-                  value={stmtSearch}
-                  onChangeText={setStmtSearch}
-                  autoCapitalize="none"
-                  style={{ flex: 1, minWidth: 0 }}
-                />
                 <Pressable
                   testID="stmt-range-dropdown"
                   onPress={() => setStmtFilterSheetOpen(true)}
-                  style={({ pressed }) => [styles.stmtKindChip, pressed && { opacity: 0.85 }]}
+                  style={({ pressed }) => [styles.stmtPeriodBar, pressed && { opacity: 0.85 }]}
                 >
-                  <Text style={styles.stmtKindText}>
-                    {stmtFilter === "all"
-                      ? "ALL"
-                      : stmtFilter === "yesterday"
-                        ? "Yesterday"
-                        : stmtFilter === "today"
-                          ? "Today"
-                          : stmtFilter === "mtd"
-                            ? "Month to Date"
-                            : stmtFilter === "prev_month"
-                              ? "Previous Month"
-                              : "Custom"}
-                  </Text>
-                  <Ionicons name="chevron-down" size={14} color={colors.brand} />
+                  <Ionicons name="calendar-outline" size={17} color={colors.brand} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.stmtPeriodLabel} numberOfLines={1}>
+                      {stmtFilter === "all"
+                        ? "All time"
+                        : stmtFilter === "yesterday"
+                          ? "Yesterday"
+                          : stmtFilter === "today"
+                            ? "Today"
+                            : stmtFilter === "mtd"
+                              ? "Month to Date"
+                              : stmtFilter === "prev_month"
+                                ? "Previous Month"
+                                : "Custom range"}
+                    </Text>
+                    <Text style={styles.stmtPeriodValue} numberOfLines={1} testID="stmt-period-value">
+                      {filterWindow
+                        ? `${formatDate(filterWindow.fromIso)} – ${formatDate(filterWindow.toIso)}`
+                        : "Beginning – Today"}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-down" size={16} color={colors.muted} />
+                </Pressable>
+                <Pressable
+                  testID="stmt-search-toggle"
+                  onPress={() => {
+                    if (stmtSearchOpen) setStmtSearch("");
+                    setStmtSearchOpen((v) => !v);
+                  }}
+                  style={({ pressed }) => [styles.stmtIconBtn, stmtSearchOpen && styles.stmtIconBtnOn, pressed && { opacity: 0.85 }]}
+                  accessibilityLabel="Search entries"
+                >
+                  <Ionicons name={stmtSearchOpen ? "close" : "search"} size={18} color={colors.brand} />
                 </Pressable>
               </View>
+              {stmtSearchOpen ? (
+                <View style={[styles.stmtSearchRow, { paddingTop: spacing.sm }]}>
+                  <SearchBar
+                    testID="stmt-search"
+                    placeholder="Search entries"
+                    value={stmtSearch}
+                    onChangeText={setStmtSearch}
+                    autoCapitalize="none"
+                    autoFocus
+                    style={{ flex: 1, minWidth: 0 }}
+                  />
+                </View>
+              ) : null}
             </View>
 
             {/* Summary card — Net Balance + totals shown ONCE (the old
@@ -2107,63 +2101,55 @@ export default function CustomerLedgerScreen() {
               onLayout={(e) => setStmtSummaryBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
             >
 
-          {/* Net balance hero */}
-          <View style={styles.stmtHero} testID="stmt-summary">
+          <View style={styles.stmtSumCard} testID="stmt-summary">
             <Text style={styles.stmtHeroLabel}>
-              Net Balance
-              <Text style={styles.stmtHeroHint}>
-                {totals.net > 0 ? "  · To Collect" : totals.net < 0 ? "  · Refund due" : ""}
-              </Text>
+              {totals.net < -0.5 ? "Advance · Refund due" : "You'll Get"}
             </Text>
             <Text
               style={[
                 styles.stmtHeroValue,
                 { color: totals.net > 0.5 ? colors.error : totals.net < -0.5 ? colors.success : colors.onSurface },
               ]}
+              numberOfLines={1}
             >
               {formatCurrency(Math.abs(totals.net))}
             </Text>
+            <View style={styles.stmtTileRow}>
+              {Math.abs(totals.opening) > 0.5 ? (
+                <View style={styles.stmtTile}>
+                  <Text style={styles.stmtTileLabel}>{`Opening ${totals.opening > 0 ? "Dr" : "Cr"}`}</Text>
+                  <Text style={[styles.stmtTileValue, { color: colors.onSurface }]} numberOfLines={1} adjustsFontSizeToFit testID="stmt-total-opening">
+                    {formatCurrency(Math.abs(totals.opening))}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.stmtTile}>
+                <Text style={styles.stmtTileLabel}>You Gave</Text>
+                <Text style={[styles.stmtTileValue, { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit testID="stmt-total-gave">
+                  {formatCurrency(totals.totalDebit)}
+                </Text>
+              </View>
+              <View style={styles.stmtTile}>
+                <Text style={styles.stmtTileLabel}>You Got</Text>
+                <Text style={[styles.stmtTileValue, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit testID="stmt-total-got">
+                  {formatCurrency(totals.totalCredit + totals.advance)}
+                </Text>
+              </View>
+            </View>
           </View>
+            </View>
 
-          {/* 3-column totals strip — the money columns use the SAME
-              96px cells as the rows below, so YOU GAVE / YOU GOT sit
-              exactly over their amount columns (client request). */}
-          <View style={styles.stmtTotals}>
-            <View style={styles.stmtTotalsLeft}>
-              <Text style={styles.stmtTotalsLabel}>TOTAL</Text>
-              <Text style={styles.stmtTotalsCount}>
+            {/* Column header — sits over the 96px amount columns below. */}
+            <View style={styles.stmtColHead}>
+              <Text style={[styles.stmtColText, { flex: 1, paddingLeft: spacing.lg }]} testID="stmt-entry-count">
                 {(() => {
                   const q = stmtSearch.trim().toLowerCase();
-                  const n = rows.filter((r) => {
-                    if (!q) return true;
-                    return rowSearchText(r).includes(q);
-                  }).length;
-                  return n;
-                })()}{" "}
-                Entries
+                  const n = rows.filter((r) => !q || rowSearchText(r).includes(q)).length;
+                  return `${n} ${n === 1 ? "Entry" : "Entries"}`;
+                })()}
               </Text>
-            </View>
-            <View style={styles.stmtTotalsAmtCell}>
-              <Text style={styles.stmtTotalsLabel}>YOU GAVE</Text>
-              <Text
-                style={[styles.stmtTotalsValue, { color: colors.error }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {formatCurrency(totals.totalDebit)}
-              </Text>
-            </View>
-            <View style={styles.stmtTotalsAmtCell}>
-              <Text style={styles.stmtTotalsLabel}>YOU GOT</Text>
-              <Text
-                style={[styles.stmtTotalsValue, { color: colors.success }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {formatCurrency(totals.totalCredit + totals.advance)}
-              </Text>
-            </View>
-          </View>
+              <Text style={[styles.stmtColText, styles.stmtColAmt]}>You Gave</Text>
+              <Text style={[styles.stmtColText, styles.stmtColAmt]}>You Got</Text>
             </View>
 
             {/* Entries — one chronological list; amounts align in two
@@ -2195,12 +2181,10 @@ export default function CustomerLedgerScreen() {
                   : Number(isInv ? row.total : row.amount) || 0;
                 const bal = balanceByRow.get(`${row.kind}:${row.id}`);
                 const line1 = isPay
-                  ? row.receiptNo || "Payment Received"
+                  ? row.receiptNo ? `Received · ${row.receiptNo}` : "Received"
                   : isInv
                     ? `${formatInvNo(row.number)}`
-                    : `${materialName(row.materialId, row.materialName)}${
-                        row.quantity ? ` (QTY: ${row.quantity} × ${row.rate != null ? formatCurrency(Number(row.rate) || 0) : "—"})` : ""
-                      }`;
+                    : materialName(row.materialId, row.materialName);
                 const line2 = isPay
                   ? (() => {
                       // Method + auto-note often carry the SAME text
@@ -2221,9 +2205,12 @@ export default function CustomerLedgerScreen() {
                       return line;
                     })()
                   : isInv
-                    ? `${row.items.length} item${row.items.length === 1 ? "" : "s"}`
+                    ? (row.items[0]?.name || "") + (row.items.length > 1 ? ` + ${row.items.length - 1} more` : "")
                     : [
-                        vehicleNum(row.vehicleId, row.vehicleNumber),
+                        // Vehicle number intentionally not shown (client request).
+                        Number(row.quantity)
+                          ? `Qty: ${parseFloat((Number(row.quantity) || 0).toFixed(3))} × ${formatCurrency(Number(row.rate) || 0)}`
+                          : "",
                         (row as { siteLandmark?: string }).siteLandmark,
                       ]
                         .filter(Boolean)
@@ -2245,6 +2232,11 @@ export default function CustomerLedgerScreen() {
                         <Text style={styles.stmtEntryDesc} numberOfLines={2}>
                           {line1}
                         </Text>
+                        {!isPay && !isInv && row.dcNo ? (
+                          <View style={styles.dcChip}>
+                            <Text style={styles.dcChipText}>{`DC ${formatDcNo(row.dcNo)}`}</Text>
+                          </View>
+                        ) : null}
                         {isCn ? (
                           <View style={styles.stmtCnBadge}>
                             <Text style={styles.stmtCnText}>Credit Note</Text>
@@ -2257,11 +2249,7 @@ export default function CustomerLedgerScreen() {
                         </Text>
                       ) : null}
                       {bal !== undefined ? (
-                        <View style={styles.stmtBalChip}>
-                          <Text style={styles.stmtBalText}>
-                            Bal. {formatCurrency(Math.abs(bal))}
-                          </Text>
-                        </View>
+                        <Text style={styles.stmtBalText}>Bal {formatCurrency(Math.abs(bal))}</Text>
                       ) : null}
                     </View>
                     {/* YOU GAVE column — pink band, red debit amounts */}
@@ -2296,9 +2284,9 @@ export default function CustomerLedgerScreen() {
           </ScrollView>
           {stmtPinned ? (
             <View style={styles.stmtPinStrip} testID="stmt-pinned-strip" pointerEvents="none">
-              <Text style={styles.stmtHeroLabel}>Net Balance</Text>
+              <Text style={styles.stmtHeroLabel}>{totals.net < -0.5 ? "Advance" : "You'll Get"}</Text>
               <Text
-                style={[styles.stmtPinValue, { color: totals.net >= 0 ? colors.error : colors.success }]}
+                style={[styles.stmtPinValue, { color: totals.net > 0.5 ? colors.error : totals.net < -0.5 ? colors.success : colors.onSurface }]}
               >
                 {formatCurrency(Math.abs(totals.net))}
               </Text>
@@ -2307,8 +2295,8 @@ export default function CustomerLedgerScreen() {
           </View>
 
           <View style={styles.podToggleRow}>
-            <Ionicons name="images-outline" size={18} color={colors.brand} />
-            <Text style={styles.podToggleText}>Show POD photos in PDF</Text>
+            <Ionicons name="images-outline" size={16} color={colors.muted} />
+            <Text style={styles.podToggleText}>Include POD photos in PDF</Text>
             <Switch
               testID="stmt-pod-toggle"
               value={showPodInPdf}
@@ -2391,6 +2379,7 @@ export default function CustomerLedgerScreen() {
                 ["mtd", "Month to Date", "🗓"],
                 ["prev_month", "Previous Month", "📆"],
                 ["all", "All", "♾️"],
+                ["custom", "Custom range…", "✏️"],
               ] as const
             ).map(([key, label, icon]) => ({
               key,
@@ -2398,7 +2387,16 @@ export default function CustomerLedgerScreen() {
               icon,
               tone: stmtFilter === key ? ("brand" as const) : ("default" as const),
               testID: `stmt-filter-${key}`,
-              onPress: () => applyStmtFilter(key),
+              onPress: () => {
+                if (key === "custom") {
+                  setStmtFilterSheetOpen(false);
+                  setStmtRangeFrom(filterFrom);
+                  setStmtRangeTo(filterTo);
+                  setTimeout(() => setStmtRangeOpen(true), 250);
+                  return;
+                }
+                applyStmtFilter(key);
+              },
             }))}
           />
         </View>
@@ -2436,7 +2434,7 @@ export default function CustomerLedgerScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle}>Statement Date Range</Text>
                 <Text style={styles.modalSub}>
-                  {customer?.name || "Customer"}  pick From and To dates
+                  {customer?.name || "Customer"} · pick From and To dates
                 </Text>
               </View>
             </View>
@@ -2863,7 +2861,7 @@ export default function CustomerLedgerScreen() {
       <PdfPreviewModal
         visible={pdfPreview.open}
         html={pdfPreview.html}
-        title={`${customer?.name || "Customer"}  Statement`}
+        title={`${customer?.name || "Customer"} · Statement`}
         onClose={() => setPdfPreview({ open: false, html: "" })}
         onShare={onShareFromPreview}
       />
@@ -3700,13 +3698,7 @@ const styles = StyleSheet.create({
   },
   // Sticky statement header — pins Net Balance + totals strip while
   // filters and rows scroll underneath (reference design, Oct 2026).
-  stmtSticky: {
-    backgroundColor: colors.surface,
-    marginTop: spacing.md,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.divider,
-  },
+  stmtSticky: {},
   stmtHeroHint: { fontSize: 11, fontWeight: "500", color: colors.muted },
   stmtPinStrip: {
     position: "absolute",
@@ -3729,7 +3721,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
     backgroundColor: colors.surfaceSecondary,
   },
-  stmtDayText: { fontSize: 11, fontWeight: "700", color: colors.muted, letterSpacing: 0.4 },
+  stmtDayText: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
   stmtDescRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs + 2, flexWrap: "wrap" },
   stmtCnBadge: {
     backgroundColor: colors.successBg,
@@ -3949,6 +3941,57 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   // Date-range dropdown chip next to search (reference design, Oct 2026).
+  stmtHeadSub: { fontSize: 12, color: colors.muted, marginTop: 1 },
+  stmtPeriodBar: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    minHeight: 48,
+  },
+  stmtPeriodLabel: { fontSize: 11, color: colors.muted },
+  stmtPeriodValue: { fontSize: 13, fontWeight: "700", color: colors.onSurface, marginTop: 1 },
+  stmtIconBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stmtIconBtnOn: { backgroundColor: colors.brandTertiary, borderColor: colors.brandTertiary },
+  stmtSumCard: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    padding: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  stmtTileRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  stmtTile: { flex: 1, minWidth: 0, padding: 10, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
+  stmtTileLabel: { fontSize: 12, color: colors.muted },
+  stmtTileValue: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", marginTop: 2 },
+  stmtColHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: spacing.md,
+    paddingVertical: 8,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+  },
+  stmtColText: { fontSize: 12, fontWeight: "600", color: colors.muted },
+  stmtColAmt: { width: 96, textAlign: "center" },
   stmtKindChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -3979,9 +4022,10 @@ const styles = StyleSheet.create({
     color: colors.onSurfaceSecondary,
   },
   stmtHeroValue: {
-    fontSize: 21,
+    fontFamily: monoFont,
+    fontSize: 24,
     fontWeight: "800",
-    letterSpacing: -0.5,
+    marginTop: 2,
   },
   stmtTotals: {
     flexDirection: "row",
@@ -4050,9 +4094,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   stmtBalText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "500",
     color: colors.muted,
+    marginTop: 3,
   },
   stmtEntryDesc: {
     fontSize: 13,
@@ -4070,13 +4115,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 2,
+    minHeight: 44,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     backgroundColor: colors.surface,
   },
-  podToggleText: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.onSurface },
+  podToggleText: { flex: 1, fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary },
   stmtActBar: {
     flexDirection: "row",
     gap: spacing.sm,

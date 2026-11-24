@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only retest of the Customer Statement List fixes from iteration_421 (app/customer/[id].tsx), run at 390px and 360px with the browser timezone set to Asia/Kolkata (now = 25 Nov 2026, 00:30 IST). ALL 5 FIXES PASS. (1) Date filter: Twins, Custom 24-10-2026 to 25-10-2026 shows exactly 5 entries, all under the 25 Oct and 24 Oct headers: DC 9759, DC 953, payment #018, DC 952 and DC 951 (DC 951 is now included). None of the 26 Oct rows appear. Totals: You Gave ₹46,727 − You Got ₹5,000 = You'll Get ₹41,727, which reconciles. Khvv: Yesterday (24 Nov) shows the 4 Robo Sand trips (₹71,685). Today shows 0 entries (correct, nothing dated 25 Nov). Month to Date shows all 9 entries (₹85,104). Previous Month (Oct) shows 0. (2) The Opening Dr ₹50,000 tile (stmt-total-opening) shows on All time for Twins, and ₹50,000 + ₹1,76,367 − ₹5,000 = ₹2,21,367 reconciles. With a date window applied, the tile is hidden on purpose (the code sets opening to 0 when a window is active), so it does NOT appear on Custom 24–25 Oct. (3) Searching 'robo' on Khvv returns 9 entries (4 trips and 5 invoices INV-105/106/108/110/111). Searching the vehicle number TS31TA0524 returns 0 entries and shows 'No entries match'. (4) The POD toggle row is now 44px tall. (5) The strings 'Twins · pick From and To dates' and 'Twins · Statement' are correct. At 360px the 3 tiles fit with no overflow: each tile is about 92px, the values (₹50,000 / ₹1,76,367 / ₹5,000) are not clipped, and scrollWidth equals 360. No regressions: Preview opens the PDF (with Custom range data) and closes, Download opens a blob tab, Share opens api.whatsapp.com with phone 919666505054, and Back returns to the customer page. There were no page errors. The Customer Details page has no date filter: its Filter dropdown (ledger-txn-filter) is a type filter (All / Invoices / BOS / Payments / Trips / Void), so the 'custom range there' check does not apply. The details page always shows all time, and closeStmtList() resets the window.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Statement PDF / summary for a date window", "issue": "When a window is active, the opening balance is forced to 0 (totals at [id].tsx:571-572). The PDF then shows 'OPENING BALANCE ₹0.00 as on 24 Oct 2026', and the card's 'You'll Get' shows only the period net (₹41,727). The real brought-forward balance for Twins as on 24 Oct is ₹70,175 (₹50,000 opening + DC 9771 on 19 Oct), and the real outstanding is ₹2,21,367. In accounting terms, the 'Opening Balance as on <from>' line is wrong for period statements. Suggestion: work out B/F = opening + entries before fromIso − advance, show it as the opening tile/row in windowed views, or relabel the hero as 'Net for period'. This is a product decision, so it is reported only.", "testID": "stmt-summary", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/r_all.png", ".screenshots/r_custom.png", ".screenshots/r_preview.png", ".screenshots/s360_tiles.png", ".screenshots/k_yesterday.png", ".screenshots/k_robo.png", ".screenshots/k_txnmenu.png"],
+  "action_items": [
+    "MEDIUM (product decision): For date-windowed statements, show the brought-forward balance as on the From date (opening + entries before the window − advance) instead of ₹0.00 in the PDF 'Opening Balance as on …' line, and consider the same on the card. Otherwise, relabel the windowed hero from 'You'll Get' to 'Net for period'."
+  ],
+  "critical_code_review_comments": [
+    "inWindow() fix ([id].tsx:402-415) is correct: timestamps longer than 10 characters are converted to the local Y-M-D, and plain 'YYYY-MM-DD' strings are compared as they are. This matches dayKey() used for the headers.",
+    "app/customer/[id].tsx is still over 4200 lines; split the Statement List, range modal and PdfPreviewModal into their own files.",
+    "The inWindow local-day conversion is duplicated in dayKey() ([id].tsx:533) and localDay(); extract a single toLocalYmd(iso) helper."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of the requested retest items pass (1 medium product-level observation about the opening/B-F balance in windowed statements)"},
+  "seed_data_creation": "None. Read-only checks on Twins (Ravi) and Khvv (Task). The POD toggle was not changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Navigate to /login directly (the root URL shows the Create Account page). Clear localStorage, set gsm:device_id=e2e-test-device-1, and use CDP Emulation.setTimezoneOverride Asia/Kolkata. Twins = /customer/mvlxy911-bn785vg: opening ₹50,000, 12 entries on 19/24/25/26 Oct (DC 9771 on 19 Oct; DC 951 on 24 Oct; DC 952, payment #018, DC 953 and DC 9759 on 25 Oct; 6 trips on 26 Oct). Khvv = /customer/mwnfmyma-59c7wjr: 4 trips on 24 Nov and invoices INV-105/106/108/110/111 on 19/23 Nov. Its vehicle is TS31TA0524. The details-page Filter is ledger-txn-filter (a type filter only).",
+  "rca_of_issue": "Iteration_421's HIGH off-by-one date bug is fixed. inWindow now derives the local calendar day from the ISO timestamp, so it agrees with the day headers."
+}
