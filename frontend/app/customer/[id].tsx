@@ -1743,15 +1743,24 @@ export default function CustomerLedgerScreen() {
                               </Text>
                               {(() => {
                                 // First item summary instead of "1 item · View Items".
+                                // Material name only — qty/rate/site live on the trip cards.
                                 const items = row.items || [];
                                 const it = items[0];
-                                const q = it ? Number(it.qty) || 0 : 0;
                                 const summary = !it
                                   ? ""
                                   : items.length > 1
                                     ? `${it.name || "Item"} + ${items.length - 1} more`
-                                    : `${it.name || "Item"}${q ? ` · ${parseFloat(q.toFixed(3))} × ${formatCurrency(Number(it.rate) || 0)}` : ""}`;
-                                return <SubWithTime text={summary} time={time} testID={`invoice-items-summary-${row.id}`} />;
+                                    : it.name || "Item";
+                                return (
+                                  <>
+                                    {summary ? (
+                                      <Text style={styles.cardSub} numberOfLines={1} testID={`invoice-items-summary-${row.id}`}>{summary}</Text>
+                                    ) : null}
+                                    {time ? (
+                                      <Text style={[styles.cardMetaText, { marginTop: 2 }]} numberOfLines={1} testID={`invoice-time-${row.id}`}>{time}</Text>
+                                    ) : null}
+                                  </>
+                                );
                               })()}
                             </>
                           )}
@@ -1783,7 +1792,7 @@ export default function CustomerLedgerScreen() {
                             if (!st) return null;
                             const c = STATUS_COLORS[st.tone];
                             return (
-                              <View style={[styles.statusPill, { backgroundColor: c + "1A", marginTop: 4 }]} testID={`${row.kind === "trip" ? "trip" : "invoice"}-status-${row.id}`}>
+                              <View style={[styles.statusPill, { backgroundColor: c + "1A", marginTop: 4, flexShrink: 0 }]} testID={`${row.kind === "trip" ? "trip" : "invoice"}-status-${row.id}`}>
                                 <Text style={[styles.statusText, { color: c }]} numberOfLines={1}>
                                   {st.label
                                     .replace(/^OVERDUE BY 1 DAYS?$/, "Overdue 1 day")
@@ -3511,7 +3520,7 @@ const styles = StyleSheet.create({
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
   rowDot: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   dcInline: { fontSize: 12, fontWeight: "600", color: colors.muted },
-  statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, flexShrink: 1 },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, alignSelf: "flex-end" },
   cardHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -3550,7 +3559,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   cardBodyLeft: { flex: 1, minWidth: 0 },
-  cardBodyRight: { alignItems: "flex-end" },
+  cardBodyRight: { alignItems: "flex-end", flexShrink: 0 },
   cardTitle: {
     fontSize: 14,
     fontWeight: "700",
