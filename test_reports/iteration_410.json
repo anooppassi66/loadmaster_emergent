@@ -1,0 +1,45 @@
+{
+  "summary": "Frontend test of the redesigned Customer Details screen (app/customer/[id].tsx) at 390x844. Accounts used: admin Ravi (9666505054) with customer Twins (Non-GST), and Task admin (6363636363) with customers Khvv (GST, invoices INV 105-111), Ravi (Non-GST, BOS 011, opening 10L) and Candeur (GST), plus 4 customers with no transactions.\n\nWhat works:\n- Parties -> customer-row tap opens the ledger.\n- Header subtitle shows 'phone · GST/Non-GST' with no truncation (scrollWidth equals clientWidth).\n- Hero label reads 'You'll Get' and the 'incl. Opening' hint is gone.\n- Metrics show full amounts (Opening DR ₹10,00,000.00 | Sales ₹5,30,392.00 | Received ₹15,000.00) with no overflow and page width 390.\n- Rows are grouped per day in one white rounded card with dividers. Icons are trip orange cube, payment green arrow, invoice/BOS blue. Amounts show '+ ₹x' dark for trips and '− ₹x' green for payments, with 'Bal ₹…' below.\n- Tapping ledger-row-<id> opens ledger-row-sheet: Edit/Delete Trip for trips; Preview/Credit Note/Print/POD/Record Payment/Edit/Void/Delete for invoices.\n- GST customer: the ledger-gst-split strip shows. The View Items toggle shows/hides the items list and summary without opening the row sheet, and tapping inside the items list does not open the sheet either.\n- The Payments, Trips and All filters work.\n- Footer Add Trip and Add Payment (173x44 each, no truncation) go to /add-trip?customerId= and /add-payment?customerId=.\n- View Statements -> statement list (12 rows) -> Preview PDF -> close -> back to the ledger works.\n- The header menu sheet opens.\n- No page errors.\n\nProblems:\n- In the new row layout, the time text wraps to 2 lines ('8:58 / AM').\n- The overdue status pill is cut off with an ellipsis ('OVERDUE BY 30 DA…') on almost every overdue trip row.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "The response body includes the user's pinHash (bcrypt) and trustedDevices. This is outside the scope of this task but sensitive; strip it from the signin response."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Ledger row status line (time + status pill)", "issue": "The status pill is cut off with an ellipsis on nearly every overdue trip row at 390px: Twins 11/11, Ravi 8/8, Candeur 4/4. 'OVERDUE BY 30 DAYS' renders as 'OVERDUE BY 30 DA…' (text scrollWidth 121 vs clientWidth 114). The label comes from src/ledgerStatus.ts:92 (`OVERDUE BY ${dayWord(over)}`), which is much longer than the requested small 'Overdue/Due/Paid' pill. Possible fixes: a short label (e.g. 'Overdue · 30d'), or let statusRow wrap / narrow the right column. Reference: app/customer/[id].tsx:1771-1777, styles statusPill:3492.", "testID": "trip-status-<id>", "priority": "MEDIUM"},
+      {"component": "Ledger row time text", "issue": "The time label wraps onto 2 lines ('8:58' / 'AM', element height 28px) on every trip row whose pill is long, so row heights become uneven (96-107px). cardMetaText (style line 3595, rendered at line 1772) needs numberOfLines={1} and flexShrink:0.", "testID": "trip-status-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details timeline", "issues": [
+        "The trip sub-line ('qty × rate · vehicle · site', numberOfLines=2) wraps so the '·' separator starts the second line ('· Hyderabad'), which looks unpolished. The cause is the narrow left column next to the amount column.",
+        "When net = 0 the hero '₹0.00' under 'You'll Get' is shown in red (colors.error because the check is net >= 0), and Sales ₹0.00 is red too. Use a neutral colour for zero (line 1417).",
+        "The tap hint still says 'Tap a card to edit or view details', but the entries are now grouped rows, not cards (line 1878).",
+        "The Due and Paid pills could not be checked visually: every status in the test data was Overdue."
+      ]},
+      {"screen": "Customer Details metrics", "issues": [
+        "Full amounts fit today (₹10,00,000.00 leaves about 8px spare per 1/3 column). adjustsFontSizeToFit (line 3240) does nothing on web, though, so a crore-level amount (₹1,00,00,000.00) would show an ellipsis on web and on narrower phones."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Shorten the trip/invoice status pill label, or let the status row wrap, so 'OVERDUE BY N DAYS' is no longer cut off at 390px (src/ledgerStatus.ts:92; app/customer/[id].tsx:1771-1777).",
+    "Give the row time Text numberOfLines={1} plus flexShrink:0 so '8:58 AM' stays on one line (app/customer/[id].tsx:1772, style cardMetaText).",
+    "Optional: use a neutral colour for a zero net/sales amount; change the tap hint from 'card' to 'row'; consider a compact amount fallback for crore values on web."
+  ],
+  "critical_code_review_comments": [
+    "app/customer/[id].tsx is now 4,147 lines, far above the 700-line guideline. Extract the timeline row (LedgerRow), the Statement List and the metrics/hero into separate modules.",
+    "The comment at lines 1594-1597 says grouping uses 'the LOCAL day of the REAL creation time', but rowDay uses formatDate(r.date) (the transaction date), and the sort at line 545 also groups by r.date. The comment is stale. As a result, a row created at 11:57 PM the previous day can show below a 12:29 AM payment under the same day heading. This is the intended behaviour, but the time shown is createdAt while the heading is the transaction date, which can confuse users.",
+    "The invoice View Items Pressable is nested inside the row Pressable. It works on web (verified), but should also be checked on a native device."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (all flows work; 2 layout bugs in the row status line)"},
+  "seed_data_creation": "None. All checks were read-only on existing customers Twins (mvlxy911-bn785vg), Khvv (mwnfmyma-59c7wjr), Ravi (mwnckgd7-4pmbw1b) and Candeur (mwnt2lbt-d5n7nbi). The Add Trip and Add Payment screens were opened but nothing was saved.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1. The signin API is POST /api/signin and returns sessionToken. Open customers from Parties using [data-testid=customer-row-<id>]; clicking the name text does not navigate. The GST customer with invoices is Khvv (mwnfmyma-59c7wjr) under Task admin 6363636363; its toggle is invoice-items-toggle-mwsu1imb-7nht4n2. To detect the truncated pill, compare the pill Text's scrollWidth with its clientWidth inside [data-testid^=trip-status-]."
+}

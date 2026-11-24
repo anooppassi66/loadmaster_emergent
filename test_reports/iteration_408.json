@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test at 390x844, logged in as admin Ravi (9666505054). Customer details: the metrics row shows OPENING | SALES | RECEIVED. Values were checked against the API. Twins: Opening 50K, Sales 1,76,367 (shown as 1.8L), Received 5K, Net 2,21,367. A TEST_ customer with opening 10,000, advance 3,000 and payment 1,500 showed Received 4.5K (payments + advance) and Net 5,500. The More menu (ledger-menu-sheet) now has only WhatsApp Chat, Mark for Follow-up, Edit and Delete; menu-share-pdf is gone. View Statements opens the Statement List, and Download opens the blob PDF tab. Closing returns to the ledger. Supplier details: GST Invoices and Statement are side by side (175px each at the same y, no overlap, no horizontal overflow, 48px tall). The More menu has only WhatsApp, Edit and Delete. Statement opens supplier-statement-sheet with From defaulting to the first transaction date and To defaulting to today. Preview opens statement-preview, and its iframe shows the correct Opening/Purchases/Paid/Balance figures. Back returns to the sheet. GST Invoices goes to /purchase-bills?supplierId=<id>. There were no page errors or crashes on either page. One gap: the customer Statement List has only Download and Share, with no on-screen Preview button.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Customer View Statements -> Preview", "issue": "The Statement List has no Preview action, only stmt-act-download and stmt-act-share. The full-screen pdfPreview modal (customer/[id].tsx:210, 2953) is never opened because setPdfPreview({open:true}) is never called, so it is dead code. The comments at lines 838 and 2423 mention 'Preview/Share/Download', but git history shows a preview button never existed. Supplier has Preview; customer does not.", "affected_testIDs": ["stmt-act-download", "stmt-act-share"]}
+    ],
+    "design_issues": [
+      {"screen": "Customer details", "issues": [
+        "The Opening metric shows Math.abs(opening) with no Dr/Cr marker. A negative (Cr) opening looks the same as a Dr one in the cell; only the hero hint shows (Dr)/(Cr).",
+        "When an advance exists, RECEIVED already includes it, and the separate 'Advance ₹3,000 (Cr)' banner sits just below. Users may read this as the advance being counted twice. Consider a small 'incl. advance' hint."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter407_helper.py", "/app/backend/tests/iter408_helper.py"],
+  "action_items": [
+    "Optional: add a Preview button to the customer Statement List that opens the existing pdfPreview modal, for parity with Supplier. Otherwise remove the dead pdfPreview state and modal and fix the misleading comments.",
+    "Optional: show a Dr/Cr marker on the Opening metric cell and/or an 'incl. advance' note on RECEIVED."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx is 4,219 lines, far over the 700-line guideline. Split the statement list, metrics and sheets into modules.",
+    "The supplier GST pending badge (gstPending) was not exercised because the TEST_ supplier had no pending bills."
+  ],
+  "updated_files": ["/app/backend/tests/iter408_helper.py (new test helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (11/11)"},
+  "seed_data_creation": "TEST_sup_ui407 (with purchase and payment) and TEST_cust_ui408 (with payment) were created through the helpers and deleted by id afterwards. All deletes returned 200.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Helpers: python /app/backend/tests/iter407_helper.py mksup|del (supplier) and iter408_helper.py mkcust|del (customer with opening 10000, advance 3000, payment 1500). Export EXPO_PUBLIC_BACKEND_URL first. Log in with localStorage gsm:device_id=e2e-test-device-1. The customer header More button is ledger-menu-btn. Metric testIDs carry a '-cell' suffix. In the Statement List, stmt-act-download sits at y=792 and reports 'outside viewport' on a normal click; use dispatch_event('click').",
+  "rca_of_issue": ""
+}

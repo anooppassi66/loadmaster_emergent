@@ -1,0 +1,21 @@
+{
+  "summary": "Frontend retest at 390x844, logged in as admin Ravi (9666505054). Customer Twins: View Statements (ledger-view-pdf-btn) opens the Statement List. The footer has 3 buttons in one row: Preview at x16/w115, Download at x139/w115 and Share at x261/w113. All three are at y=788 and 44px tall, with no overlap, no text cut-off and no horizontal overflow (page width 390). Preview opens the full-screen PdfPreviewModal on top of the list; the close button is the topmost element. The iframe shows the statement: Prasara Aggregates, CUSTOMER STATEMENT, Statement For Twins, Opening 50,000, Debit 1,76,367, Credit 5,000, Net 2,21,367, with a Share to Customer footer. Close (ledger-pdf-preview-close) returns to the Statement List. Download opens the blob PDF tab. Share opens api.whatsapp.com with the correct statement text. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "/app/frontend/app/customer/[id].tsx is about 3,300 lines, far above the 700-line guideline. Split the Statement List, PdfPreviewModal and the metrics into their own modules."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Used the existing customer Twins (mvlxy911-bn785vg) read-only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in via /login, not /: the root URL opens the registration screen. Set localStorage gsm:device_id=e2e-test-device-1 first. The Statement List footer buttons are at y=788; use dispatch_event('click'). The preview iframe shows 'STATEMENT FOR' in upper case through CSS, so innerText returns it in capitals."
+}

@@ -317,16 +317,25 @@ export default function SupplierDetailScreen() {
           </View>
         </View>
 
-        <Pressable
-          testID="supplier-gst-invoices"
-          onPress={() => router.push(`/purchase-bills?supplierId=${id}`)}
-          style={({ pressed }) => [styles.gstLink, pressed && { opacity: 0.85 }]}
-        >
-          <Ionicons name="document-text-outline" size={18} color={colors.brandPrimary} />
-          <Text style={styles.gstLinkText}>GST Invoices</Text>
-          {gstPending > 0 ? <Text style={styles.gstLinkBadge}>{gstPending} pending filing</Text> : null}
-          <Ionicons name="chevron-forward" size={16} color={colors.muted} style={{ marginLeft: "auto" }} />
-        </Pressable>
+        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          <Pressable
+            testID="supplier-gst-invoices"
+            onPress={() => router.push(`/purchase-bills?supplierId=${id}`)}
+            style={({ pressed }) => [styles.gstLink, { flex: 1 }, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="receipt-outline" size={18} color={colors.brandPrimary} />
+            <Text style={styles.gstLinkText} numberOfLines={1}>GST Invoices</Text>
+            {gstPending > 0 ? <Text style={styles.gstLinkBadge}>{gstPending}</Text> : null}
+          </Pressable>
+          <Pressable
+            testID="supplier-statement-btn"
+            onPress={openStatement}
+            style={({ pressed }) => [styles.gstLink, { flex: 1 }, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="document-text-outline" size={18} color={colors.brandPrimary} />
+            <Text style={styles.gstLinkText} numberOfLines={1}>Statement</Text>
+          </Pressable>
+        </View>
 
         <View style={styles.tabsWrap}>
           <SegmentTabs<Filter>
@@ -414,7 +423,6 @@ export default function SupplierDetailScreen() {
         title={sup?.name || "Supplier"}
         subtitle="Supplier actions"
         actions={[
-          { key: "stmt", label: "Supplier Statement", hint: "Preview, download or share", ionicon: "document-text-outline", tone: "brand", testID: "supplier-menu-statement", onPress: openStatement },
           ...(phoneDigits
             ? [
                 {

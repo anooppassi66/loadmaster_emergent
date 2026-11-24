@@ -1,0 +1,22 @@
+{
+  "summary": "Frontend-only retest of the Customer Details row fixes from iteration_410 (app/customer/[id].tsx) at 390x844. All 5 fixes verified. (1) Status pills are short and never cut off (scrollWidth<=clientWidth): Twins 11/11 'Overdue · 30d/31d/32d/37d', Candeur 4/4, Ravi(Task) 8/8 including invoice 'Overdue · 2d', Khvv 5/5 invoice pills. (2) Time text stays on 1 line (14px height, e.g. '8:58 AM') on every row; row heights are even (77-82px for trips, 88-89px for invoices with View Items). (3) The trip sub line stays on 1 line with an ellipsis. (4) Zero net (Raki) shows ₹0.00 in a neutral dark colour (rgb 15,23,42). Sales is dark; a positive net is still red. (5) The hint reads 'Tap an entry to edit or view details'. No regressions: View Items toggles open/closed without opening the sheet, row tap opens ledger-row-sheet (invoice actions), View Statements opens the statement screen, and footer Add Trip/Add Payment go to the correct ?customerId= routes. Page width is 390 and there are no page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details metrics", "issues": ["Minor/optional: Received ₹0.00 is still tinted green when zero. Could be neutral like Sales/Net."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": ["Optional: neutral colour for Received metric when value is 0."],
+  "critical_code_review_comments": ["Pill shortening is done inline with chained regex .replace on st.label inside JSX (customer/[id].tsx:1776-1781). Consider a shortLabel field in src/ledgerStatus.ts. File is still >4000 lines and should be split."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Customer ids: Twins mvlxy911-bn785vg (Ravi 9666505054), Khvv mwnfmyma-59c7wjr, Candeur mwnt2lbt-d5n7nbi, Ravi mwnckgd7-4pmbw1b, Raki mwq874z1-9ea8dhi (zero balance) under Task 6363636363. PIN 2288, set localStorage gsm:device_id=e2e-test-device-1 before login. You can go straight to /customer/<id>.",
+  "rca_of_issue": ""
+}

@@ -763,13 +763,6 @@ export default function CustomerLedgerScreen() {
     });
   };
 
-  /** Open the on-screen PDF preview. From there the user can share it. */
-  const onOpenPreview = () => {
-    if (!customer) return;
-    const html = buildCurrentLedgerHtml();
-    setPdfPreview({ open: true, html });
-  };
-
   /** Share the currently-previewed statement to the customer over WhatsApp. */
   const onShareFromPreview = async () => {
     if (!customer) return;
@@ -842,7 +835,7 @@ export default function CustomerLedgerScreen() {
   void onSharePdf;
 
   /** Statement List screen actions (client flow, Oct 2026):
-      View Statements → pick range → statement list → Preview/Share/Download. */
+      View Statements → pick range → statement list → Preview / Download / Share. */
   const onStmtShare = async () => {
     if (!customer || stmtActBusy) return;
     setStmtActBusy("share");
@@ -1364,7 +1357,7 @@ export default function CustomerLedgerScreen() {
       />
       <ScreenHeader
         title={customer?.name || "Customer"}
-        subtitle={customer ? `${isGstCust ? "GST" : "Non-GST"} · Ledger & statement` : "Ledger & statement"}
+        subtitle={customer ? [customer.phone, isGstCust ? "GST" : "Non-GST"].filter(Boolean).join(" · ") : "Ledger & statement"}
         right={
           <HeaderActions
             phone={customer?.phone}
@@ -1413,22 +1406,15 @@ export default function CustomerLedgerScreen() {
           <View style={styles.netHeroCard}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[styles.metricLabel, { marginBottom: 2 }]}>
-                Net Balance{totals.net < 0 ? " · Refund due" : ""}
+                {totals.net < 0 ? "Advance · Refund due" : "You'll Get"}
               </Text>
-              {/* Customer name already shows in the header — no repeat here. */}
-              {totals.opening !== 0 ? (
-                <Text style={styles.netHint} numberOfLines={2} testID="ledger-net-opening-hint">
-                  incl. Opening {compactInr(Math.abs(totals.opening))}{" "}
-                  {totals.opening > 0 ? "(Dr)" : "(Cr)"}
-                </Text>
-              ) : null}
             </View>
             <Text
               testID="ledger-net"
               numberOfLines={1}
               style={[
                 styles.netValue,
-                { color: totals.net >= 0 ? colors.error : colors.success },
+                { color: totals.net > 0.5 ? colors.error : totals.net < -0.5 ? colors.success : colors.onSurface },
               ]}
             >
               {formatCurrency(Math.abs(totals.net))}
@@ -1469,39 +1455,25 @@ export default function CustomerLedgerScreen() {
 
           <View style={styles.metricsRow}>
             <Metric
-              label="Debit"
-              suffix="(-)"
-              value={compactInr(totals.totalDebit)}
-              full={formatCurrency(totals.totalDebit)}
-              tint={colors.error}
+              label="Opening"
+              suffix={totals.opening > 0 ? "Dr" : totals.opening < 0 ? "Cr" : undefined}
+              value={formatCurrency(Math.abs(totals.opening))}
+              tint={colors.onSurface}
+              testID="ledger-opening"
+            />
+            <View style={styles.vDiv} />
+            <Metric
+              label="Sales"
+              value={formatCurrency(totals.totalDebit)}
+              tint={colors.onSurface}
               testID="ledger-total-debit"
             />
             <View style={styles.vDiv} />
             <Metric
-              label="Credit"
-              suffix="(+)"
-              value={compactInr(totals.totalCredit)}
-              full={formatCurrency(totals.totalCredit)}
+              label="Received"
+              value={formatCurrency(totals.totalCredit + totals.advance)}
               tint={colors.success}
               testID="ledger-total-credit"
-            />
-            <View style={styles.vDiv} />
-            <Metric
-              label="Trips"
-              value={String(
-                // 1 invoice item = 1 trip in the count.
-                totals.tripCount +
-                  filteredInvoices.reduce((s, q) => s + (q.items?.length || 0), 0),
-              )}
-              tint={colors.brand}
-              testID="ledger-trip-count"
-            />
-            <View style={styles.vDiv} />
-            <Metric
-              label="Payments"
-              value={String(filteredPayments.filter((p) => !(p as any).isCreditNote).length)}
-              tint={colors.success}
-              testID="ledger-payment-count"
             />
           </View>
 
@@ -1625,6 +1597,8 @@ export default function CustomerLedgerScreen() {
                 // under today's heading and headings never fragment.
                 const rowDay = (r: Row) => formatDate(r.date);
                 const showDayHdr = !prev || rowDay(prev) !== rowDay(row);
+                const next = displayRows[idx + 1];
+                const isLastOfDay = !next || rowDay(next) !== rowDay(row);
                 const bal = balanceByRow.get(`${row.kind}:${row.id}`) ?? 0;
                 const createdAt = (row as { createdAt?: string }).createdAt || "";
                 // 12-hour clock from the REAL saved time, e.g. "03:27 PM"
@@ -1636,29 +1610,25 @@ export default function CustomerLedgerScreen() {
                   return fmtTime(d);
                 })();
 
-                let cardStyle = styles.cardTrip;
-                let typeTone: string = colors.error;
+                let typeTone: string = colors.warningStrong;
                 let typeLabel = "Trip";
                 let typeIcon: keyof typeof Ionicons.glyphMap = "cube-outline";
-                let amount = `−${formatCurrency(row.kind === "trip" ? row.amount : row.kind === "invoice" ? row.total : 0)}`;
-                let amtColor: string = colors.error;
+                let amount = `+ ${formatCurrency(row.kind === "trip" ? row.amount : row.kind === "invoice" ? row.total : 0)}`;
+                let amtColor: string = colors.onSurface;
 
                 if (row.kind === "payment" && (row as any).isCreditNote) {
-                  cardStyle = styles.cardPayment;
                   typeTone = colors.success;
                   typeLabel = "Credit Note";
                   typeIcon = "remove-circle-outline";
-                  amount = `+${formatCurrency(row.amount)}`;
+                  amount = `− ${formatCurrency(row.amount)}`;
                   amtColor = colors.success;
                 } else if (row.kind === "payment") {
-                  cardStyle = styles.cardPayment;
                   typeTone = colors.success;
                   typeLabel = "Payment";
                   typeIcon = "arrow-down-circle";
-                  amount = `+${formatCurrency(row.amount)}`;
+                  amount = `− ${formatCurrency(row.amount)}`;
                   amtColor = colors.success;
                 } else if (row.kind === "invoice") {
-                  cardStyle = styles.cardInvoice;
                   typeTone = colors.info;
                   typeLabel = (row.number || "").toUpperCase().startsWith("BOS")
                     ? "Bill of Supply"
@@ -1702,104 +1672,47 @@ export default function CustomerLedgerScreen() {
                       }
                       style={({ pressed }) => [
                         styles.timelineCard,
-                        cardStyle,
-                        pressed && { opacity: 0.9 },
+                        showDayHdr && styles.rowFirst,
+                        isLastOfDay && styles.rowLast,
+                        !showDayHdr && styles.rowDivider,
+                        pressed && { backgroundColor: colors.surfaceSecondary },
                       ]}
                     >
-                      {/* Header strip — type pill + DC chip + date/time */}
-                      <View style={styles.cardHeader}>
-                        <View style={styles.cardHeaderLeft}>
-                          <View style={[styles.typePill, { backgroundColor: typeTone + "15" }]}>
-                            <Ionicons name={typeIcon} size={12} color={typeTone} />
-                            <Text style={[styles.typePillText, { color: typeTone }]}>
-                              {typeLabel}
-                            </Text>
-                          </View>
-                          {/* DC number chip next to TRIP (client request,
-                              Oct 2026) — only when a DC number exists. */}
-                          {row.kind === "trip" && row.dcNo ? (
-                            <View style={styles.dcChip}>
-                              <Text style={styles.dcChipText}>
-                                DC {formatDcNo(row.dcNo)}
-                              </Text>
-                            </View>
-                          ) : null}
-                        </View>
-                        <Text style={styles.cardMetaRight}>
-                          {formatDate(row.date)}
-                          {time ? `, ${time}` : ""}
-                        </Text>
-                      </View>
-
-                      {/* Body — row-specific details on the left,
-                          amount + running balance on the right */}
                       <View style={styles.cardBody}>
+                        <View style={[styles.rowDot, { backgroundColor: typeTone + "1A" }]}>
+                          <Ionicons name={typeIcon} size={16} color={typeTone} />
+                        </View>
                         <View style={styles.cardBodyLeft}>
                           {row.kind === "trip" ? (
                             <>
                               <Text style={styles.cardTitle} numberOfLines={1}>
                                 {materialName(row.materialId, row.materialName)}
+                                {row.dcNo ? <Text style={styles.dcInline}>{`  ·  DC ${formatDcNo(row.dcNo)}`}</Text> : null}
                               </Text>
-                              {/* DC number moved up to the TRIP chip row —
-                                  never repeated here (client request). */}
-                              {row.quantity ? (
-                                <Text style={styles.cardSub} numberOfLines={1}>
-                                  {`QTY: ${row.quantity} × ${formatCurrency(row.rate)}`}
-                                </Text>
-                              ) : null}
                               {(() => {
                                 const vnum = vehicleNum(row.vehicleId, row.vehicleNumber);
-                                const site =
-                                  row.siteLandmark ||
-                                  row.siteLocation ||
-                                  row.deliveryAddress ||
-                                  "";
-                                if (!vnum && !site) return null;
-                                return (
-                                  <View style={styles.cardMetaRow}>
-                                    {vnum ? (
-                                      <Text style={styles.cardMetaText} numberOfLines={1}>
-                                        {vnum}
-                                      </Text>
-                                    ) : null}
-                                    {site ? (
-                                      <View style={styles.cardMetaSite}>
-                                        <Ionicons name="business-outline" size={11} color={colors.muted} />
-                                        <Text style={[styles.cardMetaText, { flexShrink: 1 }]} numberOfLines={1}>
-                                          {site}
-                                        </Text>
-                                      </View>
-                                    ) : null}
-                                  </View>
-                                );
-                              })()}
-                              {(() => {
-                                const st = tripStatus.get(row.id);
-                                if (!st) return null;
-                                const c = STATUS_COLORS[st.tone];
-                                return (
-                                  <View style={styles.statusRow} testID={`trip-status-${row.id}`}>
-                                    <Text style={[styles.statusText, { color: c }]}>{st.label}</Text>
-                                  </View>
-                                );
+                                const site = row.siteLandmark || row.siteLocation || row.deliveryAddress || "";
+                                const parts = [
+                                  row.quantity ? `${row.quantity} × ${formatCurrency(row.rate)}` : "",
+                                  vnum || "",
+                                  site,
+                                ].filter(Boolean);
+                                return parts.length ? (
+                                  <Text style={styles.cardSub} numberOfLines={1}>{parts.join("  ·  ")}</Text>
+                                ) : null;
                               })()}
                             </>
                           ) : row.kind === "payment" ? (
                             <>
                               <Text style={styles.cardTitle} numberOfLines={1}>
-                                {row.receiptNo || "Payment Received"}
+                                {(row as any).isCreditNote ? "Credit Note" : "Payment received"}
+                                {row.receiptNo ? <Text style={styles.dcInline}>{`  ·  ${row.receiptNo}`}</Text> : null}
                               </Text>
                               {(() => {
-                                // Method + note often carry the SAME text
-                                // (e.g. method "PhonePe" + auto-note
-                                // "PhonePe") — never print it twice
-                                // (client report, Oct 2026).
-                                // "Google Pay • INV-107" (shared helper)
+                                // Method + note, never printed twice ("Google Pay • INV-107").
                                 const line = paymentMethodNote(row.method, row.note);
                                 return line ? (
-                                  <Text style={styles.cardSub} numberOfLines={2}>
-                                    {line}
-                                  </Text>
+                                  <Text style={styles.cardSub} numberOfLines={2}>{line}</Text>
                                 ) : null;
                               })()}
                             </>
@@ -1807,9 +1720,7 @@ export default function CustomerLedgerScreen() {
                             <>
                               <Text style={styles.cardTitle} numberOfLines={1}>
                                 {(() => {
-                                  // Invoice number in short "INV 023"
-                                  // form (client request, Oct 2026) —
-                                  // the stored value is "INV-000023".
+                                  // Short "INV 023" form — stored value is "INV-000023".
                                   const num = row.number || "";
                                   const digits = num.replace(/[^0-9]/g, "");
                                   if (digits) {
@@ -1818,6 +1729,7 @@ export default function CustomerLedgerScreen() {
                                   }
                                   return num || "Tax Invoice";
                                 })()}
+                                <Text style={styles.dcInline}>{`  ·  ${typeLabel}`}</Text>
                               </Text>
                               <View style={styles.itemsRow}>
                                 <Text style={styles.cardSub} numberOfLines={1}>
@@ -1848,30 +1760,39 @@ export default function CustomerLedgerScreen() {
                                   </Pressable>
                                 ) : null}
                               </View>
-                              {(() => {
-                                // Same Zoho-style status for GST invoices.
-                                const st = tripStatus.get(row.id);
-                                if (!st) return null;
-                                return (
-                                  <View style={styles.statusRow} testID={`invoice-status-${row.id}`}>
-                                    <Text style={[styles.statusText, { color: STATUS_COLORS[st.tone] }]}>
-                                      {st.label}
-                                    </Text>
-                                  </View>
-                                );
-                              })()}
                             </>
                           )}
+                          {(() => {
+                            // Time + Zoho-style status pill (trips & invoices).
+                            const st = row.kind !== "payment" ? tripStatus.get(row.id) : undefined;
+                            if (!time && !st) return null;
+                            const c = st ? STATUS_COLORS[st.tone] : colors.muted;
+                            return (
+                              <View style={styles.statusRow} testID={st ? `${row.kind === "trip" ? "trip" : "invoice"}-status-${row.id}` : undefined}>
+                                {time ? <Text style={[styles.cardMetaText, { flexShrink: 0 }]} numberOfLines={1}>{time}</Text> : null}
+                                {st ? (
+                                  <View style={[styles.statusPill, { backgroundColor: c + "1A" }]}>
+                                    <Text style={[styles.statusText, { color: c }]} numberOfLines={1}>
+                                      {st.label
+                                        .replace(/^OVERDUE BY (\d+) DAYS?$/, "Overdue · $1d")
+                                        .replace(/^DUE IN (\d+) DAYS?$/, "Due in $1d")
+                                        .replace(/^DUE TODAY$/, "Due today")
+                                        .replace(/^PARTIALLY PAID$/, "Part paid")
+                                        .replace(/^PAID$/, "Paid")}
+                                    </Text>
+                                  </View>
+                                ) : null}
+                              </View>
+                            );
+                          })()}
                         </View>
                         <View style={styles.cardBodyRight}>
-                          <Text style={[styles.cardAmount, { color: amtColor }]}>
+                          <Text style={[styles.cardAmount, { color: amtColor }]} numberOfLines={1}>
                             {amount}
                           </Text>
-                          <View style={styles.balPill}>
-                            <Text style={styles.balPillText}>
-                              Bal {fmtBalPill(bal)}
-                            </Text>
-                          </View>
+                          <Text style={styles.balPillText} numberOfLines={1}>
+                            Bal {fmtBalPill(bal)}
+                          </Text>
                         </View>
                       </View>
                       {row.kind === "invoice" && openItems.has(row.id) ? (
@@ -1961,7 +1882,7 @@ export default function CustomerLedgerScreen() {
             </>
           )}
           {rows.length > 0 ? (
-            <Text style={styles.tapHint}>Tap a card to edit or view details</Text>
+            <Text style={styles.tapHint}>Tap an entry to edit or view details</Text>
           ) : null}
           {(txnFilter === "all" || txnFilter === "void") && voidedInvoices.length ? (
             <View style={styles.voidBox} testID="ledger-voided">
@@ -2009,7 +1930,7 @@ export default function CustomerLedgerScreen() {
             accessibilityRole="button"
           >
             <Ionicons name="cash-outline" size={18} color="#fff" />
-            <Text style={styles.footerBtnText} numberOfLines={1}>Record Payment</Text>
+            <Text style={styles.footerBtnText} numberOfLines={1}>Add Payment</Text>
           </Pressable>
           {/* Footer "Invoices" button removed per client request (Oct
               2026) — invoice cards stay tappable in the timeline, and
@@ -2239,7 +2160,7 @@ export default function CustomerLedgerScreen() {
             <Text
               style={[
                 styles.stmtHeroValue,
-                { color: totals.net >= 0 ? colors.error : colors.success },
+                { color: totals.net > 0.5 ? colors.error : totals.net < -0.5 ? colors.success : colors.onSurface },
               ]}
             >
               {formatCurrency(Math.abs(totals.net))}
@@ -2449,6 +2370,19 @@ export default function CustomerLedgerScreen() {
             ]}
           >
             <Pressable
+              testID="stmt-act-preview"
+              onPress={() => customer && setPdfPreview({ open: true, html: buildCurrentLedgerHtml() })}
+              disabled={stmtActBusy !== ""}
+              style={({ pressed }) => [
+                styles.stmtActBtn,
+                styles.stmtActOutline,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="eye-outline" size={17} color={colors.brand} />
+              <Text style={styles.stmtActOutlineText}>{"Preview"}</Text>
+            </Pressable>
+            <Pressable
               testID="stmt-act-download"
               onPress={onStmtDownload}
               disabled={stmtActBusy !== ""}
@@ -2622,14 +2556,6 @@ export default function CustomerLedgerScreen() {
         title={customer?.name || "Options"}
         subtitle="Customer actions"
         actions={[
-          {
-            key: "share",
-            label: "View Statement PDF",
-            icon: "⇪",
-            tone: "brand",
-            testID: "menu-share-pdf",
-            onPress: onOpenPreview,
-          },
           ...(customer?.phone
             ? [
                 {
@@ -3280,26 +3206,6 @@ function PdfPreviewModal({
   );
 }
 
-/** ₹ amount short enough for a 4-column metric cell: ₹950, ₹85K, ₹2.1L, ₹1.2Cr. */
-function compactInr(n: number): string {
-  const a = Math.abs(n);
-  const sign = n < 0 ? "-" : "";
-  const fix = (v: number) => (v >= 100 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, ""));
-  // Pick the unit after rounding so ₹99,960 reads ₹1L (not ₹100K).
-  const units: [number, string][] = [[1e3, "K"], [1e5, "L"], [1e7, "Cr"]];
-  let i = -1;
-  while (i + 1 < units.length && a >= units[i + 1][0]) i++;
-  if (i < 0) {
-    const r = Math.round(a);
-    return r >= 1000 ? `${sign}₹1K` : `${sign}₹${r}`;
-  }
-  const [d, u] = units[i];
-  const s = fix(a / d);
-  const up = units[i + 1];
-  if (up && parseFloat(s) * d >= up[0]) return `${sign}₹1${up[1]}`;
-  return `${sign}₹${s}${u}`;
-}
-
 function Metric({
   label,
   suffix,
@@ -3439,7 +3345,7 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     fontFamily: monoFont,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "900",
     color: colors.onSurface,
     letterSpacing: -0.2,
@@ -3527,14 +3433,13 @@ const styles = StyleSheet.create({
   // own card with a left accent stripe that reads at a glance.
   timelineWrap: {
     marginHorizontal: spacing.lg,
-    gap: spacing.sm,
   },
   dayDivider: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    marginTop: spacing.sm,
-    marginBottom: 2,
+    marginTop: spacing.md,
+    marginBottom: 6,
   },
   dayDividerLine: {
     flex: 1,
@@ -3550,6 +3455,7 @@ const styles = StyleSheet.create({
   },
   // Opening / Advance pill banner — stays above the timeline cards.
   ledgerBanner: {
+    marginTop: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
@@ -3575,21 +3481,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
   },
+  // Supplier-style grouped rows: one white card per day, divider rows.
   timelineCard: {
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    borderLeftWidth: 4,
+    paddingVertical: 12,
+    minHeight: 56,
   },
-  cardTrip: { borderLeftColor: colors.error },
-  cardPayment: {
-    borderLeftColor: colors.success,
-    backgroundColor: colors.successBg,
-  },
-  cardInvoice: { borderLeftColor: colors.info },
+  rowFirst: { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  rowDot: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  dcInline: { fontSize: 12, fontWeight: "600", color: colors.muted },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, flexShrink: 1 },
   cardHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -3638,8 +3545,8 @@ const styles = StyleSheet.create({
   },
   cardBody: {
     flexDirection: "row",
-    alignItems: "flex-end",
-    gap: spacing.md,
+    alignItems: "center",
+    gap: 12,
   },
   cardBodyLeft: { flex: 1, minWidth: 0 },
   cardBodyRight: { alignItems: "flex-end" },
@@ -3649,8 +3556,8 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   cardSub: {
-    fontSize: 11,
-    color: colors.onSurfaceSecondary,
+    fontSize: 12,
+    color: colors.muted,
     fontWeight: "500",
     marginTop: 2,
   },
@@ -3692,11 +3599,11 @@ const styles = StyleSheet.create({
     rowGap: 2,
     marginTop: 2,
   },
-  cardMetaText: { fontSize: 10, color: colors.muted },
+  cardMetaText: { fontSize: 11, color: colors.muted },
   cardMetaSite: { flexDirection: "row", alignItems: "center", gap: 3, maxWidth: "100%" },
   cardAmount: {
     fontFamily: monoFont,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "800",
   },
   balPill: {
@@ -3708,9 +3615,10 @@ const styles = StyleSheet.create({
   },
   balPillText: {
     fontFamily: monoFont,
-    fontSize: 9.5,
-    fontWeight: "700",
-    color: colors.onSurfaceSecondary,
+    fontSize: 11,
+    fontWeight: "500",
+    marginTop: 2,
+    color: colors.muted,
     letterSpacing: 0.3,
   },
   emptyBox: {
@@ -4144,7 +4052,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
-  statusText: { fontSize: 12.5, fontWeight: "700", letterSpacing: 0.3 },
+  statusText: { fontSize: 11, fontWeight: "700" },
   podToggleRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -4158,7 +4066,7 @@ const styles = StyleSheet.create({
   podToggleText: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.onSurface },
   stmtActBar: {
     flexDirection: "row",
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     backgroundColor: colors.surface,
@@ -4167,7 +4075,7 @@ const styles = StyleSheet.create({
   },
   stmtActBtn: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: radius.md,
     flexDirection: "row",
     alignItems: "center",
