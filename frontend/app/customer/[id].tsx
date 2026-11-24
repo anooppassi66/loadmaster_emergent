@@ -140,7 +140,6 @@ export default function CustomerLedgerScreen() {
   const [voidedInvoices, setVoidedInvoices] = useState<QuoteRecord[]>([]);
   // Unsent drafts for this customer — listed (never counted in the balance).
   const [draftInvoices, setDraftInvoices] = useState<QuoteRecord[]>([]);
-  const [openItems, setOpenItems] = useState<Set<string>>(new Set());
   // Trips reserved by a DRAFT convert invoice — hidden from the convert
   // picker until the draft is sent (then they're billed) or deleted.
   const [reservedTripIds, setReservedTripIds] = useState<Set<string>>(new Set());
@@ -1613,28 +1612,22 @@ export default function CustomerLedgerScreen() {
                 })();
 
                 let typeTone: string = colors.warningStrong;
-                let typeLabel = "Trip";
                 let typeIcon: keyof typeof Ionicons.glyphMap = "cube-outline";
                 let amount = `+ ${formatCurrency(row.kind === "trip" ? row.amount : row.kind === "invoice" ? row.total : 0)}`;
                 let amtColor: string = colors.onSurface;
 
                 if (row.kind === "payment" && (row as any).isCreditNote) {
                   typeTone = colors.success;
-                  typeLabel = "Credit Note";
                   typeIcon = "remove-circle-outline";
                   amount = `− ${formatCurrency(row.amount)}`;
                   amtColor = colors.success;
                 } else if (row.kind === "payment") {
                   typeTone = colors.success;
-                  typeLabel = "Payment";
                   typeIcon = "arrow-down-circle";
                   amount = `− ${formatCurrency(row.amount)}`;
                   amtColor = colors.success;
                 } else if (row.kind === "invoice") {
                   typeTone = colors.info;
-                  typeLabel = (row.number || "").toUpperCase().startsWith("BOS")
-                    ? "Bill of Supply"
-                    : "GST Invoice";
                   typeIcon = (row.number || "").toUpperCase().startsWith("BOS")
                     ? "document-text-outline"
                     : "receipt-outline";
@@ -1698,15 +1691,12 @@ export default function CustomerLedgerScreen() {
                                 ) : null}
                               </View>
                               {(() => {
-                                // Vehicle lives in trip details only — keeps the row clean.
-                                const site = row.siteLandmark || row.siteLocation || row.deliveryAddress || "";
+                                // Vehicle lives in trip details only; site moves to the 3rd line.
                                 const q = Number(row.quantity) || 0;
-                                const parts = [
-                                  q ? `Qty: ${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}` : "",
-                                  site,
-                                ].filter(Boolean);
-                                return parts.length ? (
-                                  <Text style={styles.cardSub} numberOfLines={1}>{parts.join("  ·  ")}</Text>
+                                return q ? (
+                                  <Text style={styles.cardSub} numberOfLines={1}>
+                                    {`Qty: ${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}`}
+                                  </Text>
                                 ) : null;
                               })()}
                             </>
@@ -1728,62 +1718,56 @@ export default function CustomerLedgerScreen() {
                             <>
                               <Text style={styles.cardTitle} numberOfLines={1}>
                                 {(() => {
-                                  // Short "INV 023" form — stored value is "INV-000023".
+                                  // Zoho-style "INV-111" — stored value is "INV-000111".
                                   const num = row.number || "";
-                                  const digits = num.replace(/[^0-9]/g, "");
-                                  if (digits) {
-                                    const pre = num.toUpperCase().startsWith("BOS") ? "BOS" : "INV";
-                                    return `${pre} ${String(parseInt(digits, 10)).padStart(3, "0")}`;
-                                  }
+                                  const m = num.match(/^(INV|BOS)[-\s]?0*(\d+)$/i);
+                                  if (m) return `${m[1].toUpperCase()}-${m[2].padStart(3, "0")}`;
                                   return num || "Tax Invoice";
                                 })()}
-                                <Text style={styles.dcInline}>{`  ·  ${typeLabel}`}</Text>
                               </Text>
-                              <View style={styles.itemsRow}>
-                                <Text style={styles.cardSub} numberOfLines={1}>
-                                  {`${(row.items || []).length} item${(row.items || []).length === 1 ? "" : "s"}`}
-                                </Text>
-                                {(row.items || []).length >= 1 ? (
-                                  <Pressable
-                                    testID={`invoice-items-toggle-${row.id}`}
-                                    onPress={() =>
-                                      setOpenItems((prev) => {
-                                        const next = new Set(prev);
-                                        if (next.has(row.id)) next.delete(row.id);
-                                        else next.add(row.id);
-                                        return next;
-                                      })
-                                    }
-                                    hitSlop={12}
-                                    style={styles.itemsToggle}
-                                  >
-                                    <Text style={styles.itemsToggleText}>
-                                      {openItems.has(row.id) ? "Hide Items" : "View Items"}
-                                    </Text>
-                                    <Ionicons
-                                      name={openItems.has(row.id) ? "chevron-up" : "chevron-down"}
-                                      size={12}
-                                      color={colors.brand}
-                                    />
-                                  </Pressable>
-                                ) : null}
-                              </View>
+                              {(() => {
+                                // First item summary instead of "1 item · View Items".
+                                const items = row.items || [];
+                                if (!items.length) return null;
+                                const it = items[0];
+                                const q = Number(it.qty) || 0;
+                                const first = `${it.name || "Item"}${q ? ` · ${parseFloat(q.toFixed(3))} × ${formatCurrency(Number(it.rate) || 0)}` : ""}`;
+                                return (
+                                  <Text style={styles.cardSub} numberOfLines={1} testID={`invoice-items-summary-${row.id}`}>
+                                    {items.length > 1 ? `${it.name || "Item"} + ${items.length - 1} more` : first}
+                                  </Text>
+                                );
+                              })()}
                             </>
                           )}
                           {(() => {
                             // Time + Zoho-style status pill (trips & invoices).
                             const st = row.kind !== "payment" ? tripStatus.get(row.id) : undefined;
-                            if (!time && !st) return null;
+                            const site =
+                              row.kind === "trip"
+                                ? [row.siteLandmark, row.siteLocation].filter(Boolean).join(" · ") || row.deliveryAddress || ""
+                                : "";
+                            if (!time && !st && !site) return null;
                             const c = st ? STATUS_COLORS[st.tone] : colors.muted;
                             return (
                               <View style={styles.statusRow} testID={st ? `${row.kind === "trip" ? "trip" : "invoice"}-status-${row.id}` : undefined}>
-                                {time ? <Text style={[styles.cardMetaText, { flexShrink: 0 }]} numberOfLines={1}>{time}</Text> : null}
+                                <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" }}>
+                                  {site ? (
+                                    <Text style={[styles.cardMetaText, { flexShrink: 1 }]} numberOfLines={1}>
+                                      <Ionicons name="location-outline" size={11} color={colors.muted} />
+                                      {`${site} · `}
+                                    </Text>
+                                  ) : null}
+                                  {time ? <Text style={[styles.cardMetaText, { flexShrink: 0 }]} numberOfLines={1}>{time}</Text> : null}
+                                </View>
                                 {st ? (
                                   <View style={[styles.statusPill, { backgroundColor: c + "1A" }]}>
                                     <Text style={[styles.statusText, { color: c }]} numberOfLines={1}>
                                       {st.label
-                                        .replace(/^OVERDUE BY (\d+) DAYS?$/, "Overdue · $1d")
-                                        .replace(/^DUE IN (\d+) DAYS?$/, "Due in $1d")
+                                        .replace(/^OVERDUE BY 1 DAYS?$/, "Overdue 1 day")
+                                        .replace(/^OVERDUE BY (\d+) DAYS?$/, "Overdue $1 days")
+                                        .replace(/^DUE IN 1 DAYS?$/, "Due in 1 day")
+                                        .replace(/^DUE IN (\d+) DAYS?$/, "Due in $1 days")
                                         .replace(/^DUE TODAY$/, "Due today")
                                         .replace(/^PARTIALLY PAID$/, "Part paid")
                                         .replace(/^PAID$/, "Paid")}
@@ -1803,61 +1787,6 @@ export default function CustomerLedgerScreen() {
                           </Text>
                         </View>
                       </View>
-                      {row.kind === "invoice" && openItems.has(row.id) ? (
-                        // Swallow taps so the list doesn't open the card.
-                        <Pressable
-                          testID={`invoice-items-list-${row.id}`}
-                          style={styles.itemsList}
-                          onPress={() => {}}
-                          accessible={false}
-                        >
-                          {(row.items || []).map((it, i) => (
-                            <View key={i} style={[styles.itemLine, i > 0 && styles.itemLineSep]}>
-                              <View style={{ flex: 1, minWidth: 0 }}>
-                                <Text style={styles.itemName}>{it.name || "Item"}</Text>
-                                {it.description ? (
-                                  <Text style={styles.itemQty} numberOfLines={2}>{it.description}</Text>
-                                ) : null}
-                                <Text style={styles.itemQty}>
-                                  {`QTY: ${Number(it.qty) || 0} × ${formatCurrency(Number(it.rate) || 0)}`}
-                                </Text>
-                              </View>
-                              <Text style={styles.itemAmt}>
-                                {formatCurrency((Number(it.qty) || 0) * (Number(it.rate) || 0))}
-                              </Text>
-                            </View>
-                          ))}
-                          {(row.items || []).length >= 1
-                            ? (() => {
-                                const its = row.items || [];
-                                const sub = its.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.rate) || 0), 0);
-                                const gst = (row as any).billOfSupply
-                                  ? 0
-                                  : its.reduce(
-                                      (s, it) =>
-                                        s +
-                                        ((Number(it.qty) || 0) * (Number(it.rate) || 0) *
-                                          ((Number(it.cgstPct) || 0) + (Number(it.sgstPct) || 0) + (Number(it.igstPct) || 0))) / 100,
-                                      0,
-                                    );
-                                return (
-                                  <View testID={`invoice-items-summary-${row.id}`} style={styles.itemsSummary}>
-                                    <View style={styles.itemsSumLine}>
-                                      <Text style={styles.itemsSumLabel}>Items Total (excl. GST)</Text>
-                                      <Text style={styles.itemsSumValue}>{formatCurrency(sub)}</Text>
-                                    </View>
-                                    {gst > 0 ? (
-                                      <View style={styles.itemsSumLine}>
-                                        <Text style={styles.itemsSumLabel}>GST</Text>
-                                        <Text style={styles.itemsSumValue}>{formatCurrency(gst)}</Text>
-                                      </View>
-                                    ) : null}
-                                  </View>
-                                );
-                              })()
-                            : null}
-                        </Pressable>
-                      ) : null}
                     </Pressable>
                     </NewTripHighlight>
                   </View>
@@ -3511,13 +3440,13 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    minHeight: 56,
+    paddingVertical: 10,
+    minHeight: 52,
   },
   rowFirst: { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
-  rowDot: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  rowDot: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   dcInline: { fontSize: 12, fontWeight: "600", color: colors.muted },
   statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, flexShrink: 1 },
   cardHeader: {
@@ -4060,7 +3989,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 2,
   },
-  statusRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+  statusRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3 },
   statusText: { fontSize: 11, fontWeight: "700" },
   podToggleRow: {
     flexDirection: "row",

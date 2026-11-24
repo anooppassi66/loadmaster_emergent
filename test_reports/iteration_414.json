@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only test of the compacted Customer Details rows (app/customer/[id].tsx) at 390x844 with IST emulation. Customers checked: Khvv (GST), Ravi and Candeur under Task, and Twins and Raky under Ravi. Working: invoice titles read INV-111/INV-110/INV-108/INV-106/INV-105 and BOS-011 (Ravi). Item summaries read 'Robo Sand · 1 × ₹750' and 'Robo Sand · 23.9 × ₹750'. 'View Items', '1 item' and 'INV 111 · GST Invoice' are gone. Pills read 'Overdue 1 day', 'Overdue 5 days', 'Overdue 29 days', 'Due today', and none are truncated (scrollWidth == clientWidth). Trip line 2 is 'Qty: 23.9 × ₹750' only. Line 3 has the pin icon, site and time, with the pill on the right. Page scrollWidth is 390, so there is no horizontal overflow. Tapping a trip row opens the Edit/Delete sheet. Tapping invoice INV-111 opens the sheet with Preview, Credit Note, Print, POD, Record Payment, Edit, Void and Delete. There were no page errors. Main issue: on most trip rows the time on line 3 is cut off by the ellipsis because the pill and the wide Bal column leave about 85px. Twins hides the time on 12 of 12 trip rows, Candeur on 4 of 4, and Ravi on 3 of 8. 'Robo Sand + N more' could not be tested in the UI because no visible invoice has more than one item; the code was reviewed instead.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trip row line 3 (site · time)", "issue": "At 390px the meta Text (flex:1, numberOfLines=1) is truncated, so the trip TIME is hidden by the ellipsis on most rows, even short sites like 'Hyderabad · …', 'Khv · 10:26 …' and 'Kondapur · …'. Cause: the pill (statusPill flexShrink:1, but its text is not truncating) plus the right column ('+ ₹23,030 / Bal ₹2,21,367') leave about 85px for site+time. Twins: 12/12 trip rows truncated. Candeur: 4/4 ('TIGHTEND ARENA · …'). Ravi: 3/8.", "testID": "trip-status-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details ledger", "issues": [
+        "Status pills do not line up across rows. The pill's right edge moves between x=268 and x=300 depending on the width of the amount/Bal column. Minor visual inconsistency.",
+        "The invoice number formatter strips non-digits, so legacy/odd numbers lose their letters: 'INV-T229-EXEMPT' becomes 'INV-229', 'BOS-T237-BOS' becomes 'BOS-237', 'TEST_INV-127' becomes 'INV-127'. This could collide with real INV-229. Only test data is affected today. Reference: app/customer/[id].tsx:1722-1728"
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Keep the trip time visible on line 3. Options: render the time in its own non-shrinking Text (flexShrink:0) and let only the site truncate; or move the time to line 2 ('Qty: 23.9 × ₹750 · 3:14 PM'); or give the meta row a minWidth. Verify on Twins at 390px ('Hyderabad · 2:28 PM' + 'Overdue 29 days' + 'Bal ₹2,21,367').",
+    "Optional: only reformat invoice numbers that match /^(INV|BOS)-?0*\\d+$/i and show any other number verbatim, so no information is lost.",
+    "Optional: give the right amount column a fixed minWidth so pills line up."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx is 4090 lines, far above the 700-line guideline. Split the ledger row renderer into its own component.",
+    "Pill label mapping is done with chained regex replaces on the uppercase labels from src/ledgerStatus.ts. Cleaner: have computeDebitStatus return display labels directly."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (all requested checks pass except the time being hidden on line 3 of trip rows)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then /login with phone + PIN 2288. IST: cdp Emulation.setTimezoneOverride Asia/Kolkata. Customers: Khvv mwnfmyma-59c7wjr (GST, INV-105..111), Ravi mwnckgd7-4pmbw1b (BOS-011), Candeur mwnt2lbt-d5n7nbi (all under Task 6363636363); Twins mvlxy911-bn785vg (Ravi 9666505054). Measure truncation via the statusRow's first child (scrollWidth > clientWidth). No visible multi-item invoice exists to check '+ N more' in the UI.",
+  "rca_of_issue": "statusRow is a row of [meta Text flex:1 minWidth:0 numberOfLines=1] + [statusPill]. cardBodyRight takes about 80-95px for 'Bal ₹x,xx,xxx'. The pill takes 93px for 'Overdue 29 days'. With a 32px icon and 12px gaps, the meta Text gets about 85px, so '<site> · <time>' is ellipsized and the time is lost."
+}
