@@ -1,0 +1,22 @@
+{
+  "summary": "Frontend-only retest of the Customer Details trip row change (app/customer/[id].tsx) with IST emulation at 390 and 360px. All checks PASS. Task 6363636363: Khvv (4 trips, 5 invoices) and Ravi (9 trips, BOS-011, 2 payments). Ravi 9666505054: Twins (11 trips, 1 payment). Line 2 trip-qty-<id> shows only 'Qty: X × ₹rate', in full on every trip row at both widths (scrollWidth<=clientWidth, single line 15px, e.g. 'Qty: 23.68 × ₹800', 'Qty: 25.68 × ₹750'). Line 3 trip-site-<id> shows '<pin> Site · time' and is never clipped. At 360px 'TIGHTEND ARENA · 6:55 PM' wraps to 2 lines, which is within the limit. Status pills sit under Bal, right-aligned 13px from the row edge on every trip row, with no overlap of the left column. Payments ('Cash · 1:02 AM', 'Account Transfer · 5:59 AM') and invoices (INV-111/110/108/106/105, BOS-011) still show the time on line 2, and it is not cut. The page does not scroll sideways. Tapping a trip row opens the 'Trip ₹23,030' sheet with Edit Trip and Delete Trip. Escape closes it. There were no page errors. Not exercised: no live trip lacks a site, so the time-only line 3 was verified by code review only.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details @360", "issues": ["Long site names such as 'TIGHTEND ARENA · 6:55 PM' wrap with 'PM' alone on the second line. This is cosmetic. One option is to keep the time unbreakable (a non-breaking space between the time and AM/PM)."]},
+      {"screen": "Customer Details (web)", "issues": ["After the action sheet closes, a black focus outline stays on the tapped row. This is the web focus ring only and is cosmetic."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": ["Optional: in trip-site, join the time with a non-breaking space so 'PM' is not orphaned when the site wraps."],
+  "critical_code_review_comments": ["customer/[id].tsx is about 4,158 lines, well over the 700-line guideline. Consider splitting the ledger row into its own component.", "A trip with quantity 0 renders no line 2. Line 3 still shows the site and time, so this is acceptable."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: clear localStorage, set gsm:device_id=e2e-test-device-1, open /login, fill login-phone and login-pin (2288), then tap login-submit. IST: CDP Emulation.setTimezoneOverride Asia/Kolkata. Customers: Khvv mwnfmyma-59c7wjr and Ravi mwnckgd7-4pmbw1b under Task; Twins mvlxy911-bn785vg under Ravi. Trip rows: trip-qty-<id> (line 2) and trip-site-<id> (line 3, numberOfLines 2). The pill testID is trip-status-<id>."
+}

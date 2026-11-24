@@ -1711,9 +1711,12 @@ export default function CustomerLedgerScreen() {
                               {(() => {
                                 // Vehicle lives in trip details only; site moves to the 3rd line.
                                 const q = Number(row.quantity) || 0;
-                                return (
-                                  <SubWithTime text={q ? `Qty: ${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}` : ""} time={time} />
-                                );
+                                // Qty × Rate alone on line 2 — always shown in full.
+                                return q ? (
+                                  <Text style={styles.cardSub} testID={`trip-qty-${row.id}`}>
+                                    {`Qty: ${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}`}
+                                  </Text>
+                                ) : null;
                               })()}
                             </>
                           ) : row.kind === "payment" ? (
@@ -1757,13 +1760,14 @@ export default function CustomerLedgerScreen() {
                               row.kind === "trip"
                                 ? [row.siteLandmark, row.siteLocation].filter(Boolean).join(" · ") || row.deliveryAddress || ""
                                 : "";
-                            // Site gets the whole 3rd line (wraps to 2, never cut).
-                            return site ? (
+                            // Trips: line 3 = site (wraps, never cut) · time.
+                            if (row.kind !== "trip" || (!site && !time)) return null;
+                            return (
                               <Text style={[styles.cardMetaText, { marginTop: 2 }]} numberOfLines={2} testID={`trip-site-${row.id}`}>
-                                <Ionicons name="location-outline" size={11} color={colors.muted} />
-                                {` ${site}`}
+                                {site ? <Ionicons name="location-outline" size={11} color={colors.muted} /> : null}
+                                {[site ? ` ${site}` : "", time.replace(" ", "\u00A0")].filter(Boolean).join(" · ")}
                               </Text>
-                            ) : null;
+                            );
                           })()}
                         </View>
                         <View style={styles.cardBodyRight}>
