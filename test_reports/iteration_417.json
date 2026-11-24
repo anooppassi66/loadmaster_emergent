@@ -1,0 +1,39 @@
+{
+  "summary": "Frontend-only test of the redesigned Convert to GST Invoice sheet in app/customer/[id].tsx at 390x844, logged in as Task (6363636363). Customers tested: Khvv and Candeur (GST, 4 uninvoiced trips each, opened via ledger-convert-gst-btn -> ledger-new-invoice-from-trips) and Ravi (non-GST, 9 trips, opened via ?convert=1). PASS: the sheet opens collapsed with no CGST/SGST rows and a blue 'GST 5%' chip. Khvv totals are right: Sub ₹71,685 + GST ₹3,584.26 = ₹75,269.26. Candeur: ₹61,779 + ₹3,088.96 = ₹64,867.96. Tapping the toggle shows convert-gst-pct, convert-gst-amount and the CGST/SGST @2.5% rows (₹1,792.13 each), and tapping again hides them. Rate 12 turns the chip amber 'GST 12%' (bg #FEF9C3, text #B45309) with GST ₹8,602.20 and total ₹80,287.20, CGST/SGST @6% ₹4,301.10. Setting it back to 5 restores the original totals. A blank rate or 40 keeps the panel open and disables Save Draft and Create & Send. Valid rates leave both buttons enabled. Trip rows are 52px. The Bill of Supply sheet on Ravi works: title 'Convert to Bill of Supply', 'Total', no chip, no chevron, tapping does nothing, BOS-012, and the list is 337.6px (40% of 844) with 6 of 9 rows fully visible. FAIL: 1 real bug and 3 design/UX issues (see action_items). No invoices were created and the GST rate was put back to 5. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Convert sheet GST rate input (auto-expanded state)", "issue": "Digits get lost while typing the rate. Repro: expand, clear the rate (the panel stays open because the rate is invalid), tap the toggle once (nothing visible happens but convertTaxOpen flips to false), then type '12' in convert-gst-pct. After the '1' the rate is valid, so open = convertTaxOpen || badRate becomes false. The panel collapses and the focused input unmounts, the '2' is lost, and the invoice silently becomes GST 1% (₹617.80). The same thing happens when the sheet opens with an invalid rate. The rate state is not reset between opens, and AsyncStorage can restore e.g. '40'. In that case convertTaxOpen is false, so the first valid keystroke collapses the panel. Reference: app/customer/[id].tsx:2996, 3038-3042", "testID": "convert-gst-pct", "priority": "HIGH"},
+      {"component": "Convert sheet expanded state persists", "issue": "convertTaxOpen is never reset in openConvertModal. If you expand, close and reopen, the sheet comes back expanded instead of collapsed by default. Reference: app/customer/[id].tsx:181, 974", "testID": "convert-total-toggle", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Convert to GST Invoice (collapsed)", "issues": [
+        "At 390px the convert-sub-total line is cut off with an ellipsis: 'Sub Total ₹71,685 + GST ₹3,5…' (Khvv) and '… + GST ₹3,08…' (Candeur), with scrollWidth > clientWidth. The GST amount is the key figure in the collapsed state and cannot be read without expanding. It will be worse at 360px and with lakh amounts.",
+        "Tapping the toggle while it is auto-expanded for an invalid rate does nothing visible, but the chevron suggests it can collapse.",
+        "accessibilityState.expanded does not show up as aria-expanded on web (minor)."
+      ]},
+      {"screen": "Convert to Bill of Supply", "issues": ["The 'Sub Total ₹5,50,531' sub line repeats the Total value exactly, so it adds nothing for BOS."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Latch the panel open when the rate is invalid. Call setConvertTaxOpen(true) inside the convert-gst-pct onChangeText (or in a useEffect when badRate becomes true). Then a valid keystroke never unmounts the focused input. Alternatively, only allow collapsing on an explicit toggle tap.",
+    "Reset convertTaxOpen to false in openConvertModal so the sheet always opens collapsed (unless the rate is invalid).",
+    "Make the collapsed sub line show the full GST amount at 360-390px. Options: shorten it to '₹71,685 + GST ₹3,584.26', drop the 'Sub Total' word, use adjustsFontSizeToFit or wrap to 2 lines, or give the total column less room.",
+    "Optional: hide the redundant 'Sub Total' line for BOS, and hide the chevron or disable the toggle while badRate forces the panel open."
+  ],
+  "critical_code_review_comments": [
+    "open = convertTaxOpen || badRate mixes user state with derived state, which causes the unmount-while-typing bug.",
+    "convertGstPct state and the AsyncStorage GST_RATE_KEY both persist invalid values ('' or >28) across sheet opens.",
+    "The total math is unchanged and checked out: each half is rounded to 2dp and GST = 2 x half."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "80%"},
+  "seed_data_creation": "None. No invoices were created. The GST rate (AsyncStorage) was set back to 5.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: clear localStorage, set gsm:device_id=e2e-test-device-1, open /login, fill login-phone and login-pin and tap login-submit (Task 6363636363/2288). GST customers Khvv mwnfmyma-59c7wjr and Candeur mwnt2lbt-d5n7nbi each have only 4 uninvoiced trips, so the list never scrolls. The non-GST BOS sheet opens via /customer/mwnckgd7-4pmbw1b?convert=1 (Ravi, 9 trips). There is no in-UI BOS button on the non-GST customer page. Repro for the digit-loss bug: expand, fill convert-gst-pct with '', tap convert-total-toggle, click the input, then keyboard.type('12'). The result is 'GST 1%'.",
+  "rca_of_issue": "open = convertTaxOpen || badRate. While the rate is invalid the panel is open only because of badRate. The first keystroke that makes it valid turns badRate false, so the TextInput unmounts mid-entry."
+}

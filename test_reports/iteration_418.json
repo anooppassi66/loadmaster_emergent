@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only retest of the iteration_417 fixes to the Convert to GST Invoice sheet in app/customer/[id].tsx, at 390x844, logged in as Task 6363636363. All 5 requested checks PASS. (1) Khvv: the sheet opens collapsed, chip 'GST 5%', sub line '₹71,685 + GST ₹3,584.26', total ₹75,269.26. (2) Expand, clear the rate, tap the toggle (the panel stays open), then type '12': the panel stays open with input value 12, chip 'GST 12%', GST ₹8,602.20, CGST/SGST @ 6%, total ₹80,287.20. No digits were lost. Toggling with a valid rate collapses the panel, and the rate was set back to 5 with the original totals. (3) Close and reopen after expanding: the sheet opens collapsed. Close with a blank rate and reopen: it opens expanded, and typing '18' keeps it open (₹84,588.30). (4) The collapsed sub line fits with no ellipsis (scrollWidth 200 = clientWidth 200). (5) Ravi BOS via ?convert=1: the sub line reads '9 trips' and changes to '8 trips' after deselecting one, there is no chip, and tapping the total row does nothing. One minor edge case remains (see ui_bugs). No invoices were created, the stored rate is 5 at the end, and there were no page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "openConvertModal: invalid rate restored from storage", "issue": "On a fresh page load, if AsyncStorage has an invalid rate such as '40' and the state is still the default 5, the open/collapse decision (line 979) uses the old state value. AsyncStorage.getItem then restores '40' asynchronously. Result: the sheet opens collapsed, chip 'GST 40%', Save Draft and Create & Send disabled, and the rate input hidden, so there is no visible reason the buttons are disabled. The user can still expand it manually. Reproduced by setting localStorage gsm:convert_gst_pct='40', reloading and opening the sheet. Reference: app/customer/[id].tsx:979-985", "testID": "convert-gst-pct", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Convert to GST Invoice", "issues": ["The chevron-up still shows while an invalid rate forces the panel open, but tapping it does nothing (optional item carried over from iteration_417)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "LOW: in openConvertModal, call setConvertTaxOpen(true) inside the AsyncStorage.getItem .then whenever the restored value is invalid (not >0 and <=28). Alternatively, clamp or ignore invalid stored rates and fall back to 5.",
+    "Optional: hide the chevron, or dim the toggle, while badRate forces the panel open."
+  ],
+  "critical_code_review_comments": [
+    "open is now pure user state, latched by onChangeText and by the badRate guard in the toggle. This fixes the unmount-while-typing bug.",
+    "AsyncStorage still persists invalid values ('' or 40) across sessions."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (1 minor edge case)"},
+  "seed_data_creation": "None. No invoices were created. gsm:convert_gst_pct was put back to '5'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: clear localStorage, set gsm:device_id=e2e-test-device-1, then Task 6363636363/2288. Khvv is /customer/mwnfmyma-59c7wjr: tap ledger-convert-gst-btn, then ledger-new-invoice-from-trips. Ravi BOS is /customer/mwnckgd7-4pmbw1b?convert=1. Escape closes the sheet. Rate storage key is localStorage gsm:convert_gst_pct.",
+  "rca_of_issue": "Remaining edge case: openConvertModal reads convertGstPctNum synchronously before the async AsyncStorage restore, so an invalid stored rate is not seen when deciding whether to open expanded."
+}

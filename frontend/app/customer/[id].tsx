@@ -178,6 +178,7 @@ export default function CustomerLedgerScreen() {
   // Editable GST rate (total %, split equally into CGST + SGST). The last
   // used rate is remembered on-device so repeat invoicing needs no retyping.
   const [convertGstPct, setConvertGstPct] = useState("5");
+  const [convertTaxOpen, setConvertTaxOpen] = useState(false);
   // Non-GST business → the convert sheet creates a Bill of Supply.
   const [convertBos, setConvertBos] = useState(false);
   const convertGstPctNum = useMemo(() => {
@@ -974,11 +975,18 @@ export default function CustomerLedgerScreen() {
     const preset: Record<string, boolean> = {};
     for (const t of uninvoicedTrips) if (!onlyId || t.id === onlyId) preset[t.id] = true;
     setConvertSelected(preset);
+    // Always open collapsed, unless the saved rate is invalid.
+    setConvertTaxOpen(!(convertGstPctNum > 0 && convertGstPctNum <= 28));
     setConvertOpen(true);
     // Restore the last-used GST rate (falls back to 5%).
     AsyncStorage.getItem(GST_RATE_KEY)
       .then((v) => {
-        if (v && !isNaN(parseFloat(v))) setConvertGstPct(v);
+        if (v && !isNaN(parseFloat(v))) {
+          setConvertGstPct(v);
+          // Saved rate invalid → open the panel so the user sees why.
+          const n = parseFloat(v);
+          if (!(n > 0 && n <= 28)) setConvertTaxOpen(true);
+        }
       })
       .catch(() => {});
     // Default the invoice date to today (DD-MM-YYYY).
@@ -2942,7 +2950,7 @@ export default function CustomerLedgerScreen() {
                       </Text>
                     </Pressable>
                   ) : null}
-                  <ScrollView style={{ maxHeight: Math.max(150, winH * 0.28) }}>
+                  <ScrollView style={{ maxHeight: Math.max(150, winH * (convertTaxOpen ? 0.28 : 0.4)) }}>
                     {uninvoicedTrips.length === 0 ? (
                       <Text style={styles.cvEmpty}>No uninvoiced trips.</Text>
                     ) : (
@@ -2990,42 +2998,74 @@ export default function CustomerLedgerScreen() {
                       />
                     </View>
                   </View>
-                  <View style={styles.cvSummary}>
-                    <SumRow label="Sub Total" value={formatCurrency(sub)} testID="convert-sub-total" />
-                    {convertBos ? null : (
-                      <>
-                        <View style={styles.cvSumRow}>
-                          <View style={styles.cvGstLeft}>
-                            <Text style={styles.cvSumLabel}>GST Rate</Text>
-                            <TextInput
-                              testID="convert-gst-pct"
-                              value={convertGstPct}
-                              onChangeText={(v) => {
-                                const clean = v.replace(/[^\d.]/g, "").slice(0, 5);
-                                setConvertGstPct(clean);
-                                AsyncStorage.setItem(GST_RATE_KEY, clean).catch(() => {});
-                              }}
-                              keyboardType="decimal-pad"
-                              selectTextOnFocus
-                              style={[styles.cvGstInput, Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null]}
-                            />
-                            <Text style={styles.cvSumLabel}>%</Text>
+                  {(() => {
+                    // Compact total; tap to open GST rate / CGST / SGST.
+                    const open = convertTaxOpen;
+                    const offRate = !convertBos && convertGstPctNum !== 5;
+                    return (
+                      <View style={styles.cvSummary}>
+                        <Pressable
+                          testID="convert-total-toggle"
+                          onPress={() => !convertBos && setConvertTaxOpen((v) => (badRate ? true : !v))}
+                          disabled={convertBos}
+                          style={styles.cvTotalRow}
+                          accessibilityRole="button"
+                          accessibilityState={{ expanded: open }}
+                        >
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                              <Text style={styles.cvTotalLabel}>{convertBos ? "Total" : "Invoice Total"}</Text>
+                              {convertBos ? null : (
+                                <View style={[styles.cvRateChip, offRate && styles.cvRateChipWarn]} testID="convert-rate-chip">
+                                  <Text style={[styles.cvRateChipText, offRate && { color: colors.warningStrong }]}>
+                                    {`GST ${convertGstPct || 0}%`}
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+                            <Text style={styles.cvSumLabel} numberOfLines={1} testID="convert-sub-total">
+                              {convertBos ? `${picked.length} trip${picked.length === 1 ? "" : "s"}` : `${formatCurrency(sub)} + GST ${formatCurrency(gst)}`}
+                            </Text>
                           </View>
-                          <Text testID="convert-gst-amount" style={styles.cvSumValue}>
-                            {formatCurrency(gst)}
+                          <Text testID="convert-inv-total" style={styles.cvTotalValue}>
+                            {formatCurrency(tot)}
                           </Text>
-                        </View>
-                        <SumRow label={`CGST @ ${convertGstHalf}%`} value={formatCurrency(gstHalf)} />
-                        <SumRow label={`SGST @ ${convertGstHalf}%`} value={formatCurrency(gstHalf)} />
-                      </>
-                    )}
-                    <View style={styles.cvTotalRow}>
-                      <Text style={styles.cvTotalLabel}>{convertBos ? "Total" : "Invoice Total"}</Text>
-                      <Text testID="convert-inv-total" style={styles.cvTotalValue}>
-                        {formatCurrency(tot)}
-                      </Text>
-                    </View>
-                  </View>
+                          {convertBos ? null : (
+                            <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
+                          )}
+                        </Pressable>
+                        {!convertBos && open ? (
+                          <View style={styles.cvTaxBox}>
+                            <View style={styles.cvSumRow}>
+                              <View style={styles.cvGstLeft}>
+                                <Text style={styles.cvSumLabel}>GST Rate</Text>
+                                <TextInput
+                                  testID="convert-gst-pct"
+                                  value={convertGstPct}
+                                  onChangeText={(v) => {
+                                    const clean = v.replace(/[^\d.]/g, "").slice(0, 5);
+                                    setConvertGstPct(clean);
+                                    // Keep the panel open while typing so digits aren't lost.
+                                    setConvertTaxOpen(true);
+                                    AsyncStorage.setItem(GST_RATE_KEY, clean).catch(() => {});
+                                  }}
+                                  keyboardType="decimal-pad"
+                                  selectTextOnFocus
+                                  style={[styles.cvGstInput, Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null]}
+                                />
+                                <Text style={styles.cvSumLabel}>%</Text>
+                              </View>
+                              <Text testID="convert-gst-amount" style={styles.cvSumValue}>
+                                {formatCurrency(gst)}
+                              </Text>
+                            </View>
+                            <SumRow label={`CGST @ ${convertGstHalf}%`} value={formatCurrency(gstHalf)} />
+                            <SumRow label={`SGST @ ${convertGstHalf}%`} value={formatCurrency(gstHalf)} />
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })()}
                   <View style={styles.cvBtnRow}>
                     <Pressable
                       testID="convert-save-draft"
@@ -3733,7 +3773,7 @@ const styles = StyleSheet.create({
   cvSelAllText: { flex: 1, fontSize: 14, fontWeight: "600", color: colors.onSurface },
   cvSelCount: { fontSize: 12, color: colors.muted },
   cvEmpty: { color: colors.muted, paddingVertical: spacing.md },
-  cvTripRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  cvTripRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.divider },
   cvTripName: { fontSize: 14, fontWeight: "600", color: colors.onSurface },
   cvTripMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
   cvTripAmt: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
@@ -3749,7 +3789,11 @@ const styles = StyleSheet.create({
   cvSumValue: { fontSize: 13, fontWeight: "500", color: colors.onSurface },
   cvGstLeft: { flexDirection: "row", alignItems: "center", gap: 6 },
   cvGstInput: { width: 48, height: 28, borderWidth: 1, borderColor: colors.inputBorder, borderRadius: 6, backgroundColor: colors.surface, paddingVertical: 0, paddingHorizontal: 4, fontSize: 13, fontWeight: "600", color: colors.onSurface, textAlign: "center" },
-  cvTotalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 6, paddingTop: 10, paddingBottom: 4, borderTopWidth: 1, borderTopColor: colors.border },
+  cvTotalRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingVertical: 4 },
+  cvTaxBox: { marginTop: 4, paddingTop: 4, borderTopWidth: 1, borderTopColor: colors.border },
+  cvRateChip: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.brandTertiary },
+  cvRateChipWarn: { backgroundColor: colors.warningBg },
+  cvRateChipText: { fontSize: 11, fontWeight: "700", color: colors.brandPrimary },
   cvTotalLabel: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   cvTotalValue: { fontSize: 18, fontWeight: "700", color: colors.onSurface },
   cvBtnRow: { flexDirection: "row", gap: spacing.md, marginTop: spacing.lg },
