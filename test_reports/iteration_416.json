@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only retest of the SubWithTime fix in app/customer/[id].tsx, with IST emulation. Tested as Task (6363636363): Khvv and Ravi at 390 and 360px. Tested as Ravi (9666505054): Twins at 360 and 390px. PASS: the time Text on every invoice row now has scrollWidth equal to clientWidth. That covers INV-111, 110, 108, 106 and 105 ('11:05 AM', '10:46 AM', '5:38 PM', '4:49 PM', '4:48 PM') and Ravi BOS-011 ('12:57 AM'), at both 390 and 360px. Only the summary Text shrinks and gets the ellipsis. The time is not cut on any trip row (Khvv 4, Ravi 8, Twins 11) at 360 or 390px, including Ravi DC 73 '3:31 PM' at 360px. Payment rows ('Cash · 1:02 AM', 'Account Transfer · 5:59 AM') are intact. Tiles show no clipping: ₹1,76,367 at 13px and ₹5,000 at 14px, with scrollWidth equal to clientWidth. trip-site-<id> shows the full site with the pin icon. Pills still sit under Bal, right-aligned. The page does not scroll sideways (scrollWidth equals the viewport). Tapping a trip row opens the Edit Trip/Delete Trip sheet. There were no page errors. One minor cosmetic issue remains: the separator spacing is lost on web.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SubWithTime separator (web)", "issue": "The trailing spaces in '{text}  ·  ' collapse on web because they sit at the end of a Text, so rows render 'Qty: 25.6 × ₹350 ·2:28 PM' and 'Cash ·4:42 PM', with no space between the dot and the time. Also, when the summary is cut off, the '·' is swallowed by the ellipsis ('Robo Sand · 23.9 × … 5:38 PM'). Suggested fix: put the separator at the start of the time Text ('·  ' + time) or give the time Text a marginLeft. Reference: app/customer/[id].tsx:3152-3157", "testID": "invoice-items-summary-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details at 360px", "issues": ["The rate is cut off on most trip rows ('Qty: 23.6 × ₹…', 10 of 11 Twins rows) and invoice summaries keep only about 1-2 words ('Robo Sand · 1 …'). This is the expected trade-off of the fix, and the time stays visible. Optional: a smaller font or 2 lines for very narrow screens."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/khvv390.png", ".screenshots/ravi390.png", ".screenshots/khvv360.png", ".screenshots/ravi360.png", ".screenshots/twins360.png", ".screenshots/twins_tap.png"],
+  "action_items": [
+    "Optional (LOW): move the '  ·  ' separator into the time Text, or add marginLeft to it, in SubWithTime (app/customer/[id].tsx:3152-3157) so the spacing survives on web and the dot is not swallowed by the ellipsis."
+  ],
+  "critical_code_review_comments": [
+    "app/customer/[id].tsx is still about 4100 lines. Split out the ledger row, balance card and sheets.",
+    "Line about 1425 still calls formatCurrency(v) four times per tile. Compute it once."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% for the requested checks (one LOW cosmetic separator-spacing issue)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: clear localStorage, set gsm:device_id=e2e-test-device-1, then open /login (tap the 'Login' link if the register form shows), fill login-phone and login-pin (2288) and tap login-submit. IST: CDP Emulation.setTimezoneOverride Asia/Kolkata. SubWithTime renders a View (with testID on invoices) holding 2 children: summary Text and time Text. Measure child[1] scrollWidth against clientWidth. For trips, find the div whose first child text starts with 'Qty:'. Customers: Khvv mwnfmyma-59c7wjr and Ravi mwnckgd7-4pmbw1b under Task; Twins mvlxy911-bn785vg under Ravi.",
+  "rca_of_issue": "Fixed: line 2 is now a row with a shrinkable summary Text and a non-shrinking time Text, so the summary is cut instead of the time."
+}

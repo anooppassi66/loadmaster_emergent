@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the redesigned Customer Details rows and balance tiles (app/customer/[id].tsx) at 390x844 with IST emulation. Logged in as Task (6363636363) to check Khvv, Ravi and Candeur, and as Ravi (9666505054) to check Twins. PASS: the tiles show full amounts with no ellipsis (₹10,00,000 and ₹5,49,512 at 13px, ₹84,444, ₹15,000 and ₹50,000 at 14px), and in every tile scrollWidth equals clientWidth (86/86). Trip line 2 shows 'Qty: 23.9 × ₹800  ·  5:44 PM' with the time fully visible on all 34 trip rows checked at 390px. Payment rows read 'Cash  ·  1:02 AM'. trip-site-<id> shows the full site (Kukatpally, Kondapur, Khv, TIGHTEND ARENA, Hyderabad, Bandlaguda) with the pin icon. Pills sit under Bal, and the pill, Bal and amount share the same right edge (x=361) on every row, with no overlap and no truncated pill. Rows are 76-77px tall, or 55px for payments. The page does not scroll sideways (scrollWidth 390). Tapping a trip opens the Edit/Delete sheet. Tapping an invoice opens the full sheet (Preview, Credit Note, Print, POD, Record Payment, Edit, Void, Delete). There were no page errors. FAIL: invoice line 2 still cuts off the time with '…' on 5 of 6 invoice rows at 390px.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoice row line 2 (invoice-items-summary-<id>)", "issue": "The time is cut off by an ellipsis at 390px. Khvv INV-110 'Robo Sand · 1 × ₹750 · 10:46 …' (sw 185 > cw 182), INV-108 '… 5:…' (201 > 174), INV-106 (193 > 174), INV-105 (180 > 174). Ravi BOS-011 'Robo Sand · 23.9 × ₹750 · 12…' (204 > 174). Only INV-111 fits. Cause: line 2 has numberOfLines={1}, and the right column grows to fit the 'Overdue N days' pill, leaving about 174px. Reference: app/customer/[id].tsx:1749-1751", "testID": "invoice-items-summary-mwqsvjpr-wfa81rt", "priority": "HIGH"},
+      {"component": "Trip row line 2 at 360px width", "issue": "At a 360px viewport the trip time is cut off too: Ravi DC 73 shows 'Qty: 25.6 × ₹800 · 3:31…'. It is fine at 390px. Same cause, a single-line Text whose time sits at the end.", "testID": "ledger-row-tmwro0r194r5zrm", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details balance tiles", "issues": ["adjustsFontSizeToFit does nothing on web. At 360px, '₹10,00,000' at 13px is 75px wide in a 76px box, so it only just fits. A 12-character amount such as ₹1,00,00,000 at 12px (about 83px) would be clipped, because ellipsizeMode='clip'. Consider stepping down to 11px for more than 11 characters, or measuring with onLayout."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/khvv_inv.png", ".screenshots/ravi.png", ".screenshots/twins.png", ".screenshots/ravi360.png"],
+  "action_items": [
+    "Stop the time on invoice line 2 from being cut off (app/customer/[id].tsx:1749). Render it as a row with the item summary Text (flexShrink:1, numberOfLines 1) and the time Text (flexShrink:0) as separate children, so the summary gets the ellipsis and the time stays visible. Alternatively, allow numberOfLines={2}. Apply the same pattern to trip line 2 (line 1706) so the time also survives at 360px.",
+    "Optional: harden the tile font step for amounts of 12 or more characters (₹1,00,00,000) on narrow screens."
+  ],
+  "critical_code_review_comments": [
+    "app/customer/[id].tsx is 4100 lines. Split it into components (ledger row, balance card, sheets).",
+    "Line 1425 calls formatCurrency(v) three times per tile. Compute it once.",
+    "Long-site wrapping to 2 lines (trip-site numberOfLines={2}) was not checked in the UI because every site in the data is short. Reviewing the code, it looks correct."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (tiles, site, pill alignment, row height, sheets pass; invoice time truncation fails)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then fill login-phone and login-pin (2288) and tap login-submit. IST: CDP Emulation.setTimezoneOverride Asia/Kolkata. Customers: Khvv mwnfmyma-59c7wjr (INV-105..111), Ravi mwnckgd7-4pmbw1b (BOS-011), Candeur mwnt2lbt-d5n7nbi, all under Task. Twins mvlxy911-bn785vg is under Ravi. Measure invoice line 2 with [data-testid=invoice-items-summary-<id>] (scrollWidth > clientWidth). For trips, find the div whose text starts with 'Qty:'.",
+  "rca_of_issue": "On invoice rows, the item summary and the time are joined into one string in a single-line Text. cardBodyRight has no fixed width and grows to fit the widest of amount, 'Bal ₹15,04,912' and the 'Overdue 5 days' pill (about 100px). That leaves about 174px for line 2, and summaries like 'Robo Sand · 23.9 × ₹200 · 5:38 PM' need 180-204px, so the tail (the time) is cut off."
+}

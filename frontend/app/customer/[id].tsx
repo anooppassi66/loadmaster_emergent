@@ -1418,7 +1418,17 @@ export default function CustomerLedgerScreen() {
             ).map(([l, v, tid, tint]) => (
               <View key={tid} style={styles.sumCell} testID={`${tid}-cell`}>
                 <Text style={styles.cellLbl} numberOfLines={1}>{l}</Text>
-                <Text style={[styles.cellVal, { color: v > 0.5 ? tint : colors.onSurface }]} numberOfLines={1} adjustsFontSizeToFit testID={tid}>
+                <Text
+                  style={[
+                    styles.cellVal,
+                    // Size by length so the full amount always fits — never "…".
+                    { color: v > 0.5 ? tint : colors.onSurface, fontSize: formatCurrency(v).length > 11 ? 11 : formatCurrency(v).length > 10 ? 12 : formatCurrency(v).length > 8 ? 13 : 14 },
+                  ]}
+                  numberOfLines={1}
+                  ellipsizeMode="clip"
+                  adjustsFontSizeToFit
+                  testID={tid}
+                >
                   {formatCurrency(v)}
                 </Text>
               </View>
@@ -1693,11 +1703,9 @@ export default function CustomerLedgerScreen() {
                               {(() => {
                                 // Vehicle lives in trip details only; site moves to the 3rd line.
                                 const q = Number(row.quantity) || 0;
-                                return q ? (
-                                  <Text style={styles.cardSub} numberOfLines={1}>
-                                    {`Qty: ${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}`}
-                                  </Text>
-                                ) : null;
+                                return (
+                                  <SubWithTime text={q ? `Qty: ${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}` : ""} time={time} />
+                                );
                               })()}
                             </>
                           ) : row.kind === "payment" ? (
@@ -1708,10 +1716,7 @@ export default function CustomerLedgerScreen() {
                               </Text>
                               {(() => {
                                 // Method + note, never printed twice ("Google Pay • INV-107").
-                                const line = paymentMethodNote(row.method, row.note);
-                                return line ? (
-                                  <Text style={styles.cardSub} numberOfLines={2}>{line}</Text>
-                                ) : null;
+                                return <SubWithTime text={paymentMethodNote(row.method, row.note) || ""} time={time} />;
                               })()}
                             </>
                           ) : (
@@ -1728,54 +1733,29 @@ export default function CustomerLedgerScreen() {
                               {(() => {
                                 // First item summary instead of "1 item · View Items".
                                 const items = row.items || [];
-                                if (!items.length) return null;
                                 const it = items[0];
-                                const q = Number(it.qty) || 0;
-                                const first = `${it.name || "Item"}${q ? ` · ${parseFloat(q.toFixed(3))} × ${formatCurrency(Number(it.rate) || 0)}` : ""}`;
-                                return (
-                                  <Text style={styles.cardSub} numberOfLines={1} testID={`invoice-items-summary-${row.id}`}>
-                                    {items.length > 1 ? `${it.name || "Item"} + ${items.length - 1} more` : first}
-                                  </Text>
-                                );
+                                const q = it ? Number(it.qty) || 0 : 0;
+                                const summary = !it
+                                  ? ""
+                                  : items.length > 1
+                                    ? `${it.name || "Item"} + ${items.length - 1} more`
+                                    : `${it.name || "Item"}${q ? ` · ${parseFloat(q.toFixed(3))} × ${formatCurrency(Number(it.rate) || 0)}` : ""}`;
+                                return <SubWithTime text={summary} time={time} testID={`invoice-items-summary-${row.id}`} />;
                               })()}
                             </>
                           )}
                           {(() => {
-                            // Time + Zoho-style status pill (trips & invoices).
-                            const st = row.kind !== "payment" ? tripStatus.get(row.id) : undefined;
                             const site =
                               row.kind === "trip"
                                 ? [row.siteLandmark, row.siteLocation].filter(Boolean).join(" · ") || row.deliveryAddress || ""
                                 : "";
-                            if (!time && !st && !site) return null;
-                            const c = st ? STATUS_COLORS[st.tone] : colors.muted;
-                            return (
-                              <View style={styles.statusRow} testID={st ? `${row.kind === "trip" ? "trip" : "invoice"}-status-${row.id}` : undefined}>
-                                <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" }}>
-                                  {site ? (
-                                    <Text style={[styles.cardMetaText, { flexShrink: 1 }]} numberOfLines={1}>
-                                      <Ionicons name="location-outline" size={11} color={colors.muted} />
-                                      {`${site} · `}
-                                    </Text>
-                                  ) : null}
-                                  {time ? <Text style={[styles.cardMetaText, { flexShrink: 0 }]} numberOfLines={1}>{time}</Text> : null}
-                                </View>
-                                {st ? (
-                                  <View style={[styles.statusPill, { backgroundColor: c + "1A" }]}>
-                                    <Text style={[styles.statusText, { color: c }]} numberOfLines={1}>
-                                      {st.label
-                                        .replace(/^OVERDUE BY 1 DAYS?$/, "Overdue 1 day")
-                                        .replace(/^OVERDUE BY (\d+) DAYS?$/, "Overdue $1 days")
-                                        .replace(/^DUE IN 1 DAYS?$/, "Due in 1 day")
-                                        .replace(/^DUE IN (\d+) DAYS?$/, "Due in $1 days")
-                                        .replace(/^DUE TODAY$/, "Due today")
-                                        .replace(/^PARTIALLY PAID$/, "Part paid")
-                                        .replace(/^PAID$/, "Paid")}
-                                    </Text>
-                                  </View>
-                                ) : null}
-                              </View>
-                            );
+                            // Site gets the whole 3rd line (wraps to 2, never cut).
+                            return site ? (
+                              <Text style={[styles.cardMetaText, { marginTop: 2 }]} numberOfLines={2} testID={`trip-site-${row.id}`}>
+                                <Ionicons name="location-outline" size={11} color={colors.muted} />
+                                {` ${site}`}
+                              </Text>
+                            ) : null;
                           })()}
                         </View>
                         <View style={styles.cardBodyRight}>
@@ -1785,6 +1765,26 @@ export default function CustomerLedgerScreen() {
                           <Text style={styles.balPillText} numberOfLines={1}>
                             Bal {fmtBalPill(bal)}
                           </Text>
+                          {(() => {
+                            // Status pill sits under Bal, right-aligned on every row.
+                            const st = row.kind !== "payment" ? tripStatus.get(row.id) : undefined;
+                            if (!st) return null;
+                            const c = STATUS_COLORS[st.tone];
+                            return (
+                              <View style={[styles.statusPill, { backgroundColor: c + "1A", marginTop: 4 }]} testID={`${row.kind === "trip" ? "trip" : "invoice"}-status-${row.id}`}>
+                                <Text style={[styles.statusText, { color: c }]} numberOfLines={1}>
+                                  {st.label
+                                    .replace(/^OVERDUE BY 1 DAYS?$/, "Overdue 1 day")
+                                    .replace(/^OVERDUE BY (\d+) DAYS?$/, "Overdue $1 days")
+                                    .replace(/^DUE IN 1 DAYS?$/, "Due in 1 day")
+                                    .replace(/^DUE IN (\d+) DAYS?$/, "Due in $1 days")
+                                    .replace(/^DUE TODAY$/, "Due today")
+                                    .replace(/^PARTIALLY PAID$/, "Part paid")
+                                    .replace(/^PAID$/, "Paid")}
+                                </Text>
+                              </View>
+                            );
+                          })()}
                         </View>
                       </View>
                     </Pressable>
@@ -3143,6 +3143,25 @@ function PdfPreviewModal({
   );
 }
 
+/** Gray sub line: text may shrink with "…", the time never gets cut. */
+function SubWithTime({ text, time, testID }: { text: string; time?: string; testID?: string }) {
+  if (!text && !time) return null;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center" }} testID={testID}>
+      {text ? (
+        <Text style={[styles.cardSub, { flexShrink: 1 }]} numberOfLines={1}>
+          {text}
+        </Text>
+      ) : null}
+      {time ? (
+        <Text style={[styles.cardSub, { flexShrink: 0, marginLeft: text ? 6 : 0 }]} numberOfLines={1}>
+          {text ? `· ${time}` : time}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 function Metric({
   label,
   suffix,
@@ -3207,7 +3226,7 @@ const styles = StyleSheet.create({
   sumLbl: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
   sumAmt: { fontFamily: monoFont, fontSize: 26, fontWeight: "800", marginTop: 4 },
   sumRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
-  sumCell: { flex: 1, minWidth: 0, padding: 10, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
+  sumCell: { flex: 1, minWidth: 0, paddingVertical: 8, paddingHorizontal: 8, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
   cellLbl: { fontSize: 12, color: colors.muted },
   cellVal: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", marginTop: 2 },
   lastPaid: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.md },
@@ -3989,7 +4008,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 2,
   },
-  statusRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3 },
   statusText: { fontSize: 11, fontWeight: "700" },
   podToggleRow: {
     flexDirection: "row",
