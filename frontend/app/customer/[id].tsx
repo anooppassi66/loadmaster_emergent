@@ -33,7 +33,7 @@ import {
   deletePayment,
   deleteQuote,
   deleteTrip,
-  formatCurrency,
+  formatAmt as formatCurrency,
   formatInvNo,
   formatDate,
   getCustomer,
@@ -1371,17 +1371,11 @@ export default function CustomerLedgerScreen() {
 
       <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: insets.bottom + 200 }}>
         <View ref={contentRef} collapsable={false}>
-        {customer ? (
-          <CustomerDetailsCard
-            customer={customer}
-            onEdit={!isSupervisor ? () => router.push(`/add-customer?editId=${customer.id}`) : undefined}
-          />
-        ) : null}
         {/* Summary Card — identity header (avatar / name / date range /
             address) removed per client request, Oct 2026: the screen
             header above already shows the customer name + phone, so the
             card now starts directly with the follow-up pill / filters. */}
-        <View style={styles.summary}>
+        <View style={[styles.summary, { borderLeftColor: totals.net > 0.5 ? colors.error : totals.net < -0.5 ? colors.success : colors.border }]}>
           {customer?.followUp ? (
             <Pressable
               testID="ledger-followup-pill"
@@ -1403,23 +1397,47 @@ export default function CustomerLedgerScreen() {
           {/* Date filters moved into the "View Statements" bottom sheet
               (client request, Oct 2026) — no on-page filter UI here. */}
 
-          <View style={styles.netHeroCard}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[styles.metricLabel, { marginBottom: 2 }]}>
-                {totals.net < 0 ? "Advance · Refund due" : "You'll Get"}
-              </Text>
-            </View>
-            <Text
-              testID="ledger-net"
-              numberOfLines={1}
-              style={[
-                styles.netValue,
-                { color: totals.net > 0.5 ? colors.error : totals.net < -0.5 ? colors.success : colors.onSurface },
-              ]}
-            >
-              {formatCurrency(Math.abs(totals.net))}
-            </Text>
+          <Text style={styles.sumLbl}>{totals.net < -0.5 ? "Advance · Refund due" : "You'll Get"}</Text>
+          <Text
+            testID="ledger-net"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[
+              styles.sumAmt,
+              { color: totals.net > 0.5 ? colors.error : totals.net < -0.5 ? colors.success : colors.onSurface },
+            ]}
+          >
+            {formatCurrency(Math.abs(totals.net))}
+          </Text>
+          <View style={styles.sumRow}>
+            {(
+              [
+                [`Opening${totals.opening > 0 ? " Dr" : totals.opening < 0 ? " Cr" : ""}`, Math.abs(totals.opening), "ledger-opening", colors.onSurface],
+                ["Sales", totals.totalDebit, "ledger-total-debit", colors.onSurface],
+                ["Received", totals.totalCredit + totals.advance, "ledger-total-credit", colors.success],
+              ] as const
+            ).map(([l, v, tid, tint]) => (
+              <View key={tid} style={styles.sumCell} testID={`${tid}-cell`}>
+                <Text style={styles.cellLbl} numberOfLines={1}>{l}</Text>
+                <Text style={[styles.cellVal, { color: v > 0.5 ? tint : colors.onSurface }]} numberOfLines={1} adjustsFontSizeToFit testID={tid}>
+                  {formatCurrency(v)}
+                </Text>
+              </View>
+            ))}
           </View>
+          {(() => {
+            const last = [...payments]
+              .filter((p) => !(p as any).isCreditNote && (Number(p.amount) || 0) > 0)
+              .sort((x, y) => (new Date(y.date).getTime() - new Date(x.date).getTime()) || String((y as any).createdAt || "").localeCompare(String((x as any).createdAt || "")))[0];
+            return (
+              <View style={styles.lastPaid}>
+                <Ionicons name="time-outline" size={14} color={colors.muted} />
+                <Text style={styles.lastPaidText} testID="ledger-last-received" numberOfLines={1}>
+                  {last ? `Last received ${formatCurrency(last.amount)} on ${formatDate(last.date)}` : "No payments yet"}
+                </Text>
+              </View>
+            );
+          })()}
 
           {/* GST customer — Zoho-style split of the balance: billed dues,
               how much of it is overdue, and trips not yet invoiced. */}
@@ -1453,30 +1471,6 @@ export default function CustomerLedgerScreen() {
             );
           })() : null}
 
-          <View style={styles.metricsRow}>
-            <Metric
-              label="Opening"
-              suffix={totals.opening > 0 ? "Dr" : totals.opening < 0 ? "Cr" : undefined}
-              value={formatCurrency(Math.abs(totals.opening))}
-              tint={colors.onSurface}
-              testID="ledger-opening"
-            />
-            <View style={styles.vDiv} />
-            <Metric
-              label="Sales"
-              value={formatCurrency(totals.totalDebit)}
-              tint={colors.onSurface}
-              testID="ledger-total-debit"
-            />
-            <View style={styles.vDiv} />
-            <Metric
-              label="Received"
-              value={formatCurrency(totals.totalCredit + totals.advance)}
-              tint={colors.success}
-              testID="ledger-total-credit"
-            />
-          </View>
-
           {/* Advance shows in one slim line; Opening lives only in the list. */}
           {totals.advance !== 0 ? (
             <View style={styles.openingBanner}>
@@ -1492,7 +1486,9 @@ export default function CustomerLedgerScreen() {
               </View>
             </View>
           ) : null}
+        </View>
 
+        <View style={styles.ctaWrap}>
           {/* View Statements → opens the full Statement List screen
               directly. Date-range presets are inline chips on that
               screen (client request Oct 2026). */}
@@ -1547,6 +1543,12 @@ export default function CustomerLedgerScreen() {
           ) : null}
         </View>
 
+        {customer ? (
+          <CustomerDetailsCard
+            customer={customer}
+            onEdit={!isSupervisor ? () => router.push(`/add-customer?editId=${customer.id}`) : undefined}
+          />
+        ) : null}
         {/* Card timeline — client redesign (Oct 2026): the old wide table
             is replaced with a mobile-first list where every entry is its
             own card. Trips, Payments and (for GST customers) Invoices
@@ -1685,16 +1687,22 @@ export default function CustomerLedgerScreen() {
                         <View style={styles.cardBodyLeft}>
                           {row.kind === "trip" ? (
                             <>
-                              <Text style={styles.cardTitle} numberOfLines={1}>
-                                {materialName(row.materialId, row.materialName)}
-                                {row.dcNo ? <Text style={styles.dcInline}>{`  ·  DC ${formatDcNo(row.dcNo)}`}</Text> : null}
-                              </Text>
+                              <View style={styles.titleRow}>
+                                <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1}>
+                                  {materialName(row.materialId, row.materialName)}
+                                </Text>
+                                {row.dcNo ? (
+                                  <View style={styles.dcChip} testID={`dc-chip-${row.id}`}>
+                                    <Text style={styles.dcChipText} numberOfLines={1}>{`DC ${formatDcNo(row.dcNo)}`}</Text>
+                                  </View>
+                                ) : null}
+                              </View>
                               {(() => {
-                                const vnum = vehicleNum(row.vehicleId, row.vehicleNumber);
+                                // Vehicle lives in trip details only — keeps the row clean.
                                 const site = row.siteLandmark || row.siteLocation || row.deliveryAddress || "";
+                                const q = Number(row.quantity) || 0;
                                 const parts = [
-                                  row.quantity ? `${row.quantity} × ${formatCurrency(row.rate)}` : "",
-                                  vnum || "",
+                                  q ? `Qty: ${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}` : "",
                                   site,
                                 ].filter(Boolean);
                                 return parts.length ? (
@@ -1705,7 +1713,7 @@ export default function CustomerLedgerScreen() {
                           ) : row.kind === "payment" ? (
                             <>
                               <Text style={styles.cardTitle} numberOfLines={1}>
-                                {(row as any).isCreditNote ? "Credit Note" : "Payment received"}
+                                {(row as any).isCreditNote ? "Credit Note" : "Received"}
                                 {row.receiptNo ? <Text style={styles.dcInline}>{`  ·  ${row.receiptNo}`}</Text> : null}
                               </Text>
                               {(() => {
@@ -3255,17 +3263,32 @@ function Metric({
 const styles = StyleSheet.create({
   // Compact summary (client request, Jun 2026) — Net Balance in one row,
   // 4 metrics in one row, so transactions show sooner.
+  // Same card as Supplier Details: label → big amount → 3 tiles → last row.
   summary: {
     backgroundColor: colors.surface,
     marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
-    borderRadius: radius.md,
+    marginTop: spacing.md,
+    borderRadius: 16,
     borderColor: colors.border,
     borderWidth: 1,
-    padding: spacing.md,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.error,
+    padding: spacing.lg,
   },
+  sumLbl: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
+  sumAmt: { fontFamily: monoFont, fontSize: 26, fontWeight: "800", marginTop: 4 },
+  sumRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  sumCell: { flex: 1, minWidth: 0, padding: 10, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
+  cellLbl: { fontSize: 12, color: colors.muted },
+  cellVal: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", marginTop: 2 },
+  lastPaid: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.md },
+  lastPaidText: { flex: 1, fontSize: 12, color: colors.muted },
+  ctaWrap: { marginHorizontal: spacing.lg, marginBottom: spacing.sm },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  dcChip: { flexShrink: 0, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.brandTertiary },
+  dcChipText: { fontSize: 11, fontWeight: "700", color: colors.brandPrimary },
   gstSplitRow: {
+    marginTop: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
@@ -3508,20 +3531,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     flexShrink: 1,
-  },
-  // DC number chip next to the TRIP pill (client request, Oct 2026) —
-  // light blue background, brand-blue text.
-  dcChip: {
-    backgroundColor: colors.brandTertiary,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  dcChipText: {
-    fontSize: 9.5,
-    fontWeight: "700",
-    color: colors.brandPrimary,
-    letterSpacing: 0.3,
   },
   typePill: {
     flexDirection: "row",

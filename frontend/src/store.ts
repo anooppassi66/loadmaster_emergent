@@ -2589,6 +2589,17 @@ export async function seedIfEmpty(): Promise<void> {
 }
 
 // ------------------ Utils ------------------
+/** ₹ amount without ".00" for whole rupees; decimals only when real. */
+export function formatAmt(n: number): string {
+  const abs = Math.abs(n);
+  const frac = Math.abs(abs - Math.round(abs)) > 0.004;
+  const formatted = abs.toLocaleString("en-IN", {
+    minimumFractionDigits: frac ? 2 : 0,
+    maximumFractionDigits: frac ? 2 : 0,
+  });
+  return `${n < 0 ? "-" : ""}₹${formatted}`;
+}
+
 export function formatCurrency(n: number): string {
   const abs = Math.abs(n);
   const formatted = abs.toLocaleString("en-IN", {
@@ -4664,9 +4675,9 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       date: b.date,
       title: "Purchase",
       sub: b.note || undefined,
-      extra: b.qty && b.rate ? `Qty: ${b.qty.toFixed(3)} × ₹${b.rate.toLocaleString("en-IN")}` : undefined,
+      extra: b.qty && b.rate ? `Qty: ${parseFloat(Number(b.qty).toFixed(3))} × ₹${b.rate.toLocaleString("en-IN")}` : undefined,
       qtyLabel: b.qty
-        ? `${Number(b.qty).toFixed(3)}${b.rate ? ` × ${Number(b.rate).toLocaleString("en-IN")}` : b.unit ? ` ${b.unit}` : ""}`
+        ? `${parseFloat(Number(b.qty).toFixed(3))}${b.rate ? ` × ${Number(b.rate).toLocaleString("en-IN")}` : b.unit ? ` ${b.unit}` : ""}`
         : undefined,
       amount: Number(b.amount) || 0,
       photo: b.photo || undefined,

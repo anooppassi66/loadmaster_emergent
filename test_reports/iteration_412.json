@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test at 390x844 of the new Supplier-style balance card on Customer Details (app/customer/[id].tsx), the formatAmt rollout, the trip and payment row changes, and the supplier page. Tested Twins (Ravi 9666505054) plus Khvv, Candeur, Ravi, Raki and supplier Suresh (Task 6363636363). Almost everything works: the card shows the accent stripe, 'You'll Get', the big net amount (Twins ₹2,21,367 = 50,000 + 1,76,367 − 5,000) and the 3 tiles Opening Dr | Sales | Received. The tiles fit at 390px with no ellipsis, including ₹10,00,000 (scrollWidth<=clientWidth). 'No payments yet' shows when it should. No '.00' on whole amounts anywhere on the customer or supplier pages, and decimals appear only when real (₹787.50, ₹12,631.50 on Khvv). Trip rows show the light-blue 'DC 9787' chip inline (11/11 on Twins). Qty has no trailing zeros (25.6, 23, 25.68) and no vehicle number. Payment rows read 'Received · #018' and 'Payment received' is gone. The filter and View Statements row and the New GST Invoice button now sit below the card, with the Customer Details card under them. The filter dropdown works (Payments shows only the payment row). Customer Details expands. View Statements opens the statement screen. GST customers show the split strip inside the card, and New GST Invoice opens the 'From pending trips / New blank invoice' sheet. The statement PDF preview (about:srcdoc iframe) still uses .00 (2,21,367.00, 50,000.00, 750.00). No page errors. One real bug: in an IST timezone the 'Last received' date is one day early compared with the timeline.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Customer balance card - Last received row", "issue": "Date is off by one day for IST users. It uses String(last.date).slice(0,10) on a UTC ISO date (payments are stored as e.g. 2026-10-24T18:30:00.000Z, which is 25 Oct IST). With the browser timezone set to Asia/Kolkata: Twins card says 'Last received ₹5,000 on 24 Oct 2026' but the timeline lists the payment under 25 OCT 2026. Ravi (Task) card says '... ₹10,000 on 21 Nov 2026' but the row is under 22 NOV 2026. The timeline's dayKey() and the supplier page (fmtGroup(lastPaid.day)) both use the local day. Reference: app/customer/[id].tsx:1436", "testID": "ledger-last-received", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details (GST customer: Khvv, Candeur)", "issues": ["The 'No payments yet' / 'Last received' row sits right on top of the GST split strip with 0px gap (row ends at y=229, ledger-gst-split starts at y=229). Add a marginBottom of about 8px, or a top margin on gstSplitRow."]},
+      {"screen": "Customer Details (empty customer: Raki)", "issues": ["The 'No transactions yet' empty box touches the bottom of the Customer Details card with no gap.", "The left accent stripe is still red when the net is ₹0. Consider a neutral or brand colour when the balance is zero, to match the neutral ₹0 amount."]},
+      {"screen": "Supplier Details (Suresh)", "issues": ["Purchase rows still show 'Qty: 23.600 × ₹750' with trailing zeros, from src/store.ts:4678 b.qty.toFixed(3). This is inconsistent with the customer rows, which now show 'Qty: 25.6'."]},
+      {"screen": "New GST Invoice sheet", "issues": ["The 'From pending trips (2 trips · ₹35,...' label is cut off at 390px, so the total amount is hidden."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/ledger_data_probe.py"],
+  "action_items": [
+    "HIGH: app/customer/[id].tsx:1436, Last received date. Use the local day, not String(last.date).slice(0,10). Reuse the same dayKey/local conversion as the timeline, e.g. formatDate of the local Y-M-D from new Date(last.date). Also sort payments by the local day plus createdAt, like the timeline does.",
+    "Minor: add spacing between the lastPaid row and ledger-gst-split, and between the Customer Details card and the empty-state box.",
+    "Minor: src/store.ts:4678 supplier ledger 'extra'. Use parseFloat(b.qty.toFixed(3)) so it drops trailing zeros like the customer rows.",
+    "Minor (optional): use a neutral accent stripe when the net is 0, and shorten the 'From pending trips' label so the amount stays visible."
+  ],
+  "critical_code_review_comments": [
+    "app/customer/[id].tsx is 4161 lines, well over the 700-line guideline. Consider extracting the summary card, the timeline row and the statement sheet into src components.",
+    "The DC chip (styles.dcChip) has no testID. Consider testID='ledger-row-dc-chip' for automation.",
+    "In the 'Last received' code, payments are sorted with String(date).localeCompare only. Two payments on the same day are not ordered by createdAt, so the 'latest' one can be wrong when several are saved on one day."
+  ],
+  "updated_files": ["/app/backend/tests/ledger_data_probe.py (new, read-only data probe)"],
+  "success_rate": {"backend": "N/A", "frontend": "93%"},
+  "seed_data_creation": "None. Read-only testing; no records created or modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login (the root shows Create Account). Set localStorage gsm:device_id=e2e-test-device-1 first. To reproduce the timezone bug, emulate IST with a CDP session: cdp.send('Emulation.setTimezoneOverride', {timezoneId:'Asia/Kolkata'}). Customer ids: Twins mvlxy911-bn785vg (Ravi 9666505054); Khvv mwnfmyma-59c7wjr, Candeur mwnt2lbt-d5n7nbi, Ravi mwnckgd7-4pmbw1b, Raki mwq874z1-9ea8dhi under Task 6363636363. Supplier Suresh is /supplier/mwrnam9e-zu6whob (Task). PIN 2288. The statement PDF preview renders in an about:srcdoc iframe after you tap stmt-act-preview.",
+  "rca_of_issue": "The Last received date bug: payment.date is stored as UTC ISO (local midnight IST = previous day 18:30Z). The card does a string slice(0,10), which takes the UTC date, while the timeline groups by new Date(iso) local Y-M-D. Fix: derive the local date the same way as dayKey() before passing it to formatDate."
+}

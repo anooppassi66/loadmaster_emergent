@@ -15,6 +15,7 @@ import {
   deletePayment,
   deleteSupplierPurchase,
   getCustomer,
+  formatAmt,
   getPayment,
   getSupplierLedger,
   getSupplierPurchase,
@@ -40,7 +41,7 @@ import { docFileName, downloadPdf, shareToWhatsApp } from "../../src/pdf";
 import { ownerBrandName } from "../../src/bizDetails";
 import { StatementPreview } from "../../src/StatementPreview";
 
-const rs = (n: number) => `₹${Math.round(Math.abs(n)).toLocaleString("en-IN")}`;
+const rs = (n: number) => formatAmt(Math.abs(n));
 const pad = (n: number) => String(n).padStart(2, "0");
 /** Any stored date (ISO / YYYY-MM-DD) → local YYYY-MM-DD. */
 const ymd = (iso: string) => {

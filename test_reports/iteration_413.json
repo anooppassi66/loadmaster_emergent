@@ -1,0 +1,27 @@
+{
+  "summary": "Small frontend retest of the iteration_412 fixes at 390x844, with the browser timezone set to Asia/Kolkata through a CDP override. All 5 fixes pass. (1) Last received now matches the timeline day: Twins shows 'Last received ₹5,000 on 25 Oct 2026' and the 25 OCT 2026 group is present. Ravi (Task) shows '₹10,000 on 22 Nov 2026', matching the 22 NOV 2026 group. (2) Raki has a net of ₹0 and its stripe is neutral rgb(226,232,240), the border colour. The red stripe stays on positive balances. The green stripe for an advance was checked in code only (line 1378); no advance customer was available to test. (3) Khvv and Candeur (GST) have a 12px gap between the Last received row and ledger-gst-split. (4) Supplier Suresh rows read 'Qty: 23.6 × ₹750' and 'Qty: 26.9 × ₹600', with no trailing zeros. (5) dc-chip-<id> testIDs are present: 11 on Twins, 7 on Ravi. No regressions: no '.00' amounts, the tiles render, and there are no page errors. One minor item from 412 remains: on Raki the empty-state box still touches the Customer Details card.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details (empty customer: Raki)", "issues": ["Carried over from 412, not part of this fix set: the 'No transactions yet' box still sits directly under the Customer Details card with almost no gap."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional minor: add about 8px top margin to the empty-state box under the Customer Details card (Raki)."
+  ],
+  "critical_code_review_comments": [
+    "app/customer/[id].tsx:1431 sorts with new Date(date). If an old payment stores a plain 'YYYY-MM-DD' date, it is parsed as UTC midnight, while full ISO dates are parsed as instants. This is fine for the current data, which is all full ISO. Using toDate() from src/dateFormat for both would make the sort fully consistent.",
+    "app/customer/[id].tsx is still about 4160 lines; consider splitting it."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (5/5 fixes verified)"},
+  "seed_data_creation": "None. Read-only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Same setup as 412: set localStorage gsm:device_id=e2e-test-device-1, log in at /login, PIN 2288. IST emulation: cdp.send('Emulation.setTimezoneOverride',{timezoneId:'Asia/Kolkata'}). Customer ids: Twins mvlxy911-bn785vg (Ravi 9666505054); Ravi mwnckgd7-4pmbw1b, Raki mwq874z1-9ea8dhi, Khvv mwnfmyma-59c7wjr, Candeur mwnt2lbt-d5n7nbi, and supplier Suresh mwrnam9e-zu6whob (all under Task 6363636363).",
+  "rca_of_issue": ""
+}
