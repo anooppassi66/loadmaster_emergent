@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend tests (390x844 web preview) of the Home Notes FAB and the Bank Accounts share sheet. Everything requested passed (100%). FAB: at the top it is a 107x56 'Notes' pill. Scrolling down shrinks it to a 56x56 circle, scrolling up brings the label back, and returning to the top expands it. Admin Ravi: tapping the FAB shows home-notes-sites and home-notes-banks above it with a dim backdrop. The icon becomes × and the aria-label becomes 'Close notes'. Tapping the backdrop closes the menu. Sites goes to /sites and Bank Details to /bank-accounts. The menu is closed when you come back to Home. A TEST_ supervisor tapping the FAB goes straight to /sites with no speed-dial. Bank Accounts: an account with a cheque photo opens bank-share-sheet titled 'Share on WhatsApp' with the bank-share-text and bank-share-photo options. 'Details only' closes the sheet and opens a wa.me link (which redirects to api.whatsapp.com) with the full details. 'Details + Cheque Photo' on headless web copied the details to the clipboard (checked). navigator.canShare is undefined there, so it fell back to the text share, which is the expected path. An account without a photo shared directly, with no sheet. No page errors and no red screen. Deprecated packages detected: none. Native image share via expo-sharing was not checked (web only).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "The response body includes the user's pinHash (bcrypt) along with the session token. The client should not receive the hash. Strip pinHash from the signin response. This was already there before this change."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (admin, scrolled to top)", "issues": ["At the top, the expanded 107px Notes pill (bottom-right, y~681) covers the 'Collected' value in the TODAY card. It is readable once you scroll, and the 80px bottom padding stops it covering the last content. Minor."]},
+      {"screen": "Bank Accounts share sheet (web)", "issues": ["When 'Details + Cheque Photo' is chosen on a browser without file share support, it silently falls back to a text-only WhatsApp share. Nothing tells the user that the photo was not attached. Consider a toast."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter427.py"],
+  "action_items": [
+    "Optional: show a hint/toast when the web photo share falls back to text-only (navigator.canShare unsupported)",
+    "Optional: strip pinHash from the /api/signin response"
+  ],
+  "critical_code_review_comments": [
+    "NotesFab.tsx is clean: Pressables have testIDs and accessibility labels, the animation uses useNativeDriver:false for maxWidth (needed), and items.length===1 navigates directly for supervisors.",
+    "(tabs)/index.tsx is 2438 lines, well over the 700-line guideline. It should be split (this was already the case).",
+    "bank-accounts.tsx shareWithPhoto: if Clipboard.setStringAsync throws on web (no permission), the catch shows a 'Could not share the photo' error and stops the share. It did not happen in testing, but the clipboard write could be made best-effort (try/catch on its own)."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter427.py (new test helper only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created and then deleted by id: bank accounts TEST_PhotoBank427 (9cdc72eb-0540-498a-bb11-aa7aaec99a35, with cheque photo) and TEST_NoPhoto427 (c57a140d-76d4-4bdd-82ea-dd43f1a9cf22), and supervisor TEST_Sup427 (40fdf5df-71f8-4d09-ae09-d6dab33af4fb). All DELETE calls returned 200. Bank deletes are soft deletes.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The /api/signin response is the flat user object (id, sessionToken...), not {user:...}. helper_iter427.py create/remove makes the TEST_ bank accounts (with and without a photo) and a TEST_ supervisor under Ravi. In headless Chromium navigator.canShare is undefined, so the photo share always falls back to wa.me. The Home ScrollView has no testID; scroll with mouse.wheel at (195,500)."
+}

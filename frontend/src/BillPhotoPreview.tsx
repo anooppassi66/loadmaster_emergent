@@ -52,7 +52,7 @@ function fileNameFor(title?: string) {
 }
 
 /** Native: materialise any uri (data:, http(s), file://) as a local file. */
-async function toLocalFile(uri: string, name: string): Promise<string> {
+export async function toLocalFile(uri: string, name: string): Promise<string> {
   if (uri.startsWith("file://")) return uri;
   const target = `${FileSystem.cacheDirectory}${name}`;
   if (uri.startsWith("data:")) {

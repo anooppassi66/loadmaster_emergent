@@ -1,6 +1,9 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { FlatList, Image, Linking, Platform, Pressable, StyleSheet, View } from "react-native";
+import * as Sharing from "expo-sharing";
+import { ActionSheet } from "../src/ActionSheet";
+import { toLocalFile } from "../src/BillPhotoPreview";
 import * as Clipboard from "expo-clipboard";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -105,7 +108,33 @@ export default function BankAccountsScreen() {
   useFocusEffect(useCallback(() => void load(), [load]));
   useSyncedLoader(load);
 
-  const share = (b: BankAccount) => {
+  const [shareFor, setShareFor] = useState<BankAccount | null>(null);
+  const share = (b: BankAccount) => (b.chequePhoto ? setShareFor(b) : shareText(b));
+  /** Cheque photo + bank details. Details are copied too, because some
+   *  Android WhatsApp builds drop the text that comes with an image. */
+  const shareWithPhoto = async (b: BankAccount) => {
+    const text = bankShareText(b, business);
+    const name = `Cheque_${b.bankName.replace(/[^A-Za-z0-9]+/g, "_")}.jpg`;
+    try {
+      await Clipboard.setStringAsync(text).catch(() => {});
+      if (Platform.OS === "web") {
+        const nav: any = (globalThis as any).navigator;
+        const file = new File([await (await fetch(b.chequePhoto!)).blob()], name, { type: "image/jpeg" });
+        if (nav?.canShare?.({ files: [file] })) await nav.share({ files: [file], text });
+        else {
+          toast.error("Photo sharing isn't supported here — sending details only");
+          return shareText(b);
+        }
+      } else {
+        const local = await toLocalFile(b.chequePhoto!, name);
+        await Sharing.shareAsync(local, { mimeType: "image/jpeg", dialogTitle: "Share cheque", UTI: "public.jpeg" });
+      }
+      toast.success("Bank details copied — paste as caption");
+    } catch (e: any) {
+      if (e?.name !== "AbortError") toast.error("Could not share the photo. Please try again.");
+    }
+  };
+  const shareText = (b: BankAccount) => {
     const text = encodeURIComponent(bankShareText(b, business));
     Linking.openURL(Platform.OS === "web" ? `https://wa.me/?text=${text}` : `whatsapp://send?text=${text}`).catch(() =>
       Linking.openURL(`https://wa.me/?text=${text}`),
@@ -176,6 +205,40 @@ export default function BankAccountsScreen() {
             </View>
           </View>
         )}
+      />
+      <ActionSheet
+        testID="bank-share-sheet"
+        visible={!!shareFor}
+        onClose={() => setShareFor(null)}
+        title="Share on WhatsApp"
+        actions={[
+          {
+            key: "text",
+            label: "Details only",
+            ionicon: "document-text-outline",
+            tone: "brand" as const,
+            testID: "bank-share-text",
+            hint: "Bank name, A/c number, IFSC",
+            onPress: () => {
+              const b = shareFor!;
+              setShareFor(null);
+              shareText(b);
+            },
+          },
+          {
+            key: "photo",
+            label: "Details + Cheque Photo",
+            ionicon: "image-outline",
+            tone: "brand" as const,
+            testID: "bank-share-photo",
+            hint: "Sends the cheque photo with the details",
+            onPress: () => {
+              const b = shareFor!;
+              setShareFor(null);
+              shareWithPhoto(b);
+            },
+          },
+        ]}
       />
       <Pressable
         testID="bank-add"
