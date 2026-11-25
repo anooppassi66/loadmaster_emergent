@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the simplified Site reminder (Ravi admin, 390x844, public preview URL). All requested flows PASS (100%). Home Notes FAB -> Sites -> Add Site -> Add Reminder: the box shows only 'Reminder Date' (value 'Select date' + calendar icon) and 'Reminder Note'. There are no Tomorrow/1 week/Reminder Time chips and no AM/PM text. The transparent <input type=date> (site-rem-date-input) covers the box: elementFromPoint at the centre returns the INPUT, and min is today (2026-11-25). Saving without a date shows the toast 'Select a reminder date' and stays on the form. Filling 2026-11-26 shows '26 Nov 2026' straight away. After saving, the chip reads 'Call builder · 26 Nov 2026' (date only), and the API has reminderAt=2026-11-26T09:00:00.000Z (browser timezone is UTC, so 09:00 local). A seeded past reminder (20 Nov) shows a red chip (bg #FEE2E2, text #DC2626); a future one is blue. Edit: the date and note load correctly. Typing a past date is blocked on save with 'Reminder date is in the past'. Changing to 03 Dec saves and the chip updates. Saving without changes keeps the date. Saving an unchanged past reminder is allowed and keeps the original time. Tapping X shows 'Add Reminder' again, and saving clears reminderAt (API returns null) and removes the chip. No console errors. Cleanup: both TEST_ sites deleted by id; Ravi now has 0 sites again.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Sites list reminder chip date format", "issue": "sites.tsx:68 uses toLocaleDateString('en-GB', {month:'short'}). Modern ICU (Node ICU 78.3; recent Chrome is likely the same) gives '05 Sept 2026' for September, while PickDateField uses its own MONTHS array and gives '05 Sep 2026'. So the list and the form show different text for September dates. Hermes/Android Intl output may differ too. Fix: share one formatter (export the PickDateField MONTHS-based formatter).", "testID": "site-reminder-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/.screenshots/rem1.png", "/app/.screenshots/rem2.png", "/app/.screenshots/rem3.png", "/app/.screenshots/rem4.png", "/app/.screenshots/rem5.png", "/app/.screenshots/rem6.png"],
+  "action_items": [
+    "LOW: Use the same 'DD Mon YYYY' formatter for the sites.tsx chip and PickDateField, so September does not show as 'Sept' in the list.",
+    "LOW (optional): If the user picks today, reminderAt is set to 09:00 today, which may already be past at save time. Consider using a later time, e.g. now + 1h, when today is picked."
+  ],
+  "critical_code_review_comments": [
+    "site-form.tsx:201 'Add Reminder' resets remDate but keeps remNote, so after X and re-add the old note is still there. This is harmless because the note is only saved when reminderAt is set, but it could be cleared for consistency.",
+    "PickDateField web: the input min does not stop typed or programmatic past dates (the display shows e.g. '05 Jan 2020'). The save-time check in site-form.tsx:108 catches this, so it is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_RemSite1 (UI) and TEST_RemPast (API, past reminderAt). Both deleted by id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the public URL https://customer-trips.preview.emergentagent.com (EXPO_PUBLIC_BACKEND_URL; there is no EXPO_BACKEND_URL key in frontend/.env). Log in through the UI: set localStorage gsm:device_id=e2e-test-device-1, then fill login-phone/login-pin and tap login-submit. Set a date with page.locator('[data-testid=site-rem-date-input]').fill('yyyy-mm-dd'). Browser timezone is UTC. Ravi starts with 0 sites.",
+  "rca_of_issue": ""
+}

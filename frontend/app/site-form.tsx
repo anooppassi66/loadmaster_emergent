@@ -13,14 +13,13 @@ import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
 import { Button, Field } from "../src/ui";
-import { DateField } from "../src/DateField";
+import { PickDateField } from "../src/PickDateField";
 
-const TIMES = ["09:00", "10:00", "12:00", "15:00", "18:00"];
-const timeLabel = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
+const startOfToday = () => {
+  const t = new Date();
+  t.setHours(0, 0, 0, 0);
+  return t;
 };
-const dmy = (d: Date) => `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
 
 /** Add / edit a Site (Notes → Sites). */
 export default function SiteForm() {
@@ -35,10 +34,9 @@ export default function SiteForm() {
   const [location, setLocation] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [notes, setNotes] = useState("");
-  // Follow-up reminder: date (DD-MM-YYYY) + time chip + short note.
+  // Follow-up reminder: date only (saved at 9 AM) + short note.
   const [remOpen, setRemOpen] = useState(false);
-  const [remDate, setRemDate] = useState("");
-  const [remTime, setRemTime] = useState("10:00");
+  const [remDate, setRemDate] = useState<Date | null>(null);
   const [remNote, setRemNote] = useState("");
   // Saved reminder (ISO) — only a CHANGED reminder must be in the future.
   const [origRem, setOrigRem] = useState<string | null>(null);
@@ -60,8 +58,7 @@ export default function SiteForm() {
       if (s.reminderAt) {
         const d = new Date(s.reminderAt);
         setRemOpen(true);
-        setRemDate(dmy(d));
-        setRemTime(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
+        setRemDate(d);
         setRemNote(s.reminderNote || "");
         setOrigRem(d.toISOString());
       }
@@ -101,16 +98,15 @@ export default function SiteForm() {
       return;
     }
     let reminderAt: string | null = null;
+    if (remOpen && !remDate) {
+      toast.error("Select a reminder date");
+      return;
+    }
     if (remOpen && remDate) {
-      const [dd, mm, yy] = remDate.split("-").map(Number);
-      const [h, m] = remTime.split(":").map(Number);
-      const d = new Date(yy, (mm || 1) - 1, dd || 1, h || 0, m || 0);
-      if (isNaN(d.getTime())) {
-        toast.error("Pick a valid reminder date");
-        return;
-      }
-      if (d.toISOString() !== origRem && d.getTime() < Date.now() - 60000) {
-        toast.error("Reminder time is in the past");
+      const d = new Date(remDate);
+      if (d.toISOString() !== origRem) d.setHours(9, 0, 0, 0);
+      if (d.toISOString() !== origRem && d < startOfToday()) {
+        toast.error("Reminder date is in the past");
         return;
       }
       reminderAt = d.toISOString();
@@ -202,9 +198,8 @@ export default function SiteForm() {
             testID="site-add-reminder"
             onPress={() => {
               setRemOpen(true);
-              const t = new Date();
-              t.setDate(t.getDate() + 1);
-              setRemDate(dmy(t));
+              setRemDate(null);
+              setRemNote("");
             }}
             style={({ pressed }) => [styles.locBtn, pressed && { opacity: 0.85 }]}
           >
@@ -220,31 +215,7 @@ export default function SiteForm() {
                 <Ionicons name="close" size={20} color={colors.muted} />
               </Pressable>
             </View>
-            <View style={styles.chipRow}>
-              {([["Tomorrow", 1], ["In 1 week", 7]] as const).map(([l, n]) => (
-                <Pressable
-                  key={l}
-                  testID={`site-rem-${n}`}
-                  onPress={() => {
-                    const t = new Date();
-                    t.setDate(t.getDate() + n);
-                    setRemDate(dmy(t));
-                  }}
-                  style={styles.chip}
-                >
-                  <Text style={styles.chipText}>{l}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <DateField testID="site-rem-date" label="Reminder Date" value={remDate} onChange={setRemDate} height={48} />
-            <Text style={styles.remLabel}>Reminder Time</Text>
-            <View style={[styles.chipRow, { marginBottom: spacing.lg }]}>
-              {TIMES.map((t) => (
-                <Pressable key={t} testID={`site-rem-time-${t}`} onPress={() => setRemTime(t)} style={[styles.chip, remTime === t && styles.chipOn]}>
-                  <Text style={[styles.chipText, remTime === t && styles.chipTextOn]}>{timeLabel(t)}</Text>
-                </Pressable>
-              ))}
-            </View>
+            <PickDateField testID="site-rem-date" label="Reminder Date" value={remDate} onChange={setRemDate} minDate={startOfToday()} />
             <Field testID="site-rem-note" label="Reminder Note" placeholder="Reminder note" value={remNote} onChangeText={setRemNote} />
           </View>
         )}
@@ -263,12 +234,6 @@ const styles = StyleSheet.create({
   remBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, paddingBottom: 0 },
   remHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: spacing.sm },
   remTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
-  remLabel: { fontSize: 14, fontWeight: "600", color: colors.onSurface, marginBottom: 8 },
-  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: spacing.md },
-  chip: { minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, justifyContent: "center" },
-  chipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  chipText: { fontSize: 13, fontWeight: "600", color: colors.onSurface },
-  chipTextOn: { color: colors.onBrand },
   locBtn: {
     marginBottom: spacing.lg,
     flexDirection: "row",

@@ -3,6 +3,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { FlatList, Linking, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../src/AppText";
+import { fmtDayMonYear } from "../src/PickDateField";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { SearchBar } from "../src/SearchBar";
 import { useSafeAreaInsets } from "../src/safeArea";
@@ -62,8 +63,10 @@ export default function SitesScreen() {
               {s.reminderAt ? (
                 (() => {
                   const d = new Date(s.reminderAt);
-                  const due = d.getTime() < Date.now();
-                  const when = d.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" });
+                  const today = new Date();
+                  today.setHours(0, 0, 0, 0);
+                  const due = d < today;
+                  const when = fmtDayMonYear(d);
                   return (
                     <View style={[styles.remChip, due && styles.remChipDue]} testID={`site-reminder-${s.id}`}>
                       <Ionicons name="alarm-outline" size={12} color={due ? colors.error : colors.brand} />
