@@ -1,0 +1,45 @@
+{
+  "summary": "Tested the Notes feature (Sites + Bank Accounts) on the backend and the UI at 390x844, as admin Ravi and as a TEST_ supervisor. Backend: 14 of 16 tests pass. Sites CRUD, sync, the supervisor 403/empty bank_accounts rules and validation all work. The 2 failures are security gaps: the bank_accounts role guard trusts the X-User-Id header, and PATCH/DELETE has no tenant check. UI as admin: the FAB, sheet (both options), Sites add/validation/edit/search/delete/WhatsApp/use-current-location/map icon, data persisting after reload, Bank one-time import, validation errors, adding SBI and UCO, unique Primary, Business Settings bank fields updated, masked A/c, Copy toast + clipboard text, and Share opening wa.me with formatted text all work. Bugs: (1) Supervisors could not open /sites because the route guard in _layout.tsx redirected them home. FIXED. (2) A fresh login followed by a quick open of Bank Accounts creates a DUPLICATE Primary account that is saved to the backend. (3) The one-time import also runs for supervisors: bank details are written to the supervisor's local storage and a POST gets a 403. (4) The FAB covers home content at the bottom of the page.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST/PATCH/DELETE /api/bank_accounts", "issue": "The role guard (_assert_collection_allowed) reads the role from `actor` (require_active_user), which is looked up from the client-supplied X-User-Id header, not from the session. A supervisor Bearer token with X-User-Id set to the admin's id gets 200 on POST. And an admin calling with only a Bearer token (no X-User-Id) gets 403 'Only the business owner…'. The guard should use the session user (`me` from session_user).", "priority": "HIGH"},
+      {"endpoint": "PATCH/DELETE /api/sites/{id} and /api/bank_accounts/{id} (generic make_crud)", "issue": "There is no tenant ownership check on update or delete. Admin Task (6363636363) could PATCH (200, name changed) and DELETE (200, row soft-deleted) a site owned by admin Ravi. _delete does not even depend on session_user. This matters most for bank_accounts: any admin can overwrite another tenant's bank details. The fix is to filter update_one/find_one by _tenant_query(me).", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Supervisor route guard (_layout.tsx allowedTop)", "issue": "'sites' and 'site-form' were missing from the supervisor allow-list. Tapping Notes → Sites closed the sheet and redirected to home. FIXED by adding both keys.", "testID": "home-notes-sites", "priority": "HIGH (fixed)"},
+      {"component": "bank-accounts.tsx one-time import (lines 44-67)", "issue": "Race condition: the import runs when the LOCAL list is empty and the gsm:bank_accounts_seeded key is unset. On a fresh device or login, if Bank Accounts is opened before the initial /api/sync pull finishes, the Business Settings bank is imported again. Reproduced: a duplicate 'TEST_UCO Bank' was created, the list showed 2 Primary badges, and the duplicate was saved to the backend. The seeded key is also device-wide rather than per-admin, and deleting all accounts and then using a new device re-imports. Fix: wait for the initial sync or check the server list (GET /api/bank_accounts) before importing, skip if any row has the same accountNumber, and key the flag by adminId.", "testID": "bank-accounts-screen", "priority": "HIGH"},
+      {"component": "bank-accounts.tsx role check order", "issue": "load() (which includes the import) runs through useFocusEffect/useSyncedLoader before the supervisor lock return. For a supervisor it calls apiGetBusinessSettings, writes the business bank account into the supervisor's local gsm:bank_accounts storage and fires POST /api/bank_accounts (backend log shows 403). This exposes bank data on a supervisor device and may leave a failing op in the outbox. Skip load() when the role is not admin or super_admin. Note: the _layout guard now redirects supervisors from /bank-accounts to home, so the lock message itself never shows.", "testID": "bank-accounts-screen", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (app/(tabs)/index.tsx)", "issues": ["The Notes FAB (x273-374, y689-737 at 390x844) covers the Collected amount in the TODAY card on first view. At the bottom of the scroll it still covers the last Top Dues amount (₹1,32,701), because the scroll content has no bottom padding to clear the FAB. Add paddingBottom of about 80 to the home ScrollView content."]},
+      {"screen": "Sites / Bank Accounts", "issues": ["The global toast covers the ScreenHeader title and back button for about 2s after save. This is minor and existing behaviour."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_423_notes_sites_banks.py", "/app/test_reports/pytest/pytest_iteration_423.xml", "/app/backend/tests/iter423_helper.py", "/app/backend/tests/iter423_sup.py"],
+  "action_items": [
+    "HIGH: In make_crud _create/_update/_delete, check the bank_accounts role from the session user (session_user `me`), not the X-User-Id `actor`.",
+    "HIGH: Add a tenant ownership check (_tenant_query(me)) to the make_crud PATCH and DELETE handlers, at least for sites and bank_accounts.",
+    "HIGH: Fix the bank-accounts one-time import race: check the server list or wait for the initial sync, dedupe by accountNumber, and key the seeded flag per adminId.",
+    "MEDIUM: Do not run the bank-accounts load()/import for non-admin roles.",
+    "LOW: Add bottom padding to the home ScrollView content so the Notes FAB doesn't cover the last rows.",
+    "LOW (product): Deleting the Primary account, or switching Primary off, leaves its details in Business Settings and leaves no account as Primary. Consider prompting the user to pick a new Primary."
+  ],
+  "critical_code_review_comments": [
+    "server.py require_active_user trusts the X-User-Id header. Using it for authorisation (the bank_accounts guard) is spoofable.",
+    "make_crud _delete has no session dependency or tenant filter, so a cross-tenant soft-delete is possible.",
+    "bank-account-form.tsx un-sets the other Primary accounts with one PATCH each in a loop. This is fine for a few accounts, but it is not atomic across devices.",
+    "store.ts deleteNote removes the row from local storage completely instead of soft-deleting it. This works because the server soft-deletes and the sync delta carries it."
+  ],
+  "updated_files": ["/app/frontend/app/_layout.tsx (added sites and site-form to the supervisor allowedTop list)"],
+  "success_rate": {"backend": "87.5% (14/16)", "frontend": "about 88% (all admin flows pass; supervisor Sites passes after the fix; the import race and supervisor import side-effect fail)"},
+  "seed_data_creation": "Temporarily set Ravi's Business Settings bank fields to TEST_HDFC values to test the import, then restored them to their original empty strings. All TEST_ sites, bank accounts and the TEST_SupUI423 supervisor were deleted by id. Final state: Ravi has 0 sites, 0 bank_accounts, and empty BS bank fields.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login at /login after setting localStorage gsm:device_id=e2e-test-device-1. Field testIDs sit on the TextInput (fill directly). API tests must send X-User-Id with the Bearer token (as api.ts does), otherwise admin bank_accounts calls return 403. Use iter423_sup.py to create or delete a TEST_ supervisor, and iter423_helper.py set|restore|show|cleanbanks|cleansites. Ravi's BS bank fields were originally empty. Web confirm dialogs need an async dialog handler that awaits d.accept().",
+  "rca_of_issue": "Duplicate bank import: bank-accounts.tsx load() decides from the local AsyncStorage list, which is still empty right after login before the initial sync, and from a device-wide seeded flag. Reproduce: clear localStorage, log in as Ravi, immediately go to Notes → Bank Accounts, and a second copy of the Business Settings bank appears marked Primary. Supervisor /sites redirect: the _layout.tsx supervisor allowedTop map did not include the new routes."
+}

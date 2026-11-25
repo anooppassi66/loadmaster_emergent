@@ -950,3 +950,36 @@ export type SupplierPurchase = {
   createdAt: string;
   updatedAt?: string;
 };
+
+/** Notes → Sites: building site + builder contact (Admin & Supervisor). */
+export type Site = {
+  id: string;
+  adminId?: string | null;
+  name: string;
+  builderName?: string;
+  builderPhone?: string;
+  location?: string;
+  lat?: number | null;
+  lng?: number | null;
+  notes?: string;
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+};
+
+/** Notes → Bank Accounts: owner's bank accounts (Admin only). */
+export type BankAccount = {
+  id: string;
+  adminId?: string | null;
+  nickname?: string;
+  bankName: string;
+  holderName?: string;
+  accountNumber: string;
+  ifsc?: string;
+  branch?: string;
+  accountType?: string;
+  upiId?: string;
+  isPrimary?: boolean;
+  createdAt: string;
+  updatedAt?: string;
+};

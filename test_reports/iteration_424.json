@@ -1,0 +1,40 @@
+{
+  "summary": "Retest of the Notes security and bank fixes from iteration 423. Backend: 27 of 27 tests pass (11 new iter-424 tests plus 16 from iter-423). Passing: a supervisor with a spoofed X-User-Id gets 403 on POST, PATCH and DELETE. An admin with only a Bearer token gets 200 for the full bank CRUD. A cross-tenant PATCH or DELETE on sites and bank_accounts gets 404 and the row is unchanged. A POST that reuses another tenant's id gets 404. Create and update force adminId to the caller's tenant. Supervisor sites CRUD works, and trips, customers and payments CRUD are unaffected. UI at 390x844: a fresh login followed by a quick FAB → Bank Accounts creates no duplicate when the server already has the account. The supervisor sees no Banks option, /bank-accounts redirects home, and there is no bank GET or POST and no local bank cache. The Home FAB no longer covers the last Top Dues row. The Primary switch is locked on the current primary and the hint shows. Deleting the primary promotes the next account and patches Business Settings (verified on the server). Supervisor Sites open and add both work. ONE FAILURE: when the server has 0 accounts and Business Settings has a bank, the one-time import still runs twice at the same time, creating 2 duplicate Primary accounts on the server.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "bank-accounts.tsx one-time import (load, lines ~44-71)", "issue": "Concurrency race. load() is called by both useFocusEffect and useSyncedLoader, and again when sync emits. On a fresh login with the server at 0 accounts and the BS bank set, two load() calls run in parallel. Each sees an empty local list and no flag, each GETs /bank_accounts (both return []), and each POSTs the import. Reproduced: network showed GET, GET, POST, POST within 200ms, then the list showed 2 'TEST_HDFC Bank' cards, both Primary, and both were saved to the server. Fix: add a module-level in-flight guard (e.g. `let importing: Promise<void> | null`) or a useRef, so that only one import runs. Or set the per-scope flag before the POST.", "testID": "bank-accounts-screen", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Deep link or reload straight to /bank-accounts on a fresh device", "issue": "LOW. Only Home's focus effect triggers fullResync. If the background login resync is interrupted (page reload, app kill) and the user opens /bank-accounts directly, the screen shows 'No bank accounts yet' indefinitely, even though GET /bank_accounts returned the server row. Consider rendering the server list when the local list is empty, or triggering a pull on that screen.", "affected_testIDs": ["bank-accounts-screen"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_424_notes_security.py",
+    "/app/backend/tests/test_iteration_423_notes_sites_banks.py",
+    "/app/backend/tests/iter424_primary_setup.py",
+    "/app/test_reports/pytest/pytest_iteration_424.xml"
+  ],
+  "action_items": [
+    "HIGH: Serialise the bank-accounts one-time import so concurrent load() calls cannot both POST. Use a module-level promise or lock, or set the flag before importing. Optionally also dedupe on the server: reject or ignore a bank_accounts create when the same adminId and accountNumber already exists.",
+    "LOW: Deleting the LAST bank account (the primary) leaves its details in Business Settings, because there is no next account to promote. Decide whether to clear the BS bank fields or keep them as invoice details.",
+    "LOW: On the bank-accounts screen, show the server rows (or pull a sync) when the local cache is empty."
+  ],
+  "critical_code_review_comments": [
+    "server.py _notes_guard is correct: the role comes from the session, the tenant check runs on oid for both PATCH/DELETE and upsert-style POST, and adminId is forced. Other collections still call _assert_collection_allowed(actor) with the header-derived actor, which is unchanged behaviour.",
+    "bank-accounts.tsx: `!list.some(b => b.accountNumber === s.bankAccountNumber)` is always true, because the branch only runs when list is empty. The dedupe really depends only on server.length. It does not dedupe by account number against the server.",
+    "bank-account-form.tsx: for a new account the Primary switch defaults ON only when there are 0 accounts. The user can switch it off, which leaves no primary. Minor."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (27/27)", "frontend": "about 90% (all requested flows pass except the concurrent duplicate import when the server has 0 accounts)"},
+  "seed_data_creation": "Temporary data only: Ravi's BS bank fields were set to TEST_ values and then RESTORED to empty strings. TEST_ bank accounts (including the 2 duplicates created by the bug), TEST_SupUISite424, the TEST_SupUI423 supervisor (id 365fd2ed…) and the pytest TEST_ users and customers were all deleted by id. Final state: Ravi has 0 sites, 0 bank_accounts, and empty BS bank fields.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Reproduce the race: run iter423_helper.py set (BS bank), make sure the server has 0 TEST_ banks (iter424_primary_setup.py clean), clear localStorage while keeping gsm:device_id=e2e-test-device-1, log in as Ravi, then tap home-notes-fab and immediately home-notes-banks (click via element.click(), because the sheet animates). Watch for 2 POST /api/bank_accounts. Use in-app navigation, not page.goto, after login: a page reload kills the background fullResync. iter424_primary_setup.py creates A (primary, also in BS) and B, and prints their ids. Always run iter423_helper.py restore at the end.",
+  "rca_of_issue": "Duplicate import: useFocusEffect(load) and useSyncedLoader(load) both call load() on mount. load() is async and has no in-flight guard. The flag is written only after the GET and POST, so both calls pass the `!list.length && !flag` check and the `server.length === 0` check before either POST lands."
+}

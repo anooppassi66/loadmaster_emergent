@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, CreditNote, CreditNoteRefund, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, SupervisorSalary, SupplierPurchase, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, CreditNote, CreditNoteRefund, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, SupervisorSalary, SupplierPurchase, Site, BankAccount, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { emitSync, purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
@@ -27,6 +27,8 @@ const K = {
   supervisorLedger: "gsm:supervisor_ledger",
   supervisorSalaries: "gsm:supervisor_salaries",
   supplierPurchases: "gsm:supplier_purchases",
+  sites: "gsm:sites",
+  bankAccounts: "gsm:bank_accounts",
   seeded: "gsm:seeded_v1",
   users: "gsm:users",
   session: "gsm:session",
@@ -1531,6 +1533,43 @@ export async function listPendingPurchaseBills(): Promise<PurchaseBill[]> {
     (b) => b.returnStatus !== "filed" && (!b.reminderDate || toYmd(b.reminderDate) <= today),
   );
 }
+
+// ---------------- Notes: Sites & Bank Accounts ----------------
+type NotesKind = "sites" | "bank_accounts";
+const NOTES_KEY: Record<NotesKind, string> = { sites: K.sites, bank_accounts: K.bankAccounts };
+async function listNotes<T>(kind: NotesKind): Promise<T[]> {
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(await readList<any>(NOTES_KEY[kind]), scope)
+    .filter((r: any) => !r.deleted)
+    .sort((a: any, b: any) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt))) as T[];
+}
+async function saveNote<T extends { id: string }>(kind: NotesKind, input: Partial<T> & { id?: string }): Promise<T> {
+  const list = await readList<any>(NOTES_KEY[kind]);
+  const now = new Date().toISOString();
+  const existing = input.id ? list.find((r) => r.id === input.id) : undefined;
+  if (existing) {
+    const next = { ...input, updatedAt: now };
+    await writeList(NOTES_KEY[kind], list.map((r) => (r.id === existing.id ? { ...r, ...next } : r)));
+    pushUpdate(kind, existing.id, next);
+    return { ...existing, ...next } as T;
+  }
+  const row = { ...input, id: uid(), adminId: await getMyAdminScope(), createdAt: now, updatedAt: now } as unknown as T;
+  list.push(row);
+  await writeList(NOTES_KEY[kind], list);
+  pushEntity(kind, row as any);
+  return row;
+}
+async function deleteNote(kind: NotesKind, id: string): Promise<void> {
+  const list = await readList<any>(NOTES_KEY[kind]);
+  await writeList(NOTES_KEY[kind], list.filter((r) => r.id !== id));
+  await pushDelete(kind, id);
+}
+export const listSites = () => listNotes<Site>("sites");
+export const saveSite = (s: Partial<Site>) => saveNote<Site>("sites", s);
+export const deleteSite = (id: string) => deleteNote("sites", id);
+export const listBankAccounts = () => listNotes<BankAccount>("bank_accounts");
+export const saveBankAccount = (b: Partial<BankAccount>) => saveNote<BankAccount>("bank_accounts", b);
+export const deleteBankAccount = (id: string) => deleteNote("bank_accounts", id);
 
 // ---------------- Supplier manual purchases (ledger only) ----------------
 export async function listSupplierPurchases(supplierId: string): Promise<SupplierPurchase[]> {

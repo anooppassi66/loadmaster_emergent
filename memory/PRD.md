@@ -4893,3 +4893,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Supplier Add Purchase sheet: Qty × Rate auto Amount, units Ton|CFT|Unit|Qty, Description, Photo (thumbnail + preview in ledger).
 - Jun 2026: Add Purchase sheet: unit chips removed, ✕ close, blank Description placeholder; ledger card lines 'Description: …' + 'Qty: x.xxx × ₹rate'; same-day rows newest first; edit keeps original time.
 - Jun 2026: Purchase card: description text only, Qty line, small 📎 icon opens photo.
+
+## Jun 2026 – Statement / Customer Details polish + Notes feature
+- Supplier & Customer Statement PDFs: professional A4 layout (header, Statement For, summary cards, DATE|DESCRIPTION|DEBIT|CREDIT|BALANCE, totals, footer).
+- Supplier Statement: on-page Statement button → sheet → Preview / Download / WhatsApp (src/StatementPreview.tsx).
+- Customer Details: Supplier-style balance card (You'll Get, Opening/Sales/Received tiles, Last received), grouped day rows, DC chip, Qty × Rate line, site · time line, status pill under Bal, INV-111 invoice titles, amounts without .00 (formatAmt).
+- Customer Statement List: single period bar + search toggle, summary tiles, column header, no vehicle numbers; inWindow uses local day.
+- Convert to GST Invoice sheet: collapsible tax breakdown with GST rate chip.
+- Notes (Home FAB): Sites (/sites, /site-form; admin+supervisor) and Bank Accounts (/bank-accounts, /bank-account-form; admin only) with WhatsApp share; backend collections sites, bank_accounts with _notes_guard (session role, tenant scope, dedupe 409).
+- Open decision: carried-forward opening balance for date-ranged statements.

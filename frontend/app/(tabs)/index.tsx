@@ -109,6 +109,7 @@ export default function HomeScreen() {
   const [logo, setLogo] = useState<string | undefined>();
   const [logoFailed, setLogoFailed] = useState(false);
   const { user: me } = useAuth();
+  const [notesOpen, setNotesOpen] = useState(false);
   const isSupplier = useIsSupplier();
   const isSuperAdmin = me?.role === "super_admin";
   const toast = useToast();
@@ -541,7 +542,7 @@ export default function HomeScreen() {
       </LinearGradient>
 
       <ScrollView
-        contentContainerStyle={{ paddingBottom: spacing.xl }}
+        contentContainerStyle={{ paddingBottom: spacing.xl + 72 /* room for Notes FAB */ }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
       >
         {/* Scrollable hero body — stats only (admin / super admin). The
@@ -1289,11 +1290,54 @@ export default function HomeScreen() {
         ]}
       />
 
-      {/* Advance Give — step 2 was previously a driver picker modal
-          here; it has been removed in favour of the mode=driver filter
-          on the Advances page which shows driver cards with inline
-          Give Advance / Settle Paid popups. */}
-
+      {/* Notes FAB → Sites (Admin + Supervisor) / Bank Accounts (Admin). */}
+      {me?.role === "admin" || me?.role === "supervisor" ? (
+        <Pressable
+          testID="home-notes-fab"
+          onPress={() => setNotesOpen(true)}
+          style={({ pressed }) => [styles.notesFab, pressed && { opacity: 0.9 }]}
+          accessibilityLabel="Notes"
+        >
+          <Ionicons name="journal-outline" size={18} color={colors.onBrand} />
+          <Text style={styles.notesFabText}>Notes</Text>
+        </Pressable>
+      ) : null}
+      <ActionSheet
+        testID="home-notes-sheet"
+        visible={notesOpen}
+        onClose={() => setNotesOpen(false)}
+        title="Notes"
+        actions={[
+          {
+            key: "sites",
+            label: "Sites",
+            ionicon: "business-outline",
+            tone: "brand" as const,
+            testID: "home-notes-sites",
+            hint: "Save site & builder details",
+            onPress: () => {
+              setNotesOpen(false);
+              router.push("/sites");
+            },
+          },
+          ...(me?.role === "admin"
+            ? [
+                {
+                  key: "banks",
+                  label: "Bank Accounts",
+                  ionicon: "card-outline",
+                  tone: "brand" as const,
+                  testID: "home-notes-banks",
+                  hint: "Save & share bank details on WhatsApp",
+                  onPress: () => {
+                    setNotesOpen(false);
+                    router.push("/bank-accounts");
+                  },
+                },
+              ]
+            : []),
+        ]}
+      />
     </View>
   );
 }
@@ -1513,6 +1557,24 @@ function ActionTile({
 }
 
 const styles = StyleSheet.create({
+  notesFab: {
+    position: "absolute",
+    right: spacing.lg,
+    bottom: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 48,
+    paddingHorizontal: 18,
+    borderRadius: 24,
+    backgroundColor: colors.brand,
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  notesFabText: { color: colors.onBrand, fontWeight: "700", fontSize: 14 },
   // One continuous white surface: header → summary → quick create (Zoho-style).
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   fixedHeader: {

@@ -328,6 +328,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           "create-bill": perms?.canCreateBill !== false,
           bills: perms?.canCreateBill !== false,
           attendance: perms?.canMarkAttendance !== false,
+          // Notes → Sites (supervisors may view/add sites).
+          sites: true,
+          "site-form": true,
         };
         if (first && allowedTop[first] === true) return;
         router.replace("/(tabs)");

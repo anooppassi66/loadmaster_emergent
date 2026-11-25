@@ -787,6 +787,39 @@ class SupplierPurchase(BaseModel):
     updatedAt: str = Field(default_factory=now_iso)
 
 
+class Site(BaseModel):
+    """Notes → Sites: a building site with its builder contact."""
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    name: str = Field(min_length=1, max_length=120)
+    builderName: Optional[str] = ""
+    builderPhone: Optional[str] = ""
+    location: Optional[str] = ""
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    notes: Optional[str] = ""
+    createdBy: Optional[str] = None
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
+class BankAccount(BaseModel):
+    """Notes → Bank Accounts: owner's accounts, shared over WhatsApp."""
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    nickname: Optional[str] = ""
+    bankName: str = Field(min_length=1, max_length=80)
+    holderName: Optional[str] = ""
+    accountNumber: str = Field(min_length=4, max_length=34)
+    ifsc: Optional[str] = ""
+    branch: Optional[str] = ""
+    accountType: Optional[str] = ""
+    upiId: Optional[str] = ""
+    isPrimary: Optional[bool] = False
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
 class SupervisorSalary(BaseModel):
     """One salary pay-out to a supervisor for a given month (YYYY-MM)."""
     id: str = Field(default_factory=new_id)
@@ -4081,6 +4114,39 @@ def _tenant_query(me: Dict[str, Any]) -> Dict[str, Any]:
     return {"adminId": me.get("createdBy") or "__none__"}
 
 
+_NOTES_COLLECTIONS = ("sites", "bank_accounts")
+
+
+async def _notes_guard(me: Optional[Dict[str, Any]], collection: str, oid: Optional[str] = None,
+                       body: Optional[Dict[str, Any]] = None) -> None:
+    """Sites / Bank Accounts: role from the signed-in SESSION, rows
+    scoped to the caller's own business."""
+    if collection not in _NOTES_COLLECTIONS:
+        return
+    if not me:
+        raise HTTPException(401, "Please sign in again")
+    if collection == "bank_accounts" and me.get("role") not in ("admin", "super_admin"):
+        raise HTTPException(403, "Only the business owner can manage bank accounts")
+    tq = _tenant_query(me)
+    if oid is not None:
+        row = await db[collection].find_one({"id": oid})
+        if row and tq and row.get("adminId") != tq.get("adminId"):
+            raise HTTPException(404, "Not found")
+    if body is not None and tq:
+        body["adminId"] = tq.get("adminId")
+    if collection == "bank_accounts" and body is not None and body.get("accountNumber"):
+        body["accountNumber"] = str(body["accountNumber"]).replace(" ", "")
+        q: Dict[str, Any] = {
+            "adminId": body.get("adminId") or me.get("id"), "accountNumber": body["accountNumber"],
+            "deleted": {"$ne": True},
+        }
+        if oid:
+            q["id"] = {"$ne": oid}
+        dup = await db.bank_accounts.find_one(q)
+        if dup:
+            raise HTTPException(409, "This bank account is already saved")
+
+
 def make_crud(name: str, collection: str, ModelCls):
     """Register list/create/update/delete for a collection."""
 
@@ -4088,6 +4154,8 @@ def make_crud(name: str, collection: str, ModelCls):
     async def _list(me: Optional[Dict[str, Any]] = Depends(session_user)):
         if not me:
             raise HTTPException(status_code=401, detail="Please sign in again")
+        if collection == "bank_accounts" and me.get("role") not in ("admin", "super_admin"):
+            return []
         rows = (
             await db[collection]
             .find({"deleted": {"$ne": True}, **_tenant_query(me)})
@@ -4103,6 +4171,7 @@ def make_crud(name: str, collection: str, ModelCls):
         me: Optional[Dict[str, Any]] = Depends(session_user),
     ):
         await _assert_collection_allowed(actor, collection)
+        await _notes_guard(me, collection, body.get("id"), body)
         body.setdefault("id", new_id())
         body.setdefault("createdAt", now_iso())
         body["updatedAt"] = now_iso()
@@ -4289,6 +4358,7 @@ def make_crud(name: str, collection: str, ModelCls):
         me: Optional[Dict[str, Any]] = Depends(session_user),
     ):
         await _assert_collection_allowed(actor, collection)
+        await _notes_guard(me, collection, oid, body if collection in _NOTES_COLLECTIONS else None)
         # Party / payment direction only take fixed values (Suppliers ledger).
         if body.get("partyType") not in (None, "customer", "supplier"):
             raise HTTPException(400, "partyType must be customer or supplier")
@@ -4434,8 +4504,10 @@ def make_crud(name: str, collection: str, ModelCls):
     async def _delete(
         oid: str,
         actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+        me: Optional[Dict[str, Any]] = Depends(session_user),
     ):
         await _assert_collection_allowed(actor, collection)
+        await _notes_guard(me, collection, oid)
         if collection in ("credit_notes", "credit_note_refunds"):
             raise HTTPException(409, "This can't be deleted — cancel it instead")
         if collection == "quotes" and await _credited_total(oid) > 0:
@@ -4807,6 +4879,8 @@ make_crud("purchase_bills", "purchase_bills", PurchaseBill)
 make_crud("supervisor_ledger", "supervisor_ledger", SupervisorLedger)
 make_crud("supervisor_salaries", "supervisor_salaries", SupervisorSalary)
 make_crud("supplier_purchases", "supplier_purchases", SupplierPurchase)
+make_crud("sites", "sites", Site)
+make_crud("bank_accounts", "bank_accounts", BankAccount)
 
 
 # Business collections that can hold soft-deleted rows — the purge
@@ -4827,6 +4901,8 @@ _PURGEABLE = [
     "supervisor_ledger",
     "supervisor_salaries",
     "supplier_purchases",
+    "sites",
+    "bank_accounts",
 ]
 
 
@@ -4899,6 +4975,9 @@ async def sync(since: Optional[str] = None, me: Optional[Dict[str, Any]] = Depen
         "supervisor_ledger": await _fetch("supervisor_ledger"),
         "supervisor_salaries": await _fetch("supervisor_salaries"),
         "supplier_purchases": await _fetch("supplier_purchases"),
+        "sites": await _fetch("sites"),
+        # Bank details never leave the server for supervisors/drivers.
+        "bank_accounts": await _fetch("bank_accounts") if me.get("role") in ("admin", "super_admin") else [],
         "system_notifications": await _fetch("system_notifications"),
         "loading_points": await _fetch("loading_points"),
     }
