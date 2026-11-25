@@ -13,6 +13,14 @@ import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
 import { Button, Field } from "../src/ui";
+import { DateField } from "../src/DateField";
+
+const TIMES = ["09:00", "10:00", "12:00", "15:00", "18:00"];
+const timeLabel = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
+};
+const dmy = (d: Date) => `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
 
 /** Add / edit a Site (Notes → Sites). */
 export default function SiteForm() {
@@ -27,6 +35,13 @@ export default function SiteForm() {
   const [location, setLocation] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [notes, setNotes] = useState("");
+  // Follow-up reminder: date (DD-MM-YYYY) + time chip + short note.
+  const [remOpen, setRemOpen] = useState(false);
+  const [remDate, setRemDate] = useState("");
+  const [remTime, setRemTime] = useState("10:00");
+  const [remNote, setRemNote] = useState("");
+  // Saved reminder (ISO) — only a CHANGED reminder must be in the future.
+  const [origRem, setOrigRem] = useState<string | null>(null);
   const [err, setErr] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [locBusy, setLocBusy] = useState(false);
@@ -42,6 +57,14 @@ export default function SiteForm() {
       setLocation(s.location || "");
       setCoords(s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null);
       setNotes(s.notes || "");
+      if (s.reminderAt) {
+        const d = new Date(s.reminderAt);
+        setRemOpen(true);
+        setRemDate(dmy(d));
+        setRemTime(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
+        setRemNote(s.reminderNote || "");
+        setOrigRem(d.toISOString());
+      }
     });
   }, [id]);
 
@@ -77,9 +100,26 @@ export default function SiteForm() {
       toast.error("Enter a 10-digit mobile number");
       return;
     }
+    let reminderAt: string | null = null;
+    if (remOpen && remDate) {
+      const [dd, mm, yy] = remDate.split("-").map(Number);
+      const [h, m] = remTime.split(":").map(Number);
+      const d = new Date(yy, (mm || 1) - 1, dd || 1, h || 0, m || 0);
+      if (isNaN(d.getTime())) {
+        toast.error("Pick a valid reminder date");
+        return;
+      }
+      if (d.toISOString() !== origRem && d.getTime() < Date.now() - 60000) {
+        toast.error("Reminder time is in the past");
+        return;
+      }
+      reminderAt = d.toISOString();
+    }
     setBusy(true);
     try {
       await saveSite({
+        reminderAt,
+        reminderNote: reminderAt ? remNote.trim() : "",
         id: id || undefined,
         name: name.trim(),
         builderName: builderName.trim(),
@@ -133,7 +173,7 @@ export default function SiteForm() {
         <Field
           testID="site-name"
           label="Site Name *"
-          placeholder="e.g. Kondapur Tower"
+          placeholder="Site name"
           value={name}
           onChangeText={(v) => {
             setName(v);
@@ -141,24 +181,73 @@ export default function SiteForm() {
           }}
           error={err}
         />
-        <Text style={styles.section}>Builder</Text>
-        <Field testID="site-builder-name" label="Builder Name" placeholder="e.g. Ramesh Constructions" value={builderName} onChangeText={setBuilderName} />
+        <Field testID="site-builder-name" label="Builder Name" placeholder="Builder name" value={builderName} onChangeText={setBuilderName} />
         <Field
           testID="site-builder-phone"
           label="Builder Contact"
-          placeholder="10-digit mobile"
+          placeholder="Builder contact"
           keyboardType="phone-pad"
           maxLength={14}
           value={builderPhone}
           onChangeText={setBuilderPhone}
         />
-        <Text style={styles.section}>Location</Text>
-        <Field testID="site-location" label="Site Location" placeholder="Area, landmark or address" value={location} onChangeText={setLocation} multiline />
+        <Field testID="site-location" label="Site Location" placeholder="Site location" value={location} onChangeText={setLocation} multiline />
         <Pressable testID="site-use-location" onPress={useCurrentLocation} disabled={locBusy} style={({ pressed }) => [styles.locBtn, pressed && { opacity: 0.85 }]}>
           <Ionicons name={coords ? "checkmark-circle" : "locate-outline"} size={18} color={coords ? colors.success : colors.brand} />
           <Text style={styles.locText}>{locBusy ? "Getting location…" : coords ? "Exact location saved · Update" : "Use current location"}</Text>
         </Pressable>
-        <Field testID="site-notes" label="Additional Details" placeholder="Gate timings, floor, material needs…" value={notes} onChangeText={setNotes} multiline />
+        <Field testID="site-notes" label="Additional Details" placeholder="Additional details" value={notes} onChangeText={setNotes} multiline />
+        {!remOpen ? (
+          <Pressable
+            testID="site-add-reminder"
+            onPress={() => {
+              setRemOpen(true);
+              const t = new Date();
+              t.setDate(t.getDate() + 1);
+              setRemDate(dmy(t));
+            }}
+            style={({ pressed }) => [styles.locBtn, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="alarm-outline" size={18} color={colors.brand} />
+            <Text style={styles.locText}>Add Reminder</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.remBox} testID="site-reminder">
+            <View style={styles.remHead}>
+              <Ionicons name="alarm-outline" size={18} color={colors.brand} />
+              <Text style={styles.remTitle}>Reminder</Text>
+              <Pressable testID="site-reminder-remove" hitSlop={8} onPress={() => setRemOpen(false)} style={{ marginLeft: "auto", width: 44, height: 44, alignItems: "center", justifyContent: "center" }} accessibilityLabel="Remove reminder">
+                <Ionicons name="close" size={20} color={colors.muted} />
+              </Pressable>
+            </View>
+            <View style={styles.chipRow}>
+              {([["Tomorrow", 1], ["In 1 week", 7]] as const).map(([l, n]) => (
+                <Pressable
+                  key={l}
+                  testID={`site-rem-${n}`}
+                  onPress={() => {
+                    const t = new Date();
+                    t.setDate(t.getDate() + n);
+                    setRemDate(dmy(t));
+                  }}
+                  style={styles.chip}
+                >
+                  <Text style={styles.chipText}>{l}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <DateField testID="site-rem-date" label="Reminder Date" value={remDate} onChange={setRemDate} height={48} />
+            <Text style={styles.remLabel}>Reminder Time</Text>
+            <View style={[styles.chipRow, { marginBottom: spacing.lg }]}>
+              {TIMES.map((t) => (
+                <Pressable key={t} testID={`site-rem-time-${t}`} onPress={() => setRemTime(t)} style={[styles.chip, remTime === t && styles.chipOn]}>
+                  <Text style={[styles.chipText, remTime === t && styles.chipTextOn]}>{timeLabel(t)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Field testID="site-rem-note" label="Reminder Note" placeholder="Reminder note" value={remNote} onChangeText={setRemNote} />
+          </View>
+        )}
       </KeyboardAwareScrollView>
       <View style={[footerBar, { paddingBottom: footerPadBottom(insets.bottom) }]}>
         <Button testID="site-save" label={busy ? "Saving…" : id ? "Save Changes" : "Save Site"} onPress={onSave} disabled={busy} fullWidth />
@@ -169,9 +258,19 @@ export default function SiteForm() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  body: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
-  section: { fontSize: 13, fontWeight: "700", color: colors.muted, marginTop: spacing.sm },
+  // Same rhythm as Add Trip: Field owns its bottom margin, no extra gap.
+  body: { padding: spacing.lg, paddingBottom: spacing.xl },
+  remBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, paddingBottom: 0 },
+  remHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: spacing.sm },
+  remTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  remLabel: { fontSize: 14, fontWeight: "600", color: colors.onSurface, marginBottom: 8 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: spacing.md },
+  chip: { minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, justifyContent: "center" },
+  chipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  chipText: { fontSize: 13, fontWeight: "600", color: colors.onSurface },
+  chipTextOn: { color: colors.onBrand },
   locBtn: {
+    marginBottom: spacing.lg,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,

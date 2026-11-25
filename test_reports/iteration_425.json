@@ -1,0 +1,32 @@
+{
+  "summary": "Tested the refined Notes forms (Add Site with Reminder, Add Bank Account with Account Type and Cheque) on backend and UI at 390x844, logged in as Ravi. Backend: the 9 new iter-425 tests all pass. reminderAt/reminderNote and chequePhoto/chequeNote/accountType are saved on create, readable via GET, can be updated or cleared with PATCH, a 300KB photo is accepted, and no _id is returned. Regression: iter-423/424 gave 26 of 27 passing; one test was flaky only under xdist (see flaky_tests) and passes when run alone. UI on Add Site: placeholders are plain (Site name, Builder name, Builder contact, Site location, Additional details). There is no 'e.g.' text and no Builder/Location section titles. Fields are spaced only by their own margin (86px from one field to the next, close to Add Trip). Add Reminder works: Tomorrow + 10 AM + 'Call builder' was saved, the list chip showed 'Call builder · 26 Nov, 10:00 am', and a reminder in the past showed in red. Editing restores the date, the selected time chip and the note. Removing the reminder and saving clears it on the server. UI on Add Bank Account: there is no Nickname field and placeholders are plain. Selecting Current, uploading a cheque photo through the gallery file chooser (compressed to an ~11KB jpeg data URL) and adding cheque details all saved. The card shows the title 'TEST_SBI · Current' and the cheque thumbnail row. Editing restores the photo, the Current chip and the cheque note. Removing the photo clears it. Copy puts the correct text on the clipboard (it includes '· Current'). Share opens WhatsApp. There is no horizontal overflow and no page errors. ONE BUG: deleting the last (Primary) bank account brings it back. The app re-imports it from Business Settings straight away as a new server record.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "bank-account-form.tsx onDelete (lines 107-124) + bank-accounts.tsx load() one-time import (lines 52-84)", "issue": "Deleting the last bank account brings it back. Steps: add one account (Primary by default, so Business Settings is patched with its bank) → Edit → Delete. The list immediately shows a NEW 'TEST_SBI' Primary card, and the server got a new id (mww7ptz0-nkyo5he) without accountType or cheque. Cause: when the deleted account was Primary and no next account exists, onDelete leaves the Business Settings bank fields in place. load() then sees an empty list and the per-device flag gs:bank_accounts_seeded:<scope> is unset (it is set only when an import actually ran on this device), so it imports from Business Settings again. Fix: when the last Primary is deleted, clear the Business Settings bank fields or set the seeded flag. Better still, set the flag whenever the list is non-empty, or store the 'seeded' marker on the server in Business Settings so it holds across devices.", "testID": "bank-delete", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Site → Reminder box", "issues": ["Chips are 36px tall, under the 44px touch-target minimum: Tomorrow/In 1 week (site-rem-1/7) and the time chips (site-rem-time-*). The Bank Account Type chips are 40px.", "Time chips read '9:00 AM / 10:00 AM…'. The spec says '9 AM / 10 AM…' (cosmetic).", "A reminder date in the past can be saved without any warning."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_425_site_reminder_bank_cheque.py", "/app/test_reports/pytest/pytest_iter425.xml"],
+  "action_items": [
+    "HIGH: Stop the deleted last bank account from being re-imported from Business Settings: clear the Business Settings bank fields or set the seeded flag when the last Primary is deleted, and set the flag whenever accounts exist.",
+    "LOW: Raise the reminder chip and time chip minHeight to 44, and optionally use '9 AM'-style labels."
+  ],
+  "critical_code_review_comments": [
+    "site-form.tsx: the reminder is only stored. No local notification is scheduled, so the user is reminded only by the chip in the Sites list. This is fine if that is intended.",
+    "bank-account-form.tsx still keeps nickname in state and sends nickname: '' on new saves. Harmless, and existing nicknames are kept on edit.",
+    "bankShareText does not include the cheque note or photo, which is probably intended."
+  ],
+  "flaky_tests": ["test_iteration_424_notes_security.py::TestCrossTenant::test_bank_patch_delete_404: setup ERROR under xdist parallel run, PASS when run alone (-n 0)"],
+  "updated_files": ["/app/backend/tests/test_iteration_425_site_reminder_bank_cheque.py"],
+  "success_rate": {"backend": "100% (9/9 new tests)", "frontend": "95% (all requested flows pass; 1 bug in delete of last bank account)"},
+  "seed_data_creation": "None left behind. Deleted by id: TEST_ sites mww7nabi-n54jh7h and df56b42e…, TEST_ bank accounts mww7osen-j4j230l and the re-imported mww7ptz0-nkyo5he. Ravi's Business Settings bank fields were reset to empty, as they were before the test (they had been patched because the test account was Primary). Verified GET /sites=[], /bank_accounts=[].",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi starts with 0 sites, 0 banks and empty Business Settings bank fields. Saving the first bank account makes it Primary and patches Business Settings, so reset those bank fields afterwards. Cheque upload: tap bank-cheque-photo-camera, then expect_file_chooser on bank-cheque-photo-choose-gallery. To test the delete-last-account bug, use a fresh browser context (the per-device flag in localStorage is not set).",
+  "rca_of_issue": "Bank resurrection: Business Settings still holds the deleted Primary's bank details, and the per-device seeded flag is set only when an import runs. So on any device where the import never ran, an empty list triggers a fresh import from Business Settings."
+}

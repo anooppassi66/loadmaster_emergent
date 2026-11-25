@@ -962,6 +962,9 @@ export type Site = {
   lat?: number | null;
   lng?: number | null;
   notes?: string;
+  /** Follow-up reminder (ISO) + short purpose. */
+  reminderAt?: string | null;
+  reminderNote?: string;
   createdBy?: string | null;
   createdAt: string;
   updatedAt?: string;
@@ -979,6 +982,9 @@ export type BankAccount = {
   branch?: string;
   accountType?: string;
   upiId?: string;
+  /** Compressed data-URL photo, same storage as expense bill photos. */
+  chequePhoto?: string | null;
+  chequeNote?: string;
   isPrimary?: boolean;
   createdAt: string;
   updatedAt?: string;

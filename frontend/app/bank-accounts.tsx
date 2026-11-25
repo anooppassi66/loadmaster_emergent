@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { FlatList, Linking, Platform, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Image, Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -15,7 +15,7 @@ import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
 import type { BankAccount } from "../src/types";
 
-const SEEDED_KEY = "gsm:bank_accounts_seeded";
+export const SEEDED_KEY = "gsm:bank_accounts_seeded";
 // Focus + sync both call load() on open — one import at a time.
 let importing: Promise<void> | null = null;
 
@@ -51,6 +51,8 @@ export default function BankAccountsScreen() {
     // Business Settings — only when the SERVER has no accounts yet.
     const scope = await getMyAdminScope();
     const flagKey = `${SEEDED_KEY}:${scope || "me"}`;
+    // Accounts already exist → never import again on this device.
+    if (list.length) await AsyncStorage.setItem(flagKey, "1");
     let serverRows: BankAccount[] = [];
     if (!list.length && importing) await importing;
     if (!list.length && !(await AsyncStorage.getItem(flagKey)) && !importing) {
@@ -58,7 +60,12 @@ export default function BankAccountsScreen() {
       try {
         const server = await api.get<BankAccount[]>("/bank_accounts");
         serverRows = server || [];
-        const s = serverRows.length ? null : await apiGetBusinessSettings(scope);
+        // Any server row (incl. deleted ones) means the user already
+        // managed accounts — never resurrect the invoice bank.
+        // A failed check throws → no import this time (retry next open).
+        const s = serverRows.length || (await api.get<BankAccount[]>("/bank_accounts?includeDeleted=1")).length
+          ? null
+          : await apiGetBusinessSettings(scope);
         // Mark BEFORE the POST so a parallel run can never import twice.
         await AsyncStorage.setItem(flagKey, "1");
         if (s?.bankAccountNumber && s?.bankName) {
@@ -140,7 +147,7 @@ export default function BankAccountsScreen() {
           <View style={[styles.card, b.isPrimary && styles.cardPrimary]} testID={`bank-card-${b.id}`}>
             <Pressable onPress={() => router.push(`/bank-account-form?id=${b.id}`)} testID={`bank-edit-${b.id}`}>
               <View style={styles.titleRow}>
-                <Text style={styles.bank} numberOfLines={1}>{b.nickname || b.bankName}</Text>
+                <Text style={styles.bank} numberOfLines={1}>{[b.bankName, b.accountType].filter(Boolean).join(" · ")}</Text>
                 {b.isPrimary ? (
                   <View style={styles.primary}>
                     <Text style={styles.primaryText}>Primary</Text>
@@ -148,9 +155,14 @@ export default function BankAccountsScreen() {
                 ) : null}
                 <Ionicons name="create-outline" size={18} color={colors.muted} style={{ marginLeft: "auto" }} />
               </View>
-              {b.nickname ? <Text style={styles.sub}>{b.bankName}</Text> : null}
               <Text style={styles.acc}>{mask(b.accountNumber)}</Text>
               <Text style={styles.sub}>{[b.holderName, b.ifsc && `IFSC ${b.ifsc}`].filter(Boolean).join(" · ")}</Text>
+              {b.chequePhoto ? (
+                <View style={styles.chequeRow} testID={`bank-cheque-${b.id}`}>
+                  <Image source={{ uri: b.chequePhoto }} style={styles.chequeThumb} />
+                  <Text style={styles.sub}>{b.chequeNote || "Cheque photo saved"}</Text>
+                </View>
+              ) : null}
             </Pressable>
             <View style={styles.btnRow}>
               <Pressable testID={`bank-copy-${b.id}`} onPress={() => copy(b)} style={({ pressed }) => [styles.btn, styles.btnOutline, pressed && { opacity: 0.85 }]}>
@@ -187,6 +199,8 @@ const styles = StyleSheet.create({
   primaryText: { fontSize: 11, fontWeight: "700", color: colors.brand },
   acc: { fontSize: 16, fontWeight: "700", color: colors.onSurface, marginTop: 6, letterSpacing: 0.5 },
   sub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  chequeRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
+  chequeThumb: { width: 56, height: 36, borderRadius: 6, backgroundColor: colors.surfaceSecondary },
   btnRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
   btn: { flex: 1, minHeight: 44, borderRadius: radius.md, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   btnOutline: { borderWidth: 1, borderColor: colors.border },

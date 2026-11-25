@@ -798,6 +798,8 @@ class Site(BaseModel):
     lat: Optional[float] = None
     lng: Optional[float] = None
     notes: Optional[str] = ""
+    reminderAt: Optional[str] = None
+    reminderNote: Optional[str] = ""
     createdBy: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
@@ -815,6 +817,8 @@ class BankAccount(BaseModel):
     branch: Optional[str] = ""
     accountType: Optional[str] = ""
     upiId: Optional[str] = ""
+    chequePhoto: Optional[str] = None
+    chequeNote: Optional[str] = ""
     isPrimary: Optional[bool] = False
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
@@ -4151,17 +4155,23 @@ def make_crud(name: str, collection: str, ModelCls):
     """Register list/create/update/delete for a collection."""
 
     @api.get(f"/{name}", name=f"list_{name}")
-    async def _list(me: Optional[Dict[str, Any]] = Depends(session_user)):
+    async def _list(includeDeleted: Optional[int] = None, me: Optional[Dict[str, Any]] = Depends(session_user)):
         if not me:
             raise HTTPException(status_code=401, detail="Please sign in again")
         if collection == "bank_accounts" and me.get("role") not in ("admin", "super_admin"):
             return []
+        # includeDeleted (bank_accounts only): lets the app know the owner
+        # already managed accounts, so the invoice bank is never re-imported.
+        q = {**_tenant_query(me)} if (includeDeleted and collection == "bank_accounts") else {"deleted": {"$ne": True}, **_tenant_query(me)}
         rows = (
             await db[collection]
-            .find({"deleted": {"$ne": True}, **_tenant_query(me)})
+            .find(q)
             .sort("createdAt", 1)
             .to_list(5000)
         )
+        if includeDeleted and collection == "bank_accounts":
+            # Existence check only — never ship cheque photos for this.
+            return [{"id": r.get("id"), "deleted": bool(r.get("deleted"))} for r in rows]
         return [strip_mongo_id(r) for r in rows]
 
     @api.post(f"/{name}", name=f"create_{name}")

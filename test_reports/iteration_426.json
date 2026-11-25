@@ -1,0 +1,33 @@
+{
+  "summary": "Iteration 426: retest of the iter-425 HIGH bug (deleted bank account was re-imported) plus the site reminder polish. Both are FIXED and verified on the backend and in the UI at 390x844. Backend: 6 new includeDeleted tests plus regression iter-424/425 = 26 of 26 passing. GET /api/bank_accounts?includeDeleted=1 returns soft-deleted rows (deleted=true, no _id) for the admin. It stays scoped to the tenant (Task does not see Ravi's rows). A supervisor gets []. A request with no auth gets 401, and sites ignore the param. UI for Ravi: Business Settings had a TEST bank and Ravi already has 35 soft-deleted server rows, so a fresh device does NOT import (correct by design), and the seeded flag is set. I added a Primary account, deleted it, reloaded, then logged in on a clean device (localStorage cleared except gsm:device_id). The list stayed empty each time, with exactly 1 POST and no new server row. Brand-new TEST admin (no server rows ever, Business Settings bank set): the first open imported once (1 POST), a second open made no POST, delete kept it deleted, and a fresh-device login stayed empty with no POST. Site reminder: all Tomorrow/In 1 week/time chips are 44px tall. Labels read 9 AM / 10 AM / 12 PM / 3 PM / 6 PM. Yesterday + 10 AM and today + 9 AM (now 14:xx) are both blocked with the toast 'Reminder time is in the past' and no POST is sent. Tomorrow + 10 AM saved and the list chip shows 'Call builder · 26 Nov, 10:00 am'. New minor finding: editing an existing site whose saved reminder has already passed is blocked until the user removes or changes the reminder. Cleanup done: Ravi has 0 sites, 0 active bank accounts, and empty Business Settings bank fields. The TEST admin was removed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "site-form.tsx onSave (lines 101-113)", "issue": "The past-time check also runs on unchanged reminders when editing. A site whose reminder has already passed (e.g. 20 Nov) cannot be saved, even if only Additional Details changed. The toast says 'Reminder time is in the past' and no PATCH is sent. Suggest applying the check only when the reminder is new or its date/time was changed, or showing a Remove option in the toast.", "testID": "site-save", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Site → Reminder", "issues": ["The remove (X) button site-reminder-remove is 20x23 with hitSlop 8 (about 36x39), still under 44."]},
+      {"screen": "Bank Accounts delete (last Primary)", "issues": ["After deleting the last Primary account, the Business Settings bank fields still hold the deleted account (seen: TEST_ICICI426 stayed on Business Settings), so invoices keep printing a deleted bank. This may be intended; confirm with the product owner or clear the fields."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_426_bank_include_deleted.py", "/app/test_reports/pytest/pytest_iter426.xml", "/app/backend/tests/ravi_state_426.py", "/app/backend/tests/admin426_helper.py"],
+  "action_items": [
+    "MEDIUM: site-form.tsx: run the 'Reminder time is in the past' check only when the reminder date/time differs from the loaded value, so old sites with an expired reminder can still be edited.",
+    "LOW: Raise the site-reminder-remove hit area to 44 (hitSlop 12 or a minWidth/minHeight 44 Pressable).",
+    "LOW: bank-accounts.tsx load(): if the includeDeleted request fails, the .catch(() => []) falls back to importing (a resurrection risk on a network blip). Treat a failure as 'don't import, try again later'.",
+    "LOW: includeDeleted returns full rows, including chequePhoto data URLs (Ravi has 36 rows), only to check the length. Consider a lightweight exists/count response or a projection."
+  ],
+  "critical_code_review_comments": [
+    "bank-account-form.tsx imports SEEDED_KEY from the route file ./bank-accounts. It works, but shared constants are better placed in src/ to avoid importing one route from another.",
+    "Opening /site-form or /bank-account-form directly (with no history) and saving logs the dev error \"The action 'GO_BACK' was not handled\". This only happens on a deep link; there is no router.canGoBack() fallback."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_426_bank_include_deleted.py", "/app/backend/tests/ravi_state_426.py", "/app/backend/tests/admin426_helper.py"],
+  "success_rate": {"backend": "100% (26/26 incl. regression)", "frontend": "95% (all requested flows pass; 1 medium edit-blocking issue)"},
+  "seed_data_creation": "Temporary TEST_Admin426 (9555500426), plus its sub/bank/business_settings/signin_events, were all removed by id. Ravi: TEST bank mww8eu5s-tap4ilr was created and soft-deleted (now 36 soft-deleted rows). TEST sites mww8jou9-8b0087w and ed52618a… were deleted, and Business Settings bank fields were reset to empty. The TEST supervisor from the pytest fixture was deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi has 36 soft-deleted bank_accounts rows, so the import from Business Settings will never run for Ravi (expected). To test the first-time import, create a brand-new admin with admin426_helper.py create/state/remove. On a clean device, log in at /login (the root shows Register). The browser timezone is UTC.",
+  "rca_of_issue": "Iter-425 bug fixed: the seeded flag is now set on delete and whenever the list is non-empty, and the server-side includeDeleted check prevents re-import on new devices."
+}

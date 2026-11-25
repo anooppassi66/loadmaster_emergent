@@ -59,6 +59,21 @@ export default function SitesScreen() {
               {s.builderName || s.builderPhone ? (
                 <Text style={styles.sub}>{["Builder: " + (s.builderName || "—"), s.builderPhone].filter(Boolean).join(" · ")}</Text>
               ) : null}
+              {s.reminderAt ? (
+                (() => {
+                  const d = new Date(s.reminderAt);
+                  const due = d.getTime() < Date.now();
+                  const when = d.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" });
+                  return (
+                    <View style={[styles.remChip, due && styles.remChipDue]} testID={`site-reminder-${s.id}`}>
+                      <Ionicons name="alarm-outline" size={12} color={due ? colors.error : colors.brand} />
+                      <Text style={[styles.remText, due && { color: colors.error }]} numberOfLines={1}>
+                        {[s.reminderNote, when].filter(Boolean).join(" · ")}
+                      </Text>
+                    </View>
+                  );
+                })()
+              ) : null}
               {s.location ? (
                 <Text style={styles.meta}>
                   <Ionicons name="location-outline" size={12} color={colors.muted} />
@@ -114,6 +129,9 @@ const styles = StyleSheet.create({
   name: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   sub: { fontSize: 13, color: colors.onSurfaceSecondary, marginTop: 2 },
   meta: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  remChip: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", marginTop: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.brandTertiary, maxWidth: "100%" },
+  remChipDue: { backgroundColor: colors.errorBg },
+  remText: { fontSize: 11, fontWeight: "700", color: colors.brand, flexShrink: 1 },
   actions: { flexDirection: "row", gap: 6 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceSecondary, alignItems: "center", justifyContent: "center" },
   empty: { alignItems: "center", paddingVertical: 48, gap: 6 },

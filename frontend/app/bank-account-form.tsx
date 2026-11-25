@@ -9,9 +9,12 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import { footerBar, footerPadBottom } from "../src/footerBar";
 import { apiPatchBusinessSettings } from "../src/api";
 import { deleteBankAccount, getMyAdminScope, listBankAccounts, saveBankAccount } from "../src/store";
-import { colors, spacing } from "../src/theme";
+import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { Button, Field } from "../src/ui";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { SEEDED_KEY } from "./bank-accounts";
+import { BillPhotoField } from "../src/BillPhotoField";
 
 /** Add / edit one bank account. Primary = the one printed on invoices. */
 export default function BankAccountForm() {
@@ -19,7 +22,8 @@ export default function BankAccountForm() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const [f, setF] = useState({ nickname: "", bankName: "", holderName: "", accountNumber: "", ifsc: "", branch: "", accountType: "", upiId: "" });
+  const [f, setF] = useState({ nickname: "", bankName: "", holderName: "", accountNumber: "", ifsc: "", branch: "", accountType: "", upiId: "", chequeNote: "" });
+  const [chequePhoto, setChequePhoto] = useState("");
   const [primary, setPrimary] = useState(false);
   const [wasPrimary, setWasPrimary] = useState(false);
   const [errs, setErrs] = useState<Record<string, string>>({});
@@ -46,7 +50,9 @@ export default function BankAccountForm() {
         branch: b.branch || "",
         accountType: b.accountType || "",
         upiId: b.upiId || "",
+        chequeNote: b.chequeNote || "",
       });
+      setChequePhoto(b.chequePhoto || "");
       setPrimary(!!b.isPrimary);
       setWasPrimary(!!b.isPrimary);
     });
@@ -73,6 +79,8 @@ export default function BankAccountForm() {
         branch: f.branch.trim(),
         accountType: f.accountType.trim(),
         upiId: f.upiId.trim(),
+        chequeNote: f.chequeNote.trim(),
+        chequePhoto: chequePhoto || null,
         isPrimary: primary,
       });
       if (primary) {
@@ -102,6 +110,8 @@ export default function BankAccountForm() {
     if (!id) return;
     const go = async () => {
       await deleteBankAccount(id);
+      // User has managed accounts → never auto-import the invoice bank again.
+      await AsyncStorage.setItem(`${SEEDED_KEY}:${(await getMyAdminScope()) || "me"}`, "1");
       // Deleting the Primary → promote the next account (invoice bank follows).
       if (wasPrimary) {
         const next = (await listBankAccounts())[0];
@@ -140,14 +150,34 @@ export default function BankAccountForm() {
         }
       />
       <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Field testID="bank-nickname" label="Nickname" placeholder="e.g. SBI – Current" value={f.nickname} onChangeText={set("nickname")} />
-        <Field testID="bank-name" label="Bank Name *" placeholder="e.g. State Bank of India" value={f.bankName} onChangeText={set("bankName")} error={errs.bankName} />
-        <Field testID="bank-holder" label="Account Holder Name" placeholder="As printed on passbook" value={f.holderName} onChangeText={set("holderName")} />
+        <Field testID="bank-name" label="Bank Name *" placeholder="Bank name" value={f.bankName} onChangeText={set("bankName")} error={errs.bankName} />
+        <Field testID="bank-holder" label="Account Holder Name" placeholder="Account holder name" value={f.holderName} onChangeText={set("holderName")} />
         <Field testID="bank-number" label="Account Number *" placeholder="Account number" keyboardType="number-pad" value={f.accountNumber} onChangeText={set("accountNumber")} error={errs.accountNumber} />
-        <Field testID="bank-ifsc" label="IFSC" placeholder="e.g. SBIN0001234" autoCapitalize="characters" value={f.ifsc} onChangeText={set("ifsc")} error={errs.ifsc} />
-        <Field testID="bank-branch" label="Branch" placeholder="Branch name" value={f.branch} onChangeText={set("branch")} />
-        <Field testID="bank-type" label="Account Type" placeholder="Current / Savings" value={f.accountType} onChangeText={set("accountType")} />
-        <Field testID="bank-upi" label="UPI ID" placeholder="name@bank" autoCapitalize="none" value={f.upiId} onChangeText={set("upiId")} />
+        <Field testID="bank-ifsc" label="IFSC" placeholder="IFSC code" autoCapitalize="characters" value={f.ifsc} onChangeText={set("ifsc")} error={errs.ifsc} />
+        <Field testID="bank-branch" label="Branch" placeholder="Branch" value={f.branch} onChangeText={set("branch")} />
+        <Text style={styles.label}>Account Type</Text>
+        <View style={styles.chipRow}>
+          {["Current", "Savings"].map((t) => (
+            <Pressable
+              key={t}
+              testID={`bank-type-${t.toLowerCase()}`}
+              onPress={() => set("accountType")(f.accountType === t ? "" : t)}
+              style={[styles.chip, f.accountType === t && styles.chipOn]}
+            >
+              <Text style={[styles.chipText, f.accountType === t && styles.chipTextOn]}>{t}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Field testID="bank-upi" label="UPI ID" placeholder="UPI ID" autoCapitalize="none" value={f.upiId} onChangeText={set("upiId")} />
+        <BillPhotoField
+          testID="bank-cheque-photo"
+          label="Cheque Photo"
+          emptyText="Add cheque photo"
+          compact
+          value={chequePhoto}
+          onChange={(u) => setChequePhoto(u || "")}
+        />
+        <Field testID="bank-cheque-note" label="Cheque Details" placeholder="Cheque details" value={f.chequeNote} onChangeText={set("chequeNote")} />
         <View style={styles.primaryRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.primaryTitle}>Primary account</Text>
@@ -167,7 +197,14 @@ export default function BankAccountForm() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  body: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
+  // Same rhythm as Add Trip: Field owns its bottom margin, no extra gap.
+  body: { padding: spacing.lg, paddingBottom: spacing.xl },
+  label: { fontSize: 14, fontWeight: "600", color: colors.onSurface, marginBottom: 8 },
+  chipRow: { flexDirection: "row", gap: 8, marginBottom: spacing.lg },
+  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, justifyContent: "center" },
+  chipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  chipText: { fontSize: 13, fontWeight: "600", color: colors.onSurface },
+  chipTextOn: { color: colors.onBrand },
   primaryRow: { flexDirection: "row", alignItems: "center", minHeight: 56, gap: spacing.md },
   primaryTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   primarySub: { fontSize: 12, color: colors.muted, marginTop: 2 },
