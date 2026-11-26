@@ -88,13 +88,14 @@ export function NotesFab({ collapsed, items }: { collapsed: boolean; items: Note
           style={({ pressed }) => [styles.fab, pressed && { opacity: 0.9 }]}
         >
           <Animated.View style={{ transform: [{ rotate }] }}>
-            <Ionicons name={open ? "close" : "journal-outline"} size={22} color={colors.onBrand} />
+            <Ionicons name={open ? "close" : "journal-outline"} size={20} color={colors.onBrand} />
           </Animated.View>
           <Animated.View
             style={{
               overflow: "hidden",
               maxWidth: label.interpolate({ inputRange: [0, 1], outputRange: [0, 64] }),
               marginLeft: label.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }),
+              marginRight: label.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }),
               opacity: label,
             }}
           >
@@ -114,18 +115,20 @@ const styles = StyleSheet.create({
   fab: {
     flexDirection: "row",
     alignItems: "center",
-    height: 56,
-    minWidth: 56,
-    paddingHorizontal: 17,
-    borderRadius: 28,
+    // Same size/shadow as PrimaryFab (48px navy pill) on every screen.
+    height: 48,
+    minWidth: 48,
+    paddingLeft: 14,
+    paddingRight: 14,
+    borderRadius: 24,
     backgroundColor: colors.brand,
     elevation: 5,
-    shadowColor: "#000",
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
   },
-  fabText: { color: colors.onBrand, fontWeight: "700", fontSize: 15 },
+  fabText: { color: colors.onBrand, fontWeight: "700", fontSize: 15, letterSpacing: 0.2 },
   item: {
     flexDirection: "row",
     alignItems: "center",

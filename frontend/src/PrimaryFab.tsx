@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     paddingLeft: 16,
     paddingRight: 20,
     borderRadius: 24,
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: colors.brand, // navy — same as the Home Notes FAB
     shadowColor: "#0F172A",
     shadowOpacity: 0.2,
     shadowRadius: 10,
