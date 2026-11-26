@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend test of the Customer Details ledger card layout and the FabPressable migration, signed in as Ravi (and Sandeep for /bills). Ravi had no invoices, so a TEST_ customer was created with INV-913 (3 items), INV-914 (1 item) and a Cheque payment #944. Invoice cards show INV-913 / 'Total 3 Items' / '4:14 AM' and INV-914 / 'Total 1 Item' / '4:20 AM', each on its own line, and no material names appear anywhere. The payment card shows 'Received · #944', then 'Cheque • No 123456 · HDFC Bank' (payment-detail), then '4:15 AM' on its own line (payment-time). The right column (amount, Bal, Overdue pill) did not change. There is no overlap at 390px or 320px: the left text ends at 285/215px and the amounts start at 299/229px. The detail line wraps to 2 lines at 320px, and the time stays on its own line. All 4 custom FABs use FabPressable. Pressing one dips the scale to about 0.957. Releasing it off the button brings the scale back to 1. Each one navigates correctly: fab-add-purchase-bill → /add-purchase-bill, bills-fab → /create-bill, qh-fab-new → /quote on both /quotes and /quotes-history, and qh-fab-invoice → /quote?type=invoice on /quotes-history. Their style objects match the previous code; the only change is that the opacity 0.85 pressed state on the qh FABs was swapped for the scale dip. The test data was cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/{customers,quotes,payments}", "issue": "The generic make_crud create does not fill in adminId from the admin's session. A client that leaves adminId out creates records with adminId=null. No tenant can see these records, and the customer cascade delete returns 404 for them. This happened once during seeding and the orphans were removed by id. Consider setting adminId from `me` when the role is admin."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter434_seed.py"],
+  "action_items": [
+    "Optional (backend hardening): in make_crud _create, stamp adminId from the session user for admins when the client leaves it out."
+  ],
+  "critical_code_review_comments": [
+    "The 'Total N Items' count is (row.items||[]).length. If the editor ever saves blank item rows, the count will be too high. Consider counting only items that have a name, qty or amount.",
+    "paymentMethodNote turns note 'Cheque No 123456' into 'Cheque • No 123456'. This comes from the existing helper, not this change.",
+    "FabPressable puts the transform on the Pressable itself (Animated.createAnimatedComponent(Pressable)). It works on web, but callers can no longer pass a function style ({pressed}) — fine for the current 4 callers."
+  ],
+  "updated_files": ["/app/backend/tests/iter434_seed.py (new test seed/cleanup helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "TEST_Iter434 Ledger customer (Ravi), INV-000913 and INV-000914, and payment #944. All were removed through the API (the customer is soft-deleted, deleted=true; the quotes and payment were cascade-removed). The first seeding attempt created null-adminId orphans; they were hard-deleted by id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ravi has no invoices; seed with `python3 /app/backend/tests/iter434_seed.py` (writes /tmp/iter434_ids.json) and remove with `python3 /app/backend/tests/iter434_seed.py cleanup`. You must pass adminId (the signin id) in POST bodies. /bills is blocked for Ravi and Task (canCreateBill=false) and redirects to home; use Sandeep (9666888937/1111, deviceId e2e-test-device-1). Log in at /login, because the root URL shows the register screen. /quotes (fixedType=quote) has no qh-fab-invoice; test it on /quotes-history. On FabPressable the scale sits on the testID element itself: getComputedStyle(el).transform."
+}

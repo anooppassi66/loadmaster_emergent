@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only test of the shared FAB motion (fabMotion.ts) at 390px width. Logged in as Ravi (9666505054). Task (6363636363) was also used because Ravi has too few Trips, Users and Trip Overview rows to scroll. PrimaryFab is a 48px navy pill (rgb(26,54,93)) with a fixed 20px icon at 14px padding on Parties (customers-add-btn), Trips (trips-add-btn), Drivers (drivers-add-btn), Users (open-add-user), Trip Overview (trip-overview-fab-create) and Invoices (qh-fab-invoice 'New Bill'). On every screen, scrolling down shrank it to exactly 48x48 with the label at width 0 and opacity 0. Scrolling up brought the label back to full width. On mousedown the parent transform went to scale about 0.956 (0.951 on New Bill) and returned to matrix(1) on release. Each tap went to the right place: /add-customer, /add-trip, /add-driver, /create-new-trip, and the Users add form opened. Home Notes FAB: 106x48 pill, 48x48 when scrolled down, back to 106 when scrolled up, press scale 0.956 then 1. Its speed dial shows Sites (goes to /sites) and Bank Details (goes to /bank-accounts), and tapping the backdrop closes it. Invoices FabSpeedDial: items rise in order. At 90ms the bottom item (tax) was at opacity 0.24 and 12px offset while the others were still at 0 and 16px. The close button rotates. The sheet unmounts after the close animation (still mounted at 80ms, gone at about 600ms). Overlay tap closes it. Bill of Supply goes to /quote?type=invoice&bos=1 and Invoice goes to /quote?type=invoice. The duplicate testID qh-fab-invoice is in mutually exclusive branches of a ternary, and only one is rendered per page (/invoices 1, /quotes 0, /quotes-history 1). No console errors or page errors in any run. Gap: a few floating buttons still do not use the shared motion (see action_items). Deprecated packages detected: none (no expo-av, expo-barcode-scanner or expo-background-fetch in package.json).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Purchase Bills / Bills / Quotes history", "issues": [
+        "These floating buttons are not on the shared fabMotion, so the request to restyle ALL FABs is not fully met. They have no press scale or haptic, only opacity: fab-add-purchase-bill (app/purchase-bills.tsx:196), bills-fab (app/bills.tsx:284), and the legacy QuotesList FABs qh-fab-new 'Create Quote' (src/QuotesList.tsx:1379) and qh-fab-invoice 'Create Invoice' (src/QuotesList.tsx:1367), which render on /quotes and /quotes-history."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional, for full coverage of 'ALL floating buttons': wrap fab-add-purchase-bill (app/purchase-bills.tsx:196), bills-fab (app/bills.tsx:284), and qh-fab-new / legacy qh-fab-invoice (src/QuotesList.tsx:1367-1392) in an Animated.View driven by useFabPress(), keeping their colors, icons and layout. Alternatively, confirm these are intentionally out of scope."
+  ],
+  "critical_code_review_comments": [
+    "FabSpeedDial.tsx:47-56: the effect depends on `mounted`. On open, setMounted(true) re-runs the effect and restarts withTiming(1) from its current value. This is harmless to look at but redundant. Guard it with `if (visible && !mounted)`, or drop `mounted` from the open path.",
+    "NotesFab.tsx:17: the doc comment still says 'shrinks to a 56px circle', but it is now 48px (verified 48x48).",
+    "useFabPress uses Haptics.selectionAsync() (the lightest tick). The request said 'light haptic'. If impact-light was meant, use impactAsync(ImpactFeedbackStyle.Light). Minor."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks passed (gap noted: 3 FAB sites not migrated)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi does not have enough rows to scroll on Trips, Users or Trip Overview at 390x844. Use Task (6363636363/2288) or a short viewport (390x400-480) to trigger useFabCollapse. Trip Overview's Cancelled tab has scrollable rows for Task. The Invoices speed dial is at /invoices (fixedType=invoice). Tap qh-fab-invoice to open qh-new-sheet, which has items qh-new-tax, qh-new-bos, qh-new-quote-opt, qh-new-cn and E-Way Bill, plus qh-new-sheet-close and qh-new-sheet-overlay. The press scale can be read from getComputedStyle(fabEl.parentElement).transform."
+}

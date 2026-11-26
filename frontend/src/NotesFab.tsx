@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
-import * as Haptics from "expo-haptics";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { FAB_MENU_SPRING, animateFabLabel, useFabPress } from "./fabMotion";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors, radius, spacing } from "./theme";
@@ -14,7 +14,7 @@ export type NotesFabItem = {
 };
 
 /**
- * Home "Notes" FAB: full "Notes" pill at top, shrinks to a 56px circle
+ * Home "Notes" FAB: full "Notes" pill at top, shrinks to a 48px circle
  * while scrolling down (`collapsed`). With 2+ items, tap opens a small
  * speed-dial above it; with 1 item, tap opens that item directly.
  */
@@ -23,21 +23,14 @@ export function NotesFab({ collapsed, items }: { collapsed: boolean; items: Note
   const label = useRef(new Animated.Value(1)).current;
   const menu = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    Animated.timing(label, {
-      toValue: collapsed && !open ? 0 : 1,
-      duration: 200,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: false,
-    }).start();
-  }, [collapsed, open, label]);
+  const press = useFabPress();
+  useEffect(() => animateFabLabel(label, !(collapsed && !open)), [collapsed, open, label]);
 
   useEffect(() => {
-    Animated.spring(menu, { toValue: open ? 1 : 0, friction: 8, tension: 90, useNativeDriver: true }).start();
+    Animated.spring(menu, { toValue: open ? 1 : 0, ...FAB_MENU_SPRING, useNativeDriver: true }).start();
   }, [open, menu]);
 
   const tap = () => {
-    Haptics.selectionAsync().catch(() => {});
     if (items.length === 1) return items[0].onPress();
     setOpen((o) => !o);
   };
@@ -81,9 +74,12 @@ export function NotesFab({ collapsed, items }: { collapsed: boolean; items: Note
               );
             })
           : null}
+        <Animated.View style={{ transform: [{ scale: press.scale }] }}>
         <Pressable
           testID="home-notes-fab"
           onPress={tap}
+          onPressIn={press.onPressIn}
+          onPressOut={press.onPressOut}
           accessibilityLabel={open ? "Close notes" : "Notes"}
           style={({ pressed }) => [styles.fab, pressed && { opacity: 0.9 }]}
         >
@@ -104,6 +100,7 @@ export function NotesFab({ collapsed, items }: { collapsed: boolean; items: Note
             </Text>
           </Animated.View>
         </Pressable>
+        </Animated.View>
       </View>
     </>
   );

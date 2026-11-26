@@ -1,4 +1,5 @@
 import { SegmentTabs } from "../src/SegmentTabs";
+import { FabPressable } from "../src/FabPressable";
 import { appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -193,7 +194,7 @@ export default function PurchaseBillsScreen() {
         )}
       </ScrollView>
 
-      <Pressable
+      <FabPressable
         testID="fab-add-purchase-bill"
         onPress={() => router.push(supplierId ? `/add-purchase-bill?supplierId=${supplierId}` : "/add-purchase-bill")}
         style={[
@@ -202,7 +203,7 @@ export default function PurchaseBillsScreen() {
         ]}
       >
         <Ionicons name="add" size={22} color="#FFFFFF" />
-      </Pressable>
+      </FabPressable>
     </View>
   );
 }

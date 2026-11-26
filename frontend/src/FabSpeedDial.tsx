@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import Animated, {
-  Easing,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { FAB_CLOSE_MS, FAB_LABEL_EASING, FAB_LABEL_MS, FAB_MENU_SPRING_RN, FAB_STAGGER_MS } from "./fabMotion";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
@@ -23,8 +24,6 @@ export type SpeedDialAction = {
   onPress: () => void;
 };
 
-const DUR = 170;
-const STAGGER = 35;
 
 /** Zoho-style floating create menu: dark overlay, options rise one by one
  *  above a round close button at the bottom-right. `actions[0]` sits
@@ -48,17 +47,17 @@ export function FabSpeedDial({
   useEffect(() => {
     if (visible) {
       setMounted(true);
-      p.value = withTiming(1, { duration: DUR, easing: Easing.out(Easing.cubic) });
+      p.value = withTiming(1, { duration: FAB_LABEL_MS, easing: FAB_LABEL_EASING });
     } else if (mounted) {
-      p.value = withTiming(0, { duration: 120 });
-      const t = setTimeout(() => setMounted(false), 130);
+      p.value = withTiming(0, { duration: FAB_CLOSE_MS, easing: FAB_LABEL_EASING });
+      const t = setTimeout(() => setMounted(false), FAB_CLOSE_MS + 10);
       return () => clearTimeout(t);
     }
   }, [visible, mounted, p]);
 
   const overlay = useAnimatedStyle(() => ({ opacity: p.value }));
   const closeBtn = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${(1 - p.value) * -90}deg` }, { scale: 0.85 + p.value * 0.15 }],
+    transform: [{ rotate: `${(1 - p.value) * -90}deg` }],
   }));
 
   const pick = (a: SpeedDialAction) => {
@@ -110,12 +109,12 @@ function Item({
   const v = useSharedValue(0);
   useEffect(() => {
     v.value = visible
-      ? withDelay(index * STAGGER, withTiming(1, { duration: DUR, easing: Easing.out(Easing.cubic) }))
-      : withTiming(0, { duration: 100 });
+      ? withDelay(index * FAB_STAGGER_MS, withSpring(1, FAB_MENU_SPRING_RN))
+      : withTiming(0, { duration: FAB_CLOSE_MS, easing: FAB_LABEL_EASING });
   }, [visible, index, v]);
   const st = useAnimatedStyle(() => ({
-    opacity: v.value,
-    transform: [{ translateY: (1 - v.value) * 16 }, { scale: 0.9 + v.value * 0.1 }],
+    opacity: Math.min(1, v.value),
+    transform: [{ translateY: (1 - v.value) * 16 }],
   }));
   return (
     <Animated.View style={st}>

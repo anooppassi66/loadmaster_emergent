@@ -1,4 +1,5 @@
 import { SegmentTabs } from "./SegmentTabs";
+import { FabPressable } from "./FabPressable";
 import { SearchBar } from "./SearchBar";
 import { appAlert } from "./ActionPopup";
 import { formatDateTime } from "./dateFormat";
@@ -1364,31 +1365,24 @@ export function QuotesList({
         {fixedType === "invoice" ? (
           <PrimaryFab testID="qh-fab-invoice" label="New Bill" inline collapsed={fab.collapsed} onPress={() => setNewOpen(true)} />
         ) : fixedType !== "quote" ? (
-          <Pressable
+          <FabPressable
             testID="qh-fab-invoice"
             onPress={() => router.push("/quote?type=invoice")}
-            style={({ pressed }) => [
-              styles.fabInv,
-              pressed && { opacity: 0.85 },
-            ]}
+            style={styles.fabInv}
           >
             <Ionicons name="receipt-outline" size={18} color="#fff" />
             <Text style={styles.fabText}>Create Invoice</Text>
-          </Pressable>
+          </FabPressable>
         ) : null}
         {fixedType !== "invoice" ? (
-          <Pressable
+          <FabPressable
             testID="qh-fab-new"
             onPress={() => router.push("/quote")}
-            style={({ pressed }) => [
-              styles.fab,
-              styles.fabInline,
-              pressed && { opacity: 0.85 },
-            ]}
+            style={[styles.fab, styles.fabInline]}
           >
             <Ionicons name="add" size={18} color="#fff" />
             <Text style={styles.fabText}>Create Quote</Text>
-          </Pressable>
+          </FabPressable>
         ) : null}
       </View>
 

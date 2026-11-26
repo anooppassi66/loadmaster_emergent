@@ -1758,7 +1758,18 @@ export default function CustomerLedgerScreen() {
                               </Text>
                               {(() => {
                                 // Method + note, never printed twice ("Google Pay • INV-107").
-                                return <SubWithTime text={paymentMethodNote(row.method, row.note) || ""} time={time} />;
+                                // Cheque / method details on line 2, time alone on line 3.
+                                const det = paymentMethodNote(row.method, row.note) || "";
+                                return (
+                                  <>
+                                    {det ? (
+                                      <Text style={styles.cardSub} numberOfLines={2} testID={`payment-detail-${row.id}`}>{det}</Text>
+                                    ) : null}
+                                    {time ? (
+                                      <Text style={[styles.cardMetaText, { marginTop: 2 }]} numberOfLines={1} testID={`payment-time-${row.id}`}>{time}</Text>
+                                    ) : null}
+                                  </>
+                                );
                               })()}
                             </>
                           ) : (
@@ -1773,15 +1784,9 @@ export default function CustomerLedgerScreen() {
                                 })()}
                               </Text>
                               {(() => {
-                                // First item summary instead of "1 item · View Items".
-                                // Material name only — qty/rate/site live on the trip cards.
-                                const items = row.items || [];
-                                const it = items[0];
-                                const summary = !it
-                                  ? ""
-                                  : items.length > 1
-                                    ? `${it.name || "Item"} + ${items.length - 1} more`
-                                    : it.name || "Item";
+                                // Invoice No → "Total 3 Items" → time (client layout, Nov 2026).
+                                const n = (row.items || []).filter((i) => (i.name || "").trim() || Number(i.qty) || Number(i.rate)).length;
+                                const summary = n ? `Total ${n} ${n === 1 ? "Item" : "Items"}` : "";
                                 return (
                                   <>
                                     {summary ? (
@@ -3213,25 +3218,6 @@ function PdfPreviewModal({
         />
       </View>
     </Modal>
-  );
-}
-
-/** Gray sub line: text may shrink with "…", the time never gets cut. */
-function SubWithTime({ text, time, testID }: { text: string; time?: string; testID?: string }) {
-  if (!text && !time) return null;
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center" }} testID={testID}>
-      {text ? (
-        <Text style={[styles.cardSub, { flexShrink: 1 }]} numberOfLines={1}>
-          {text}
-        </Text>
-      ) : null}
-      {time ? (
-        <Text style={[styles.cardSub, { flexShrink: 0, marginLeft: text ? 6 : 0 }]} numberOfLines={1}>
-          {text ? `· ${time}` : time}
-        </Text>
-      ) : null}
-    </View>
   );
 }
 

@@ -1,4 +1,5 @@
 import { SearchBar } from "../src/SearchBar";
+import { FabPressable } from "../src/FabPressable";
 import { appAlert } from "../src/ActionPopup";
 import { fmtDate, fmtTime } from "../src/dateFormat";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -281,13 +282,13 @@ export default function BillsScreen() {
         )}
       </ScrollView>
 
-      <Pressable
+      <FabPressable
         testID="bills-fab"
         onPress={() => router.push("/create-bill")}
         style={[styles.fab, { bottom: Math.max(insets.bottom, 12) + 20 }]}
       >
         <Ionicons name="add" size={26} color="#FFFFFF" />
-      </Pressable>
+      </FabPressable>
 
       <ActionSheet
         bill={selected}

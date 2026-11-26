@@ -5,8 +5,9 @@
 // visible); scrolling UP or reaching the top brings the label back.
 
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Animated,
   Pressable,
   StyleSheet,
   type NativeScrollEvent,
@@ -15,7 +16,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { AppText as Text } from "./AppText";
-import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import { animateFabLabel, useFabPress } from "./fabMotion";
 import { colors, spacing } from "./theme";
 
 /** Scroll tracker for a list that owns a PrimaryFab — pass `onScroll`
@@ -63,28 +64,38 @@ export function PrimaryFab({
   style?: StyleProp<ViewStyle>;
 }) {
   if (onTabs) bottom = TAB_FAB_BOTTOM;
+  // Same motion as the Home Notes FAB (see fabMotion.ts).
+  const lbl = useRef(new Animated.Value(collapsed ? 0 : 1)).current;
+  useEffect(() => animateFabLabel(lbl, !collapsed), [collapsed, lbl]);
+  const press = useFabPress();
   return (
-    <Animated.View
-      layout={LinearTransition.duration(200)}
-      style={[!inline && [styles.floating, { bottom }], style]}
-    >
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={4}
-      style={({ pressed }) => [styles.fab, collapsed && styles.round, pressed && styles.pressed]}
-    >
-      <Ionicons name="add" size={collapsed ? 24 : 20} color={colors.onBrand} />
-      {collapsed ? null : (
-        <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(100)}>
+    <Animated.View style={[!inline && [styles.floating, { bottom }], { transform: [{ scale: press.scale }] }, style]}>
+      <Pressable
+        testID={testID}
+        onPress={onPress}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        hitSlop={4}
+        style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
+      >
+        {/* Fixed icon + padding (like the Notes FAB) so only the label folds — no snap. */}
+        <Ionicons name="add" size={20} color={colors.onBrand} />
+        <Animated.View
+          style={{
+            overflow: "hidden",
+            maxWidth: lbl.interpolate({ inputRange: [0, 1], outputRange: [0, 240] }),
+            marginLeft: lbl.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }),
+            marginRight: lbl.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }),
+            opacity: lbl,
+          }}
+        >
           <Text style={styles.text} numberOfLines={1}>
             {label}
           </Text>
         </Animated.View>
-      )}
-    </Pressable>
+      </Pressable>
     </Animated.View>
   );
 }
@@ -94,10 +105,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
     height: 48,
-    paddingLeft: 16,
-    paddingRight: 20,
+    minWidth: 48,
+    paddingLeft: 14,
+    paddingRight: 14,
     borderRadius: 24,
     backgroundColor: colors.brand, // navy — same as the Home Notes FAB
     shadowColor: "#0F172A",
@@ -106,8 +117,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 5,
   },
-  round: { width: 48, paddingLeft: 0, paddingRight: 0 },
   floating: { position: "absolute", right: spacing.lg },
-  pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
+  pressed: { opacity: 0.9 },
   text: { color: colors.onBrand, fontSize: 15, fontWeight: "700", letterSpacing: 0.2 },
 });
