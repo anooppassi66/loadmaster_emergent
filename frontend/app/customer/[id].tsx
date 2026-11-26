@@ -1,4 +1,5 @@
 import { SearchBar } from "../../src/SearchBar";
+import { EmptyScene } from "../../src/HomeToday";
 import { footerBar, footerPadBottom } from "../../src/footerBar";
 import { useLoadingPopup } from "../../src/globalLoading";
 import { toDate, fmtTime } from "../../src/dateFormat";
@@ -1605,10 +1606,8 @@ export default function CustomerLedgerScreen() {
             </View>
           ) : null}
           {rows.length === 0 && !totals.opening && !totals.advance ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>
-                No transactions yet. Add a trip or payment to begin.
-              </Text>
+            <View style={{ marginTop: spacing.sm }}>
+              <EmptyScene testID="ledger-empty-scene" title="No transactions yet" hint="Add a trip or payment to begin" />
             </View>
           ) : (
             <>

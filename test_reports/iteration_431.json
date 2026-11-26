@@ -1,0 +1,21 @@
+{
+  "summary": "Frontend-only test of the Customer Details empty state. Logged in as Ravi (9666505054) and created TEST_Empty_91890c (opening 0) through the API. ledger-empty-scene renders construction-scene.webp (it loaded, naturalWidth 921, displayed 120px tall) with the title 'No transactions yet' and the hint 'Add a trip or payment to begin'. The old bordered text box is gone (0 matches). At 390px and at 320px the scene is full-width with no horizontal overflow (scrollWidth equals viewport width). Twins (has trips) shows the normal ledger and no empty scene. Raky has only deleted trips and correctly shows the empty scene. The Add Trip button still navigates to /add-trip?customerId=. To check home-empty-scene I created a TEST admin with no customers: 'No customers yet' shows with the image. No page errors. Cleanup: TEST customer deleted via DELETE /api/customers (soft-delete, deleted=true) and TEST admin deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details (empty)", "issues": ["Minor/optional: the scene starts right at the bottom edge of the Customer Details card (0px outer gap). The only spacing is EmptyScene's internal paddingTop of 8px. It looks slightly tight; a marginTop of 8 would match the 16px rhythm elsewhere."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter431_empty_scene_setup.py", "/app/backend/tests/iter431_home_empty_admin.py"],
+  "action_items": ["Optional: add ~8px top margin above ledger-empty-scene on Customer Details."],
+  "critical_code_review_comments": ["The condition rows.length === 0 && !opening && !advance is correct. Drafts and voided invoices still render above the scene, which is acceptable."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "TEST_Empty_91890c customer (soft-deleted after the test). TEST_Home_34abac admin (needsBusinessSetup set to false in the DB; deleted after the test).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Customer Raky (mvrhkqbz-emnml7k, under Ravi) has only deleted trips, so it shows the ledger empty scene. Twins (mvlxy911-bn785vg) has many trips. Home EmptyScene only appears for admins with zero customers or no pending dues. New TEST admins need needsBusinessSetup=false to skip /business-setup."
+}

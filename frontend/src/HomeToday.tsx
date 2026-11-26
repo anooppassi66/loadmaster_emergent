@@ -58,9 +58,9 @@ export function HomeToday({
 }
 
 /** Construction illustration for empty states only (not on busy dashboards). */
-export function EmptyScene({ title, hint }: { title: string; hint?: string }) {
+export function EmptyScene({ title, hint, testID = "home-empty-scene" }: { title: string; hint?: string; testID?: string }) {
   return (
-    <View style={s.empty} testID="home-empty-scene">
+    <View style={s.empty} testID={testID}>
       <Image source={scene} style={s.emptyImg} resizeMode="contain" accessibilityIgnoresInvertColors />
       <Text style={s.emptyTitle}>{title}</Text>
       {hint ? <Text style={s.emptyHint}>{hint}</Text> : null}
