@@ -1,0 +1,21 @@
+{
+  "summary": "Retested the iteration_429 fixes on the Create Invoice page, logged in as Ravi on a 375x667 viewport (plus 320px). All 6 fixes pass. (1) Opened draft INV-080 (PO TEST_PO_430) for editing, cleared the PO field with Ctrl+A + Backspace, and the quote-more-details row stayed visible. Typing 'new_po_9' gave NEW_PO_9, and the API confirmed poNumber=NEW_PO_9 after saving. (2) Set invoice date 01 Dec and due date 05 Dec, then moved the invoice date to 10 Dec: the due date now shows 10 Dec 2026. Moving the invoice date back to 08 Dec kept due at 10 Dec, which is correct. For a quote, date 01 Dec and expiry 03 Dec, then moving the quote date to 20 Dec made the expiry 20 Dec. (3) At 320px the invoice date is on one line, but it is cut off with an ellipsis ('26 Nov 20…'), so the year is hidden. (4) The quote-gst-toggle is 44px tall. Tapping it expands CGST (2.5%)/SGST (2.5%), tapping again collapses it, and a tap 3px from the bottom edge also works. (5) The collapsed hint shows 'Due 03 Dec 2026' (customer with 7 credit days) and 'Due 08 Dec 2026' after the date change. (6) Code review: removeLine and moveLine now call setDescOpen({}). Regression: created and saved a new invoice as Save Draft: INV-080, total ₹1,050, CGST/SGST 25/25, date 08 Dec, due 10 Dec. It appeared in /invoices. It was deleted by id afterwards.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice (320px width)", "issues": ["The Invoice Date value no longer wraps, but it is cut off as '26 Nov 20…' (scrollWidth 99 > clientWidth 94 at 16px font), so the year is hidden. Consider adjustsFontSizeToFit/minimumFontScale, a 15px font in the half-width field, or a shorter icon gap. Reference: /app/frontend/src/PickDateField.tsx:40. LOW."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_ravi_quotes.py", "/app/.screenshots/i430_gst.png", "/app/.screenshots/i430_editpo.png", "/app/.screenshots/i430_320.png", "/app/.screenshots/i430_saved.png"],
+  "action_items": ["Optional (LOW): stop the Invoice Date at 320px from cutting off the year (adjustsFontSizeToFit or a slightly smaller font in PickDateField)."],
+  "critical_code_review_comments": ["quote.tsx is still 1978 lines (over 700). Consider splitting out the line-item card, totals and footer."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested fix checks pass (1 low cosmetic note at 320px)"},
+  "seed_data_creation": "Created INV-080 (draft, id mwwy5des-lub7eja) for TEST_GST Cust 429 under Ravi, then deleted it by id (200). The invoice counter has moved on (the next suggested number is INV-081).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The root URL goes to registration; go to /login directly. Set localStorage gsm:device_id=e2e-test-device-1 first, then log in as Ravi 9666505054/2288 and wait about 8s. Open /quote?type=invoice for a new invoice, /quote?editId=<id> to edit, or /quote for a quote. Customer id 7ffab34c-fd7d-4dec-a445-ec40c03bcfad; material id mu6m71x3-wgm5848. Date inputs: [data-testid=<testID>-input].fill('yyyy-mm-dd'); the shown value is <testID>-value. After saving, the 'Save Anyway' popup appears. For cleanup run helper_ravi_quotes.py list/delete with EXPO_PUBLIC_BACKEND_URL set."
+}

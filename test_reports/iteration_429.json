@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the Create Invoice redesign in quote.tsx and checked for regressions, using Ravi admin on a 375x667 viewport (plus 320px). Tested from the UI and checked against the API: Home Invoice -> Create Invoice shows the new CUSTOMER/INVOICE/ITEMS layout with no page errors. The old 'Invoice Details' card is gone, Invoice No + Date sit in one row, the date shows '26 Nov 2026', the Place of Supply line reads 'Telangana (36) · CGST + SGST  Change', and the Notes placeholder is correct. With a GST customer (TEST_GST Cust 429), item 10MM, qty 10 and rate 100: Amount ₹1,000.00, Sub Total 1,000, 'GST 5%' 50.00, and the toggle shows CGST (2.5%) 25 / SGST (2.5%) 25. Total ₹1,050.00 and the footer reads 'Total · 1 item ₹1,050.00'. Changing the invoice date to 20 Nov updated the date shown and the due hint (+7 credit days = 27 Nov). More details shows PO No (saved in upper case) and Due Date; the due date min equals the invoice date. Changing Place of Supply to Karnataka shows IGST (5%) 50. '+ Add description' shows the field and hides the link. Add item makes the footer read '2 items'; Delete (with confirm) goes back to 1. The no-customer toast 'Please add a Bill To (customer)' works. Save Draft saved INV-078 as a draft (CGST/SGST 25/25, PO, date 20 Nov, due 27 Nov). Save Invoice saved INV-079 as sent (IGST 50). Both appear in /invoices and in the customer ledger. Editing the draft shows all values with the PO row visible and Save Draft/Save Invoice buttons. Editing the sent invoice shows Save & Update, and the saved total became 1260. Get Quote shows the QUOTE section, Quote Date, and Expiry under More details (no PO, min = quote date); Save Quote PDF saved QT-002. The Bill of Supply toggle changes the title to 'Create Bill of Supply' and hides the GST line and tax type; switching back restores them. 2 small bugs found (below). Test docs were deleted afterwards.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "More details (edit mode)", "issue": "When you edit an invoice that has a PO No, the PO/Due row shows only because poNumber is not empty (moreOpen stays false). If the user clears the PO field (select all + backspace), the whole PO/Due Date row disappears mid-typing and the input unmounts. Keystrokes typed after that are lost. Fix: call setMoreOpen(true) when a loaded doc or restored draft has a poNumber (or dueDate), around quote.tsx:481/255, or latch moreOpen once it has been shown. Reference: /app/frontend/app/quote.tsx:1111", "testID": "quote-po-number", "priority": "MEDIUM"},
+      {"component": "Due Date display", "issue": "After the user has picked a Due Date (dueTouched), moving the Invoice Date to a later day leaves the Due Date showing an earlier day (inv 10 Dec, due 05 Dec). The save code quietly clamps it to the invoice date (quote.tsx:746/815), so stored data is fine, but the UI shows a wrong due date until save. Clamp dueDate in the invDate effect (quote.tsx:241-243). The same applies to expiryDate.", "testID": "quote-due-date", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice (320px width)", "issues": ["The Invoice Date value wraps to 2 lines ('26 Nov' / '2026') in the half-width PickDateField. Add numberOfLines={1} / adjustsFontSizeToFit to the PickDateField text (src/PickDateField.tsx:46) or reduce the font size.", "The quote-gst-toggle Pressable is only 24px tall and has no hitSlop, below the 44px touch target. Add hitSlop or minHeight 44."]},
+      {"screen": "Customer picker", "issue_note": "pre-existing", "issues": ["If Create Invoice is opened right after login, before the data sync has finished, the customer picker shows 'No customers yet' instead of a loading state."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_ravi_quotes.py", "/app/.screenshots/ci1.png", "/app/.screenshots/ci4.png", "/app/.screenshots/ci5.png", "/app/.screenshots/ci12.png", "/app/.screenshots/ci13.png", "/app/.screenshots/ci14.png", "/app/.screenshots/ci15.png", "/app/.screenshots/ci17.png"],
+  "action_items": [
+    "quote.tsx: keep the More details section open once it has been shown or when a loaded doc has a PO, so clearing PO No does not unmount the field (setMoreOpen(true) on load/draft restore when poNumber or dueDate is set).",
+    "quote.tsx: in the invDate effect, clamp dueDate/expiryDate up to invDate when they fall before it, even if they were touched.",
+    "PickDateField: stop the date text wrapping on narrow screens (numberOfLines={1}).",
+    "Give quote-gst-toggle a touch target of at least 44px (hitSlop/minHeight)."
+  ],
+  "critical_code_review_comments": [
+    "descOpen (Record<idx,bool>) is not re-indexed in removeLine/moveLine, unlike taxOpen. After deleting or reordering items, a revealed empty Description field can jump to a different item. Minor.",
+    "The collapsed due hint shows 'Due on receipt' whenever customer creditDays = 0, even if the loaded invoice has a custom dueDate (edit mode, no PO). It should use the actual dueDate when it differs from invDate.",
+    "quote.tsx is 1968 lines, well over 700. Consider splitting the line-item card, totals card and footer into components."
+  ],
+  "updated_files": ["/app/backend/tests/helper_ravi_quotes.py (new test helper only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "95% - all 9 requested flows pass; 2 minor UI bugs"},
+  "seed_data_creation": "Created INV-078 (draft), INV-079 (sent) and QT-002 (quote) for TEST_GST Cust 429 under Ravi. All 3 were deleted by id afterwards. TEST_GST Cust 429 was already there (created by the main agent) and was left alone. Note: the invoice counter has moved on (the next suggested number is INV-080).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then login-phone 9666505054 / login-pin 2288 / login-submit. Wait about 5s after home loads for data sync, or the customer picker is empty. Picker options are [data-testid=picker-option-<id>]; the search box is picker-search. GST customer: 7ffab34c-fd7d-4dec-a445-ec40c03bcfad (36 GSTIN, 7 credit days); material 10MM = mu6m71x3-wgm5848 (HSN 25171020). Set dates with page.locator('[data-testid=quote-inv-date-input]').fill('yyyy-mm-dd'). Saving shows a 'Business details missing' popup; tap 'Save Anyway'. helper_ravi_quotes.py list/delete <ids> lists and cleans up Ravi's quotes (needs env EXPO_PUBLIC_BACKEND_URL)."
+}

@@ -1,6 +1,6 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import React, { useState } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors, input, spacing, fieldLabelStyle } from "./theme";
@@ -28,6 +28,8 @@ export function PickDateField({
   testID?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // Narrow phones: smaller text so "26 Nov 2026" fits a half-width box.
+  const narrow = useWindowDimensions().width < 360;
   const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   return (
     <View style={s.wrap}>
@@ -38,10 +40,10 @@ export function PickDateField({
         accessibilityLabel={`${label}, ${value ? "change date" : "select date"}`}
         style={({ pressed }) => [s.box, pressed && { opacity: 0.85 }]}
       >
-        <Text style={[s.text, !value && { color: colors.muted }]} testID={testID ? `${testID}-value` : undefined}>
+        <Text style={[s.text, narrow && { fontSize: 13.5 }, !value && { color: colors.muted }]} numberOfLines={1} testID={testID ? `${testID}-value` : undefined}>
           {value ? fmtDayMonYear(value) : "Select date"}
         </Text>
-        <Ionicons name="calendar-outline" size={20} color={colors.brand} />
+        <Ionicons name="calendar-outline" size={narrow ? 17 : 20} color={colors.brand} />
         {Platform.OS === "web" ? (
           /* @ts-ignore React Native Web accepts native input */
           <input
@@ -91,5 +93,5 @@ const s = StyleSheet.create({
     borderRadius: input.radius,
     backgroundColor: colors.surface,
   },
-  text: { fontSize: 16, fontWeight: "500", color: colors.onSurface },
+  text: { flexShrink: 1, fontSize: 16, fontWeight: "500", color: colors.onSurface },
 });
