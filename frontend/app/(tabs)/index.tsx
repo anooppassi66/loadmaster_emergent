@@ -7,6 +7,7 @@ import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Animated,
   Image,
   Platform,
   Pressable,
@@ -1466,6 +1467,10 @@ function ActionTile({
   // background prop is no longer needed. Kept in the signature so
   // existing call-sites don't have to change.
   void bgColor;
+  // Gentle press: the icon circle dips to 92% and springs back.
+  const scale = useRef(new Animated.Value(1)).current;
+  const springTo = (v: number) =>
+    Animated.spring(scale, { toValue: v, friction: 6, tension: 220, useNativeDriver: Platform.OS !== "web" }).start();
   const handlePress = () => {
     if (disabled) {
       toast.show(
@@ -1482,6 +1487,8 @@ function ActionTile({
     <Pressable
       testID={testID}
       onPress={handlePress}
+      onPressIn={() => !disabled && springTo(0.92)}
+      onPressOut={() => springTo(1)}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [
@@ -1494,12 +1501,13 @@ function ActionTile({
     >
       {({ pressed }) => (
       <>
-      <View
+      <Animated.View
         style={[
           styles.actionIcon,
           compact && styles.actionIconCompact,
-          compact && pressed && !disabled ? styles.actionIconPressed : null,
+          pressed && !disabled ? styles.actionIconPressed : null,
           disabled ? { backgroundColor: colors.surfaceTertiary } : null,
+          { transform: [{ scale }] },
         ]}
       >
         <IconCmp name={iconName as any} size={compact ? 24 : 22} color={disabled ? colors.muted : iconColor} />
@@ -1508,7 +1516,7 @@ function ActionTile({
             <Text style={styles.tileCountText}>{badge > 99 ? "99+" : badge}</Text>
           </View>
         ) : null}
-      </View>
+      </Animated.View>
       {!compact && badge && badge > 0 ? (
         <View style={styles.tileBadge} testID={testID ? `${testID}-badge` : undefined}>
           <Text style={styles.tileBadgeText}>{badge}</Text>
@@ -2032,7 +2040,7 @@ const styles = StyleSheet.create({
   },
   actionTileCompact: { width: "25%", minHeight: 80, paddingHorizontal: 2, paddingVertical: 4, gap: 8 },
   actionIconCompact: { width: 52, height: 52, borderRadius: 26 },
-  actionIconPressed: { backgroundColor: colors.brandSecondary },
+  actionIconPressed: { backgroundColor: colors.brandNavyTintPressed },
   actionLabelCompact: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
   // Count pinned to the icon circle (Quick Create) — brand blue, not alarm red.
   tileCount: {
@@ -2043,13 +2051,13 @@ const styles = StyleSheet.create({
     height: 20,
     paddingHorizontal: 5,
     borderRadius: 10,
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: colors.brand,
     borderWidth: 2,
     borderColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-  tileCountText: { color: colors.onBrandPrimary, fontSize: 10, fontWeight: "700", lineHeight: 12 },
+  tileCountText: { color: colors.onBrand, fontSize: 10, fontWeight: "700", lineHeight: 12 },
   actionTileThree: { width: "33.333%", paddingVertical: 12, paddingHorizontal: 6 },
   supGrid: { paddingVertical: 4, rowGap: 0 },
   invShortcut: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
@@ -2089,7 +2097,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.brandTertiary,
+    backgroundColor: colors.brandNavyTint,
   },
   actionTileDisabled: {
     opacity: 0.55,

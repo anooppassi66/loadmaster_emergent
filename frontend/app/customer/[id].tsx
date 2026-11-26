@@ -274,12 +274,13 @@ export default function CustomerLedgerScreen() {
     setDraftInvoices(
       allQ.filter((x) => !x.voided && x.documentType === "invoice" && x.customerId === id && isDraftInvoice(x)),
     );
-    setCustomer(c ?? null);
-    setTrips(t.filter((x) => !isPendingDelete(x.id)));
     // Credit notes join the ledger as credits (like a payment against
-    // their invoice) — see creditNotesAsPayments in store.ts.
+    // their invoice) — see creditNotesAsPayments in store.ts. Loaded
+    // BEFORE trips/payments are set so the empty state never flashes.
     const liveInv = q.filter((x) => x.documentType === "invoice" && x.customerId === id && !isDraftInvoice(x));
     const cns = (await listCreditNotes()).filter((x) => x.customerId === id);
+    setCustomer(c ?? null);
+    setTrips(t.filter((x) => !isPendingDelete(x.id)));
     const cm = new Map<string, number>();
     for (const c of cns) if (c.invoiceId) cm.set(c.invoiceId, (cm.get(c.invoiceId) || 0) + (Number(c.total) || 0));
     setCnByInv(cm);
@@ -1608,6 +1609,28 @@ export default function CustomerLedgerScreen() {
           {rows.length === 0 && !totals.opening && !totals.advance ? (
             <View style={{ marginTop: spacing.sm }}>
               <EmptyScene testID="ledger-empty-scene" title="No transactions yet" hint="Add a trip or payment to begin" />
+              {!isSupervisor ? (
+                <View style={styles.emptyActions}>
+                  <Pressable
+                    testID="ledger-empty-book-trip"
+                    onPress={() => router.push(`/add-trip?customerId=${id}`)}
+                    style={({ pressed }) => [styles.emptyBtn, styles.emptyBtnOutline, pressed && { opacity: 0.85 }]}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="add-circle-outline" size={18} color={colors.brand} />
+                    <Text style={[styles.emptyBtnText, { color: colors.brand }]} numberOfLines={1}>Book Trip</Text>
+                  </Pressable>
+                  <Pressable
+                    testID="ledger-empty-receive"
+                    onPress={() => router.push(`/add-payment?customerId=${id}`)}
+                    style={({ pressed }) => [styles.emptyBtn, { backgroundColor: colors.brand }, pressed && { opacity: 0.85 }]}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="cash-outline" size={18} color={colors.onBrand} />
+                    <Text style={styles.emptyBtnText} numberOfLines={1}>Receive Payment</Text>
+                  </Pressable>
+                </View>
+              ) : null}
             </View>
           ) : (
             <>
@@ -3637,6 +3660,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   emptyText: { color: colors.muted, textAlign: "center" },
+  emptyActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
+  emptyBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 44, borderRadius: radius.md, paddingHorizontal: spacing.sm },
+  emptyBtnOutline: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.brand },
+  emptyBtnText: { color: colors.onBrand, fontSize: 14, fontWeight: "700" },
   voidBox: { marginTop: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: spacing.md, gap: 6, backgroundColor: colors.surfaceSecondary },
   voidTitle: { fontSize: 10.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.5 },
   voidRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },

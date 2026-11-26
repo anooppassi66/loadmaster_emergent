@@ -14,6 +14,9 @@ export const colors = {
   brandSecondary: "#DBEAFE",
   onBrandSecondary: "#1E3A8A",
   brandTertiary: "#EFF6FF",
+  /** Light navy wash behind navy icons (Quick Create) + its pressed shade. */
+  brandNavyTint: "#EAF0F7",
+  brandNavyTintPressed: "#D3DEEB",
   onBrandTertiary: "#1D4ED8",
   success: "#16A34A",
   successBg: "#DCFCE7",

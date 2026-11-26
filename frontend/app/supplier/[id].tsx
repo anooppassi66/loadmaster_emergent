@@ -352,10 +352,21 @@ export default function SupplierDetailScreen() {
         </View>
 
         {led && shown.length === 0 ? (
-          <EmptyScene
-            title={filter === "payments" ? "No payments yet" : filter === "purchases" ? "No purchases yet" : "No transactions yet"}
-            hint="Add a purchase, link a Loading Point, or record a payment"
-          />
+          <View>
+            <EmptyScene
+              testID="supplier-empty-scene"
+              title={filter === "payments" ? "No payments yet" : filter === "purchases" ? "No purchases yet" : "No transactions yet"}
+              hint="Add a purchase, link a Loading Point, or record a payment"
+            />
+            <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg }}>
+              <View style={{ flex: 1 }}>
+                <Button testID="supplier-empty-add-purchase" variant="secondary" label="Add Purchase" onPress={() => openPurchase()} fullWidth singleLine />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button testID="supplier-empty-pay" label="Pay Supplier" onPress={() => openPay()} fullWidth singleLine />
+              </View>
+            </View>
+          </View>
         ) : (
           groups.map((g) => (
             <View key={g.day}>
