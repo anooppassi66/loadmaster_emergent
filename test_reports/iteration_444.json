@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend retest of the Driver Details fixes from iteration 443, as admin Ravi on driver Sand. All requested checks PASS. FIX 1: the quick action buttons now stack the icon above the label. Each is 56px high and 99, 104 and 112px wide at 375, 390 and 414px. 'Attendance' (76px), 'Pay Salary' (69px) and 'Advance' (58px) all show in full, with scrollWidth equal to clientWidth and no ellipsis. I swapped in 'Present', 'Half day' and 'Absent' through the DOM without marking real attendance. They measure 49, 54 and 46px at 375px and also fit. FIX 2: Expenses sheet → driver-exp-add-btn opens /add-expense?driverId=<Sand>. A Fuel ₹23 expense saved from there was stored with Sand's driverId and appears in Sand's Expenses sheet ('Fuel 27 Nov 2026 · TEST_iter444 fuel link ₹23'; Driver expenses ₹23). Sanity: Pay Salary opens Add Expense with the Salary tile selected and Driver set to 'Sand'. Advance opens give-advance-type-sheet with Salary Advance and Trip Advance. New minor bug found: editing that driver-linked Fuel expense (I only changed the amount from 23 to 24) set driverId to null, so the expense drops out of the driver's list. The test expense was deleted by id, and Sand is back to 0 expenses.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Edit a driver-linked running expense (Fuel, Toll…)", "issue": "updateExpense sends driverId: DRIVER_CATS.includes(category) ? driverId : null. Editing a Fuel expense that was linked through FIX 2 therefore clears its driverId, and it disappears from the driver's Expenses sheet. Verified: Fuel expense mwyqasfp-wyy315a had driverId Sand. After editing the amount from 23 to 24 through /add-expense?editId=..., driverId was null. Reference: /app/frontend/app/add-expense.tsx:264", "affected_testIDs": ["add-expense-save"]}
+    ],
+    "design_issues": [
+      {"screen": "Add Expense opened from Driver Details (driverId param, Fuel category)", "issues": ["The Driver field is hidden for running costs, so nothing tells the user that the expense will be linked to the driver.", "After saving, the screen stays on the reset Add Expense form instead of returning to the driver page. This is consistent with the general flow, but the user has to tap back manually."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter444_helper.py"],
+  "action_items": [
+    "add-expense.tsx:264 (edit path): keep the existing driverId for non-driver categories, for example driverId: DRIVER_CATS.includes(category) ? driverId || null : (driverId ?? existing.driverId ?? null). Do not hard-code null, so that editing a driver-linked Fuel or Toll expense keeps the link. Note that the load at line 219 already calls setDriverId(e.driverId).",
+    "Optional: when opened with params.driverId for a non-driver category, show a small 'Linked to <driver>' chip, and/or go back to the driver page after save."
+  ],
+  "critical_code_review_comments": [
+    "The Attendance quick label has no maxFontSizeMultiplier={1.2}, unlike Pay Salary and Advance. Large OS font scaling may still clip 'Attendance' on native (driver/[id].tsx:707-710)."
+  ],
+  "updated_files": ["/app/backend/tests/iter444_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (4/4); 1 new minor edit-path bug"},
+  "seed_data_creation": "One TEST Fuel expense mwyqasfp-wyy315a (₹23, then ₹24) for Sand under Ravi, created through the UI and then deleted by id. Sand's expense count is back to 0.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1 (Ravi 9666505054 / 2288). Sand's id is mv25g46y-dbcc6lx. Use :visible locators and element.click() via evaluate, because hidden duplicate screens exist in the DOM. The aria-selected attribute is not rendered on the category tiles, so check selection visually. Sand normally has 0 expenses, 8 trips and Payable ₹11,203.",
+  "rca_of_issue": "Edit path: the update payload in add-expense.tsx:264 only keeps driverId for DRIVER_CATS. The FIX 2 change was applied only to the create path (line 279)."
+}

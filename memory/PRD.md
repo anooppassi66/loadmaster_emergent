@@ -4919,3 +4919,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Empty-state duplicate action buttons removed (bottom bar only) on Customer/Supplier Details.
 
 - 2026-11: Salary Advance category tile added to Add Expense grid; explicit route category no longer overridden by old Fuel draft (iteration 442 pass).
+- 2026-11: Driver Details UX cleanup — quick actions Attendance/Pay Salary/Advance; Give Advance removed from Salary sheet; Expenses sheet excludes salary/advance rows; new Trip Advance row → advance history; Trips row no revenue, trip tap → edit trip; Add Expense from driver keeps driver link & returns to driver (iterations 443-445 pass).

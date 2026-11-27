@@ -156,7 +156,7 @@ export default function AddExpenseScreen() {
     // Opened for a specific purpose (Salary Advance, Pay Salary, trip
     // expense…) — the explicit route intent wins; never restore an old
     // generic draft (e.g. Fuel) over it.
-    { enabled: !editing && !params.category && !params.tripId },
+    { enabled: !editing && !params.category && !params.tripId && !params.driverId },
   );
   const [advanceBalance, setAdvanceBalance] = useState<number | null>(null);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; item?: Expense }>({ open: false });
@@ -261,7 +261,7 @@ export default function AddExpenseScreen() {
           amount: a,
           note,
           date: iso!,
-          driverId: DRIVER_CATS.includes(category) ? driverId || null : null,
+          driverId: DRIVER_CATS.includes(category) ? driverId || null : driverId || params.driverId || null,
           vehicleId: VEHICLE_CATS.includes(category) ? vehicleId || null : null,
           paymentMethod: isSupervisor ? undefined : paidVia,
           paymentSource: isSupervisor ? paymentSource : "admin_paid",
@@ -274,7 +274,9 @@ export default function AddExpenseScreen() {
           amount: a,
           note,
           date: iso!,
-          driverId: DRIVER_CATS.includes(category) ? driverId || null : null,
+          // Opened from a driver's Expenses section → keep that driver link
+          // for running costs (Fuel, Toll…) so it shows on their page.
+          driverId: DRIVER_CATS.includes(category) ? driverId || null : params.driverId || null,
           vehicleId: VEHICLE_CATS.includes(category) ? vehicleId || null : null,
           paymentMethod: isSupervisor ? undefined : paidVia,
           createdByUserId: me?.id || null,
@@ -289,8 +291,9 @@ export default function AddExpenseScreen() {
       }
       expenseDraft.clear();
       // Opened from Add Trip → back to the trip (its Net Profit refreshes).
-      // Salary Advance from Driver Details → straight back to the driver.
-      if ((params.tripId || (category === "Salary Advance" && params.driverId)) && !editing) {
+      // Opened from Driver Details (Pay Salary, Advance, Expenses) →
+      // straight back to the driver.
+      if ((params.tripId || params.driverId) && !editing) {
         if (router.canGoBack()) router.back();
         else router.replace(params.driverId ? (`/driver/${params.driverId}` as any) : "/");
         return;

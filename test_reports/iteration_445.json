@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend retest of the iteration 444 findings on Driver Details → Add Expense, as admin Ravi on driver Sand at a 375px viewport. All 5 requested checks PASS. (1) Expenses sheet → driver-exp-add-btn opened /add-expense?driverId=Sand. Saving Fuel ₹23 returned straight to /driver/Sand, and the Expenses row changed to 'Driver ₹23'. Editing it from the Add Expense recent list (expense-row → expense-edit) and changing the amount from 23 to 24 kept driverId=Sand, confirmed through the API. The sheet shows 'Fuel 27 Nov 2026 · TEST_iter445 fuel link ₹24' and Driver expenses ₹24. (2) Pay Salary opened with Category Salary and Driver 'Sand'. Saving ₹5 returned to /driver/Sand, and Payable now went from ₹11,203 to ₹11,198. (3) A plain /add-expense save (Fuel ₹2) stayed on /add-expense, the amount and note fields were cleared, and driverId was null. (4) At 375px all 3 quick buttons are 99x56. 'Attendance' (76px), 'Pay Salary' (69px) and 'Advance' (58px) have scrollWidth equal to clientWidth, so nothing is clipped. Attendance now has maxFontSizeMultiplier={1.2}. (5) All 3 test expenses were deleted by id (all returned 200), and Sand is back to 0 expenses. No new bugs.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter445_helper.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Optional: add-expense.tsx:159 still turns the form draft on when the screen is opened with only a driverId param (from the driver Expenses sheet). An old generic draft (amount/note/category) could be restored into that driver-linked flow. You could add !params.driverId to the enabled condition.",
+    "File size: add-expense.tsx (827 lines) and driver/[id].tsx (2532 lines) are over the 700-line guideline. This existed before."
+  ],
+  "updated_files": ["/app/backend/tests/iter445_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (5/5 requested checks)"},
+  "seed_data_creation": "3 TEST_iter445 expenses created through the UI under Ravi and then deleted by id: Fuel mwyqeodd-9srm2ij (Sand, ₹23 then ₹24), Driver Salary mwyqg7tv-xtn7m5m (Sand, ₹5) and Fuel mwyqgf42-qvmqq42 (₹2, no driver). Sand has 0 expenses again, and Payable is back at ₹11,203.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1 (Ravi 9666505054 / 2288). Sand's id is mv25g46y-dbcc6lx. Use :visible locators and el.click() via evaluate. driver-sec-salary-highlight shows 'Payable now ₹X'. Use iter445_helper.py to list and delete TEST_iter445 expenses by id.",
+  "rca_of_issue": "The iteration 444 edit-path bug is fixed: add-expense.tsx:264 now keeps driverId (driverId || params.driverId || null) for non-driver categories, and :296-299 returns to the driver page after create when a driverId param is present."
+}

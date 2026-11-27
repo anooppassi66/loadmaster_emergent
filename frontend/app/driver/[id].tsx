@@ -21,6 +21,7 @@ import {
   deleteDriver,
   formatCurrency,
   formatDate,
+  getDriverBalance,
   listAttendance,
   listBhattas,
   listCustomers,
@@ -47,7 +48,7 @@ import type {
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { HeaderActions } from "../../src/HeaderActions";
 import { ActionSheet } from "../../src/ActionSheet";
-import { isWalletOnlyExpense } from "../../src/store";
+import { isWalletOnlyExpense, isWalletSettlement } from "../../src/store";
 import { AdvanceModal } from "../supervisor-advances";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { pickAvatarColor } from "../../src/CustomerCard";
@@ -126,6 +127,7 @@ export default function DriverDetailsScreen() {
   const [bhattaFormOpen, setBhattaFormOpen] = useState(false);
   useLoadingPopup(bhattaBusy, "Saving...");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tripWallet, setTripWallet] = useState<number | null>(null);
   /** Which detail section is open in the bottom sheet (null = none). */
   const [sectionOpen, setSectionOpen] = useState<
     null | "salary" | "attendance" | "bhatta" | "trips" | "expenses"
@@ -177,6 +179,8 @@ export default function DriverDetailsScreen() {
     setVehicles(allVehicles);
     setAttendanceList(allAttendance.filter((a) => a.driverId === id));
     setBhattas(allBhattas);
+    // Trip Advance wallet balance for the Advances row.
+    getDriverBalance(id).then((b) => setTripWallet(b.remaining)).catch(() => {});
     // Prefill the amount box from the most recent bhatta so daily entry
     // is one tap; don't clobber what the user is typing.
     setBhattaAmount((cur) =>
@@ -262,11 +266,18 @@ export default function DriverDetailsScreen() {
     () => bhattaThisMonth.filter((b) => b.status === "paid"),
     [bhattaThisMonth],
   );
-  // Expenses section — selected month only.
+  // Expenses section — selected month only, driver running costs only.
+  // Salary payments / Salary Advance already show in the Salary section
+  // (no double display); wallet rows live on the Advances page.
+  const isSalaryRow = (e: Expense) => {
+    const c = (e.category || "").toLowerCase();
+    return c === "driver salary" || c === "salary advance" || isWalletOnlyExpense(e) || isWalletSettlement(e);
+  };
   const monthExpenses = useMemo(
-    () => expenses.filter((e) => (e.date || "").startsWith(salaryMonth) && !isWalletOnlyExpense(e)),
+    () => expenses.filter((e) => (e.date || "").startsWith(salaryMonth) && !isSalaryRow(e)),
     [expenses, salaryMonth],
   );
+  const driverOnlyExp = expenses.filter((e) => !isSalaryRow(e)).reduce((s, e) => s + (Number(e.amount) || 0), 0);
   const monthDriverExp = monthExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
   const monthTripMaterial = useMemo(
     () =>
@@ -695,8 +706,19 @@ export default function DriverDetailsScreen() {
               <Text
                 style={[styles.quickText, markedToday === "present" && { color: colors.success }]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
               >
-                {markedToday === "present" ? "Present" : markedToday === "half" ? "Half day" : markedToday === "absent" ? "Absent" : "Mark Attendance"}
+                {markedToday === "present" ? "Present" : markedToday === "half" ? "Half day" : markedToday === "absent" ? "Absent" : "Attendance"}
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="driver-quick-pay-salary"
+              onPress={() => router.push(`/add-expense?category=${encodeURIComponent("Driver Salary")}&driverId=${id}`)}
+              style={({ pressed }) => [styles.quickBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="cash-outline" size={18} color={colors.brandPrimary} />
+              <Text style={styles.quickText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                Pay Salary
               </Text>
             </Pressable>
             {!isSupervisor ? (
@@ -707,7 +729,7 @@ export default function DriverDetailsScreen() {
               >
                 <Ionicons name="wallet-outline" size={18} color={colors.brandPrimary} />
                 <Text style={styles.quickText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                  Give Advance
+                  Advance
                 </Text>
               </Pressable>
             ) : null}
@@ -742,25 +764,33 @@ export default function DriverDetailsScreen() {
                       highlight: bhattaSummary.totalDue > 0 ? { text: `Pending ${rs(bhattaSummary.totalDue)}`, tone: "warning" as const } : undefined,
                     },
                     {
+                      key: "advances" as const,
+                      icon: "wallet-outline",
+                      label: "Trip Advance",
+                      sub: tripWallet == null ? "Wallet balance" : `Balance with driver ${tripWallet < 0 ? "− " : ""}${rs(Math.abs(tripWallet))}`,
+                    },
+                    {
                       key: "trips" as const,
                       icon: "cube-outline",
                       label: "Trips",
-                      sub: `${trips.length} trip${trips.length === 1 ? "" : "s"} · ${rs(stats.revenue)}`,
+                      sub: trips[0]
+                        ? `${trips.length} trip${trips.length === 1 ? "" : "s"} · Last ${formatDate(trips[0].date)}`
+                        : "No trips yet",
                     },
                     {
                       key: "expenses" as const,
                       icon: "receipt-outline",
                       label: "Expenses",
-                      sub: `Trip material ${rs(stats.tripPurchases)} · Driver ${rs(stats.directExpenses)}`,
+                      sub: `Trip material ${rs(stats.tripPurchases)} · Driver ${rs(driverOnlyExp)}`,
                     },
                   ]
                 : []),
-            ] as { key: "salary" | "attendance" | "bhatta" | "trips" | "expenses"; icon: string; label: string; sub: string; highlight?: { text: string; tone: "brand" | "warning" } }[]
+            ] as { key: "salary" | "attendance" | "bhatta" | "advances" | "trips" | "expenses"; icon: string; label: string; sub: string; highlight?: { text: string; tone: "brand" | "warning" } }[]
           ).map((s, i) => (
             <Pressable
               key={s.key}
               testID={`driver-sec-${s.key}`}
-              onPress={() => setSectionOpen(s.key)}
+              onPress={() => (s.key === "advances" ? router.push(`/driver-advance-history/${id}` as any) : setSectionOpen(s.key))}
               style={({ pressed }) => [
                 styles.secRow,
                 i > 0 && styles.secRowDivider,
@@ -955,17 +985,6 @@ export default function DriverDetailsScreen() {
           </Pressable>
 
           <View style={styles.slipRow}>
-            <Pressable
-              testID="driver-give-advance-btn"
-              onPress={() => {
-                setSectionOpen(null);
-                setTimeout(() => setGiveOpen(true), 250);
-              }}
-              style={({ pressed }) => [styles.advanceBtn, pressed && { opacity: 0.85 }]}
-            >
-              <Ionicons name="wallet-outline" size={17} color={colors.brandPrimary} />
-              <Text style={styles.advanceBtnText}>Give Advance</Text>
-            </Pressable>
             <Pressable
               testID="driver-slip-share-btn"
               onPress={onShareSlip}
@@ -1353,10 +1372,10 @@ export default function DriverDetailsScreen() {
                   key={t.id}
                   testID={`driver-trip-${t.id}`}
                   onPress={() => {
-                    // Close the sheet first so the customer page doesn't
+                    // Close the sheet first so the trip page doesn't
                     // open under the modal.
                     setSectionOpen(null);
-                    router.push(`/customer/${t.customerId}`);
+                    router.push(`/add-trip?editId=${t.id}` as any);
                   }}
                   style={({ pressed }) => [
                     styles.tripCard,
@@ -1733,18 +1752,19 @@ const styles = StyleSheet.create({
   quickBtnDone: { borderColor: colors.success, backgroundColor: colors.successBg },
   quickBtn: {
     flex: 1,
-    height: 44,
-    paddingHorizontal: spacing.sm,
-    flexDirection: "row",
+    minHeight: 56,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
+    flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 3,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.inputBorder,
     backgroundColor: colors.surface,
   },
-  quickText: { fontSize: 14, fontWeight: "700", color: colors.brandPrimary },
+  quickText: { fontSize: 13, fontWeight: "700", color: colors.brandPrimary, textAlign: "center" },
   secIcon: {
     width: 32,
     height: 32,
@@ -2344,20 +2364,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.sm,
     marginBottom: spacing.md,
-  },
-  advanceBtn: {
-    flex: 1,
-    height: 44,
-    flexDirection: "row",
-    alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.brandPrimary,
-    backgroundColor: colors.surface,
   },
-  advanceBtnText: { fontSize: 14, fontWeight: "700", color: colors.brandPrimary },
   iconActBtn: {
     width: 48,
     height: 48,

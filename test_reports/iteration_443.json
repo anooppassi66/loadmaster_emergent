@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend test of the Driver Details UX cleanup for driver Sand under admin Ravi, at 375x667 plus width checks at 390, 414 and 430. 6 of 7 requested items PASS. The one FAIL is the quick action labels: they are clipped with an ellipsis. At 375px all 3 are cut ('Attend…', 'Pay Sa…', 'Advan…'). At 390px 'Attendance' and 'Pay Salary' are cut. 'Attendance' is still cut even at 430px. Everything else works. (1) The quick row has driver-quick-attendance, driver-quick-pay-salary and driver-quick-advance. Each button is 99x44 at 375px. (2) Pay Salary opens /add-expense?category=Driver%20Salary&driverId=<Sand>. The Salary tile is selected and Driver shows 'Sand'. (3) Advance opens give-advance-type-sheet with Salary Advance and Trip Advance, unchanged. (4) The Salary sheet has the Pay ₹X button, WhatsApp and PDF. driver-give-advance-btn is not in the DOM at all. The salary figures are correct: TEST Salary Advance ₹11 and Driver Salary ₹5 reduced Payable from ₹11,203 to ₹11,187. (5) The Expenses sheet lists only the TEST Fuel ₹22 row. The TEST Salary Advance, Driver Salary and Driver Advance (wallet) rows are hidden. The breakdown shows Driver expenses ₹22. driver-exp-add-btn opens /add-expense?driverId=<Sand>. (6) driver-sec-advances shows 'Balance with driver − ₹15', which matches the hero on /driver-advance-history/<id> (−₹15.00). Back returns to /driver/<id>. (7) driver-sec-trips shows '8 trips · Last 25 Oct 2026' with no ₹. Tapping driver-trip-<id> closes the sheet and opens /add-trip?editId=<id> (Edit Trip, customer and driver prefilled). Back returns to the driver page. The All-time Revenue ₹1,44,010 is unchanged. Costs and Profit moved only by the non-wallet TEST rows (Salary Advance +11, Driver Salary +5, Fuel +22) under the existing logic. All TEST data was deleted by id, and Sand is back to 0 expenses. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Driver Details quick action row", "issue": "Labels are cut off with an ellipsis. Each button is flex:1 and 44 high with paddingHorizontal 8, an 18px icon and a 6px gap, which leaves about 59px for the text at 375px. 'Attendance' needs 76px and 'Pay Salary' needs 69px. Cut at 375px: all 3 labels. At 390px: Attendance and Pay Salary. At 414 and 430px: Attendance. Reference: /app/frontend/app/driver/[id].tsx:692-736 and styles quickBtn/quickText at lines 1753-1766", "testID": "driver-quick-attendance, driver-quick-pay-salary, driver-quick-advance", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Driver Details → Expenses sheet → Add Expense", "issue": "The button pushes /add-expense?driverId=<id>, but Fuel is selected by default. add-expense.tsx (lines 264 and 277) saves driverId only for DRIVER_CATS (Driver Salary, Driver Advance, Salary Advance). So a Fuel or Toll expense added from this button is saved with driverId=null and never appears in the driver's Expenses list. Now that this sheet shows only running expenses, the button cannot add an entry that would show up there. This was not changed in this iteration, but it is more visible now.", "affected_testIDs": ["driver-exp-add-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "Add Expense via Pay Salary", "issues": ["The amount is not prefilled with the payable amount (₹11,187 shown on the Pay button). This is optional polish."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter443_helper.py"],
+  "action_items": [
+    "Fix the clipped quick action labels in driver/[id].tsx. One option is a stacked layout: flexDirection 'column', icon on top, label below, height of about 56. The other is to reduce icon, gap and padding (icon 16, gap 4, paddingHorizontal 4, fontSize 12) and remove numberOfLines truncation or use adjustsFontSizeToFit. Check that 'Attendance', 'Pay Salary', 'Advance' and the 'Half day' / 'Present' / 'Absent' states all fit fully at 375px.",
+    "Optional: make driver-exp-add-btn keep the driver link for running expenses. Either pass driverId through for all categories when driverId comes from the URL param, or open the screen with the driver preselected and shown. Otherwise expenses added from Driver Details never appear in that driver's Expenses list."
+  ],
+  "critical_code_review_comments": [
+    "driver/[id].tsx is 2,532 lines, far above the 700-line guideline. Split the section sheets (Salary, Bhatta, Trips, Expenses) into components.",
+    "isSalaryRow is redefined on every render and used inside a useMemo with exhaustive-deps disabled. It works, but it should be moved outside the component.",
+    "A Fuel expense on the same day as a Trip Advance is both listed in the Expenses sheet and deducted from the wallet, under the existing getDriverBalance fuel rule. With TEST data it made the balance − ₹15. This is existing behaviour, noted only for awareness."
+  ],
+  "updated_files": ["/app/backend/tests/iter443_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "86% (6/7 checks pass; FAIL: quick action label clipping)"},
+  "seed_data_creation": "TEST expenses for Sand dated 2026-11-27, all tied to Ravi's adminId: Salary Advance ₹11, Fuel ₹22, Driver Salary ₹5, Driver Advance ₹7 (wallet). All were deleted by id afterwards. Two earlier rows created without adminId were also deleted by id.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1. Sand's id is mv25g46y-dbcc6lx and Ravi's adminId is 3ae13683-0cc5-44f7-bd6e-45fb36e642ac. Expenses created via POST /api/expenses must include adminId, or they are invisible to Ravi. Use iter443_helper.py info|create|create2|delete (needs EXPO_PUBLIC_BACKEND_URL). Use :visible selectors and element.click() via evaluate. Sand normally has 0 expenses, 8 trips and Payable ₹11,203.",
+  "rca_of_issue": "Label clipping: three flex:1 buttons share about 311px at 375px. Each has 16px of padding, an 18px icon and a 6px gap, leaving about 59px of text width, and numberOfLines={1} then truncates. Adding the third button (Pay Salary) reduced each button's width from about 151px to 99px."
+}
