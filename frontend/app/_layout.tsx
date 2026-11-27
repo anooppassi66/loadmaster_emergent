@@ -255,10 +255,6 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           first !== "driver-dashboard" &&
           first !== "profile" &&
           first !== "add-trip" &&
-          // Advance wallet history (opened from the MY WALLET card on
-          // the driver dashboard). All roles see the same actions —
-          // drivers manage their own wallet (client decision Oct 2026).
-          first !== "driver-advance-history" &&
           // MY WALLET card opens the shared supervisor-balance ledger
           // page with ?type=driver — same design & actions the admin
           // sees for this driver.
@@ -505,7 +501,6 @@ export default function RootLayout() {
                 <Stack.Screen name="supervisor/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-advance-history/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-transaction-history/[id]" options={{ presentation: "card" }} />
-                <Stack.Screen name="driver-advance-history/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="customer-report" options={{ presentation: "card" }} />
                 <Stack.Screen name="trip-overview" options={{ presentation: "card" }} />
                 <Stack.Screen name="vehicle-roi" options={{ presentation: "card" }} />

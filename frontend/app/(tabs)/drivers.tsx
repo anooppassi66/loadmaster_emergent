@@ -12,7 +12,7 @@ import { AppText as Text } from "../../src/AppText";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
-import { getDriverSummaries, listAttendance } from "../../src/store";
+import { getDriverSummaries, listAttendance, listDriverAdvanceCards } from "../../src/store";
 import type { DriverSummary } from "../../src/store";
 import type { Attendance } from "../../src/types";
 import { colors, listCard, monoFont, radius, spacing } from "../../src/theme";
@@ -105,12 +105,17 @@ export default function DriversScreen() {
   const [sortBy, setSortBy] = useState<SortKey>(isSupervisor ? "name" : "profit");
   // One "Today's Attendance" sheet: all drivers (card button) or one (pill).
   const [attFor, setAttFor] = useState<null | "all" | string>(null);
+  // Total Trip Advance still to settle (all drivers) — header pill.
+  const [advPending, setAdvPending] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const [s, a] = await Promise.all([
       getDriverSummaries(rangeWindow(range, customFrom, customTo)),
       listAttendance(),
     ]);
+    listDriverAdvanceCards()
+      .then((c) => setAdvPending(c.reduce((t, d) => t + Math.max(0, d.remaining), 0)))
+      .catch(() => {});
     setRows(s);
     setAttendance(a);
     setFirstLoadDone(true);
@@ -194,16 +199,19 @@ export default function DriversScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Drivers"
-        subtitle="Your team, attendance & performance"
+        subtitle="Team & performance"
         fallbackHref="/"
         right={
           <Pressable
             testID="drivers-advance-btn"
             onPress={() => router.push("/supervisor-advances?mode=driver")}
-            style={styles.hdrBtn}
+            style={styles.hdrPill}
             accessibilityLabel="Driver advances"
           >
-            <Ionicons name="wallet-outline" size={22} color={colors.onBrand} />
+            <Ionicons name="wallet-outline" size={16} color={colors.onBrand} />
+            <Text style={styles.hdrPillText} numberOfLines={1}>
+              Advances{advPending != null ? ` ${shortRs(advPending)}` : ""}
+            </Text>
           </Pressable>
         }
       />
@@ -561,7 +569,17 @@ function DriverRow({
 }
 
 const styles = StyleSheet.create({
-  hdrBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  hdrPill: {
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.onBrand,
+  },
+  hdrPillText: { fontSize: 13, fontWeight: "700", color: colors.onBrand },
   card: {
     ...listCard,
     marginHorizontal: spacing.lg,

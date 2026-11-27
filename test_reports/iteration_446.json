@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend test of the Driver Advance flow redesign, as admin Ravi on driver Sand at a 375px viewport. All 6 requested checks PASS. (1) Drivers tab: drivers-advance-btn shows the pill 'Advances ₹0' (132x36, white text on navy, not truncated). It opens /supervisor-advances?mode=driver, and the pill changed to ₹11 after the test advance and settle. (2) Trip Advances page: driver cards have no 'Today' cell (it remains only on supervisor cards) and show the single line 'Given · Spent · Settled'. Cards are sorted by largest to settle: Sand moved above Ramesh after the ₹111 advance. driver-advance-open-<id> and btn-view-driver-<id> both open /driver/<id>?section=advances with the sheet already open. btn-give-driver-advance-<id> opens the Give Trip Advance modal, and saving ₹111 updated the card. (3) Driver Details: the driver-sec-advances row sub-text read 'Trip to settle ₹111 · Salary adv ₹222'. adv-sum-salary ₹222 matched the Salary sheet row driver-salary-advance '− ₹222'. adv-sum-trip ₹111 (then ₹11 after settling ₹100) matched the ledger page Remaining Balance. (4) Tabs filter correctly: All shows 3 rows, Salary 1, Trip 1, Settled 1 (0 rows with the empty state before settling). (5) adv-give-btn closes the sheet and opens the give-advance-type-sheet chooser; Salary Advance opens /add-expense with category Salary Advance and driver Sand. adv-settle-btn opens /supervisor-balance/<id>?type=driver with advsec-settle working, and back returns to Driver Details. (6) No code references /driver-advance-history, and the URL shows Unmatched Route. P&L: Salary Advance ₹222 raised Costs and lowered Payable by ₹222, as before. The Trip Advance and the settlement did not change P&L. After cleanup, Costs is back to ₹1,03,450, Payable to ₹11,203 and the pill to ₹0. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Driver Details → Advances sheet", "issues": [
+        "At 375px the 4 filter tabs wrap: 'Settled' drops to a second line. Shorten the labels to 'Salary' / 'Trip' or use a horizontal scroll or segmented control.",
+        "The adv-tab-* pills are 32px tall, below the 44px touch target (DriverAdvancesPanel.tsx:153). Add hitSlop or raise the height to 40–44.",
+        "The meta line on Trip Advance rows reads 'Cash · Trip Advance', repeating the label, because the expense note is the literal 'Trip Advance'. The 'Given by' name (e.g. TEST_iter446) is not shown, although the ledger page shows it."
+      ]},
+      {"screen": "Drivers tab header", "issues": ["The wider Advances pill truncates the subtitle to 'Your team, attendance & …' at 375px. This is minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter446_helper.py"],
+  "action_items": [
+    "Optional: make the Advances sheet tabs fit on one row at 375px and give them 44px touch targets.",
+    "Optional: skip the note in the Trip Advance row meta when it equals 'Trip Advance', and show the givenBy name instead.",
+    "Optional: app/supervisor-advance-history/[id].tsx is no longer linked from anywhere (it is only registered in _layout.tsx:317/502). Remove it if it is unused."
+  ],
+  "critical_code_review_comments": [
+    "driver/[id].tsx:135 reads section=advances only in the useState initialiser. If the screen is already mounted and the param changes, the sheet will not reopen. This did not happen in testing because each push mounts a new screen.",
+    "drivers.tsx:117 sums d.remaining for the pill, so a negative balance (driver owes owner) offsets the others' positive balances. Confirm this is the intended 'total to settle'."
+  ],
+  "updated_files": ["/app/backend/tests/iter446_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created through the UI and deleted by id (all returned 200 and were verified gone): Trip Advance mwyqxlbw-gkcpaf6 ₹111 (givenBy TEST_iter446), Salary Advance mwyqyhsb-1ot1cqx ₹222 (note TEST_iter446 salary adv), Trip Advance Return mwyr03r2-ytb0nt1 ₹100 (note TEST_iter446 settle). No other data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1 (Ravi 9666505054 / 2288). Sand id mv25g46y-dbcc6lx. Baseline: Sand has 0 expenses on the server, Payable now ₹11,203, Costs ₹1,03,450, Advances pill ₹0. Use :visible locators. Run iter446_helper.py to list Sand expenses and to delete them by id (delete <ids>).",
+  "rca_of_issue": ""
+}

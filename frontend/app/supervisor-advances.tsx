@@ -97,7 +97,8 @@ export default function SupervisorAdvancesScreen() {
         listDriverAdvanceCards(),
       ]);
       setRows(sup);
-      setDriverRows(drv);
+      // Biggest amount to settle first; settled (₹0) drivers last.
+      setDriverRows([...drv].sort((a, b) => Math.abs(b.remaining) - Math.abs(a.remaining)));
     } catch (e: any) {
       const msg = e?.message || "Could not load advances";
       console.warn("[Advances] load failed:", msg, e);
@@ -425,11 +426,12 @@ export default function SupervisorAdvancesScreen() {
                   d.remaining === 0 ? styles.cardMuted : styles.cardHealthy,
                 ]}
               >
-                {/* Card body is NOT clickable — per client request (Oct
-                    2026) the ONLY way into the Driver Advance Details
-                    page is the "View Details" button below. No chevron,
-                    no tap-anywhere navigation. */}
-                <View>
+                {/* Whole card opens the driver's Advances sheet on Driver
+                    Details (single place for advance summary + history). */}
+                <Pressable
+                  testID={`driver-advance-open-${d.driverId}`}
+                  onPress={() => router.push(`/driver/${d.driverId}?section=advances` as any)}
+                >
                   <View style={styles.cardHeader}>
                     <View style={styles.avatar}>
                       <Text style={styles.avatarText}>
@@ -442,12 +444,13 @@ export default function SupervisorAdvancesScreen() {
                       </Text>
                       <Text style={styles.role}>Driver</Text>
                     </View>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                   </View>
                   <View style={styles.cardBigRow}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.bigLbl}>To settle</Text>
                       <Text
-                        style={styles.bigAmt}
+                        style={[styles.bigAmt, d.remaining < 0 && { color: colors.error }]}
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.65}
@@ -456,25 +459,10 @@ export default function SupervisorAdvancesScreen() {
                       </Text>
                     </View>
                   </View>
-                  <View style={styles.grid}>
-                    <Cell
-                      label="Trip Advance"
-                      value={formatCurrency(d.totalAdvance)}
-                    />
-                    <Cell
-                      label="Today"
-                      value={formatCurrency(d.todayAdvance)}
-                    />
-                    <Cell
-                      label="Spent"
-                      value={formatCurrency(d.totalUsed)}
-                    />
-                    <Cell
-                      label="Settled"
-                      value={formatCurrency(d.totalSettled)}
-                    />
-                  </View>
-                </View>
+                  <Text style={styles.drvLine} numberOfLines={1}>
+                    Given {formatCurrency(d.totalAdvance)} · Spent {formatCurrency(d.totalUsed)} · Settled {formatCurrency(d.totalSettled)}
+                  </Text>
+                </Pressable>
                 <View style={styles.actionsRow}>
                   <Pressable
                     testID={`btn-give-driver-advance-${d.driverId}`}
@@ -501,9 +489,7 @@ export default function SupervisorAdvancesScreen() {
                   <Pressable
                     testID={`btn-view-driver-${d.driverId}`}
                     onPress={() =>
-                      router.push(
-                        `/supervisor-balance/${d.driverId}?type=driver`,
-                      )
+                      router.push(`/driver/${d.driverId}?section=advances` as any)
                     }
                     style={({ pressed }) => [
                       styles.actionBtn,
@@ -1634,6 +1620,13 @@ const styles = StyleSheet.create({
     marginTop: 8,
     flexDirection: "row",
     flexWrap: "wrap",
+  },
+  drvLine: {
+    marginTop: 6,
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    fontVariant: ["tabular-nums"],
   },
   cell: {
     width: "50%",

@@ -53,6 +53,7 @@ import { AdvanceModal } from "../supervisor-advances";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { pickAvatarColor } from "../../src/CustomerCard";
 import { TodayAttendanceSheet } from "../../src/TodayAttendanceSheet";
+import { DriverAdvancesPanel } from "../../src/DriverAdvancesPanel";
 import { AttendanceCard } from "../../src/AttendanceCard";
 import { DateField } from "../../src/DateField";
 import { Button, Card, Field } from "../../src/ui";
@@ -127,11 +128,11 @@ export default function DriverDetailsScreen() {
   const [bhattaFormOpen, setBhattaFormOpen] = useState(false);
   useLoadingPopup(bhattaBusy, "Saving...");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [tripWallet, setTripWallet] = useState<number | null>(null);
+  const [tripWallet, setTripWallet] = useState<Awaited<ReturnType<typeof getDriverBalance>> | null>(null);
   /** Which detail section is open in the bottom sheet (null = none). */
   const [sectionOpen, setSectionOpen] = useState<
-    null | "salary" | "attendance" | "bhatta" | "trips" | "expenses"
-  >(() => (section === "bhatta" && !isSupervisor ? "bhatta" : null));
+    null | "salary" | "attendance" | "bhatta" | "advances" | "trips" | "expenses"
+  >(() => ((section === "bhatta" || section === "advances") && !isSupervisor ? section : null));
   const [confirmDel, setConfirmDel] = useState(false);
   // Disable/enable driver + change login PIN (from the ⋯ menu).
   const [confirmDisable, setConfirmDisable] = useState(false);
@@ -180,7 +181,7 @@ export default function DriverDetailsScreen() {
     setAttendanceList(allAttendance.filter((a) => a.driverId === id));
     setBhattas(allBhattas);
     // Trip Advance wallet balance for the Advances row.
-    getDriverBalance(id).then((b) => setTripWallet(b.remaining)).catch(() => {});
+    getDriverBalance(id).then(setTripWallet).catch(() => {});
     // Prefill the amount box from the most recent bhatta so daily entry
     // is one tap; don't clobber what the user is typing.
     setBhattaAmount((cur) =>
@@ -766,8 +767,8 @@ export default function DriverDetailsScreen() {
                     {
                       key: "advances" as const,
                       icon: "wallet-outline",
-                      label: "Trip Advance",
-                      sub: tripWallet == null ? "Wallet balance" : `Balance with driver ${tripWallet < 0 ? "− " : ""}${rs(Math.abs(tripWallet))}`,
+                      label: "Advances",
+                      sub: `Trip to settle ${rs(tripWallet?.remaining ?? 0)} · Salary adv ${rs(advanceThisMonth)}`,
                     },
                     {
                       key: "trips" as const,
@@ -790,7 +791,7 @@ export default function DriverDetailsScreen() {
             <Pressable
               key={s.key}
               testID={`driver-sec-${s.key}`}
-              onPress={() => (s.key === "advances" ? router.push(`/driver-advance-history/${id}` as any) : setSectionOpen(s.key))}
+              onPress={() => setSectionOpen(s.key)}
               style={({ pressed }) => [
                 styles.secRow,
                 i > 0 && styles.secRowDivider,
@@ -1352,6 +1353,28 @@ export default function DriverDetailsScreen() {
             },
           ]}
         />
+        </SectionSheet>
+
+        {/* Advances — Salary Advance + Trip Advance wallet in one sheet. */}
+        <SectionSheet
+          visible={sectionOpen === "advances"}
+          title="Advances"
+          onClose={() => setSectionOpen(null)}
+        >
+          <DriverAdvancesPanel
+            wallet={tripWallet}
+            salaryAdvances={advanceExpenses}
+            salaryAdvanceThisMonth={advanceThisMonth}
+            monthLabel={formatMonthYear(new Date(Number(salaryMonth.slice(0, 4)), Number(salaryMonth.slice(5, 7)) - 1, 1))}
+            onGive={() => {
+              setSectionOpen(null);
+              setTimeout(() => setGiveOpen(true), 250);
+            }}
+            onSettle={() => {
+              setSectionOpen(null);
+              router.push(`/supervisor-balance/${id}?type=driver` as any);
+            }}
+          />
         </SectionSheet>
 
         {/* Trips list — inside the Trip Details bottom sheet. */}
