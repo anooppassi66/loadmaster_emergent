@@ -47,6 +47,8 @@ import type {
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { HeaderActions } from "../../src/HeaderActions";
 import { ActionSheet } from "../../src/ActionSheet";
+import { isWalletOnlyExpense } from "../../src/store";
+import { AdvanceModal } from "../supervisor-advances";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { pickAvatarColor } from "../../src/CustomerCard";
 import { TodayAttendanceSheet } from "../../src/TodayAttendanceSheet";
@@ -205,7 +207,7 @@ export default function DriverDetailsScreen() {
       }
       return s;
     }, 0);
-    const direct = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const direct = expenses.filter((e) => !isWalletOnlyExpense(e)).reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const exp = direct + tripPurchases;
     return { revenue, expenses: exp, tripPurchases, directExpenses: direct, profit: revenue - exp, tripCount: trips.length };
   }, [trips, expenses]);
@@ -262,7 +264,7 @@ export default function DriverDetailsScreen() {
   );
   // Expenses section — selected month only.
   const monthExpenses = useMemo(
-    () => expenses.filter((e) => (e.date || "").startsWith(salaryMonth)),
+    () => expenses.filter((e) => (e.date || "").startsWith(salaryMonth) && !isWalletOnlyExpense(e)),
     [expenses, salaryMonth],
   );
   const monthDriverExp = monthExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
@@ -294,6 +296,9 @@ export default function DriverDetailsScreen() {
   })();
   const markedToday = attendance.find((a) => a.date === todayKey)?.status;
   const [attOpen, setAttOpen] = useState(false);
+  // Give Advance → pick Salary Advance (P&L, from salary) or Trip Advance (wallet).
+  const [giveOpen, setGiveOpen] = useState(false);
+  const [tripAdv, setTripAdv] = useState<{ kind: "driver"; targetId: string; name: string } | null>(null);
   const driverStatusById = useMemo(() => ({ [id as string]: markedToday }), [id, markedToday]);
 
   const onAddBhatta = useCallback(async () => {
@@ -379,7 +384,8 @@ export default function DriverDetailsScreen() {
   const advanceExpenses = useMemo(
     () =>
       expenses.filter(
-        (e) => (e.category || "").toLowerCase() === "driver advance",
+        // Salary Advance only — Trip Advance lives in the wallet, not salary.
+        (e) => (e.category || "").toLowerCase() === "salary advance",
       ),
     [expenses],
   );
@@ -696,11 +702,7 @@ export default function DriverDetailsScreen() {
             {!isSupervisor ? (
               <Pressable
                 testID="driver-quick-advance"
-                onPress={() =>
-                  router.push(
-                    `/add-expense?category=${encodeURIComponent("Driver Advance")}&driverId=${id}`,
-                  )
-                }
+                onPress={() => setGiveOpen(true)}
                 style={({ pressed }) => [styles.quickBtn, pressed && { opacity: 0.85 }]}
               >
                 <Ionicons name="wallet-outline" size={18} color={colors.brandPrimary} />
@@ -867,7 +869,7 @@ export default function DriverDetailsScreen() {
                 zero: dailyRate <= 0 || earnedThisMonth === 0,
               },
               { key: "paid", label: "Paid", hint: "Salary payments", value: `− ${rs(paidThisMonth)}`, zero: paidThisMonth === 0 },
-              { key: "advance", label: "Advance", hint: "Given this month", value: `− ${rs(advanceThisMonth)}`, zero: advanceThisMonth === 0 },
+              { key: "advance", label: "Salary Advance", hint: "Given this month", value: `− ${rs(advanceThisMonth)}`, zero: advanceThisMonth === 0 },
             ].map((r) => (
               <View key={r.key} style={styles.breakdownRow}>
                 <View style={{ flex: 1 }}>
@@ -957,7 +959,7 @@ export default function DriverDetailsScreen() {
               testID="driver-give-advance-btn"
               onPress={() => {
                 setSectionOpen(null);
-                router.push(`/add-expense?category=${encodeURIComponent("Driver Advance")}&driverId=${id}`);
+                setTimeout(() => setGiveOpen(true), 250);
               }}
               style={({ pressed }) => [styles.advanceBtn, pressed && { opacity: 0.85 }]}
             >
@@ -1578,6 +1580,31 @@ export default function DriverDetailsScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      <ActionSheet
+        testID="give-advance-type-sheet"
+        visible={giveOpen}
+        onClose={() => setGiveOpen(false)}
+        title="Give Advance"
+        actions={[
+          {
+            key: "salary",
+            label: "Salary Advance",
+            ionicon: "cash-outline",
+            hint: "Deducted from salary · counted in P&L",
+            testID: "give-advance-salary",
+            onPress: () => router.push(`/add-expense?category=${encodeURIComponent("Salary Advance")}&driverId=${id}`),
+          },
+          {
+            key: "trip",
+            label: "Trip Advance",
+            ionicon: "car-outline",
+            hint: "For trip expenses · wallet only, not P&L",
+            testID: "give-advance-trip",
+            onPress: () => driver && setTripAdv({ kind: "driver", targetId: driver.id, name: driver.name || "Driver" }),
+          },
+        ]}
+      />
+      <AdvanceModal state={tripAdv} onClose={() => setTripAdv(null)} onSaved={() => { setTripAdv(null); load(); }} />
       {driver ? (
         <TodayAttendanceSheet
           visible={attOpen}

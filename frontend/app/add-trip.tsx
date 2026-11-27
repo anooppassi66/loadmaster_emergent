@@ -41,6 +41,7 @@ import {
   StorageQuotaError,
   updateTrip,
   updateCustomer,
+  isWalletOnlyExpense,
 } from "../src/store";
 import type { Customer, Driver, LoadingPoint, Material, Trip, Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
@@ -487,7 +488,7 @@ export default function AddTripScreen() {
     useCallback(() => {
       (async () => {
         const all = await listExpenses();
-        const mine = all.filter((e) => e.tripId === expLinkId);
+        const mine = all.filter((e) => e.tripId === expLinkId && !isWalletOnlyExpense(e));
         setTripExpenses({
           total: +mine.reduce((s2, e) => s2 + (Number(e.amount) || 0), 0).toFixed(2),
           count: mine.length,

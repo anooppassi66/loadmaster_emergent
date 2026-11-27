@@ -4902,3 +4902,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Convert to GST Invoice sheet: collapsible tax breakdown with GST rate chip.
 - Notes (Home FAB): Sites (/sites, /site-form; admin+supervisor) and Bank Accounts (/bank-accounts, /bank-account-form; admin only) with WhatsApp share; backend collections sites, bank_accounts with _notes_guard (session role, tenant scope, dedupe 409).
 - Open decision: carried-forward opening balance for date-ranged statements.
+
+## Nov 2026 updates
+- Notes FAB (48px navy, scroll-collapse) → Sites / Bank Details; shared FAB motion (src/fabMotion.ts, FabPressable).
+- Site reminder = date only (PickDateField). Bank cheque photo share.
+- Create Invoice redesign (quote.tsx): sections, More details, live amount, GST collapsible, Save Draft / Save Invoice.
+- Customer ledger: invoice "Total N Items", payment time on own line; empty-state illustration + actions (customer & supplier).
+- Attendance: single TodayAttendanceSheet (Drivers card, Not marked pill, Driver Details); calendar day picker sheet; polished list/detail.
+- Advances split: "Driver Advance" = Trip Advance (wallet only, excluded from P&L/driver costs/trip expenses/monthly report/PDF);
+  "Salary Advance" = P&L expense deducted from salary; wallet Settle saves "Trip Advance Return"; legacy Driver Salary counts as
+  settlement only with advanceDate/settle note (isWalletSettlement). Give Advance → type sheet (driver details).

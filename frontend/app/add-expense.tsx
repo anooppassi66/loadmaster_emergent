@@ -52,10 +52,12 @@ const CATEGORIES: { key: string; label: string; icon: string; legacy?: boolean }
   { key: "Office", label: "Office", icon: "office-building-outline" },
   { key: "Other", label: "Other", icon: "dots-horizontal-circle-outline" },
   // Driver advances belong to Give Advance; kept only for old rows / deep links.
-  { key: "Driver Advance", label: "Advance", icon: "hand-coin-outline", legacy: true },
+  { key: "Driver Advance", label: "Trip Advance", icon: "hand-coin-outline", legacy: true },
+  // Salary Advance — opened from Driver Details → Give Advance (P&L expense).
+  { key: "Salary Advance", label: "Salary Advance", icon: "account-cash-outline", legacy: true },
 ];
 const VEHICLE_CATS = ["Fuel", "Vehicle Service", "Toll"];
-const DRIVER_CATS = ["Driver Salary", "Driver Advance"];
+const DRIVER_CATS = ["Driver Salary", "Driver Advance", "Salary Advance"];
 const PAID_VIA = ["Cash", "UPI", "Bank"];
 const PAID_ICON: Record<string, string> = { Cash: "cash-outline", UPI: "phone-portrait-outline", Bank: "business-outline" };
 
@@ -285,7 +287,8 @@ export default function AddExpenseScreen() {
       }
       expenseDraft.clear();
       // Opened from Add Trip → back to the trip (its Net Profit refreshes).
-      if (params.tripId && !editing) {
+      // Salary Advance from Driver Details → straight back to the driver.
+      if ((params.tripId || (category === "Salary Advance" && params.driverId)) && !editing) {
         router.back();
         return;
       }
@@ -396,7 +399,7 @@ export default function AddExpenseScreen() {
               error={error?.driver}
             />
           ) : null}
-          {!isSupervisor && !editing && category !== "Driver Advance" ? (
+          {!isSupervisor && !editing && category !== "Driver Advance" && category !== "Salary Advance" ? (
             <Pressable
               testID="add-expense-give-advance-link"
               onPress={() => router.push("/supervisor-advances?mode=driver")}

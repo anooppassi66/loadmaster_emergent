@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { isWalletSettlement } from "../../src/store";
 import { useCallback, useMemo, useState } from "react";
 import {
   Pressable,
@@ -134,9 +135,14 @@ export default function DriverAdvanceHistoryScreen() {
   // normalize category to lower-case because older rows sometimes used
   // "driver advance" with lowercase while newer rows use title-case.
   const advanceRows = useMemo(() => {
-    const CATS = new Set(["driver advance", "driver salary", "driver advance used"]);
+    const CATS = new Set(["driver advance", "driver salary", "driver advance used", "trip advance return"]);
     return expenses
-      .filter((e) => CATS.has((e.category || "").toLowerCase()))
+      .filter((e) => {
+        const c = (e.category || "").toLowerCase();
+        // Normal salary payments are not wallet settlements.
+        if (c === "driver salary") return isWalletSettlement(e);
+        return CATS.has(c);
+      })
       .sort((a, b) => {
         // Newest first by date, then by createdAt as the stable
         // tie-breaker (two advances on the same date land in insertion
@@ -211,8 +217,8 @@ export default function DriverAdvanceHistoryScreen() {
             {formatCurrency(totals.remaining)}
           </Text>
           <View style={styles.summaryGrid}>
-            <Cell label="Total Advance" value={formatCurrency(totals.advance)} />
-            <Cell label="Total Used" value={formatCurrency(totals.used)} />
+            <Cell label="Trip Advance" value={formatCurrency(totals.advance)} />
+            <Cell label="Spent" value={formatCurrency(totals.used)} />
             <Cell label="Settled" value={formatCurrency(totals.settled)} />
           </View>
         </View>
@@ -263,7 +269,7 @@ function TxRow({
   const isCredit = cat === "driver advance";
   const isUsed = cat === "driver advance used";
   // "Settled" is salary paid out — reduces balance.
-  const label = isCredit ? "Advance" : isUsed ? "Used on Trip" : "Settled";
+  const label = isCredit ? "Trip Advance" : isUsed ? "Spent on Trip" : "Settled";
   const sign = isCredit ? "+" : "−";
   const amtColor = isCredit ? colors.success : colors.danger;
   const iconName: any = isCredit

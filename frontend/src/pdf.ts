@@ -1,4 +1,5 @@
 import { startLoading } from "./globalLoading";
+import { isWalletOnlyExpense } from "./store";
 import { beginTrustedNativeAction, withAppLockSuppressed } from "./AppLock";
 import { pdfBrandParts, pdfLogoImgStyle, pdfLogoLayout } from "./pdfBrand";
 import * as Print from "expo-print";
@@ -1409,7 +1410,10 @@ export function buildBusinessReportHTML(input: BusinessReportInput): string {
   const trips = all.filter((t) => !String(t.id).startsWith("inv:")).sort(byDate);
   const invoices = all.filter((t) => String(t.id).startsWith("inv:")).sort(byDate);
   const payments = input.payments.filter((p) => inMonth(p.date)).sort(byDate);
-  const expenses = input.expenses.filter((e) => inMonth(e.date)).sort(byDate);
+  // Trip Advance given/returned is wallet money, not a business expense.
+  const expenses = input.expenses
+    .filter((e) => inMonth(e.date) && !isWalletOnlyExpense(e as { category?: string }))
+    .sort(byDate);
 
   const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((s, x) => s + (Number(f(x)) || 0), 0);
   const creditNotes = Number(input.creditNotes) || 0;

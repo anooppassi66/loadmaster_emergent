@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the Trip Advance / Salary Advance split as Ravi (admin), using driver Ramesh, on a 390x844 mobile web preview. All 5 requested flows PASS: the type sheet works, Salary Advance hits P&L and salary, Trip Advance (with trip chip) hits only the wallet, Settle hits only the wallet, and the history page uses the new labels. Found 3 functional bugs: (1) HIGH: a normal salary payment ('Driver Salary') is also counted as a Trip Advance wallet settlement, so To settle drops. (2) MEDIUM: Driver Details Costs, Profit and 'Driver ₹x' still include Trip Advance and Trip Advance Return. (3) MEDIUM: the driver's own dashboard salary still deducts 'Driver Advance' (Trip Advance) and ignores 'Salary Advance'. All test rows were deleted and values are back to baseline. No deprecated Expo packages were found in the files reviewed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Driver wallet: salary payment counted as settlement", "issue": "isWalletSettlement (src/store.ts:2397) still treats every 'Driver Salary' row as a wallet settlement. Repro: Trip Advance ₹1000 + Settle ₹200 = To settle ₹800. Then a salary payment of ₹100 (Driver Salary via add-expense) for the same day made To settle ₹700 and Settled ₹300, and the ledger showed 'Collected from Driver −₹100'. The same ₹100 also reduced salary payable (5,460 -> 5,360). One payment is counted twice.", "testID": "driver-advance-card-mv4yn6ii-042nagj", "priority": "HIGH"},
+      {"component": "Driver Details stats / Expenses section", "issue": "app/driver/[id].tsx:209 (stats.directExpenses) and :266 (monthExpenses/monthDriverExp) sum ALL driver expenses with no isWalletOnlyExpense filter. After Trip Advance ₹1000 + Settle ₹200, Costs went from ₹1,38,203 to ₹1,39,403 and the row showed 'Driver ₹1,700' (should be ₹500). Profit was understated. Settling money back even INCREASES costs. getDriverSummaries is correct, so the two screens disagree.", "testID": "driver-expenses", "priority": "MEDIUM"},
+      {"component": "Driver dashboard salary (driver's own login)", "issue": "Found by code review only, not tested in the UI. app/driver-dashboard.tsx:527 subtracts category 'driver advance' (now Trip Advance) from the driver's monthly balance and never subtracts 'salary advance'. The driver will see a different salary balance from the admin's Salary Details sheet.", "testID": "n/a", "priority": "MEDIUM"},
+      {"component": "Add Expense after Salary Advance", "issue": "After saving from Driver Details -> Give Advance -> Salary Advance, the screen stays on Add Expense. The form resets and the driver field goes back to 'Select driver'. The user does not return to Driver Details.", "testID": "add-expense-save", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Edit a driver ledger settlement row", "issue": "Found by code review only. app/supervisor-balance/[id].tsx:715-719: editing a driver settlement row sets category to 'Driver Salary'. Editing a 'Trip Advance Return' row therefore turns it into a salary payment, which then hits P&L and reduces salary payable. It should keep or set 'Trip Advance Return'.", "affected_testIDs": []},
+      {"flow": "Business Report PDF", "issue": "Found by code review only. src/pdf.ts:1412 (buildBusinessReportHTML) and the pnl.tsx buildReportInputs pass all expenses, including 'Driver Advance' and 'Trip Advance Return'. The PDF expense total will not match the on-screen P&L. Filter with isWalletOnlyExpense.", "affected_testIDs": ["pnl-report-pdf"]}
+    ],
+    "design_issues": [
+      {"screen": "Trip Advances wallet / ledger / history", "issues": ["The summary header still says GIVEN / USED / SETTLED while the cards say Trip Advance / Spent.", "The supervisor-balance ledger still says 'Total Advance' / 'Advance Amount' and does not show the linked trip DC on the advance row (the note 'Trip Advance · DC 9787' is not shown).", "The history page header still says 'Total Advance' / 'Total Used'.", "The Add Expense category label 'Salary Advance' is cut off as 'Salary Adva...'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter437_adv.py"],
+  "action_items": [
+    "HIGH: Stop counting new salary payments as Trip Advance wallet settlements. Option A: migrate legacy wallet-settlement 'Driver Salary' rows (those with advanceDate, or notes like 'settled' / 'Collected from Driver' / [REIM]) to 'Trip Advance Return' and remove 'driver salary' from isWalletSettlement. Option B: only accept 'Driver Salary' as a settlement when it has an advanceDate or was created before the cutover.",
+    "Filter isWalletOnlyExpense out of stats.directExpenses (driver/[id].tsx:209) and monthExpenses / monthDriverExp (:266) so Driver Details Costs and Profit match P&L.",
+    "driver-dashboard.tsx:527: use 'salary advance' instead of 'driver advance' for the salary deduction.",
+    "supervisor-balance/[id].tsx:719: when editing a driver settlement row, keep 'Trip Advance Return' and do not switch it to 'Driver Salary'.",
+    "Exclude wallet-only categories from the Business Report PDF expenses (pnl.tsx buildReportInputs / pdf.ts).",
+    "Optional: go back to Driver Details after saving a Salary Advance from the deep link; tidy the wallet / history labels (Used -> Spent, Total Advance -> Trip Advance)."
+  ],
+  "critical_code_review_comments": [
+    "isWalletSettlement still includes 'driver salary', which mixes salary payments into the Trip Advance wallet (confirmed in the UI).",
+    "The 'exclude from P&L' rule is applied in getDailyPnL and getDriverSummaries but not in the Driver Details stats, the driver dashboard or the PDF report. It should be one shared helper used everywhere.",
+    "AdvanceModal tripId state is not reset when the modal opens for a different driver (supervisor-advances.tsx:672). Low risk.",
+    "Files over 700 lines: store.ts (4846), driver/[id].tsx (2524), supervisor-advances.tsx (2156), supervisor-balance/[id].tsx (2417)."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter437_adv.py (new helper: snap/diff/restore of Ravi's expenses)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "5/5 requested flows pass; 3 related bugs found (1 HIGH, 2 MEDIUM)"},
+  "seed_data_creation": "Created and then deleted (by id) for Ramesh mv4yn6ii-042nagj: Salary Advance ₹500 (mwyiv2h6-o1nu2xg), Driver Advance ₹1000 with tripId tmvp0y0e6tnffyl (mwyiwl7l-i9ewvy3), Trip Advance Return ₹200 (mwyiyfb2-v3oqs5n), Driver Salary ₹100 (mwyj0z24-r08ra0e). One more Driver Salary row created through the API (0d14eb5e…, adminId null) was deleted. Restore confirmed in the UI: P&L expenses ₹0, payable ₹5,960, Costs ₹1,37,703, wallet ₹0.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Values recorded BEFORE -> AFTER each step (Ravi, This Month P&L, Ramesh). Baseline: P&L expenses ₹0, payable ₹5,960, Costs ₹1,37,703, To settle ₹0. After Salary Advance ₹500: P&L ₹500, payable ₹5,460, salary row 'Salary Advance − ₹500'. After Trip Advance ₹1000: P&L ₹500, payable ₹5,460, To settle ₹1,000. After Settle ₹200: P&L ₹500, salary paid ₹0, To settle ₹800. Settle is the PAY button advsec-settle-<date> on /supervisor-balance/<driverId>?type=driver, then settle-amount, settle-note, settle-save. Ramesh has 11 trips, and 6 chips are shown. Run helper_iter437_adv.py snap / diff / restore with EXPO_PUBLIC_BACKEND_URL exported. Expenses created through the API get adminId null and are invisible in the UI, so create test rows through the UI.",
+  "rca_of_issue": "To-settle bug: isWalletSettlement (store.ts:2397) returns true for every 'driver salary' row, and getDriverBalance / summary cards count it whenever the date matches an advance date. Driver Details cost bug: the local stats memo sums expenses without isWalletOnlyExpense."
+}

@@ -1,0 +1,41 @@
+{
+  "summary": "Retested the iteration_437 Trip Advance / Salary Advance fixes as Ravi (admin), using driver Ramesh, on a 390x844 mobile web preview. All 5 requested flows PASS: Trip Advance hits only the wallet; a normal salary payment no longer changes To settle; Settle hits only the wallet; Salary Advance goes back to Driver Details and hits P&L and payable; labels are updated. Fixes 1, 2, 3, 4, 5, 6 and 7 are verified (fixes 3, 4 and 5 by code review). Found 2 NEW bugs: (1) MEDIUM: a Trip Advance linked to a trip is counted as that trip's expense in Edit Trip, and deleteTrip would delete it. (2) MEDIUM: the Monthly Expenses Report adds Trip Advance and Trip Advance Return to driver expenses. All test rows were deleted by id and values are back to baseline. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Edit Trip > EXPENSES total (trip-linked Trip Advance)", "issue": "A Trip Advance given with a trip chip is saved as a 'Driver Advance' row with tripId. add-trip.tsx:490 sums every expense with tripId === trip, so Edit Trip DC 9787 (tmvp0y0e6tnffyl) showed 'Total ₹1,000 · 1' and Net Profit was reduced by ₹1,000. Wallet money is being shown as a trip cost. In addition, store.ts:1850 isTripLinkedExpense only excludes 'Driver Advance Used'. So deleteTrip (store.ts:1881) would also DELETE the Trip Advance and Trip Advance Return rows, and the delete popup counts them. The delete path was found by code review and was not run.", "testID": "add-trip-expenses-total", "priority": "MEDIUM"},
+      {"component": "Monthly Expenses Report", "issue": "monthly-expense-report.tsx:98-105 sums ALL driver expenses. With Trip Advance ₹1000 + Salary ₹100 + Settle ₹200 + Salary Advance ₹500, Ramesh showed 'Exp ₹1,800.00 (4)'. It should be ₹600: the ₹1000 advance and the ₹200 return are wallet-only. Filter with isWalletOnlyExpense.", "testID": "monthly-expense-row-mv4yn6ii-042nagj", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trip Advances wallet / ledger / add-expense", "issues": [
+        "The 'TRIP ADVANCE' label in the advances-summary header wraps onto 2 lines at 390px width.",
+        "The supervisor-balance section header still says 'Advance Amount', and the advance row does not show the trip DC. The note 'Trip Advance · DC 9787' is visible only on the history page.",
+        "The Add Expense category label 'Salary Advance' is still cut off as 'Salary Adva...'.",
+        "Pay Salary from Driver Details (category Driver Salary) still stays on Add Expense after saving. Only Salary Advance goes back. This may be intentional."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter437_adv.py"],
+  "action_items": [
+    "MEDIUM: Exclude isWalletOnlyExpense rows from the trip-linked expense total in add-trip.tsx:490. Also exclude them in isTripLinkedExpense (store.ts:1850), so deleteTrip does not delete Trip Advance / Trip Advance Return rows and the delete popup does not count them.",
+    "MEDIUM: monthly-expense-report.tsx:98: skip isWalletOnlyExpense rows in eByDriver.",
+    "LOW: pdf.ts:1414 hardcodes the category list. Use the shared isWalletOnlyExpense helper. buildBusinessReportSummary (pdf.ts:1568) is unused but does not filter either.",
+    "LOW (optional): tidy the 'Advance Amount' header on supervisor-balance, the wrapping 'TRIP ADVANCE' summary label and the cut-off 'Salary Adva...' chip."
+  ],
+  "critical_code_review_comments": [
+    "isWalletSettlement (store.ts:2399) is correct: it accepts 'Trip Advance Return', plus 'Driver Salary' only when the row has advanceDate or a settle-style note. A normal Pay Salary row (empty note) was confirmed NOT to count.",
+    "driver-dashboard.tsx:528 now deducts 'salary advance'. Code review only: Ramesh has no login.",
+    "supervisor-balance/[id].tsx:716-720: when an edited driver row's type is settlement, it maps to 'Trip Advance Return'. In the UI, only advance rows have an edit button (pay-edit-<id>); settlement items have none.",
+    "The wallet-only rule is still repeated in several places: P&L, Driver Details, PDF, add-trip, monthly report and deleteTrip. Not all of them filter. One shared helper should be used everywhere.",
+    "Files over 700 lines: store.ts (4849), driver/[id].tsx (2525), supervisor-balance/[id].tsx (2417), supervisor-advances.tsx, add-trip.tsx."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "5/5 requested flows pass; 7/7 fixes verified; 2 new MEDIUM bugs"},
+  "seed_data_creation": "Created through the UI for Ramesh mv4yn6ii-042nagj, then deleted by id with helper restore: Driver Advance ₹1000 with tripId tmvp0y0e6tnffyl (mwyj720s-s547n23), Driver Salary ₹100 (mwyj81r5-nutkbxh), Trip Advance Return ₹200 (mwyj945e-6fl5znk), Salary Advance ₹500 (mwyjap21-5frzq95). Restore confirmed in the UI: P&L expenses ₹0, payable ₹5,960, Costs ₹1,37,703, Profit ₹27,355, To settle ₹0.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Values observed. Baseline: P&L MTD expenses ₹0, Costs ₹1,37,703, payable ₹5,960, To settle ₹0. After Trip Advance ₹1000: no changes except wallet To settle ₹1,000. After Pay Salary ₹100: To settle ₹1,000, Settled ₹0, payable ₹5,860, P&L ₹100, Costs ₹1,37,803. After Settle ₹200: To settle ₹800, Costs and P&L unchanged. After Salary Advance ₹500: URL goes back to /driver/<id>, payable ₹5,360, P&L ₹600, Costs ₹1,38,303, To settle ₹800. The history page lists only Settled −200 and Trip Advance +1000 (the salary payment is hidden). Flow: Give Advance = driver-quick-advance -> give-advance-trip | give-advance-salary. Pay Salary = driver-sec-salary -> driver-pay-salary-btn. Settle = /supervisor-balance/<id>?type=driver -> advsec-settle-<date> -> settle-amount / settle-note / settle-save. Run the helper with EXPO_PUBLIC_BACKEND_URL exported: snap before, restore after.",
+  "rca_of_issue": "New bugs: add-trip.tsx:490, store.ts:1850 (isTripLinkedExpense) and monthly-expense-report.tsx:98 do not apply isWalletOnlyExpense. Since Trip Advance rows now carry a tripId, they leak into the trip expense totals and into the trip-delete cascade."
+}

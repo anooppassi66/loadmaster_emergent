@@ -524,7 +524,8 @@ export default function DriverDashboardScreen() {
     const advance = driverExpenses
       .filter(
         (e) =>
-          (e.category || "").toLowerCase() === "driver advance" &&
+          // Salary Advance only — Trip Advance is wallet money, not salary.
+          (e.category || "").toLowerCase() === "salary advance" &&
           (e.date || "").startsWith(mk),
       )
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);

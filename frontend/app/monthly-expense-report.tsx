@@ -28,6 +28,7 @@ import {
   listBhattas,
   listDrivers,
   listExpenses,
+  isWalletOnlyExpense,
 } from "../src/store";
 import type { Driver, DriverBhatta, Expense } from "../src/types";
 import { docFileName, sharePdf } from "../src/pdf";
@@ -98,6 +99,7 @@ export default function MonthlyExpenseReportPage() {
     const eByDriver = new Map<string, { total: number; count: number }>();
     for (const e of expenses) {
       if (!e.driverId) continue;
+      if (isWalletOnlyExpense(e)) continue;
       if (ymKey(e.date) !== ym) continue;
       const r = eByDriver.get(e.driverId) || { total: 0, count: 0 };
       r.total += e.amount || 0;

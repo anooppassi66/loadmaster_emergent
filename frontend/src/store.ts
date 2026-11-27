@@ -1848,7 +1848,7 @@ export async function updateTrip(
   }
 }
 function isTripLinkedExpense(e: Expense, tripId: string): boolean {
-  return e.tripId === tripId && e.category !== "Driver Advance Used";
+  return e.tripId === tripId && e.category !== "Driver Advance Used" && !isWalletOnlyExpense(e);
 }
 
 /** Load-linked expenses (count + total) — shown in the trip delete popup. */
@@ -2386,6 +2386,22 @@ export function invoiceAsPnlRow(q: QuoteRecord): Trip {
 export const invoiceRevenue = (q: QuoteRecord) =>
   Number(q.subTotal) || Math.max(0, (Number(q.total) || 0) - (Number(q.cgstAmount) || 0) - (Number(q.sgstAmount) || 0) - (Number(q.igstAmount) || 0));
 
+/** Trip Advance money (given to a driver / returned by a driver) only
+ *  moves cash between the owner and the driver wallet — it is NOT a
+ *  business expense, so P&L skips it. Salary Advance IS an expense. */
+export function isWalletOnlyExpense(e: { category?: string | null }): boolean {
+  const c = (e.category || "").toLowerCase();
+  return c === "driver advance" || c === "trip advance return";
+}
+/** Wallet settlement rows: new "Trip Advance Return", plus OLD settlements
+ *  that were saved as "Driver Salary" from the wallet pages (they carry an
+ *  advanceDate or a settle note). Normal salary payments never count. */
+export function isWalletSettlement(e: { category?: string | null; advanceDate?: string | null; note?: string | null }): boolean {
+  const c = (e.category || "").toLowerCase();
+  if (c === "trip advance return") return true;
+  return c === "driver salary" && (!!e.advanceDate || /settled|\[REIM\]|collected from driver|paid to driver/i.test(e.note || ""));
+}
+
 export async function getDailyPnL(): Promise<DayPnL[]> {
   const [trips, expenses, bhattas, quotes] = await Promise.all([
     listPublishedTrips(),
@@ -2430,6 +2446,7 @@ export async function getDailyPnL(): Promise<DayPnL[]> {
     ensure(c.date.slice(0, 10)).revenue -= Number(c.subTotal) || 0;
   }
   for (const e of expenses) {
+    if (isWalletOnlyExpense(e)) continue;
     const day = ensure(toDayKey(e.date));
     day.expenses += Number(e.amount) || 0;
   }
@@ -2496,7 +2513,7 @@ export async function getDriverSummaries(opts?: {
   const scopedTrips = trips.filter((t) => inRange(t.date));
   return drivers.map((d) => {
     const dTrips = scopedTrips.filter((t) => t.driverId === d.id);
-    const dExp = expenses.filter((e) => e.driverId === d.id && inRange(e.date || ""));
+    const dExp = expenses.filter((e) => e.driverId === d.id && inRange(e.date || "") && !isWalletOnlyExpense(e));
     // Trip purchase cost (COGS) counts towards the driver's expenses —
     // same formula as the P&L: purchaseQuantity × purchaseRate, else
     // legacy costPerUnit × quantity.
@@ -3722,9 +3739,7 @@ export async function getDriverBalance(driverId: string): Promise<{
       /diesel|fuel/i.test(e.category || "") ||
       /diesel|fuel/i.test(e.note || ""),
   );
-  const settlements = expenses.filter(
-    (e) => (e.category || "").toLowerCase() === "driver salary",
-  );
+  const settlements = expenses.filter(isWalletSettlement);
   // Trip purchases paid from the driver's advance wallet — the driver
   // picked "Advance Payment" on the Loading page. Mirrors the supervisor
   // wallet deduction in getSupervisorBalance: derived purely from the
@@ -4004,7 +4019,7 @@ export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
     const totalSettled = mine
       .filter(
         (e) =>
-          (e.category || "").toLowerCase() === "driver salary" &&
+          isWalletSettlement(e) &&
           isLinked(e.advanceDate || e.date),
       )
       .reduce(
@@ -4059,12 +4074,15 @@ export async function addDriverAdvance(
      *  (redesigned Give Advance popup, Oct 2026). */
     givenBy?: string;
     txnRef?: string;
+    /** Trip this advance is for (Trip Advance, Nov 2026). */
+    tripId?: string;
   } = {},
 ) {
   const date = opts.date || new Date().toISOString().slice(0, 10);
   return addExpense({
     date,
     category: "Driver Advance",
+    ...(opts.tripId ? { tripId: opts.tripId } : {}),
     amount,
     note:
       opts.note ||
@@ -4100,7 +4118,8 @@ export async function addDriverSettlement(
     : base;
   return addExpense({
     date,
-    category: "Driver Salary",
+    // Trip Advance money handed back — wallet only, not salary, not P&L.
+    category: "Trip Advance Return",
     amount,
     note,
     driverId,

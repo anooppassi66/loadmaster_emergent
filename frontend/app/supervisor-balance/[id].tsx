@@ -716,8 +716,8 @@ export default function SupervisorBalanceDetailScreen() {
         const nextCategory =
           editType === "advance"
             ? "Driver Advance"
-            : // The "settlement" type on a driver row is a salary pay-out.
-              "Driver Salary";
+            : // A driver wallet settlement = Trip Advance money returned.
+              "Trip Advance Return";
         await updateExpense(rawId, {
           amount: amt,
           date: editDate,
@@ -783,7 +783,7 @@ export default function SupervisorBalanceDetailScreen() {
           </Text>
           <View style={styles.summaryGrid}>
             <SummaryCell
-              label="Total Advance"
+              label={isDriver ? "Trip Advance" : "Total Advance"}
               value={formatCurrency(snapshot.totalAdvance)}
             />
             <SummaryCell

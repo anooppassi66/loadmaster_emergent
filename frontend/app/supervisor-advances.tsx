@@ -28,6 +28,7 @@ import {
   listDriverAdvanceCards,
   listDrivers,
   listSupervisorBalanceCards,
+  listPublishedTrips,
 } from "../src/store";
 import type { DriverAdvanceCard } from "../src/store";
 import { DateTextInput } from "../src/DateField";
@@ -175,14 +176,14 @@ export default function SupervisorAdvancesScreen() {
       <ScreenHeader
         title={
           mode === "driver"
-            ? "Driver Advances"
+            ? "Trip Advances"
             : mode === "supervisor"
               ? "Supervisor Advances"
               : "Advances"
         }
         subtitle={
           mode === "driver"
-            ? "Driver advance balances"
+            ? "Given for trips · Spent · To settle"
             : mode === "supervisor"
               ? "Supervisor advance balances"
               : "Supervisor & driver advance balances"
@@ -228,13 +229,13 @@ export default function SupervisorAdvancesScreen() {
           <View style={styles.summaryDivider} />
           <View style={styles.summaryGrid}>
             <SummaryCell
-              label="Given"
+              label={mode === "driver" ? "Trip Advance" : "Given"}
               value={formatCurrency(totals.advance)}
               tone="#10B981"
             />
             <View style={styles.summaryCellDivider} />
             <SummaryCell
-              label="Used"
+              label={mode === "driver" ? "Spent" : "Used"}
               value={formatCurrency(totals.expenses)}
               tone="#F59E0B"
             />
@@ -442,7 +443,7 @@ export default function SupervisorAdvancesScreen() {
                   </View>
                   <View style={styles.cardBigRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.bigLbl}>Advance Balance</Text>
+                      <Text style={styles.bigLbl}>To settle</Text>
                       <Text
                         style={styles.bigAmt}
                         numberOfLines={1}
@@ -455,7 +456,7 @@ export default function SupervisorAdvancesScreen() {
                   </View>
                   <View style={styles.grid}>
                     <Cell
-                      label="Total Advance"
+                      label="Trip Advance"
                       value={formatCurrency(d.totalAdvance)}
                     />
                     <Cell
@@ -463,7 +464,7 @@ export default function SupervisorAdvancesScreen() {
                       value={formatCurrency(d.todayAdvance)}
                     />
                     <Cell
-                      label="Total Used"
+                      label="Spent"
                       value={formatCurrency(d.totalUsed)}
                     />
                     <Cell
@@ -667,6 +668,24 @@ export function AdvanceModal({
   const [method, setMethod] = useState<(typeof PAYMENT_METHODS)[number]>("Cash");
   const [saving, setSaving] = useState(false);
   useLoadingPopup(saving, "Saving...");
+  // Trip Advance: optional trip this money is for (driver's recent trips).
+  const [tripId, setTripId] = useState<string | null>(null);
+  const [driverTrips, setDriverTrips] = useState<{ id: string; label: string }[]>([]);
+  useEffect(() => {
+    if (state?.kind !== "driver") return setDriverTrips([]);
+    listPublishedTrips().then((ts) =>
+      setDriverTrips(
+        ts
+          .filter((t) => t.driverId === state.targetId)
+          .sort((a, b) => (a.date < b.date ? 1 : -1))
+          .slice(0, 6)
+          .map((t) => ({
+            id: t.id,
+            label: `${t.dcNo ? `DC ${t.dcNo} · ` : ""}${new Date(t.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`,
+          })),
+      ),
+    );
+  }, [state?.kind, state?.targetId]);
   // Simplified Give Advance popup (client rule, Oct 2026) — exactly 4
   // inputs: Amount, Date, Given By (free-text, NOT a dropdown) and
   // Payment Method. No note / UPI-reference fields.
@@ -727,6 +746,7 @@ export function AdvanceModal({
       setDate(new Date().toISOString().slice(0, 10));
       setMethod("Cash");
       setGivenBy("");
+      setTripId(null);
       setPicker(null);
       setUpiSent(false);
       setUpiBusy(false);
@@ -825,10 +845,13 @@ export function AdvanceModal({
     setSaving(true);
     try {
       if (state!.kind === "driver") {
+        const tl = driverTrips.find((t) => t.id === tripId)?.label;
         await addDriverAdvance(state!.targetId, a, {
           date,
           paymentMethod: method,
           givenBy: giver || undefined,
+          tripId: tripId || undefined,
+          note: tl ? `Trip Advance · ${tl}` : "Trip Advance",
         });
       } else {
         await addSupervisorAdvance(state!.targetId, a, {
@@ -894,7 +917,7 @@ export function AdvanceModal({
               ]}
             >
               <View style={modalStyles.grabber} />
-            <Text style={modalStyles.title}>Give Advance</Text>
+            <Text style={modalStyles.title}>{state?.kind === "driver" ? "Give Trip Advance" : "Give Advance"}</Text>
             {state ? (
               <Text style={modalStyles.hint}>
                 Recording an advance for {state.name}. The amount will be
@@ -943,6 +966,26 @@ export function AdvanceModal({
             {/* Given By — free-text input per client rule (Oct 2026):
                 the user TYPES who handed over the cash; no dropdown,
                 no "Other" flow, no option list. */}
+            {driverTrips.length ? (
+              <>
+                <Text style={modalStyles.lbl}>For Trip (optional)</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: spacing.sm }}>
+                  {driverTrips.map((t) => {
+                    const on = t.id === tripId;
+                    return (
+                      <Pressable
+                        key={t.id}
+                        testID={`give-advance-trip-${t.id}`}
+                        onPress={() => setTripId(on ? null : t.id)}
+                        style={[modalStyles.tripChip, on && modalStyles.tripChipOn]}
+                      >
+                        <Text style={[modalStyles.tripChipText, on && { color: colors.onBrand }]} numberOfLines={1}>{t.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
             <Text style={modalStyles.lbl}>Given By / Paid By</Text>
             <View style={modalStyles.inputWrap}>
               <Ionicons
@@ -1745,6 +1788,9 @@ const styles = StyleSheet.create({
 });
 
 const modalStyles = StyleSheet.create({
+  tripChip: { minHeight: 36, paddingHorizontal: 12, justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  tripChipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  tripChipText: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
   wrap: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.55)",
