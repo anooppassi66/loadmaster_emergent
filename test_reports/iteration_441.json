@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend test (375x667, admin Ravi) of the FINAL payment-method chip row and the empty-state cleanup. All requested checks PASS. (1) Supplier Details renders and the JSX fix holds: there were no page errors with or without transactions. An empty TEST_ supplier shows only the illustration, 'No transactions yet' and a hint (0 buttons inside supplier-empty-scene). The fixed bottom bar has 'Add Purchase' and 'Pay Supplier', each appearing once. (2) Customer Details with no transactions (TEST_Customer441, and Raky read-only) shows ledger-empty-scene with image and text only (0 buttons). The bottom bar has Add Trip / Add Payment. Twins, which has transactions, renders its list. (3) On all 4 payment screens there are 6 chips in this order: Cash, PhonePe, Google Pay, Cheque, Bank Transfer, Other. These screens are Receive Payment (add-payment-method-*), Supplier Pay sheet (supplier-pay-method-*), Trip Advance popup (advance-method-*), and Add Expense (Fuel) plus Salary Advance (add-expense-paid-*). Every chip is 44px high with 8px gaps, sized to its label (widths 87/110/128/103/144/89) and not truncated. The row scrolls sideways to show Other. The selected chip has a navy border rgb(26,54,93) and tint rgb(234,240,247), and selection moves between chips correctly. (4) Saves: Receive Payment ₹23 'Other' saved as method 'Other'. It shows 'Other • TEST_iter441 other' in the ledger, and edit mode re-opens with Other selected and the ref restored. Supplier Pay ₹17 Bank Transfer saved as method 'Account Transfer' with direction 'out', and the row shows 'Account Transfer · note'. Trip Advance ₹11 'Other' saved as a Driver Advance expense with paymentMethod 'Other', showed in Advance History, and was deleted through the UI (driver-tx-delete). Salary Advance ₹9 'Other' saved with paymentMethod 'Other'. All TEST_ records and the 2 TEST_ parties were deleted by id, and the snapshot diff is clean. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Salary Advance save (add-expense)", "issue": "After saving, line 291 calls router.back() without a canGoBack() guard. When the screen is opened by deep link or after a web refresh, this shows the toast \"The action 'GO_BACK' was not handled\". The record is still saved. Reference: app/add-expense.tsx:291", "testID": "add-expense-save", "priority": "LOW"},
+      {"component": "Driver Advance History delete", "issue": "Tapping Delete removes the Trip Advance at once, with no confirmation (only a 'Transaction deleted' toast). Reference: app/driver-advance-history/[id].tsx:322", "testID": "driver-tx-delete-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All payment screens (chip row)", "issues": ["At 375px only Cash, PhonePe and Google Pay are fully visible. Cheque shows only about 10px at the right edge, so it is hard to tell the row scrolls, and Cheque, Bank Transfer and Other are easy to miss. Consider a fade or scroll hint."]},
+      {"screen": "Supplier / Customer ledger rows", "issues": ["The chip label says 'Bank Transfer', but saved customer/supplier rows show 'Account Transfer' (the stored value). Map 'Account Transfer' to 'Bank Transfer' when displaying rows."]},
+      {"screen": "Supplier Details bottom bar", "issues": ["supplier-add-bill-btn and supplier-pay-btn are 40px high, below the 44px touch target. The customer bar buttons are about 44px."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter439_pay.py", "/app/backend/tests/helper_iter441_supplier.py", "/app/backend/tests/helper_iter441_ids.py"],
+  "action_items": [
+    "MEDIUM (consistency): Supervisor Settle modal (app/supervisor-advances.tsx:1409, settle-method-*) and the edit modals in supervisor-balance/[id].tsx and supervisor-transaction-history/[id].tsx still use AdvanceMethodChips with 8 methods, including Paytm and UPI Scan. If the 6-method standard applies to every payment page, switch these to PayMethodChips + standardPayOptions('Bank Transfer').",
+    "LOW: Show 'Bank Transfer' instead of 'Account Transfer' in customer/supplier ledger rows.",
+    "LOW: Guard router.back() in app/add-expense.tsx:291 with canGoBack(), falling back to the driver page.",
+    "LOW: Make the Supplier Details bottom-bar buttons at least 44px high.",
+    "LOW (optional): Make it clearer that the chip row scrolls, and use the same testID slug for Bank Transfer everywhere (supplier-pay-method-Account Transfer has a space; add-payment uses account-transfer; advance uses bank-transfer)."
+  ],
+  "critical_code_review_comments": [
+    "PaymentUI.tsx is clean. PayMethodChips is a horizontal ScrollView with keyboardShouldPersistTaps, accessibilityState selected, and numberOfLines=1 (no truncation seen because chips size to content).",
+    "Files over 700 lines: customer/[id].tsx (4198), supervisor-advances.tsx (2074), add-expense.tsx (824), add-payment.tsx (745), supplier/[id].tsx (727).",
+    "Receive Payment stores the note as '<method> <ref>' (add-payment.tsx:348/364) and strips it on edit. This works, but it duplicates the method in the note field."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter441_supplier.py (new)", "/app/backend/tests/helper_iter441_ids.py (new)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested checks"},
+  "seed_data_creation": "Created TEST_Supplier441 (partyType supplier) and TEST_Customer441 under Ravi (adminId 3ae13683-...). A POST to /customers returns adminId null, so it had to be PATCHed. Both were deleted by id, along with all TEST payments and expenses. 'TEST_GST Cust 429' existed before this run and was left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi has no suppliers by default. Create one with POST /api/customers {partyType:'supplier'} and then PATCH adminId to Ravi's id. The quick-advance button on Driver Details is driver-quick-advance, then give-advance-trip. Snapshot/diff/restore with helper_iter439_pay.py (needs EXPO_PUBLIC_BACKEND_URL)."
+}

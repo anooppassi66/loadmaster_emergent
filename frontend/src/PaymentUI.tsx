@@ -3,11 +3,25 @@
 // Advance) uses these so amount + method look identical everywhere.
 import Ionicons from "@react-native-vector-icons/ionicons";
 import React from "react";
-import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { AppText as Text } from "./AppText";
 import { colors, fieldLabelStyle, radius, spacing } from "./theme";
 
 export type PayMethodOption = { value: string; label: string; icon: string };
+
+/** FINAL standard (Nov 2026): same 6 methods, same order, on every payment
+ *  page. `bankValue` = the value this screen saves for Bank Transfer
+ *  (customer / supplier payments store "Account Transfer"). */
+export function standardPayOptions(bankValue = "Bank Transfer"): PayMethodOption[] {
+  return [
+    { value: "Cash", label: "Cash", icon: "cash-outline" },
+    { value: "PhonePe", label: "PhonePe", icon: "phone-portrait-outline" },
+    { value: "Google Pay", label: "Google Pay", icon: "logo-google" },
+    { value: "Cheque", label: "Cheque", icon: "document-text-outline" },
+    { value: bankValue, label: "Bank Transfer", icon: "business-outline" },
+    { value: "Other", label: "Other", icon: "ellipsis-horizontal-circle-outline" },
+  ];
+}
 
 /** Big ₹ amount card. */
 export function PayAmountCard({
@@ -46,7 +60,8 @@ export function PayAmountCard({
   );
 }
 
-/** Payment method chips — wrap into rows of 3, never cut or scroll. */
+/** Payment method chips — one horizontal scroll row; chips size to their
+ *  label so nothing is ever cut. */
 export function PayMethodChips({
   label = "Payment method",
   options,
@@ -63,7 +78,12 @@ export function PayMethodChips({
   return (
     <View style={{ marginBottom: spacing.lg }}>
       {label ? <Text style={s.label}>{label}</Text> : null}
-      <View style={s.grid}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={s.grid}
+        keyboardShouldPersistTaps="handled"
+      >
         {options.map((o) => {
           const on = value === o.value;
           return (
@@ -87,7 +107,7 @@ export function PayMethodChips({
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -107,16 +127,14 @@ const s = StyleSheet.create({
   rs: { fontSize: 28, fontWeight: "700", color: colors.onSurface, marginRight: 6 },
   input: { flex: 1, minWidth: 0, fontSize: 28, fontWeight: "700", color: colors.onSurface, paddingVertical: 4 },
   err: { color: colors.error, fontSize: 12, fontWeight: "600", marginTop: 4 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  grid: { flexDirection: "row", gap: spacing.sm, paddingRight: spacing.sm },
   chip: {
-    flexBasis: "30%",
-    flexGrow: 1,
     height: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    paddingHorizontal: 8,
+    paddingHorizontal: 14,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.border,

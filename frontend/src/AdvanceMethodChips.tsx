@@ -1,7 +1,4 @@
-import Ionicons from "@react-native-vector-icons/ionicons";
-import { Pressable, ScrollView, StyleSheet } from "react-native";
-import { AppText as Text } from "./AppText";
-import { colors, spacing } from "./theme";
+import { PayMethodChips, standardPayOptions } from "./PaymentUI";
 
 /** One payment-method list for every advance / settlement popup
  *  (Give Advance, Add Advance, Edit Transaction, Settle). */
@@ -59,58 +56,15 @@ export function AdvanceMethodChips({
   onChange: (m: AdvanceMethod) => void;
   testIDFor: (m: AdvanceMethod) => string;
 }) {
+  // Payment standard (Nov 2026): same 6 chips as every payment page.
   const selected = normalizeAdvanceMethod(value);
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      style={styles.scroll}
-      contentContainerStyle={styles.row}
-    >
-      {ADVANCE_METHODS.map((m) => {
-        const on = selected === m;
-        return (
-          <Pressable
-            key={m}
-            testID={testIDFor(m)}
-            onPress={() => onChange(m)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { opacity: 0.85 }]}
-          >
-            <Ionicons
-              name={(on ? "checkmark-circle" : ICONS[m]) as any}
-              size={16}
-              color={on ? colors.brandPrimary : colors.onSurfaceSecondary}
-            />
-            <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1}>
-              {m}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <PayMethodChips
+      label={null}
+      options={standardPayOptions("Bank Transfer")}
+      value={selected}
+      onChange={(m) => onChange(m as AdvanceMethod)}
+      testIDFor={(m) => testIDFor(m as AdvanceMethod)}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  scroll: { flexGrow: 0, marginBottom: spacing.sm },
-  row: { flexDirection: "row", gap: spacing.sm, paddingRight: spacing.sm },
-  chip: {
-    width: 132,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    height: 44,
-    paddingHorizontal: spacing.md,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  chipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
-  label: { fontSize: 13, fontWeight: "500", color: colors.onSurface },
-  labelOn: { color: colors.brandPrimary, fontWeight: "600" },
-});

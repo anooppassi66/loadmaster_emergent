@@ -1,5 +1,5 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
-import { PayMethodChips } from "../src/PaymentUI";
+import { PayMethodChips, standardPayOptions } from "../src/PaymentUI";
 import { RequiredStar } from "../src/RequiredStar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { formatDate } from "../src/dateFormat";
@@ -59,8 +59,6 @@ const CATEGORIES: { key: string; label: string; icon: string; legacy?: boolean }
 ];
 const VEHICLE_CATS = ["Fuel", "Vehicle Service", "Toll"];
 const DRIVER_CATS = ["Driver Salary", "Driver Advance", "Salary Advance"];
-const PAID_VIA = ["Cash", "UPI", "Bank"];
-const PAID_ICON: Record<string, string> = { Cash: "cash-outline", UPI: "phone-portrait-outline", Bank: "business-outline" };
 
 function defaultDate() {
   const d = new Date();
@@ -290,7 +288,8 @@ export default function AddExpenseScreen() {
       // Opened from Add Trip → back to the trip (its Net Profit refreshes).
       // Salary Advance from Driver Details → straight back to the driver.
       if ((params.tripId || (category === "Salary Advance" && params.driverId)) && !editing) {
-        router.back();
+        if (router.canGoBack()) router.back();
+        else router.replace(params.driverId ? (`/driver/${params.driverId}` as any) : "/");
         return;
       }
       // Reset form or exit
@@ -425,7 +424,7 @@ export default function AddExpenseScreen() {
           {!isSupervisor ? (
             <PayMethodChips
               label="Paid via"
-              options={PAID_VIA.map((m) => ({ value: m, label: m, icon: PAID_ICON[m] }))}
+              options={standardPayOptions("Bank Transfer")}
               value={paidVia}
               onChange={setPaidVia}
               testIDFor={(m) => `add-expense-paid-${m}`}

@@ -4914,3 +4914,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   settlement only with advanceDate/settle note (isWalletSettlement). Give Advance → type sheet (driver details).
 - Payment UI standard (src/PaymentUI.tsx: PayAmountCard, PayMethodChips) applied to Receive Payment, Supplier Pay sheet,
   Trip/Give Advance popup (scroll-capped), Add Expense / Salary Advance.
+- FINAL payment method standard: one horizontal scroll row Cash • PhonePe • Google Pay • Cheque • Bank Transfer • Other
+  (standardPayOptions in src/PaymentUI.tsx; AdvanceMethodChips wraps it for settle/edit modals). "Account Transfer" displays as Bank Transfer.
+- Empty-state duplicate action buttons removed (bottom bar only) on Customer/Supplier Details.

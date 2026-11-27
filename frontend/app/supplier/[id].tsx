@@ -1,12 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { PayAmountCard, PayMethodChips } from "../../src/PaymentUI";
-const SUP_METHOD: Record<string, { icon: string; short: string }> = {
-  Cash: { icon: "cash-outline", short: "Cash" },
-  PhonePe: { icon: "phone-portrait-outline", short: "PhonePe" },
-  "Google Pay": { icon: "logo-google", short: "GPay" },
-  Cheque: { icon: "document-text-outline", short: "Cheque" },
-  "Account Transfer": { icon: "business-outline", short: "Bank" },
-};
+import { PayAmountCard, PayMethodChips, standardPayOptions } from "../../src/PaymentUI";
 import React, { useCallback, useMemo, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -366,7 +359,6 @@ export default function SupplierDetailScreen() {
               title={filter === "payments" ? "No payments yet" : filter === "purchases" ? "No purchases yet" : "No transactions yet"}
               hint="Add a purchase, link a Loading Point, or record a payment"
             />
-            </View>
           </View>
         ) : (
           groups.map((g) => (
@@ -557,10 +549,10 @@ export default function SupplierDetailScreen() {
           {sheetKind === "pay" ? (
           <>
           <PayMethodChips
-            options={PAYMENT_METHODS.map((m) => ({ value: m, label: SUP_METHOD[m]?.short || m, icon: SUP_METHOD[m]?.icon || "wallet-outline" }))}
+            options={standardPayOptions("Account Transfer")}
             value={method}
             onChange={(m) => setMethod(m as any)}
-            testIDFor={(m) => `supplier-pay-method-${m}`}
+            testIDFor={(m) => `supplier-pay-method-${m.replace(/\s+/g, "-").toLowerCase()}`}
           />
           </>
           ) : null}

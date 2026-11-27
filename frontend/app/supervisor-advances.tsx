@@ -36,7 +36,7 @@ import { DateTextInput } from "../src/DateField";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { fieldLabelStyle, colors, listCard, radius, spacing, input } from "../src/theme";
 import { ADVANCE_METHODS as PAYMENT_METHODS, AdvanceMethodChips, advanceMethodIcon, normalizeAdvanceMethod } from "../src/AdvanceMethodChips";
-import { PayAmountCard, PayMethodChips } from "../src/PaymentUI";
+import { PayAmountCard, PayMethodChips, standardPayOptions } from "../src/PaymentUI";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import { openUpiPayment, buildUpiUrl } from "../src/upi";
@@ -993,7 +993,7 @@ export function AdvanceModal({
             </View>
             <View style={{ height: 14 }} />
             <PayMethodChips
-              options={TRIP_ADV_METHODS.map((m) => ({ value: m, label: m === "Google Pay" ? "GPay" : m === "UPI Scan" ? "UPI" : m === "Bank Transfer" ? "Bank" : m, icon: advanceMethodIcon(m) }))}
+              options={standardPayOptions("Bank Transfer")}
               value={method}
               onChange={(m) => setMethod(m as (typeof PAYMENT_METHODS)[number])}
               testIDFor={(m) => `advance-method-${m.replace(/\s+/g, "-").toLowerCase()}`}
@@ -2072,6 +2072,3 @@ const modalStyles = StyleSheet.create({
     fontWeight: "800",
   },
 });
-
-// Trip Advance methods (payment standard): no Paytm / Other clutter.
-const TRIP_ADV_METHODS = ["Cash", "PhonePe", "Google Pay", "UPI Scan", "Bank Transfer", "Cheque"] as const;

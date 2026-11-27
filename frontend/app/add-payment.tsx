@@ -1,5 +1,5 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
-import { PayMethodChips } from "../src/PaymentUI";
+import { PayMethodChips, standardPayOptions } from "../src/PaymentUI";
 import { useLoadingPopup } from "../src/globalLoading";
 import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -57,6 +57,7 @@ const METHOD_META: Record<PaymentMethod, { icon: string; short: string }> = {
   "Google Pay": { icon: "logo-google", short: "GPay" },
   "Cheque": { icon: "document-text-outline", short: "Cheque" },
   "Account Transfer": { icon: "business-outline", short: "Bank" },
+  "Other": { icon: "ellipsis-horizontal-circle-outline", short: "Other" },
 };
 
 type Errors = { customer?: string; amount?: string; date?: string; method?: string; receipt?: string };
@@ -540,7 +541,7 @@ export default function AddPaymentScreen() {
 
           <View style={{ height: spacing.md }} />
           <PayMethodChips
-            options={PAYMENT_METHODS.map((m) => ({ value: m, label: METHOD_META[m].short, icon: METHOD_META[m].icon }))}
+            options={standardPayOptions("Account Transfer")}
             value={method}
             onChange={(m) => setMethod(m as PaymentMethod)}
             testIDFor={(m) => `add-payment-method-${m.replace(/\s+/g, "-").toLowerCase()}`}

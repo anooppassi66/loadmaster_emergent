@@ -12,7 +12,8 @@ export function shortInvoiceRef(line: string): string {
 }
 
 export function paymentMethodNote(method?: string | null, note?: string | null): string {
-  const m = (method || "").trim();
+  // Saved as "Account Transfer"; the payment standard calls it "Bank Transfer".
+  const m = (method || "").trim().replace(/^account transfer$/i, "Bank Transfer");
   const n = shortInvoiceRef((note || "").trim());
   const mL = m.toLowerCase();
   const nL = n.toLowerCase();
