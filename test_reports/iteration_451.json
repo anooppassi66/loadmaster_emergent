@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only test of the Create Invoice cleanup (admin Ravi, 375x667). All 8 requested flows PASS. 1) /quote?type=invoice: there are no INVOICE TYPE tabs (quote-type-tax and quote-type-bos count 0, no 'INVOICE TYPE' text). The header has no subtitle, the label reads 'Customer *', and the title is 'Create Invoice'. With the GST customer TEST_GST Cust 429 the badge reads 'Tax Invoice · CGST + SGST' and the number is INV-082. 2) Order under the customer: picker y124, GSTIN line y180, quote-place y203 (44px tall), badge y255. With the non-GST customer Twins the badge reads 'Bill of Supply · No GST', the title is 'Create Bill of Supply', the number is BOS-006, the GSTIN line and quote-bos-toggle are hidden, and the item sheet has no GST field. 3) GST customer → '+ More details' → quote-bos-toggle ON: badge becomes 'Bill of Supply · No GST', the number becomes BOS-006, the title changes, totals go from ₹2,230 to ₹2,000 (the GST row is removed from the totals and the footer), and GST is removed from the line taxline. OFF reverts everything (INV-082, ₹2,230, GST row back). 4) quote-place opens quote-pos-modal. Karnataka switches the badge to IGST, and Telangana switches it back to CGST + SGST. 5) The notes row 'Notes for customer' sits in the MORE OPTIONS card and expands to quote-notes, which gets focus. Save Draft → Save Anyway persisted the note (verified via API). On reopen the notes field auto-opens with the text, and the title reads 'Edit Invoice INV-082'. 6) ITEMS · n: ITEMS → ITEMS · 1 (after Add & New) → ITEMS · 2 → after delete ITEMS · 1 (₹1,050). 7) Get Quote shows the badge 'Quote · CGST + SGST', which becomes 'Quote · No GST' (₹1,000) for Twins. QT-003, no BOS toggle, Expiry field, no PO. Editing a saved BOS draft shows 'Bill of Supply · No GST'. Editing an IGST draft (Karnataka) shows 'Tax Invoice · IGST' with Karnataka kept. In edit mode the BOS toggle is hidden. 8) No overlap at 375px and spacing is consistent. No page errors. One minor bug was found (notes field collapses when cleared, see below). Deprecated packages detected: none. SafeAreaView issues detected: none.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Notes field (MORE OPTIONS)", "issue": "When an existing invoice is reopened, notes auto-open because `notesOpen || notes` is true while notes has text. If the user clears the text, the field unmounts at once: the Notes row comes back, focus is lost, and further typing goes nowhere. The user must tap the row again to type a new note. Reproduced via /quote?editId=<draft> → clear quote-notes → quote-notes count 0, quote-notes-row count 1, activeElement null. Reference: /app/frontend/app/quote.tsx:1247", "testID": "quote-notes", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice (Bill of Supply / non-GST quote)", "issues": ["The Place of Supply row ('Telangana (36) · Change') still shows for a Bill of Supply or a non-GST customer, where it has no effect on tax. Consider hiding it when noGst (optional)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter450_item_sheet.py"],
+  "action_items": [
+    "quote.tsx:1247 — keep the notes field mounted after the user clears it. For example, call setNotesOpen(true) when a saved record with notes loads, or once the field has been shown, so it only depends on notesOpen.",
+    "Optional: hide the quote-place row when noGst (Bill of Supply / non-GST quote), since place of supply does not affect tax there."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1727 lines (>700). Consider extracting the customer/badge header, the totals card and the MORE OPTIONS card into components.",
+    "With no customer selected, the badge shows 'Tax Invoice · CGST + SGST' by default. This is acceptable, but it changes to Bill of Supply once a non-GST customer is picked."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows (1 minor notes edge-case bug)"},
+  "seed_data_creation": "Created 3 TEST drafts (INV-082 note 'TEST_note 451…', BOS-006 'TEST_451_BOS', INV-083 'TEST_451_IGST'), all deleted by id (200). No seed or user data was modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login after setting localStorage gsm:device_id=e2e-test-device-1 (Ravi 9666505054/2288). GST customer: 7ffab34c-fd7d-4dec-a445-ec40c03bcfad (GSTIN 36…, Telangana). Non-GST customer: mvlxy911-bn785vg (Twins). Material 10MM: mu6m71x3-wgm5848. Picker options: picker-option-<id>. Place of Supply options: picker-option-'Karnataka (29)'; filter by text. Badge: quote-type-badge. BOS switch: quote-bos-toggle, shown after quote-more-toggle. Notes: quote-notes-row → quote-notes. Save Draft → 'Save Anyway' popup. Helper: BASE=<url> python3 /app/backend/tests/helper_iter450_item_sheet.py quotes <text>|delq <ids>.",
+  "rca_of_issue": "Notes collapse: the render condition is `notesOpen || notes`. When the field auto-opens from existing notes, notesOpen stays false, so emptying the notes makes the condition false and the TextInput unmounts mid-edit."
+}

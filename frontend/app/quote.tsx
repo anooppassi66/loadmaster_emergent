@@ -14,6 +14,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  Switch,
   View,
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
@@ -152,6 +153,11 @@ export default function QuoteScreen() {
   // "+ More details" (PO No, Due / Expiry Date) — opens itself when a PO is set.
   const [moreOpen, setMoreOpen] = useState(false);
   const [gstOpen, setGstOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  // A saved/restored note keeps the Notes field open even if cleared.
+  useEffect(() => {
+    if (notes) setNotesOpen(true);
+  }, [notes]);
   const [showCust, setShowCust] = useState(false);
   // If editing, keep the existing record id + number so we can persist updates
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -939,7 +945,6 @@ export default function QuoteScreen() {
                 : "Create Invoice"
               : "Get Quote"
         }
-        subtitle="Add items, tax & customer details"
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -952,16 +957,10 @@ export default function QuoteScreen() {
         >
           {/* Document number — pre-filled with the next number, editable.
               Left untouched → the server assigns it atomically on save. */}
-          {isBos && !(isInvoiceDoc && biz.gstRegistered && !editingId) ? (
-            <View style={styles.bosBadge} testID="quote-bos-badge">
-              <Ionicons name="document-text" size={13} color={colors.brandPrimary} />
-              <Text style={styles.bosBadgeText}>BILL OF SUPPLY · GST not charged</Text>
-            </View>
-          ) : null}
           <Text style={styles.secTitle}>CUSTOMER</Text>
           <SelectRow
             testID="quote-cust-picker"
-            label="Bill To (Customer) *"
+            label="Customer *"
             value={billToName || undefined}
             placeholder="Select customer"
             onPress={() => setShowCust(true)}
@@ -971,43 +970,27 @@ export default function QuoteScreen() {
               GSTIN {billToGstin}
             </Text>
           ) : null}
-          {/* Type follows the customer: GSTIN → Tax Invoice, none → Bill of
-              Supply (auto). Tax Invoice is disabled for non-GST customers. */}
-          {isInvoiceDoc && biz.gstRegistered && !editingId ? (
-            <>
-              <Text style={styles.secTitle}>INVOICE TYPE</Text>
-              <View style={styles.segWrap} testID="quote-bos-toggle-row">
-                {([
-                  { v: false, label: "Tax Invoice", id: "quote-type-tax" },
-                  { v: true, label: "Bill of Supply", id: "quote-bos-toggle" },
-                ] as const).map((o) => {
-                  const on = isBos === o.v;
-                  const blocked = !o.v && !!customerId && !(billToGstin || "").trim();
-                  return (
-                    <Pressable
-                      key={o.id}
-                      testID={o.id}
-                      disabled={on || blocked}
-                      onPress={() => setBosRecord(o.v)}
-                      style={[styles.segBtn, on && styles.segBtnOn, blocked && { opacity: 0.45 }]}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: on, disabled: blocked }}
-                    >
-                      {on ? <Ionicons name="checkmark-circle" size={16} color={colors.onBrand} /> : null}
-                      <Text style={[styles.segText, on && styles.segTextOn]}>{o.label}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Text style={styles.segHint} testID="quote-type-hint">
-                {isBos
-                  ? customerId && !(billToGstin || "").trim()
-                    ? "No GST charged · customer has no GSTIN"
-                    : "No GST charged"
-                  : "GST charged on every item"}
-              </Text>
-            </>
-          ) : null}
+          {/* Place of Supply follows the customer's GSTIN → lives here. */}
+          <Pressable
+            testID="quote-place"
+            onPress={() => setShowPos(true)}
+            style={({ pressed }) => [styles.inlineLine, pressed && { opacity: 0.8 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Change place of supply"
+          >
+            <Text style={styles.inlineText} numberOfLines={1}>
+              {placeOfSupply || "Select place of supply"}
+            </Text>
+            <Text style={styles.linkText}>Change</Text>
+          </Pressable>
+          {/* Document type is automatic (customer GSTIN) — shown as a badge. */}
+          <View style={styles.typeBadge} testID="quote-type-badge">
+            <Ionicons name={noGst ? "document-text-outline" : "receipt-outline"} size={13} color={colors.brandPrimary} />
+            <Text style={styles.typeBadgeText} numberOfLines={1}>
+              {isInvoiceDoc ? (isBos ? "Bill of Supply" : "Tax Invoice") : "Quote"}
+              {noGst ? " · No GST" : <Text testID="quote-tax-type">{interState ? " · IGST" : " · CGST + SGST"}</Text>}
+            </Text>
+          </View>
           {/* Pending trips for the picked customer — wording follows the
               CUSTOMER type: GST trips must be billed via the trip picker;
               Non-GST trips are already in the ledger (don't re-enter them). */}
@@ -1072,19 +1055,6 @@ export default function QuoteScreen() {
               />
             </View>
           </View>
-          <Pressable
-            testID="quote-place"
-            onPress={() => setShowPos(true)}
-            style={({ pressed }) => [styles.inlineLine, pressed && { opacity: 0.8 }]}
-            accessibilityRole="button"
-            accessibilityLabel="Change place of supply"
-          >
-            <Text style={styles.inlineText} numberOfLines={1}>
-              {placeOfSupply || "Select place of supply"}
-              {!noGst ? <Text testID="quote-tax-type">{interState ? "  ·  IGST" : "  ·  CGST + SGST"}</Text> : null}
-            </Text>
-            <Text style={styles.linkText}>Change</Text>
-          </Pressable>
           {moreOpen ? (
             <View testID="quote-more-details">
               <View style={styles.dateRow}>
@@ -1118,6 +1088,21 @@ export default function QuoteScreen() {
                   />
                 </View>
               </View>
+              {/* Rare case: GST customer, but this bill carries no GST. */}
+              {isInvoiceDoc && biz.gstRegistered && !editingId && !!(billToGstin || "").trim() ? (
+                <View style={styles.bosRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.bosRowTitle}>Bill of Supply</Text>
+                    <Text style={styles.bosRowSub}>No GST on this bill (exempt goods)</Text>
+                  </View>
+                  <Switch
+                    testID="quote-bos-toggle"
+                    value={isBos}
+                    onValueChange={(v) => setBosRecord(v ? true : null)}
+                    trackColor={{ true: colors.brandPrimary, false: colors.border }}
+                  />
+                </View>
+              ) : null}
             </View>
           ) : (
             <Pressable
@@ -1135,7 +1120,7 @@ export default function QuoteScreen() {
             </Pressable>
           )}
 
-          <Text style={styles.secTitle}>ITEMS</Text>
+          <Text style={styles.secTitle} testID="quote-items-title">{lines.length ? `ITEMS · ${lines.length}` : "ITEMS"}</Text>
 
           {lines.length === 0 ? (
             <Pressable
@@ -1261,15 +1246,30 @@ export default function QuoteScreen() {
             </View>
           </View>
 
-          <Field
-            testID="quote-notes"
-            label="Notes"
-            placeholder="Note for customer (optional)"
-            value={notes}
-            onChangeText={setNotes}
-          />
           <Text style={styles.moreTitle}>MORE OPTIONS</Text>
           <View style={styles.moreCard}>
+          {notesOpen || notes ? (
+            <View style={[styles.moreDivider, { paddingTop: spacing.sm }]}>
+              <Field
+                testID="quote-notes"
+                label="Notes"
+                placeholder="Note for customer (optional)"
+                value={notes}
+                onChangeText={setNotes}
+                autoFocus={notesOpen && !notes}
+              />
+            </View>
+          ) : (
+            <Pressable
+              testID="quote-notes-row"
+              onPress={() => setNotesOpen(true)}
+              style={({ pressed }) => [styles.pdfSettingsRow, styles.moreDivider, pressed && { opacity: 0.8 }]}
+            >
+              <Ionicons name="create-outline" size={18} color={colors.onSurfaceSecondary} />
+              <Text style={styles.pdfSettingsText}>Notes for customer</Text>
+              <Ionicons name="add" size={18} color={colors.muted} />
+            </Pressable>
+          )}
           {isInvoiceDoc ? (
             <Pressable
               testID="quote-attachments"
@@ -1508,27 +1508,21 @@ function Row({ label, value }: { label: string; value: number }) {
 }
 
 const styles = StyleSheet.create({
-  segWrap: {
+  typeBadge: {
     flexDirection: "row",
-    padding: 3,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceTertiary,
-    marginBottom: spacing.md,
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandTertiary,
+    marginBottom: spacing.sm,
   },
-  segBtn: { flex: 1, minHeight: 44, borderRadius: radius.md - 2, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 },
-  segBtnOn: {
-    backgroundColor: colors.brand,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-  segText: { fontSize: 13, fontWeight: "700", color: colors.muted },
-  segTextOn: { color: colors.onBrand, fontWeight: "800" },
-  segHint: { fontSize: 12, color: colors.muted, marginTop: -spacing.sm + 2, marginBottom: spacing.md, marginLeft: 2 },
+  typeBadgeText: { fontSize: 12, fontWeight: "800", color: colors.brandPrimary },
+  bosRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56, marginBottom: spacing.sm },
+  bosRowTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  bosRowSub: { fontSize: 12, color: colors.muted, marginTop: 1 },
   emptyItems: { alignItems: "center", gap: 4, paddingVertical: spacing.lg, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.brandPrimary, backgroundColor: colors.surface, marginBottom: spacing.md },
   emptyItemsTitle: { fontSize: 15, fontWeight: "800", color: colors.brandPrimary, marginTop: 4 },
   emptyItemsSub: { fontSize: 12, color: colors.muted },
@@ -1550,18 +1544,6 @@ const styles = StyleSheet.create({
   },
   footTotalLabel: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
   footTotalVal: { fontFamily: monoFont, fontSize: 17, fontWeight: "900", color: colors.onSurface },
-  bosBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brandTertiary,
-    marginBottom: spacing.md,
-  },
-  bosBadgeText: { fontSize: 11, fontWeight: "800", color: colors.brandPrimary, letterSpacing: 0.4 },
   lineCard: {
     backgroundColor: colors.surface,
     borderRadius: 16,
