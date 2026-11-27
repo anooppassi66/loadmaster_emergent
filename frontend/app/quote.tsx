@@ -1,7 +1,6 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
 import { isGstCustomer } from "../src/CustomerDetailsCard";
 import { useLoadingPopup } from "../src/globalLoading";
-import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { consumeLastAdded } from "../src/pickerHints";
@@ -47,6 +46,7 @@ import type { QuoteItem } from "../src/pdf";
 import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePodPhotos, shareToWhatsApp } from "../src/pdf";
 import { QuotePreviewModal } from "../src/QuotePreviewModal";
 import { InvoiceItemSheet, type ItemDraft } from "../src/InvoiceItemSheet";
+import { CustomerPickerSheet } from "../src/CustomerPickerSheet";
 
 const POS_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: gstStateLabel(s) }));
 
@@ -957,7 +957,6 @@ export default function QuoteScreen() {
         >
           {/* Document number — pre-filled with the next number, editable.
               Left untouched → the server assigns it atomically on save. */}
-          <Text style={styles.secTitle}>CUSTOMER</Text>
           <SelectRow
             testID="quote-cust-picker"
             label="Customer *"
@@ -1030,7 +1029,7 @@ export default function QuoteScreen() {
             );
           })() : null}
 
-          <Text style={styles.secTitle}>{isInvoiceDoc ? "INVOICE" : "QUOTE"}</Text>
+          <View style={{ height: spacing.sm }} />
           <View style={styles.dateRow}>
             <View style={{ flex: 1 }}>
               <Field
@@ -1416,34 +1415,14 @@ export default function QuoteScreen() {
           setShowPos(false);
         }}
       />
-      <PickerModal
-        testID="quote-cust-modal"
+      <CustomerPickerSheet
         visible={showCust}
         onClose={() => setShowCust(false)}
-        title="Select Customer"
-        headerAction={{
-          label: "+ Add New Customer",
-          testID: "quote-cust-add-new",
-          icon: <Ionicons name="add" size={18} color={colors.success} />,
-          onPress: () => {
-            setShowCust(false);
-            router.push(allCust ? "/add-customer?pickerReturn=1" : "/add-customer?type=gst&pickerReturn=1");
-          },
-        }}
+        selectedId={customerId}
         // Quotes / new invoices: any customer. Editing a GST invoice: only
         // GST-registered customers (their GSTIN auto-fills once picked).
-        options={customers
-          .filter((c) => allCust || (c.gstin || "").trim().length > 0)
-          .map((c) => ({
-            id: c.id,
-            label: c.name,
-            badge: customerBadge(c),
-          }))}
-        emptyText={
-          allCust
-            ? "No customers yet. Tap Add New Customer to create one."
-            : "No GST customers yet. Add a GSTIN to the customer first (Customers → Edit)."
-        }
+        customers={customers.filter((c) => allCust || (c.gstin || "").trim().length > 0)}
+        showTabs={allCust}
         onSelect={(id) => {
           const c = customers.find((cx) => cx.id === id);
           if (c) {

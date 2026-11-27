@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the Create Invoice / Get Quote → Select Customer cleanup at 375x667 as admin Ravi. Every requested flow passed. The CUSTOMER and INVOICE/QUOTE headings are gone, and 'ITEMS' / 'ITEMS · 1' still shows. There is no horizontal overflow (scrollWidth 375). The new bottom sheet (quote-cust-modal) has the title 'Select Customer' and no quote-cust-add-new button. Rows look like the Customers tab: avatar with initial, name, phone or 'No phone', and a GST / Non-GST tag. Each row is 64px tall and the close X is 44x44. The GST and Non-GST tabs filter correctly (2 customers each, no leaks). Search works by name ('twin') and by phone ('9666'). 'No matching customers.' shows when nothing matches. Picking the GST customer closes the sheet and fills in the GSTIN, 'Telangana (36)' and 'Tax Invoice · CGST + SGST'. Reopening the sheet shows the check icon on that row only. Picking the non-GST customer (Twins) switches to 'Bill of Supply · No GST', changes the title to 'Create Bill of Supply' and the number to BOS-007, and hides the GSTIN. Get Quote (/quote) uses the same sheet, and both a backdrop tap and the close X dismiss it. Editing a Tax Invoice draft hides the tabs and lists only GST customers. Regression: adding an item through the item sheet still works (ITEMS · 1, ₹210 with GST). No deprecated Expo packages were found in the files reviewed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "CustomerPickerSheet", "issues": [
+        "Minor, web only: when the search TextInput (cust-sheet-search) has focus, the browser draws its own focus outline inside the bordered search box, so you see a double border. Add outlineStyle: 'none' on web, as the Customers tab search may already do.",
+        "Optional: the Customers tab shows counts on its tabs ('GST 2', 'Non-GST 2'), but the sheet tabs have no counts. This is a small inconsistency and does not need fixing."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter450_item_sheet.py"],
+  "action_items": ["Optional (web only): hide the browser's focus outline on cust-sheet-search."],
+  "critical_code_review_comments": [
+    "CustomerPickerSheet.tsx (178 lines) is clean. The search and tab are reset each time the sheet opens. Name and phone are filtered and sorted by name with useMemo. The empty text depends on whether the customer list is empty. showTabs is driven by allCust in quote.tsx, so the tabs are hidden when the list is GST-only.",
+    "The empty state 'No customers yet. Add one from the Customers tab.' was checked in the code only. Ravi has 4 customers, so it could not be shown in the UI."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (8/8 requested flows)"},
+  "seed_data_creation": "Created 1 TEST draft, INV-084 (id mwyx0fuc-87otaw3), to test the edit-invoice GST-only list. It was deleted by id (200), and Ravi now has 0 quotes again. No final invoices were saved and no seed data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the public URL https://customer-trips.preview.emergentagent.com (EXPO_PUBLIC_BACKEND_URL; the env key EXPO_BACKEND_URL is not present). Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1 (Ravi 9666505054 / 2288). Home → home-action-new-invoice opens /quote?type=invoice. Ravi's customers: GST = 7ffab34c-fd7d-4dec-a445-ec40c03bcfad (TEST_GST Cust 429) and mvrhkqbz-emnml7k (Raky); Non-GST = mvlxy911-bn785vg (Twins) and mvmao24v-fo9x7gt (Avanthika). Sheet testIDs: quote-cust-modal, cust-sheet-row-<id>, cust-sheet-search, cust-sheet-tab-*, cust-sheet-empty, cust-sheet-close, cust-sheet-backdrop. Empty items button: quote-add-first.",
+  "rca_of_issue": ""
+}
