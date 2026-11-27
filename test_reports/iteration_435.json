@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the unified Today's Attendance sheet as Ravi (9666505054), mobile viewport 375x667. All 6 requested flows pass. (1) Drivers tab > Mark Attendance opens one att-sheet with both active drivers (Sand, Ramesh). Tapping H for Sand fills the button in right away and saves it, the sheet stays open, and after a backdrop close the stats show Absent 1, Half 1, Not marked 0 and the button changes to '✓ All marked'. Mark all Present marks both drivers present and the button changes to a disabled 'All present'. Stats show Present 2. (2) The 'Not marked' pill on Ramesh opens a sheet with only Ramesh (title 'Ramesh · 27 Nov', wide Present/Half day/Absent buttons 110x48, no Mark-all button). Picking Absent closes the sheet in about 250ms and the row pill shows Absent. (3) On Driver Details, driver-quick-attendance opens the single-driver sheet. The label went Present -> Absent -> Half day after each pick, the sheet closed by itself and the page did not navigate. (4) History links: the multi-driver sheet goes to /attendance; the single-driver sheet from Driver Details and from the pill goes to /attendance/<driverId>. (5) Only one att-sheet was in the DOM at any time and the backdrop closed the sheet in every mode. (6) Today (2026-11-27) originally had no attendance for Sand or Ramesh. I deleted the 2 records the test created by id (DELETE /api/attendances/{id} returned 200 both times) and removed them from local storage. After a reload the Drivers tab shows 0/0/0/2 Not marked again.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "TodayAttendanceSheet (multi mode)", "issues": ["At 375px wide the title 'Today's Attendance · 27 Nov' gets cut to 'Today's Attendance...' because the 'Mark all Present' button sits next to it. Consider a shorter title such as 'Today · 27 Nov', or put the button on its own line."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: shorten the multi-mode sheet title so it is not cut off at 375px wide (TodayAttendanceSheet.tsx:90).",
+    "Optional: Mark all Present also changes drivers already marked Half or Absent to Present, because unmarked = status !== 'present'. This matches the spec, but a user who just marked someone Half can lose that with one tap. Consider limiting it to drivers who are not marked yet, or asking for confirmation.",
+    "Optional: build statusById with useMemo in drivers.tsx:355 and driver/[id].tsx:1585. It is a new object on every render, so the sheet's useEffect (TodayAttendanceSheet.tsx:51-53) resets the sheet's own status copy whenever the parent re-renders, for example on a scroll that collapses the FAB. A re-render while a save is in progress could briefly show the old status."
+  ],
+  "critical_code_review_comments": [
+    "On web, accessibilityState={{selected}} does not produce aria-selected on the P/H/A buttons (Pressable with role button). Screen readers and tests cannot tell which option is selected. Consider adding aria-pressed, or a role that supports selected.",
+    "Mark all Present saves one driver after another (await inside a loop). That is fine for a small team, but slow for large fleets."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. During the test I created today's attendance for Sand (mv25g46y-dbcc6lx) and Ramesh (mv4yn6ii-042nagj), then deleted those records by id. Final records deleted: mwyhbyf4-oq9dwfh and mwyhc01p-r9wuiry. Today is back to its original empty state.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi's active drivers are Sand (mv25g46y-dbcc6lx) and Ramesh (mv4yn6ii-042nagj). Attendance is stored in localStorage 'gsm:attendances' and synced through /api/attendances. To restore, DELETE /api/attendances/{id} with the Bearer token from localStorage gsm_session_token. The sheet's selected state is not visible as aria-selected, so check it with screenshots."
+}

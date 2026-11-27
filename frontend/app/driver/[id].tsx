@@ -22,7 +22,6 @@ import {
   formatCurrency,
   formatDate,
   listAttendance,
-  setAttendance,
   listBhattas,
   listCustomers,
   listDrivers,
@@ -50,6 +49,7 @@ import { HeaderActions } from "../../src/HeaderActions";
 import { ActionSheet } from "../../src/ActionSheet";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { pickAvatarColor } from "../../src/CustomerCard";
+import { TodayAttendanceSheet } from "../../src/TodayAttendanceSheet";
 import { AttendanceCard } from "../../src/AttendanceCard";
 import { DateField } from "../../src/DateField";
 import { Button, Card, Field } from "../../src/ui";
@@ -293,16 +293,8 @@ export default function DriverDetailsScreen() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   })();
   const markedToday = attendance.find((a) => a.date === todayKey)?.status;
-  const onMarkTodayPresent = async () => {
-    if (!id) return;
-    try {
-      await setAttendance(id, todayKey, "present");
-      toast.success("Marked present for today.");
-      await load();
-    } catch (e: any) {
-      toast.error(e?.message || "Could not mark attendance.");
-    }
-  };
+  const [attOpen, setAttOpen] = useState(false);
+  const driverStatusById = useMemo(() => ({ [id as string]: markedToday }), [id, markedToday]);
 
   const onAddBhatta = useCallback(async () => {
     if (!id) return false;
@@ -682,8 +674,7 @@ export default function DriverDetailsScreen() {
           <View style={styles.quickRow}>
             <Pressable
               testID="driver-quick-attendance"
-              onPress={onMarkTodayPresent}
-              disabled={markedToday === "present"}
+              onPress={() => setAttOpen(true)}
               style={({ pressed }) => [
                 styles.quickBtn,
                 markedToday === "present" && styles.quickBtnDone,
@@ -691,16 +682,15 @@ export default function DriverDetailsScreen() {
               ]}
             >
               <Ionicons
-                name={markedToday === "present" ? "checkmark-circle" : "checkmark-done-outline"}
+                name={markedToday ? "checkmark-circle" : "checkmark-done-outline"}
                 size={18}
                 color={markedToday === "present" ? colors.success : colors.brandPrimary}
               />
               <Text
                 style={[styles.quickText, markedToday === "present" && { color: colors.success }]}
                 numberOfLines={1}
-                maxFontSizeMultiplier={1.2}
               >
-                {markedToday === "present" ? "Present" : "Mark Present"}
+                {markedToday === "present" ? "Present" : markedToday === "half" ? "Half day" : markedToday === "absent" ? "Absent" : "Mark Attendance"}
               </Text>
             </Pressable>
             {!isSupervisor ? (
@@ -1588,6 +1578,16 @@ export default function DriverDetailsScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      {driver ? (
+        <TodayAttendanceSheet
+          visible={attOpen}
+          onClose={() => setAttOpen(false)}
+          drivers={[{ id: driver.id, name: driver.name || "Driver" }]}
+          statusById={driverStatusById}
+          onChanged={load}
+          onHistory={() => router.push(`/attendance/${driver.id}`)}
+        />
+      ) : null}
     </View>
   );
 }

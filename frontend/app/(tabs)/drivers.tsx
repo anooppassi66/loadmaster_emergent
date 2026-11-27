@@ -24,6 +24,7 @@ import { PrimaryFab, useFabCollapse } from "../../src/PrimaryFab";
 import { Modal } from "../../src/AppModal";
 import { DateField } from "../../src/DateField";
 import { pickAvatarColor } from "../../src/CustomerCard";
+import { TodayAttendanceSheet } from "../../src/TodayAttendanceSheet";
 import { ActionSheet } from "../../src/ActionSheet";
 
 type RangeKey = "all" | "today" | "thisWeek" | "lastWeek" | "month" | "custom";
@@ -102,6 +103,8 @@ export default function DriversScreen() {
   const [customOpen, setCustomOpen] = useState(false);
   const [customDraft, setCustomDraft] = useState({ from: "", to: "" });
   const [sortBy, setSortBy] = useState<SortKey>(isSupervisor ? "name" : "profit");
+  // One "Today's Attendance" sheet: all drivers (card button) or one (pill).
+  const [attFor, setAttFor] = useState<null | "all" | string>(null);
 
   const load = useCallback(async () => {
     const [s, a] = await Promise.all([
@@ -133,6 +136,7 @@ export default function DriversScreen() {
     () => attendance.filter((a) => a.date === today && activeIds.has(a.driverId)),
     [attendance, today, activeIds],
   );
+  const todayStatusById = useMemo(() => Object.fromEntries(todayAtt.map((a) => [a.driverId, a.status])), [todayAtt]);
   const statusOf = (id: string) => todayAtt.find((a) => a.driverId === id)?.status;
   const present = todayAtt.filter((a) => a.status === "present").length;
   const absent = todayAtt.filter((a) => a.status === "absent").length;
@@ -218,7 +222,7 @@ export default function DriversScreen() {
             </Text>
             <Pressable
               testID="drivers-mark-attendance"
-              onPress={() => router.push("/attendance")}
+              onPress={() => setAttFor("all")}
               hitSlop={{ top: 6, bottom: 6 }}
               style={({ pressed }) => [styles.markBtn, rows.length > 0 && notMarked === 0 && styles.markBtnDone, pressed && { opacity: 0.8 }]}
             >
@@ -336,12 +340,23 @@ export default function DriversScreen() {
                 isTop={d.driver.id === topId}
                 showMoney={!isSupervisor}
                 onPress={() => router.push(`/driver/${d.driver.id}`)}
-                onMark={() => router.push("/attendance")}
+                onMark={() => setAttFor(d.driver.id)}
               />
             ))}
           </View>
         )}
       </ScrollView>
+
+      <TodayAttendanceSheet
+        visible={!!attFor}
+        onClose={() => setAttFor(null)}
+        drivers={rows
+          .filter((r) => !r.driver.disabled && (attFor === "all" || r.driver.id === attFor))
+          .map((r) => ({ id: r.driver.id, name: r.driver.name || "Driver" }))}
+        statusById={todayStatusById}
+        onChanged={load}
+        onHistory={() => router.push(attFor && attFor !== "all" ? `/attendance/${attFor}` : "/attendance")}
+      />
 
       {!isSupervisor ? (
         <PrimaryFab
