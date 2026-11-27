@@ -10,6 +10,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { formatCurrency, setAttendance } from "./store";
 import { MonthChips } from "./MonthChips";
+import { ActionSheet } from "./ActionSheet";
 import type { Attendance, AttendanceStatus } from "./types";
 
 type Props = {
@@ -54,6 +55,8 @@ export function AttendanceCard({
   // Inline reason note — explains WHY a date tap did nothing (e.g.
   // future dates can't be marked). Cleared on any successful mark.
   const [notice, setNotice] = useState<string | null>(null);
+  // Tapped date → small Present / Half day / Absent / Clear picker.
+  const [pick, setPick] = useState<string | null>(null);
 
   const attByDate = useMemo(() => {
     const map = new Map<string, AttendanceStatus>();
@@ -117,23 +120,14 @@ export function AttendanceCard({
     return { present, half, absent, payableDays, notMarked };
   }, [attendance, attMonth]);
 
-  const cycle = async (date: string) => {
-    const cur = attByDate.get(date);
-    // Cycle: unmarked → Present → Half Day → Absent → clear
-    let next: AttendanceStatus | null;
-    if (!cur) next = "present";
-    else if (cur === "present") next = "half";
-    else if (cur === "half") next = "absent";
-    else next = null;
-    await setAttendance(driverId, date, next);
-    setNotice(null);
-    if (onChange) await onChange();
-  };
-
-  const markToday = async () => {
-    await setAttendance(driverId, todayIso(), "present");
-    setNotice(null);
-    if (onChange) await onChange();
+  const mark = async (date: string, next: AttendanceStatus | null) => {
+    try {
+      await setAttendance(driverId, date, next);
+      setNotice(null);
+      if (onChange) await onChange();
+    } catch (e: any) {
+      setNotice(e?.message || "Could not save attendance. Please try again.");
+    }
   };
 
   /** Tapping a greyed (future) date does nothing — without feedback
@@ -155,20 +149,10 @@ export function AttendanceCard({
           <MonthChips value={attMonth} onChange={(k) => { setAttMonth(k); setNotice(null); }} testIDPrefix="driver-att-month" />
         </View>
       </View>
-      {readOnly || attMonth !== todayIso().slice(0, 7) ? null : (
-        <Pressable
-          testID="driver-mark-today-btn"
-          onPress={markToday}
-          style={({ pressed }) => [styles.markTodayBtn, pressed && { opacity: 0.85 }]}
-          hitSlop={6}
-        >
-          <Ionicons name="checkmark-circle-outline" size={18} color={colors.onBrand} />
-          <Text style={styles.markTodayText}>Mark Today Present</Text>
-        </Pressable>
-      )}
 
       <View style={styles.attStatsRow}>
         <Stat
+          first
           label="PRESENT"
           value={String(attStats.present)}
           color={colors.success}
@@ -203,7 +187,7 @@ export function AttendanceCard({
           {dailyRate > 0
             ? `${attStats.payableDays % 1 === 0 ? attStats.payableDays : attStats.payableDays.toFixed(1)} day${attStats.payableDays === 1 ? "" : "s"} × ${formatCurrency(dailyRate)} = ₹${Math.round(attStats.payableDays * dailyRate).toLocaleString("en-IN")} earned`
             : ""}
-          {attStats.notMarked > 0 && dailyRate > 0 ? "  ·  " : ""}
+          {attStats.notMarked > 0 && dailyRate > 0 ? "\n" : ""}
           {attStats.notMarked > 0 ? `${attStats.notMarked} day${attStats.notMarked === 1 ? "" : "s"} not marked` : ""}
         </Text>
       ) : null}
@@ -245,7 +229,7 @@ export function AttendanceCard({
               onPress={() => {
                 if (readOnly) return;
                 if (cell.isFuture) return explainFuture(cell.date);
-                return cycle(cell.date);
+                return setPick(cell.date);
               }}
               style={styles.calCell}
             >
@@ -253,11 +237,10 @@ export function AttendanceCard({
                 style={[
                   styles.calDay,
                   { backgroundColor: bg },
-                  cell.isToday &&
-                    !cell.status && {
-                      borderWidth: 1.5,
-                      borderColor: colors.brandPrimary,
-                    },
+                  cell.isToday && {
+                    borderWidth: 1.5,
+                    borderColor: colors.brand,
+                  },
                 ]}
               >
                 <Text
@@ -295,8 +278,23 @@ export function AttendanceCard({
         <Legend color={colors.error} label="Absent" />
       </View>
       {readOnly ? null : (
-        <Text style={styles.attHint}>Tap a date to change: Present → Half → Absent → Clear</Text>
+        <Text style={styles.attHint}>Tap any date to mark or change</Text>
       )}
+      <ActionSheet
+        testID="att-day-sheet"
+        visible={!!pick}
+        onClose={() => setPick(null)}
+        title={pick ? fmtDate(new Date(`${pick}T00:00:00`)) : ""}
+        horizontal
+        actions={[
+          { key: "present", label: pick && attByDate.get(pick) === "present" ? "✓ Present" : "Present", tone: "success" as const, testID: "att-day-present", onPress: () => pick && mark(pick, "present") },
+          { key: "half", label: pick && attByDate.get(pick) === "half" ? "✓ Half day" : "Half day", tone: "default" as const, testID: "att-day-half", onPress: () => pick && mark(pick, "half") },
+          { key: "absent", label: pick && attByDate.get(pick) === "absent" ? "✓ Absent" : "Absent", tone: "danger" as const, testID: "att-day-absent", onPress: () => pick && mark(pick, "absent") },
+          ...(pick && attByDate.get(pick)
+            ? [{ key: "clear", label: "Clear", tone: "default" as const, testID: "att-day-clear", onPress: () => pick && mark(pick, null) }]
+            : []),
+        ]}
+      />
     </View>
   );
 }
@@ -306,14 +304,16 @@ function Stat({
   value,
   color,
   testID,
+  first,
 }: {
   label: string;
   value: string;
   color: string;
   testID?: string;
+  first?: boolean;
 }) {
   return (
-    <View style={styles.attStatCell}>
+    <View style={[styles.attStatCell, !first && styles.attStatDivider]}>
       <Text style={styles.attStatLabel}>{label}</Text>
       <Text testID={testID} style={[styles.attStatValue, { color }]}>
         {value}
@@ -356,42 +356,30 @@ const styles = StyleSheet.create({
   },
   attInfo: {
     fontSize: 12,
-    fontWeight: "600",
-    color: colors.onSurfaceSecondary,
+    fontWeight: "500",
+    color: colors.muted,
+    textAlign: "right",
     marginBottom: spacing.md,
   },
   attHint: { fontSize: 11, color: colors.muted, textAlign: "center", marginTop: spacing.sm },
-  markTodayBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    height: 44,
-    marginBottom: spacing.md,
-    borderRadius: 12,
-    backgroundColor: colors.brand,
-  },
-  markTodayText: {
-    color: colors.onBrand,
-    fontWeight: "800",
-    fontSize: 14,
-  },
   attStatsRow: {
+    // One light row, thin dividers between the 4 numbers.
     flexDirection: "row",
     alignItems: "stretch",
-    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
     marginBottom: spacing.sm,
+    overflow: "hidden",
   },
   attStatCell: {
-    // Soft grey cell inside the bordered container card.
     flex: 1,
     alignItems: "center",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
     paddingVertical: spacing.sm,
     minHeight: 56,
     justifyContent: "center",
   },
+  attStatDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
   attStatLabel: {
     fontSize: 10,
     fontWeight: "800",
@@ -423,7 +411,7 @@ const styles = StyleSheet.create({
   calCell: {
     width: `${100 / 7}%`,
     aspectRatio: 1,
-    padding: 2,
+    padding: 3,
   },
   calDay: {
     flex: 1,

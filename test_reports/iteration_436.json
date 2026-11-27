@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the attendance UI polish and the new day picker. Logged in as Ravi (9666505054), mobile viewport 375x667. All 6 requested flows pass. (1) The Drivers tab Mark Attendance opens one att-sheet titled 'Today · 27 Nov'. The P/H/A buttons are 38x38 with a white background, grey border rgb(226,232,240) and slate letter. Tapping H for Sand filled only that button amber (rgb(180,83,9), white letter), the stats updated to Half 1 / Not marked 1, and the record was saved (POST confirmed through the API). Avatar is 32x32. 'Mark all Present' is a plain text button with a transparent background and 44px height. (2) /attendance shows no 📞 emoji, only a plain grey number. The tinted chips att-mini-present/half/absent-<id> read e.g. '3 Present', '1 Half', '0 Absent', and 0 counts are grey (rgb(248,250,252) with muted text). Spacing is readable. Tapping Sand goes to /attendance/<id>: header 'Sand', subtitle 'Attendance · 9000000017', 'Sand' appears only once, no profile card, no 'Mark Today' button, and the hint text is present. (3) Tapping past date 2026-11-10 opens att-day-sheet '10 Nov 2026' with Present/Half day/Absent and no Clear (date unmarked). Half closed the sheet, the cell turned warningBg, stats went from 3/1/0/3.5 to 3/2/0/4, and 'not marked' went from 23 to 22. Reopening showed Clear; Clear removed the mark and stats went back to 3/1/0/3.5. Tapping future date 11-29 did not open the sheet and showed att-notice '29 Nov 2026 is in the future — ...'. The today cell has a navy (rgb(26,54,93)) ring. The stats show as one bordered row with dividers. (4) Driver Details > driver-sec-attendance opens the 'Attendance Details' sheet. Tapping 11-11 opens the nested att-day-sheet on top on web (elementFromPoint at the Half button returns att-day-half). A real click (not forced) on Half worked, the parent sheet stayed open, and stats and the earned line updated. Clear and Cancel both work. (5) Month chips: selected is navy with white text, unselected is borderless rgb(248,250,252) with slate text. Switching to Oct showed 11 present and cleared the notice. Switching back works. (6) Restored: the only lasting change was Sand 2026-11-27 half (id mwyhut9w-e6xok3h), deleted with 200. The 11-10 and 11-11 marks were cleared in the UI. A final diff against the snapshot of all 23 original records is clean.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Driver Details > Attendance Details sheet (AttendanceCard plain, with dailyRate)", "issues": ["The right-aligned driver-att-info line '3.5 days × ₹766.67 = ₹2,683 earned · 23 days not marked' wraps at 375px and leaves 'marked' alone on the second line. Suggest putting 'N days not marked' on its own line, or dropping the decimals from the rate."]},
+      {"screen": "att-day-sheet", "issues": ["'Half day' uses the default grey outline tone, while Present is green and Absent red, so the colours don't match the amber half colour used in the calendar and legend.", "When the date is already marked, the current status isn't highlighted in the picker. The user can only tell from Clear being present."]},
+      {"screen": "TodayAttendanceSheet", "issues": ["The P/H/A buttons are 38x38 with a 6px gap, below the 44pt minimum touch target. This was an approved design choice. Consider hitSlop={4} to keep the visual size while enlarging the touch area."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter436_att.py"],
+  "action_items": [
+    "Optional: put the 'N days not marked' text on its own line (or shorten the earned text) in AttendanceCard so it doesn't wrap mid-phrase in the Driver Details sheet. Reference: /app/frontend/src/AttendanceCard.tsx:181-189",
+    "Optional: give the 'Half day' action an amber/warning tone and highlight the current status in att-day-sheet. Reference: /app/frontend/src/AttendanceCard.tsx:286-291",
+    "Optional: wrap the mark() call from the day picker in try/catch with a toast. It currently has no error handling, so a failed save is an unhandled rejection with no feedback. Reference: /app/frontend/src/AttendanceCard.tsx:123-127",
+    "Optional: add hitSlop to the 38px P/H/A buttons. Reference: /app/frontend/src/TodayAttendanceSheet.tsx:192"
+  ],
+  "critical_code_review_comments": [
+    "AttendanceCard.mark() has no try/catch. If setAttendance rejects, the sheet has already closed and the user gets no error or toast. TodayAttendanceSheet does handle errors.",
+    "The day-sheet action closures keep 'pick' from render time, and ActionSheet calls onClose and then setTimeout(onPress, 60). This works correctly as verified, but it relies on the closure. Capturing the date in a const would be clearer."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter436_att.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None lasting. The test created 1 today record (deleted by id) and 2 marks (11-10, 11-11) that were cleared through the UI. The final diff against the snapshot is clean.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi's active drivers are Sand (mv25g46y-dbcc6lx) and Ramesh (mv4yn6ii-042nagj). Log in on /login (the root goes to register) after setting localStorage gsm:device_id=e2e-test-device-1. helper_iter436_att.py takes snap|diff|restore and needs EXPO_PUBLIC_BACKEND_URL exported. Day picker testIDs: driver-att-day-YYYY-MM-DD -> att-day-sheet -> att-day-present/half/absent/clear, sheet-cancel. Driver Details section opener: driver-sec-attendance.",
+  "rca_of_issue": ""
+}

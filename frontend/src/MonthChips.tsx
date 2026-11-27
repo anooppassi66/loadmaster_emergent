@@ -62,10 +62,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: "transparent",
     backgroundColor: colors.surfaceSecondary,
   },
   chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  text: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
+  text: { fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary },
   textActive: { color: colors.onBrand },
 });

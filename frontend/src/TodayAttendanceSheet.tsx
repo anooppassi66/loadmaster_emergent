@@ -97,7 +97,7 @@ export function TodayAttendanceSheet({
               onPress={() => mark(unmarked.map((d) => d.id), "present")}
               style={({ pressed }) => [s.allBtn, unmarked.length === 0 && { opacity: 0.5 }, pressed && { opacity: 0.8 }]}
             >
-              <Ionicons name="checkmark-done" size={16} color={colors.success} />
+              <Ionicons name="checkmark-done" size={15} color={colors.success} />
               <Text style={s.allText}>{unmarked.length === 0 ? "All marked" : "Mark all Present"}</Text>
             </Pressable>
           ) : null}
@@ -126,6 +126,7 @@ export function TodayAttendanceSheet({
                         key={o.key}
                         testID={`att-sheet-${o.key}-${d.id}`}
                         disabled={busy}
+                        hitSlop={4}
                         onPress={() => !on && mark([d.id], o.key)}
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
@@ -133,11 +134,11 @@ export function TodayAttendanceSheet({
                         style={({ pressed }) => [
                           s.opt,
                           single && s.optWide,
-                          on ? { backgroundColor: o.color, borderColor: o.color } : { backgroundColor: o.bg, borderColor: o.bg },
+                          on ? { backgroundColor: o.color, borderColor: o.color } : { backgroundColor: colors.surface, borderColor: colors.border },
                           pressed && { opacity: 0.85 },
                         ]}
                       >
-                        <Text style={[s.optText, { color: on ? colors.onBrand : o.color }]}>
+                        <Text style={[s.optText, { color: on ? colors.onBrand : colors.onSurfaceSecondary }, !on && { fontWeight: "600" }]}>
                           {single ? (o.key === "present" ? "Present" : o.key === "half" ? "Half day" : "Absent") : o.short}
                         </Text>
                       </Pressable>
@@ -181,17 +182,17 @@ const s = StyleSheet.create({
   grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: spacing.md },
   head: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm },
   title: { flex: 1, fontSize: 17, fontWeight: "800", color: colors.onSurface },
-  allBtn: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.successBg },
+  allBtn: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingHorizontal: 4 },
   allText: { fontSize: 13, fontWeight: "700", color: colors.success },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: 12 },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  avatarText: { fontSize: 15, fontWeight: "800" },
+  avatar: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  avatarText: { fontSize: 14, fontWeight: "800" },
   name: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.onSurface },
   opts: { flexDirection: "row", gap: 6 },
-  opt: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  optWide: { flex: 1, width: undefined, height: 48 },
-  optText: { fontSize: 15, fontWeight: "800" },
+  opt: { width: 38, height: 38, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  optWide: { flex: 1, width: undefined, height: 44 },
+  optText: { fontSize: 14, fontWeight: "800" },
   history: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 48, marginTop: spacing.sm },
   historyText: { fontSize: 14, fontWeight: "700", color: colors.brand },
 });

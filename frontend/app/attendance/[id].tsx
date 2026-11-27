@@ -16,8 +16,7 @@ import type { Attendance, Driver } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { useAuth } from "../../src/auth";
 import { AttendanceCard } from "../../src/AttendanceCard";
-import { colors, radius, spacing } from "../../src/theme";
-import { pickAvatarColor } from "../../src/CustomerCard";
+import { colors, spacing } from "../../src/theme";
 
 export default function DriverAttendanceScreen() {
   const insets = useSafeAreaInsets();
@@ -60,32 +59,15 @@ export default function DriverAttendanceScreen() {
     );
   }
 
-  const av = pickAvatarColor(driver?.name || "?");
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={driver?.name || "Driver"}
-        subtitle="Attendance"
+        subtitle={driver?.phone ? `Attendance · ${driver.phone}` : "Attendance"}
       />
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}
+        contentContainerStyle={{ paddingTop: spacing.lg, paddingBottom: insets.bottom + spacing.xl }}
       >
-        {/* Driver summary card */}
-        <View style={styles.headerCard}>
-          <View style={[styles.avatar, { backgroundColor: av.bg }]}>
-            <Text style={[styles.avatarText, { color: av.fg }]}>
-              {(driver?.name || "?").charAt(0).toUpperCase()}
-            </Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.name}>{driver?.name || "Driver"}</Text>
-            {driver?.phone ? (
-              <Text style={styles.phone}>📞 {driver.phone}</Text>
-            ) : null}
-          </View>
-        </View>
-
         {id ? (
           <AttendanceCard
             driverId={id}
@@ -110,40 +92,5 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: "center",
     paddingHorizontal: spacing.xl,
-  },
-  headerCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.lg,
-    marginBottom: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    fontSize: 22,
-    fontWeight: "900",
-  },
-  name: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: colors.onSurface,
-    letterSpacing: -0.2,
-  },
-  phone: {
-    fontSize: 13,
-    color: colors.muted,
-    marginTop: 2,
   },
 });

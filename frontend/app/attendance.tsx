@@ -175,18 +175,21 @@ export default function AttendanceListScreen() {
                     )}
                   </View>
                   {d.phone ? (
-                    <Text style={styles.phone}>📞 {d.phone}</Text>
+                    <Text style={styles.phone}>{d.phone}</Text>
                   ) : null}
                   <View style={styles.mini}>
-                    <Text style={[styles.miniPill, { color: colors.success }]}>
-                      P {s?.present || 0}
-                    </Text>
-                    <Text style={[styles.miniPill, { color: "#B45309" }]}>
-                      H {s?.half || 0}
-                    </Text>
-                    <Text style={[styles.miniPill, { color: colors.error }]}>
-                      A {s?.absent || 0}
-                    </Text>
+                    {(
+                      [
+                        ["Present", s?.present || 0, colors.success, colors.successBg],
+                        ["Half", s?.half || 0, colors.warningStrong, colors.warningBg],
+                        ["Absent", s?.absent || 0, colors.error, colors.errorBg],
+                      ] as const
+                    ).map(([lbl, n, fg, bg]) => (
+                      <View key={lbl} style={[styles.miniChip, { backgroundColor: n ? bg : colors.surfaceSecondary }]} testID={`att-mini-${lbl.toLowerCase()}-${d.id}`}>
+                        <Text style={[styles.miniNum, { color: n ? fg : colors.muted }]}>{n}</Text>
+                        <Text style={[styles.miniLbl, { color: n ? fg : colors.muted }]}>{lbl}</Text>
+                      </View>
+                    ))}
                   </View>
                 </View>
                 <Ionicons
@@ -273,14 +276,12 @@ const styles = StyleSheet.create({
   mini: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginTop: 6,
+    gap: 8,
+    marginTop: 8,
   },
-  miniPill: {
-    fontFamily: monoFont,
-    fontSize: 11,
-    fontWeight: "800",
-  },
+  miniChip: { flexDirection: "row", alignItems: "baseline", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },
+  miniNum: { fontFamily: monoFont, fontSize: 12, fontWeight: "800" },
+  miniLbl: { fontSize: 11, fontWeight: "600" },
   doneChip: {
     flexDirection: "row",
     alignItems: "center",
