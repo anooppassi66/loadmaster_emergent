@@ -1,4 +1,5 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
+import { PayMethodChips } from "../src/PaymentUI";
 import { useLoadingPopup } from "../src/globalLoading";
 import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -537,40 +538,13 @@ export default function AddPaymentScreen() {
             </View>
           ) : null}
 
-          <Text style={[styles.groupLabel, { marginTop: spacing.md }]}>Payment method</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.methodGrid}
-            keyboardShouldPersistTaps="handled"
-            testID="add-payment-method-scroll"
-          >
-            {PAYMENT_METHODS.map((m) => {
-              const active = method === m;
-              const meta = METHOD_META[m];
-              return (
-                <Pressable
-                  key={m}
-                  testID={`add-payment-method-${m.replace(/\s+/g, "-").toLowerCase()}`}
-                  onPress={() => setMethod(m)}
-                  accessibilityRole="button"
-                  accessibilityLabel={m}
-                  accessibilityState={{ selected: active }}
-                  aria-selected={active}
-                  style={[styles.methodChip, active && styles.methodChipOn]}
-                >
-                  <Ionicons
-                    name={(active ? "checkmark-circle" : meta.icon) as any}
-                    size={18}
-                    color={active ? colors.brandPrimary : colors.onSurfaceSecondary}
-                  />
-                  <Text style={[styles.methodLabel, active && styles.methodLabelOn]} numberOfLines={1}>
-                    {meta.short}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <View style={{ height: spacing.md }} />
+          <PayMethodChips
+            options={PAYMENT_METHODS.map((m) => ({ value: m, label: METHOD_META[m].short, icon: METHOD_META[m].icon }))}
+            value={method}
+            onChange={(m) => setMethod(m as PaymentMethod)}
+            testIDFor={(m) => `add-payment-method-${m.replace(/\s+/g, "-").toLowerCase()}`}
+          />
           <View style={styles.dateRow}>
             <View style={{ flex: 1 }}>
               <DateField testID="add-payment-date" label="Date" value={dateText} onChange={setDateText} />
@@ -700,7 +674,7 @@ const styles = StyleSheet.create({
   amountRs: { fontSize: 28, fontWeight: "700", color: colors.onSurface, marginRight: 6 },
   amountInput: { flex: 1, minWidth: 0, fontSize: 28, fontWeight: "700", color: colors.onSurface, paddingVertical: 4 },
   fieldErr: { color: colors.error, fontSize: 12, fontWeight: "600", marginTop: 4 },
-  dateRow: { flexDirection: "row", gap: spacing.md, marginTop: spacing.lg },
+  dateRow: { flexDirection: "row", gap: spacing.md },
   invChipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
   invChipAuto: { borderColor: colors.brandPrimary, borderStyle: "dashed" },
   planCard: {

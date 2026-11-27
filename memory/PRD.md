@@ -4912,3 +4912,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Advances split: "Driver Advance" = Trip Advance (wallet only, excluded from P&L/driver costs/trip expenses/monthly report/PDF);
   "Salary Advance" = P&L expense deducted from salary; wallet Settle saves "Trip Advance Return"; legacy Driver Salary counts as
   settlement only with advanceDate/settle note (isWalletSettlement). Give Advance → type sheet (driver details).
+- Payment UI standard (src/PaymentUI.tsx: PayAmountCard, PayMethodChips) applied to Receive Payment, Supplier Pay sheet,
+  Trip/Give Advance popup (scroll-capped), Add Expense / Salary Advance.

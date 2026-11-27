@@ -1,4 +1,12 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { PayAmountCard, PayMethodChips } from "../../src/PaymentUI";
+const SUP_METHOD: Record<string, { icon: string; short: string }> = {
+  Cash: { icon: "cash-outline", short: "Cash" },
+  PhonePe: { icon: "phone-portrait-outline", short: "PhonePe" },
+  "Google Pay": { icon: "logo-google", short: "GPay" },
+  Cheque: { icon: "document-text-outline", short: "Cheque" },
+  "Account Transfer": { icon: "business-outline", short: "Bank" },
+};
 import React, { useCallback, useMemo, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -543,15 +551,11 @@ export default function SupplierDetailScreen() {
               <Text style={styles.autoAmtVal}>{rs(autoAmt)}</Text>
             </View>
           ) : (
-          <Field
+          <PayAmountCard
             testID="supplier-pay-amount"
-            label="Amount *"
-            icon="cash-outline"
-            prefix="₹"
+            label={sheetKind === "purchase" ? "Amount" : "Amount paid"}
             value={amount}
-            onChangeText={(t) => { setAmount(t.replace(/[^\d.]/g, "")); setErr(undefined); }}
-            keyboardType="decimal-pad"
-            placeholder="0"
+            onChangeText={(t) => { setAmount(t); setErr(undefined); }}
             error={err}
           />
           )}
@@ -559,29 +563,20 @@ export default function SupplierDetailScreen() {
           <View style={{ height: spacing.md }} />
           {sheetKind === "pay" ? (
           <>
-          <Text style={styles.methodLbl}>Payment Method</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-            {PAYMENT_METHODS.map((m) => (
-              <Pressable
-                key={m}
-                testID={`supplier-pay-method-${m}`}
-                onPress={() => setMethod(m)}
-                style={[styles.chip, method === m && styles.chipOn]}
-              >
-                <Text style={[styles.chipText, method === m && styles.chipTextOn]}>{m}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-          <View style={{ height: spacing.md }} />
+          <PayMethodChips
+            options={PAYMENT_METHODS.map((m) => ({ value: m, label: SUP_METHOD[m]?.short || m, icon: SUP_METHOD[m]?.icon || "wallet-outline" }))}
+            value={method}
+            onChange={(m) => setMethod(m as any)}
+            testIDFor={(m) => `supplier-pay-method-${m}`}
+          />
           </>
           ) : null}
           <Field
             testID="supplier-pay-note"
-            label={sheetKind === "purchase" ? "Description" : "Note"}
-            icon="create-outline"
+            label={sheetKind === "purchase" ? "Description" : "Reference / Note"}
             value={note}
             onChangeText={setNote}
-            placeholder={sheetKind === "purchase" ? "" : "Reference / remarks"}
+            placeholder={sheetKind === "purchase" ? "" : "UTR, cheque no, remarks"}
           />
           {sheetKind === "purchase" ? (
             <BillPhotoField testID="supplier-purchase-photo" label="Photo / Invoice" value={photo} onChange={setPhoto} compact emptyText="Add Photo" />

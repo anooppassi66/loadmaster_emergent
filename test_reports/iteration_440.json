@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend retest of the iteration_439 fixes, run as Ravi (admin). All 4 requested checks PASS. (1) Trip Advance popup from Driver Details (Ramesh) -> Give Advance -> Trip Advance. The sheet is now capped and scrolls. At 390x844 the scroller is 776px (92%) tall, top y=68, title y=104 and amount y=238. Content is 936px, or 1093px with the UPI strip. Scrolling down reaches the 'Give Trip Advance' button and Cancel. At 375x667 the scroller is 614px, title y=89 and amount y=223, both visible on open. The amount was typeable ('44'). With PhonePe selected (Ramesh's upiId set temporarily), the UPI strip, 'Re-open UPI app' and the hint showed and the button was still reachable at the bottom. Scrolling back up shows the title again. A ₹21 Bank Transfer advance linked to DC 9787 saved (paymentMethod 'Bank Transfer', tripId set) and was deleted by id. (2) Supervisor Give Advance (Gopi) at 375x667 and 390x844 shows the title, amount and button. At 375 it scrolls (756 content / 614 visible). A ₹19 Cheque advance saved to supervisor_ledger and was deleted by id. (3) The UPI hint now reads 'tap the button below to record it'. (4) All 6 method chip testIDs are dashed lowercase (advance-method-cash, -google-pay, -upi-scan, -bank-transfer, -phonepe, -cheque). (5) Add Expense (Fuel): 'Paid via' shows PayMethodChips under the Date (add-expense-paid-Cash/UPI/Bank, each 114x44). The selected chip gets the navy border rgb(26,54,93). A ₹13 UPI expense saved (paymentMethod 'UPI') and was deleted by id. The Salary Advance button reads 'Give Salary Advance' and the screen has the same chips. No deprecated Expo packages were found in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add Expense after save", "issue": "After saving, the form resets the amount and note but 'Paid via' stays on the last choice (UPI). This may be intended. Reference: app/add-expense.tsx", "testID": "add-expense-paid-UPI", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Salary Advance", "issues": ["Still carried over from iteration 439: RECENT EXPENSES on the Salary Advance form lists Fuel and Driver Advance rows.", "The amount card still has a required '*' and is a custom card rather than PayAmountCard."]},
+      {"screen": "Trip Advance popup", "issues": ["Choosing PhonePe auto-scrolls the sheet (scrollTop 0 -> 322) because the amount input is still focused, so the title and amount move out of view. They come back on scroll-up. Minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter439_pay.py", "/app/backend/tests/helper_iter440_driver_upi_supledger.py"],
+  "action_items": [
+    "LOW (optional): Decide whether 'Paid via' should reset to Cash after Save Expense.",
+    "LOW (carried over): Filter non-salary rows out of the Salary Advance recent list, and use PayAmountCard on add-expense."
+  ],
+  "critical_code_review_comments": [
+    "supervisor-advances.tsx is 2078 lines. AdvanceModal should still move to its own component file.",
+    "Fuel expense date is stored as '2026-11-27T00:00:00.000Z', but Trip Advance and supervisor_ledger store '2026-11-27'. The date formats are inconsistent (carried over)."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter440_driver_upi_supledger.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (4/4 requested checks passed)"},
+  "seed_data_creation": "All test data was created via the UI and deleted by id: expense mwyo7jqm-d0hfnz5 (Trip Advance ₹21), expense mwyo8mjk-ajknlyc (Fuel ₹13), and supervisor_ledger mwyo7o5s-wx5hl5o (₹19). Ramesh's upiId was set to 'ramesh440@ybl' and restored to ''. Only his updatedAt changed. The final diffs of expenses, payments, supplier_purchases and supervisor_ledger are clean.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: Ravi 9666505054/2288 with localStorage gsm:device_id=e2e-test-device-1. Ramesh = mv4yn6ii-042nagj; Gopi supervisor = mvqhp4a5-dq5zcby (btn-give-advance-<id> on /supervisor-advances). Use helper_iter439_pay.py snap/diff/restore and helper_iter440_driver_upi_supledger.py (env EXPO_PUBLIC_BACKEND_URL). Clicking give-advance-upi-pay on web does not navigate away; it sets upiSent and shows the hint.",
+  "rca_of_issue": "Fixed: KeyboardAwareScrollView now has maxHeight winH*0.92, so the content scrolls inside the capped sheet."
+}

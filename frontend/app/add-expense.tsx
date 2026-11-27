@@ -1,4 +1,5 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
+import { PayMethodChips } from "../src/PaymentUI";
 import { RequiredStar } from "../src/RequiredStar";
 import { useLoadingPopup } from "../src/globalLoading";
 import { formatDate } from "../src/dateFormat";
@@ -314,9 +315,11 @@ export default function AddExpenseScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title={editing ? "Edit Expense" : "Add Expense"}
+        title={category === "Salary Advance" ? (editing ? "Edit Salary Advance" : "Salary Advance") : editing ? "Edit Expense" : "Add Expense"}
         subtitle={
-          params.tripId
+          category === "Salary Advance"
+            ? "Deducted from salary · counted in P&L"
+            : params.tripId
             ? `Linked to load${params.tripLabel ? ` · ${params.tripLabel}` : ""}`
             : "Track your daily overheads"
         }
@@ -332,7 +335,7 @@ export default function AddExpenseScreen() {
         >
           {/* Amount first — the one thing every expense needs. */}
           <View style={styles.amountCard}>
-            <Text style={styles.amountLabel}>Amount<RequiredStar /></Text>
+            <Text style={styles.amountLabel}>{category === "Salary Advance" ? "Advance amount" : "Amount"}<RequiredStar /></Text>
             <View style={styles.amountRow}>
               <Text style={styles.amountRs}>₹</Text>
               <TextInput
@@ -352,6 +355,7 @@ export default function AddExpenseScreen() {
             {error?.amount ? <Text style={styles.fieldErr}>{error.amount}</Text> : null}
           </View>
 
+          {category === "Salary Advance" ? null : (<>
           <Text style={styles.groupLabel}>Category</Text>
           <View style={styles.catGrid}>
             {CATEGORIES.filter((c) => !c.legacy || category === c.key).map((c) => {
@@ -379,6 +383,7 @@ export default function AddExpenseScreen() {
               );
             })}
           </View>
+          </>)}
 
           {VEHICLE_CATS.includes(category) ? (
             <SelectRow
@@ -416,29 +421,16 @@ export default function AddExpenseScreen() {
             <View style={{ flex: 1 }}>
               <DateField testID="add-expense-date" label="Date" value={dateText} onChange={setDateText} error={error?.date} />
             </View>
-            {!isSupervisor ? (
-              <View style={{ flex: 1.15 }}>
-                <Text style={styles.paidLabel}>Paid via</Text>
-                <View style={styles.paidRow}>
-                  {PAID_VIA.map((m) => (
-                    <Pressable
-                      key={m}
-                      testID={`add-expense-paid-${m}`}
-                      onPress={() => setPaidVia(m)}
-                      style={[styles.paidChip, paidVia === m && styles.paidChipOn]}
-                    >
-                      <Ionicons
-                        name={(paidVia === m ? "checkmark-circle" : PAID_ICON[m]) as any}
-                        size={16}
-                        color={paidVia === m ? colors.brandPrimary : colors.onSurfaceSecondary}
-                      />
-                      <Text style={[styles.paidText, paidVia === m && styles.paidTextOn]}>{m}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            ) : null}
           </View>
+          {!isSupervisor ? (
+            <PayMethodChips
+              label="Paid via"
+              options={PAID_VIA.map((m) => ({ value: m, label: m, icon: PAID_ICON[m] }))}
+              value={paidVia}
+              onChange={setPaidVia}
+              testIDFor={(m) => `add-expense-paid-${m}`}
+            />
+          ) : null}
 
           {/* Supervisor-only Payment Type picker — mirrors the trip
               purchase flow so the wallet stays in sync no matter
@@ -534,7 +526,7 @@ export default function AddExpenseScreen() {
             testID="add-expense-bill-photo"
           />
 
-          {!editing ? (
+          {!editing && category !== "Salary Advance" ? (
             <>
               <View style={styles.recentHead}>
                 <Text style={[styles.section, { marginTop: 0, marginBottom: 0 }]}>RECENT EXPENSES</Text>
@@ -581,7 +573,7 @@ export default function AddExpenseScreen() {
         <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
           <Button
             testID="add-expense-save"
-            label={editing ? "Update Expense" : "Save Expense"}
+            label={category === "Salary Advance" ? (editing ? "Update Salary Advance" : "Give Salary Advance") : editing ? "Update Expense" : "Save Expense"}
             onPress={onSave}
             disabled={saving}
             variant="primary"
@@ -724,12 +716,6 @@ const styles = StyleSheet.create({
   advLink: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, marginTop: -4, marginBottom: spacing.md },
   advLinkText: { fontSize: 13, fontWeight: "500", color: colors.brandPrimary },
   dateRow: { flexDirection: "row", gap: spacing.md },
-  paidLabel: { ...fieldLabelStyle },
-  paidRow: { flexDirection: "row", gap: 6 },
-  paidChip: { flex: 1, minHeight: 52, gap: 2, borderRadius: 8, borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
-  paidChipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
-  paidText: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
-  paidTextOn: { color: colors.brandPrimary, fontWeight: "700" },
   recentHead: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: spacing.xl, marginBottom: spacing.sm },
   viewAll: { fontSize: 13, fontWeight: "600", color: colors.brandPrimary },
   rowIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.brandTertiary, alignItems: "center", justifyContent: "center" },

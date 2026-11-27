@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyb
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  useWindowDimensions,
   AppState,
   Platform,
   Pressable,
@@ -33,8 +34,9 @@ import {
 import type { DriverAdvanceCard } from "../src/store";
 import { DateTextInput } from "../src/DateField";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, listCard, radius, spacing, input } from "../src/theme";
+import { fieldLabelStyle, colors, listCard, radius, spacing, input } from "../src/theme";
 import { ADVANCE_METHODS as PAYMENT_METHODS, AdvanceMethodChips, advanceMethodIcon, normalizeAdvanceMethod } from "../src/AdvanceMethodChips";
+import { PayAmountCard, PayMethodChips } from "../src/PaymentUI";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import { openUpiPayment, buildUpiUrl } from "../src/upi";
@@ -661,6 +663,7 @@ export function AdvanceModal({
 }) {
   const toast = useToast();
   const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
   const [amount, setAmount] = useState("");
   const [amountErr, setAmountErr] = useState<string | undefined>(undefined);
   const today = new Date().toISOString().slice(0, 10);
@@ -904,11 +907,13 @@ export function AdvanceModal({
         />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ maxHeight: "92%" }}
         >
+          {/* Capped height → the sheet scrolls instead of running off-screen. */}
           <KeyboardAwareScrollView
             bottomOffset={24}
             keyboardShouldPersistTaps="handled"
-            style={{ flexGrow: 0 }}
+            style={{ flexGrow: 0, maxHeight: winH * 0.92 }}
           >
             <View
               style={[
@@ -930,29 +935,17 @@ export function AdvanceModal({
                 <Text style={modalStyles.errBannerText}>{amountErr}</Text>
               </View>
             ) : null}
-            <Text style={modalStyles.lbl}>Advance Payment Amount</Text>
-            <View
-              style={[
-                modalStyles.inputWrap,
-                amountErr
-                  ? { borderColor: colors.error, borderWidth: 1.5 }
-                  : null,
-              ]}
-            >
-              <Text style={modalStyles.currencyIcon}>₹</Text>
-              <TextInput
-                testID="give-advance-amount"
-                placeholder="Enter Amount"
-                placeholderTextColor={colors.muted}
-                keyboardType="decimal-pad"
-                value={amount}
-                onChangeText={(t) => {
-                  setAmount(t);
-                  if (amountErr) setAmountErr(undefined);
-                }}
-                style={modalStyles.inputFlex}
-              />
-            </View>
+            <View style={{ height: spacing.md }} />
+            <PayAmountCard
+              testID="give-advance-amount"
+              label={state?.kind === "driver" ? "Trip advance amount" : "Advance amount"}
+              value={amount}
+              onChangeText={(t) => {
+                setAmount(t);
+                if (amountErr) setAmountErr(undefined);
+              }}
+              error={amountErr ? " " : undefined}
+            />
             {/* Inline text under the input intentionally removed — the
                 red banner at the top of the popup + the red border on
                 the input are enough. Repeating the same message a third
@@ -986,17 +979,11 @@ export function AdvanceModal({
                 </View>
               </>
             ) : null}
-            <Text style={modalStyles.lbl}>Given By / Paid By</Text>
+            <Text style={modalStyles.lbl}>Given by (optional)</Text>
             <View style={modalStyles.inputWrap}>
-              <Ionicons
-                name="person-outline"
-                size={18}
-                color={colors.muted}
-                style={modalStyles.inputIcon}
-              />
               <TextInput
                 testID="give-advance-givenby"
-                placeholder="Enter who gave the advance"
+                placeholder="Name"
                 placeholderTextColor={colors.muted}
                 value={givenBy}
                 onChangeText={setGivenBy}
@@ -1004,68 +991,13 @@ export function AdvanceModal({
                 style={[modalStyles.inputFlex, { fontWeight: "400" }]}
               />
             </View>
-            <Text style={modalStyles.lbl}>Payment Method</Text>
-            <Pressable
-              testID="give-advance-method"
-              onPress={() => setPicker(picker === "method" ? null : "method")}
-              style={modalStyles.inputWrap}
-            >
-              <Ionicons
-                name={advanceMethodIcon(method) as any}
-                size={18}
-                color={colors.muted}
-                style={modalStyles.inputIcon}
-              />
-              <Text style={modalStyles.inputFlex} numberOfLines={1}>
-                {method || "Select payment method"}
-              </Text>
-              <Ionicons
-                name={picker === "method" ? "chevron-up" : "chevron-down"}
-                size={18}
-                color={colors.muted}
-              />
-            </Pressable>
-            {picker === "method" ? (
-              <View style={modalStyles.optionList}>
-                {PAYMENT_METHODS.map((m) => (
-                  <Pressable
-                    key={m}
-                    testID={`advance-method-${m}`}
-                    onPress={() => {
-                      setMethod(m);
-                      setPicker(null);
-                    }}
-                    style={[
-                      modalStyles.optionRow,
-                      method === m && modalStyles.optionRowActive,
-                    ]}
-                  >
-                    <Ionicons
-                      name={advanceMethodIcon(m) as any}
-                      size={18}
-                      color={
-                        method === m ? colors.brandPrimary : colors.muted
-                      }
-                    />
-                    <Text
-                      style={[
-                        modalStyles.optionText,
-                        method === m && modalStyles.optionTextActive,
-                      ]}
-                    >
-                      {m}
-                    </Text>
-                    {method === m ? (
-                      <Ionicons
-                        name="checkmark"
-                        size={16}
-                        color={colors.brandPrimary}
-                      />
-                    ) : null}
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
+            <View style={{ height: 14 }} />
+            <PayMethodChips
+              options={TRIP_ADV_METHODS.map((m) => ({ value: m, label: m === "Google Pay" ? "GPay" : m === "UPI Scan" ? "UPI" : m === "Bank Transfer" ? "Bank" : m, icon: advanceMethodIcon(m) }))}
+              value={method}
+              onChange={(m) => setMethod(m as (typeof PAYMENT_METHODS)[number])}
+              testIDFor={(m) => `advance-method-${m.replace(/\s+/g, "-").toLowerCase()}`}
+            />
 
             {/* UPI direct-pay strip — shown only when the method is
                 PhonePe / Google Pay. Fires a pre-filled UPI intent to
@@ -1129,7 +1061,7 @@ export function AdvanceModal({
                   {upiSent ? (
                     <Text style={modalStyles.upiHint}>
                       Complete the payment in the UPI app, then come back
-                      and tap Give Advance below to record it.{"\n"}If the
+                      and tap the button below to record it.{"\n"}If the
                       app declines the payment for security reasons
                       (a GPay/PhonePe anti-fraud rule for deep-link
                       payments — not an app bug), scan the QR or paste
@@ -1290,27 +1222,18 @@ export function AdvanceModal({
                 </Text>
               )
             ) : null}
-            <View style={modalStyles.actions}>
-              <Pressable
-                onPress={onClose}
-                style={[modalStyles.btn, modalStyles.btnGhost]}
-              >
-                <Text style={modalStyles.btnGhostText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                testID="give-advance-ok"
-                disabled={saving}
-                onPress={submit}
-                style={[
-                  modalStyles.btn,
-                  modalStyles.btnPrimary,
-                ]}
-              >
-                <Text style={modalStyles.btnText}>
-                  {"Give Advance"}
-                </Text>
-              </Pressable>
-            </View>
+            {/* Payment standard: one full-width navy button, Cancel as a quiet link. */}
+            <Pressable
+              testID="give-advance-ok"
+              disabled={saving}
+              onPress={submit}
+              style={({ pressed }) => [modalStyles.payBtn, pressed && { opacity: 0.9 }]}
+            >
+              <Text style={modalStyles.btnText}>{state?.kind === "driver" ? "Give Trip Advance" : "Give Advance"}</Text>
+            </Pressable>
+            <Pressable testID="give-advance-cancel" onPress={onClose} style={modalStyles.cancelLink} hitSlop={6}>
+              <Text style={modalStyles.btnGhostText}>Cancel</Text>
+            </Pressable>
           </View>
           </KeyboardAwareScrollView>
         </KeyboardAvoidingView>
@@ -1920,16 +1843,12 @@ const modalStyles = StyleSheet.create({
     marginBottom: 4,
   },
   lbl: {
-    // Match the Add Trip form: darker uppercase label sitting close to
-    // the input for a stronger visual hierarchy.
-    fontSize: 12,
-    fontWeight: "900",
-    color: colors.onSurface,
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
+    // Payment standard: sentence-case label (same as Receive Payment).
+    ...fieldLabelStyle,
     marginTop: 14,
-    marginBottom: 6,
   },
+  payBtn: { height: 52, borderRadius: 14, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center", marginTop: 20 },
+  cancelLink: { alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.lg },
   input: {
     // Rounded outlined input matching Add Trip: white background,
     // subtle border, generous padding.
@@ -2145,7 +2064,7 @@ const modalStyles = StyleSheet.create({
     color: colors.muted,
   },
   btnPrimary: {
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: colors.brand,
   },
   btnText: {
     color: "#FFFFFF",
@@ -2153,3 +2072,6 @@ const modalStyles = StyleSheet.create({
     fontWeight: "800",
   },
 });
+
+// Trip Advance methods (payment standard): no Paytm / Other clutter.
+const TRIP_ADV_METHODS = ["Cash", "PhonePe", "Google Pay", "UPI Scan", "Bank Transfer", "Cheque"] as const;
