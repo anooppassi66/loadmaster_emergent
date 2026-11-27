@@ -1,0 +1,22 @@
+{
+  "summary": "Frontend test (375x667, admin Ravi, driver Sand) of the Salary Advance category on Add Expense. All 4 requested checks PASS. (1) When /add-expense opens with no params, the grid shows 8 tiles in this order: Fuel, Service, Toll, Labour, Salary, Office, Sal. Advance (expense-cat-Salary Advance), Other. Fuel is selected by default and the Vehicle row shows. Tapping Sal. Advance selects it, shows the add-expense-driver row and hides both the Vehicle row and the Give Advance link. (2) Bug repro used in-app navigation, because a full reload triggers the bootWipe draft clear. I opened Add Expense from Driver Details → Expenses, chose Fuel, entered 777, and confirmed the draft was saved. I then went back without saving and chose Give Advance (driver-quick-advance) → Salary Advance. Result: the URL has category=Salary%20Advance, Sal. Advance is selected and NOT Fuel (still true after 4s, so no late draft restore), the amount is empty, Driver shows 'Sand', the title is 'Add Expense', the button is 'Save Expense', and Recent Expenses is present. (3) Saving a ₹13 Salary Advance returned to /driver/<id>. Salary Details shows 'Salary Advance − ₹13' (it was ₹0), Payable now changed from ₹11,203 to ₹11,190, and the Expenses section lists the Salary Advance entry. The API confirmed category 'Salary Advance' and driverId Sand. (4) The Fuel 777 draft survived the Salary Advance save, because clear() does nothing when the hook is disabled. Opening Add Expense again without a category restored Fuel and 777. The TEST expense was deleted by id and the snapshot diff is clean. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter442_helper.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: accessibilityState={{selected}} on the category Pressables (role=button) does not render aria-selected on react-native-web, so web automation cannot read the selected state. Native is unaffected. I verified selection by the icon background color (rgb(37,99,235)). Optional: add aria-selected or a testID suffix if web a11y matters. Reference: /app/frontend/app/add-expense.tsx:369",
+    "Minor/harmless: the category state is now seeded from params.category at line 108 and set again in the params useEffect at line 200. This is redundant but does no harm."
+  ],
+  "updated_files": ["/app/backend/tests/iter442_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "One TEST_iter442 Salary Advance expense (₹13, driver Sand) was created through the UI and deleted by id (mwypn6vu-d5n7zv0). The diff is clean.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login at /login, not root, because root opens Create Account. Set localStorage gsm:device_id=e2e-test-device-1 first. page.goto reloads the page, and the useFormDraft bootWipe then clears all drafts, so test draft behavior with in-app navigation: Driver Details → Expenses → driver-exp-add-btn, then header-back-btn:visible. Use :visible selectors because stacked screens duplicate testIDs. Clicks on sheet buttons work best with element.click() via evaluate. Use iter442_helper.py snap|diff|delete for expenses (needs EXPO_PUBLIC_BACKEND_URL). Driver Sand id is mv25g46y-dbcc6lx."
+}

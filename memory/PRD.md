@@ -4917,3 +4917,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - FINAL payment method standard: one horizontal scroll row Cash • PhonePe • Google Pay • Cheque • Bank Transfer • Other
   (standardPayOptions in src/PaymentUI.tsx; AdvanceMethodChips wraps it for settle/edit modals). "Account Transfer" displays as Bank Transfer.
 - Empty-state duplicate action buttons removed (bottom bar only) on Customer/Supplier Details.
+
+- 2026-11: Salary Advance category tile added to Add Expense grid; explicit route category no longer overridden by old Fuel draft (iteration 442 pass).

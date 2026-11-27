@@ -51,11 +51,11 @@ const CATEGORIES: { key: string; label: string; icon: string; legacy?: boolean }
   { key: "Labour", label: "Labour", icon: "account-hard-hat-outline" },
   { key: "Driver Salary", label: "Salary", icon: "account-cash-outline" },
   { key: "Office", label: "Office", icon: "office-building-outline" },
+  // Salary Advance — regular category (P&L expense, deducted from salary).
+  { key: "Salary Advance", label: "Sal. Advance", icon: "cash-clock" },
   { key: "Other", label: "Other", icon: "dots-horizontal-circle-outline" },
   // Driver advances belong to Give Advance; kept only for old rows / deep links.
   { key: "Driver Advance", label: "Trip Advance", icon: "hand-coin-outline", legacy: true },
-  // Salary Advance — opened from Driver Details → Give Advance (P&L expense).
-  { key: "Salary Advance", label: "Salary Advance", icon: "account-cash-outline", legacy: true },
 ];
 const VEHICLE_CATS = ["Fuel", "Vehicle Service", "Toll"];
 const DRIVER_CATS = ["Driver Salary", "Driver Advance", "Salary Advance"];
@@ -105,7 +105,7 @@ export default function AddExpenseScreen() {
   }>();
   const editing = !!params.editId;
 
-  const [category, setCategory] = useState("Fuel");
+  const [category, setCategory] = useState(params.category ? String(params.category) : "Fuel");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   // Optional bill/receipt photo for the expense (client request, Oct
@@ -153,7 +153,10 @@ export default function AddExpenseScreen() {
       if (d.paymentSource !== undefined)
         setPaymentSource(d.paymentSource as "advance" | "admin_paid");
     },
-    { enabled: !editing },
+    // Opened for a specific purpose (Salary Advance, Pay Salary, trip
+    // expense…) — the explicit route intent wins; never restore an old
+    // generic draft (e.g. Fuel) over it.
+    { enabled: !editing && !params.category && !params.tripId },
   );
   const [advanceBalance, setAdvanceBalance] = useState<number | null>(null);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; item?: Expense }>({ open: false });
@@ -314,11 +317,9 @@ export default function AddExpenseScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title={category === "Salary Advance" ? (editing ? "Edit Salary Advance" : "Salary Advance") : editing ? "Edit Expense" : "Add Expense"}
+        title={editing ? "Edit Expense" : "Add Expense"}
         subtitle={
-          category === "Salary Advance"
-            ? "Deducted from salary · counted in P&L"
-            : params.tripId
+          params.tripId
             ? `Linked to load${params.tripLabel ? ` · ${params.tripLabel}` : ""}`
             : "Track your daily overheads"
         }
@@ -334,7 +335,7 @@ export default function AddExpenseScreen() {
         >
           {/* Amount first — the one thing every expense needs. */}
           <View style={styles.amountCard}>
-            <Text style={styles.amountLabel}>{category === "Salary Advance" ? "Advance amount" : "Amount"}<RequiredStar /></Text>
+            <Text style={styles.amountLabel}>Amount<RequiredStar /></Text>
             <View style={styles.amountRow}>
               <Text style={styles.amountRs}>₹</Text>
               <TextInput
@@ -354,7 +355,6 @@ export default function AddExpenseScreen() {
             {error?.amount ? <Text style={styles.fieldErr}>{error.amount}</Text> : null}
           </View>
 
-          {category === "Salary Advance" ? null : (<>
           <Text style={styles.groupLabel}>Category</Text>
           <View style={styles.catGrid}>
             {CATEGORIES.filter((c) => !c.legacy || category === c.key).map((c) => {
@@ -382,7 +382,6 @@ export default function AddExpenseScreen() {
               );
             })}
           </View>
-          </>)}
 
           {VEHICLE_CATS.includes(category) ? (
             <SelectRow
@@ -525,7 +524,7 @@ export default function AddExpenseScreen() {
             testID="add-expense-bill-photo"
           />
 
-          {!editing && category !== "Salary Advance" ? (
+          {!editing ? (
             <>
               <View style={styles.recentHead}>
                 <Text style={[styles.section, { marginTop: 0, marginBottom: 0 }]}>RECENT EXPENSES</Text>
@@ -572,7 +571,7 @@ export default function AddExpenseScreen() {
         <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
           <Button
             testID="add-expense-save"
-            label={category === "Salary Advance" ? (editing ? "Update Salary Advance" : "Give Salary Advance") : editing ? "Update Expense" : "Save Expense"}
+            label={editing ? "Update Expense" : "Save Expense"}
             onPress={onSave}
             disabled={saving}
             variant="primary"
