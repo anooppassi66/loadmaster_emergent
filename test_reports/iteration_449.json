@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test of the Trip Advance page polish (admin Ravi, driver Sand mv25g46y-dbcc6lx, 375x667). Flows run: 1) At start To Settle is ₹0. The sheet shows adv-all-settled 'All settled ✓', Given/Spent/Settled are ₹0, adv-settle-btn is aria-disabled and tapping it opens nothing. The Give and Settle buttons are both 44px high (widths 157.5 and 159.5). The ledger link is 44px high. 2) The driver-quick-advance label is 'Trip Advance'. Gave ₹500 Cash with given-by TEST_Ravi. The Trip Advance sheet then opened on its own with adv-group-2026-11-27 'Pending', 'Given ₹500 · Cash · by TEST_Ravi', Balance ₹500. 3) adv-settle-btn became enabled and opened the Settle popup ON TOP of the sheet (elementFromPoint returns settle-amount-main), prefilled with 500. A custom settle of 200 saved with advanceDate 2026-11-27 and the sheet stayed open. The card then showed 'Settled · Cash − ₹200', 'Spent ₹0 · Settled ₹200', Balance ₹300, and the hero showed ₹300. This matches the ledger page (TO SETTLE ₹300.00) and the Trip Advances overview (TO SETTLE ₹300, GIVEN ₹500, SPENT ₹0, SETTLED ₹200; the Sand card matches too). 4) Card settle adv-group-settle-2026-11-27 was prefilled with 300 and saved. The status chip changed to 'Settled ✓', the card settle button went away, the hero showed 'All settled ✓' and the top Settle was disabled again. 5) The ledger page has the hero label 'To Settle', cells Given/Spent/Settled, and ledger-spent-breakdown 'Spent = Trips ₹0.00 · Diesel ₹0.00'. ledger-add-fuel is 44px high. All 3 TEST rows were deleted by id. Every requested check passed. Problems found: the ledger hero's 3 cells wrap 2+1, the settlement note is duplicated, and the Give button label is truncated at 375px. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SettleModal → addDriverSettlement note", "issue": "When 'Who Received' is filled, the saved note is 'Cash settled by TEST_Ravi by TEST_Ravi' because the name is added twice. SettleModal already builds note=`${method} settled by ${receivedBy}` and passes receivedBy, and addDriverSettlement appends ` by ${receivedBy}` again. The duplicate shows on the ledger page row. Reference: /app/frontend/app/supervisor-advances.tsx:1290-1294 and /app/frontend/src/store.ts:4113-4118", "testID": "settle-received-by", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Driver ledger /supervisor-balance/<id>?type=driver hero", "issues": ["The 3 cells Given/Spent/Settled wrap into 2 rows (Given and Spent on row 1, Settled alone on row 2) because styles.summaryCell has width '50%' and the grid uses flexWrap. The spec asks for a 3-cell hero, so for driver mode use width '33.33%' or flex:1. Reference: /app/frontend/app/supervisor-balance/[id].tsx:788-792 and 1879-1882"]},
+      {"screen": "Trip Advance sheet (DriverAdvancesPanel)", "issues": ["The primary button label 'Give Trip Advance' is cut off as 'Give Trip Adva…' at 375px (numberOfLines=1, width about 157px). Shorten it to 'Give Advance' or reduce the icon gap and font size. Reference: /app/frontend/src/DriverAdvancesPanel.tsx:80", "The buttons are 157.5px and 159.5px wide, a 2px difference. Probably only the primary button has no border. Cosmetic.", "The card Settle pill (adv-group-settle-*) is 36px high with hitSlop 6, so the visual size is below 44 but the touch area is acceptable.", "Settled lines inside a card are listed newest first (−₹300 shows above −₹200), not in date order. Minor."]},
+      {"screen": "Trip Advances overview", "issues": ["The To Settle amount is green here but brand blue in the sheet. The colour meaning is inconsistent across the 'same terms everywhere' screens. Minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_ravi_trip_advance.py"],
+  "action_items": [
+    "Fix the duplicated 'settled by X by X' note. Either stop adding ` by ${receivedBy}` in addDriverSettlement when opts.note is passed, or pass a note without the name from SettleModal.",
+    "Driver ledger hero: make Given/Spent/Settled sit in one row of 3 cells (width 33.33% for isDriver).",
+    "Shorten or resize the 'Give Trip Advance' label so it is not truncated at 375px.",
+    "Optional: SettleModal.submit has try/finally with no catch, so an API failure only gives an unhandled rejection and no in-popup error. The settle amount is not capped at the card balance, so over-settling turns the card 'Overspent'."
+  ],
+  "critical_code_review_comments": [
+    "DriverAdvancesPanel: nextPending comes from the group balances while the hero uses wallet.remaining. If remaining > 0 but no dated card has a positive balance (for example spend rows without a matching advance day), the hero shows an amount but Settle stays disabled.",
+    "SettleModal and the store use new Date().toISOString().slice(0,10) for 'today'. That is the UTC date, so between 00:00 and 05:30 IST it is the previous day, which affects the adv-group-<day> card key and the settle date.",
+    "SettleModal Cancel button has no testID.",
+    "driver/[id].tsx (2542 lines), supervisor-advances.tsx (2070) and supervisor-balance/[id].tsx (2432) are well over 700 lines and should be split."
+  ],
+  "updated_files": ["/app/backend/tests/helper_ravi_trip_advance.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (3 minor issues found)"},
+  "seed_data_creation": "Created for Sand: Driver Advance ₹500 (mwysqrg0-aoq8ssf) and Trip Advance Return ₹200 (mwysrqso-5vseo7b) and ₹300 (mwyst473-umyv3zr). All 3 were deleted by id (DELETE 200). Sand is back to ₹0.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login after setting localStorage gsm:device_id=e2e-test-device-1 (Ravi 9666505054/2288). Sand's driver page is /driver/mv25g46y-dbcc6lx. Open the sheet with driver-sec-advances, then wait about 1.5s for the sheet animation before clicking inside it. Advance modal: give-advance-amount, give-advance-givenby, give-advance-ok (use a JS click because it is outside the viewport). Settle popup: settle-amount-main, settle-custom-toggle, settle-received-by, settle-paid. The helper /app/backend/tests/helper_ravi_trip_advance.py lists Sand's advance rows and deletes them by id with: delete <ids>. Spend lines with a DC (Trip purchase DC xxx) were checked by code review only, because Sand had no wallet spends.",
+  "rca_of_issue": "Duplicate note: SettleModal (supervisor-advances.tsx:1292) already puts receivedBy into the note, and addDriverSettlement (store.ts:4116) adds ' by receivedBy' again."
+}

@@ -216,7 +216,7 @@ export default function SupervisorAdvancesScreen() {
           </Pressable>
         ) : null}
         <View style={styles.summaryCard} testID="advances-summary">
-          <Text style={styles.summaryLbl}>Total Outstanding</Text>
+          <Text style={styles.summaryLbl}>{mode === "driver" ? "To Settle" : "Total Outstanding"}</Text>
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
@@ -232,7 +232,7 @@ export default function SupervisorAdvancesScreen() {
           <View style={styles.summaryDivider} />
           <View style={styles.summaryGrid}>
             <SummaryCell
-              label={mode === "driver" ? "Trip Advance" : "Given"}
+              label={mode === "driver" ? "Given" : "Given"}
               value={formatCurrency(totals.advance)}
               tone="#10B981"
             />
@@ -1229,7 +1229,7 @@ export function AdvanceModal({
 }
 
 
-function SettleModal({
+export function SettleModal({
   state,
   onClose,
   onSaved,
@@ -1239,6 +1239,8 @@ function SettleModal({
     targetId: string;
     name: string;
     currentBalance: number;
+    /** Advance-date card this settlement belongs to (driver wallet). */
+    advanceDate?: string;
   } | null;
   onClose: () => void;
   onSaved: () => void;
@@ -1287,10 +1289,10 @@ function SettleModal({
         await addDriverSettlement(state.targetId, effective, {
           receivedBy: receivedBy.trim() || undefined,
           paymentMethod: method,
-          note: receivedBy.trim()
-            ? `${method} settled by ${receivedBy.trim()}`
-            : `${method} settled`,
+          // addDriverSettlement appends "by <receivedBy>" itself.
+          note: `${method} settled`,
           date,
+          ...(state.advanceDate ? { advanceDate: state.advanceDate } : {}),
         });
       } else {
         await addSupervisorSettlement(state.targetId, effective, {

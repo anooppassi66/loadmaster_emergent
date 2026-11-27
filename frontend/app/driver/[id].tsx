@@ -49,7 +49,7 @@ import { ScreenHeader } from "../../src/ScreenHeader";
 import { HeaderActions } from "../../src/HeaderActions";
 import { ActionSheet } from "../../src/ActionSheet";
 import { isWalletOnlyExpense, isWalletSettlement } from "../../src/store";
-import { AdvanceModal } from "../supervisor-advances";
+import { AdvanceModal, SettleModal } from "../supervisor-advances";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { pickAvatarColor } from "../../src/CustomerCard";
 import { TodayAttendanceSheet } from "../../src/TodayAttendanceSheet";
@@ -310,6 +310,7 @@ export default function DriverDetailsScreen() {
   const [attOpen, setAttOpen] = useState(false);
   // Give Advance → Trip Advance (wallet). Salary Advance = Add Expense category.
   const [tripAdv, setTripAdv] = useState<{ kind: "driver"; targetId: string; name: string } | null>(null);
+  const [settleAdv, setSettleAdv] = useState<{ kind: "driver"; targetId: string; name: string; currentBalance: number; advanceDate: string } | null>(null);
   const driverStatusById = useMemo(() => ({ [id as string]: markedToday }), [id, markedToday]);
 
   const onAddBhatta = useCallback(async () => {
@@ -729,7 +730,7 @@ export default function DriverDetailsScreen() {
               >
                 <Ionicons name="wallet-outline" size={18} color={colors.brandPrimary} />
                 <Text style={styles.quickText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                  Advance
+                  Trip Advance
                 </Text>
               </Pressable>
             ) : null}
@@ -1366,11 +1367,16 @@ export default function DriverDetailsScreen() {
               setSectionOpen(null);
               setTimeout(() => driver && setTripAdv({ kind: "driver", targetId: driver.id, name: driver.name || "Driver" }), 250);
             }}
-            onSettle={() => {
+            onSettle={(advanceDate, amount) =>
+              driver && setSettleAdv({ kind: "driver", targetId: driver.id, name: driver.name || "Driver", currentBalance: amount, advanceDate })
+            }
+            onLedger={() => {
               setSectionOpen(null);
               router.push(`/supervisor-balance/${id}?type=driver` as any);
             }}
           />
+          {/* Inside the sheet's Modal so it stacks on top (iOS). */}
+          <SettleModal state={settleAdv} onClose={() => setSettleAdv(null)} onSaved={() => { setSettleAdv(null); load(); }} />
         </SectionSheet>
 
         {/* Trips list — inside the Trip Details bottom sheet. */}
@@ -1618,7 +1624,16 @@ export default function DriverDetailsScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-      <AdvanceModal state={tripAdv} onClose={() => setTripAdv(null)} onSaved={() => { setTripAdv(null); load(); }} />
+      <AdvanceModal
+        state={tripAdv}
+        onClose={() => setTripAdv(null)}
+        onSaved={() => {
+          setTripAdv(null);
+          load();
+          // Show the new advance right away in the Trip Advance sheet.
+          if (!isSupervisor) setTimeout(() => setSectionOpen("advances"), 300);
+        }}
+      />
       {driver ? (
         <TodayAttendanceSheet
           visible={attOpen}

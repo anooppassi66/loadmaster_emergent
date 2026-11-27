@@ -772,7 +772,7 @@ export default function SupervisorBalanceDetailScreen() {
         }}
       >
         <View style={styles.summaryCard} testID="sup-balance-summary">
-          <Text style={styles.summaryLbl}>Remaining Balance</Text>
+          <Text style={styles.summaryLbl}>{isDriver ? "To Settle" : "Remaining Balance"}</Text>
           <Text
             style={[
               styles.summaryAmt,
@@ -781,9 +781,23 @@ export default function SupervisorBalanceDetailScreen() {
           >
             {formatCurrency(snapshot.remaining)}
           </Text>
+          {isDriver ? (
+            <>
+              {/* Driver wallet — same 4 terms everywhere: To Settle ·
+                  Given · Spent · Settled. Trip/Diesel = Spent breakdown. */}
+              <View style={styles.summaryGrid}>
+                <SummaryCell third label="Given" value={formatCurrency(snapshot.totalAdvance)} />
+                <SummaryCell third label="Spent" value={formatCurrency(snapshot.totalExpenses)} />
+                <SummaryCell third label="Settled" value={formatCurrency(snapshot.totalSettled)} />
+              </View>
+              <Text style={styles.spentBreak} testID="ledger-spent-breakdown">
+                Spent = Trips {formatCurrency(snapshot.totalTrips)} · Diesel {formatCurrency(snapshot.totalDiesel)}
+              </Text>
+            </>
+          ) : (
           <View style={styles.summaryGrid}>
             <SummaryCell
-              label={isDriver ? "Trip Advance" : "Total Advance"}
+              label="Total Advance"
               value={formatCurrency(snapshot.totalAdvance)}
             />
             <SummaryCell
@@ -807,6 +821,7 @@ export default function SupervisorBalanceDetailScreen() {
               value={formatCurrency(snapshot.totalDiesel)}
             />
           </View>
+          )}
         </View>
 
         {/* Primary quick-action — diesel/fuel paid out of the advance
@@ -1792,9 +1807,9 @@ export default function SupervisorBalanceDetailScreen() {
   );
 }
 
-function SummaryCell({ label, value }: { label: string; value: string }) {
+function SummaryCell({ label, value, third }: { label: string; value: string; third?: boolean }) {
   return (
-    <View style={styles.summaryCell}>
+    <View style={[styles.summaryCell, third && { width: "33.33%" }]}>
       <Text style={styles.summaryCellLabel}>{label}</Text>
       <Text style={styles.summaryCellValue}>{value}</Text>
     </View>
@@ -1877,11 +1892,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 12,
+    height: 44,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: 12,
     backgroundColor: colors.brandPrimary,
   },
+  spentBreak: { fontSize: 12, color: colors.muted, marginTop: 8, textAlign: "center" },
   // Disabled look for Add Diesel/Fuel when the wallet holds no advance
   // money — light grey + muted text so it clearly reads untappable.
   fuelBtnDisabled: {
