@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test, 375x667, admin Ravi, public URL. ALL 5 requested flows PASS. (1) Customers tab: customer-row-<id>-last-seen shows new format with NO 'Last seen' prefix — Avanthika/Twins '26 Oct 2026' (>7 days -> full date), Raky/TEST_GST Cust 429 'No transactions yet'. (2) Ravi had 0 suppliers, so created TEST_LastSeen Supplier (9000099911) via Add Supplier: card supplier-row-<id>-last-seen = 'No transactions yet'. (3) Pay Supplier Rs1 (note TEST_lastseen_sup_pay): payment stored with full ISO time (date 2026-11-27T14:38:54Z), Suppliers card -> 'Just now' + 'Rs1 Advance'; after deleting payment via Edit Payment -> trash -> Delete, card back to 'No transactions yet'/'Rs0 Settled'. (4) Customer payment Rs1 for Raky via /add-payment -> card 'Just now' + 'Rs1 Advance'; deleted via DELETE /api/payments/<id> (200) -> card back to 'No transactions yet'. (5) Supplier card layout at 375px: card 343x79, name top 298-317 (15px), phone 319-334 (12px), time line 337-351 (11px), amount column right (x 300-346), text column ends x=288 -> no overlap, scrollWidth 375. Node unit-check of relativeTime (TZ Asia/Kolkata): Just now / 1 minute ago / 45 minutes ago / 1 hour ago / 3 hours ago / Yesterday / 3 days ago / '19 Nov 2026' / date-only today 'Today' all correct. No deprecated Expo packages in reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/frontend/tests/relativeTime.check.js"],
+  "action_items": [
+    "(Optional/minor) SupplierList lastSeen uses ledger row `date` while customers use `createdAt`: a supplier payment/purchase entered NOW but backdated shows e.g. '3 days ago' instead of 'Just now' (inconsistent with Customer cards). Consider carrying createdAt into SupplierLedgerRow and using createdAt||date.",
+    "(Optional/minor) SupplierList.tsx:32 compares date strings lexically mixing date-only ('2026-11-27') and UTC ISO ('2026-11-26T20:00Z'); in IST a payment made between 00:00-05:30 local loses to a date-only trip of same local day and shows 'Today' instead of 'N minutes ago'. Compare via parsed timestamps instead.",
+    "(Optional/minor) relativeTime: future-dated values return 'Just now' / 'Today' (days<=0 branch) — acceptable but could show the date."
+  ],
+  "critical_code_review_comments": [
+    "CustomerCard.tsx relativeTime is correct for all requested buckets; pluralisation handled; invalid input falls back to 'No transactions yet'.",
+    "SupplierList renders its own card markup instead of reusing CustomerCard (minor DRY).",
+    "Supplier Pay sheet fits 667px viewport once slide-in animation finishes (Save button at y≈611-651)."
+  ],
+  "updated_files": ["/app/frontend/tests/relativeTime.check.js (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created and deleted: TEST_LastSeen Supplier (id mwz36dmj-imy7erc, deleted via UI), supplier payment mwz376gn-cjeeeqp (deleted via UI), Raky customer payment mwz38tan-ujyykrr (DELETE /api/payments 200). Server verified: no TEST payments/suppliers remain. No other data changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login /login with localStorage gsm:device_id=e2e-test-device-1, Ravi 9666505054/2288. Parties tab /customers; segment testIDs khata-customers / khata-suppliers (or /customers?party=suppliers). Ravi has NO suppliers by default — create TEST_ one via /add-customer?party=supplier (add-customer-name, add-customer-phone, add-customer-save). Supplier page: supplier-pay-btn, supplier-pay-amount, supplier-pay-note, supplier-pay-save (wait for sheet animation or JS click), supplier-txn-payment -> supplier-pay-delete -> supplier-pay-delete-yes; supplier-menu -> supplier-delete -> supplier-delete-confirm. Raky id mvrhkqbz-emnml7k (no transactions) good for customer payment test."
+}

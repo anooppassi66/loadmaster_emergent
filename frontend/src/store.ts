@@ -4677,6 +4677,8 @@ export type SupplierLedgerRow = {
   qtyLabel?: string;
   /** Source record id (trip / purchase bill / payment). */
   refId: string;
+  /** When the record was entered (for "Just now" activity time). */
+  createdAt?: string;
 };
 
 /** Ledger for one supplier: opening + purchases (trips from the supplier's
@@ -4708,6 +4710,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       refId: t.id,
       kind: "purchase_trip",
       date: t.date,
+      createdAt: t.createdAt,
       title: t.materialName || "Material purchase",
       sub: `${t.loadingPointName || "Loading"} · ${qty} × ₹${rate}${t.vehicleNumber ? ` · ${t.vehicleNumber}` : ""}`,
       amount: amt,
@@ -4731,6 +4734,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       refId: b.id,
       kind: "purchase",
       date: b.date,
+      createdAt: b.createdAt,
       title: "Purchase",
       sub: b.note || undefined,
       extra: b.qty && b.rate ? `Qty: ${parseFloat(Number(b.qty).toFixed(3))} × ₹${b.rate.toLocaleString("en-IN")}` : undefined,
@@ -4748,6 +4752,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       refId: p.id,
       kind: "payment",
       date: p.date,
+      createdAt: p.createdAt,
       title: "Payment made",
       sub: [p.method, p.note].filter(Boolean).join(" · ") || undefined,
       amount: -(Number(p.amount) || 0),

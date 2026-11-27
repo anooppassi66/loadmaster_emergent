@@ -32,7 +32,7 @@ export function pickAvatarColor(seed: string): { bg: string; fg: string } {
 
 /** Khatabook-style relative time: "Just now" · "45 minutes ago" ·
  *  "1 hour ago" · "3 hours ago" · "Yesterday" · "3 days ago" · "27 Nov 2026". */
-function relativeTime(iso: string): string {
+export function relativeTime(iso: string): string {
   // Date-only values ("2026-10-26") have no time → parse as local midnight.
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);
   const d = dateOnly ? new Date(`${iso}T00:00:00`) : new Date(iso);
