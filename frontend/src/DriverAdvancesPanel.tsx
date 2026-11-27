@@ -1,172 +1,159 @@
-import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useMemo } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { formatDate } from "./store";
 import type { SupervisorLedgerRow } from "./store";
-import type { Expense } from "./types";
 
 type Wallet = { totalAdvance: number; totalExpenses: number; totalSettled: number; remaining: number; rows: SupervisorLedgerRow[] };
-type Tab = "all" | "salary" | "trip" | "settled";
-type Row = { id: string; date: string; createdAt: string; tab: Exclude<Tab, "all">; label: string; amount: number; meta: string; tone: string; icon: string };
+type Group = { day: string; given: SupervisorLedgerRow[]; spent: SupervisorLedgerRow[]; settled: SupervisorLedgerRow[] };
 
 const rs = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
-const TABS: { key: Tab; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "salary", label: "Salary Advance" },
-  { key: "trip", label: "Trip Advance" },
-  { key: "settled", label: "Settled" },
-];
+const sum = (rows: SupervisorLedgerRow[]) => rows.reduce((s, r) => s + Math.abs(Number(r.amount) || 0), 0);
+const dayOf = (d?: string | null) => (d || "").slice(0, 10);
 
-/** Driver Details → Advances sheet: Salary Advance + Trip Advance wallet
- *  summary, one merged history with filter tabs, Give Advance / Settle. */
+/** Driver Details → Trip Advance sheet: wallet summary + advance-wise
+ *  history (each advance with the trip spends/settlements linked to its
+ *  date — the same date-linked rule the wallet ledger uses). */
 export function DriverAdvancesPanel({
   wallet,
-  salaryAdvances,
-  salaryAdvanceThisMonth,
-  monthLabel,
   onGive,
   onSettle,
 }: {
   wallet: Wallet | null;
-  salaryAdvances: Expense[];
-  salaryAdvanceThisMonth: number;
-  monthLabel: string;
   onGive?: () => void;
   onSettle: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>("all");
-  const rows = useMemo<Row[]>(() => {
-    const sal: Row[] = salaryAdvances.map((e) => ({
-      id: e.id,
-      date: (e.date || "").slice(0, 10),
-      createdAt: e.createdAt || "",
-      tab: "salary",
-      label: "Salary Advance",
-      amount: Number(e.amount) || 0,
-      meta: [e.paymentMethod, e.note].filter(Boolean).join(" · "),
-      tone: colors.brandPrimary,
-      icon: "cash-outline",
-    }));
-    const led: Row[] = (wallet?.rows || []).map((r) => {
-      const given = r.kind === "advance";
-      const settled = r.kind === "settlement";
-      return {
-        id: r.id,
-        date: (r.date || "").slice(0, 10),
-        createdAt: r.createdAt || "",
-        tab: settled ? "settled" : "trip",
-        label: given ? "Trip Advance" : settled ? "Settled" : "Spent on trip",
-        amount: Math.abs(Number(r.amount) || 0),
-        meta: [r.paymentMethod, r.givenBy ? `by ${r.givenBy}` : "", r.note && r.note !== r.label && r.note !== "Trip Advance" ? r.note : given || settled ? "" : r.label]
-          .filter(Boolean)
-          .join(" · "),
-        tone: given ? colors.success : settled ? colors.brandPrimary : colors.warningStrong,
-        icon: given ? "arrow-down-circle-outline" : settled ? "checkmark-done-circle-outline" : "car-outline",
-      };
-    });
-    return [...sal, ...led].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
-  }, [salaryAdvances, wallet]);
-  const shown = tab === "all" ? rows : rows.filter((r) => r.tab === tab);
+  const groups = useMemo<Group[]>(() => {
+    const map = new Map<string, Group>();
+    const get = (day: string) => {
+      if (!map.has(day)) map.set(day, { day, given: [], spent: [], settled: [] });
+      return map.get(day)!;
+    };
+    for (const r of wallet?.rows || []) {
+      if (r.kind === "advance") get(dayOf(r.date)).given.push(r);
+      else if (r.kind === "settlement") get(dayOf(r.advanceDate || r.date)).settled.push(r);
+      else get(dayOf(r.date)).spent.push(r);
+    }
+    // Only days that carry an advance form a card (wallet rule).
+    return [...map.values()].filter((g) => g.given.length > 0).sort((a, b) => b.day.localeCompare(a.day));
+  }, [wallet]);
   const toSettle = wallet?.remaining ?? 0;
 
   return (
     <View>
-      <View style={styles.sumRow}>
-        <View style={styles.sumCard} testID="adv-sum-salary">
-          <Text style={styles.sumLbl}>Salary Advance</Text>
-          <Text style={styles.sumAmt} numberOfLines={1} adjustsFontSizeToFit>{rs(salaryAdvanceThisMonth)}</Text>
-          <Text style={styles.sumHint} numberOfLines={2}>{monthLabel} · deducted from salary</Text>
-        </View>
-        <View style={styles.sumCard} testID="adv-sum-trip">
-          <Text style={styles.sumLbl}>Trip Advance · To settle</Text>
-          <Text style={[styles.sumAmt, toSettle < 0 && { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit>
-            {toSettle < 0 ? "− " : ""}{rs(Math.abs(toSettle))}
-          </Text>
-          <Text style={styles.sumHint} numberOfLines={2}>
-            Given {rs(wallet?.totalAdvance ?? 0)} · Spent {rs(wallet?.totalExpenses ?? 0)} · Settled {rs(wallet?.totalSettled ?? 0)}
-          </Text>
+      <View style={styles.hero} testID="adv-sum-trip">
+        <Text style={styles.heroLbl}>To Settle</Text>
+        <Text style={[styles.heroAmt, toSettle < 0 && { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit>
+          {toSettle < 0 ? "− " : ""}{rs(Math.abs(toSettle))}
+        </Text>
+        <View style={styles.heroGrid}>
+          {[
+            ["Total Given", wallet?.totalAdvance ?? 0],
+            ["Spent", wallet?.totalExpenses ?? 0],
+            ["Settled", wallet?.totalSettled ?? 0],
+          ].map(([l, v]) => (
+            <View key={l as string} style={styles.heroCell}>
+              <Text style={styles.cellLbl}>{l as string}</Text>
+              <Text style={styles.cellVal} numberOfLines={1} adjustsFontSizeToFit>{rs(v as number)}</Text>
+            </View>
+          ))}
         </View>
       </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-        {TABS.map((t) => {
-          const on = tab === t.key;
-          return (
-            <Pressable
-              key={t.key}
-              testID={`adv-tab-${t.key}`}
-              onPress={() => setTab(t.key)}
-              hitSlop={4}
-              style={[styles.tab, on && styles.tabOn]}
-              accessibilityState={{ selected: on }}
-            >
-              <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>{t.label}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      {shown.length === 0 ? (
-        <View style={styles.empty}>
-          <Ionicons name="wallet-outline" size={28} color={colors.muted} />
-          <Text style={styles.emptyText}>No advances yet.</Text>
-        </View>
-      ) : (
-        shown.map((r) => (
-          <View key={r.id} style={styles.row} testID={`adv-row-${r.id}`}>
-            <View style={styles.rowIcon}>
-              <Ionicons name={r.icon as any} size={18} color={r.tone} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.rowLbl}>{r.label}</Text>
-              <Text style={styles.rowMeta} numberOfLines={1}>
-                {[r.date ? formatDate(r.date + "T00:00:00") : "", r.meta].filter(Boolean).join(" · ")}
-              </Text>
-            </View>
-            <Text style={[styles.rowAmt, { color: r.tone }]}>{rs(r.amount)}</Text>
-          </View>
-        ))
-      )}
 
       <View style={styles.actions}>
         {onGive ? (
           <Pressable testID="adv-give-btn" onPress={onGive} style={({ pressed }) => [styles.btn, styles.btnPrimary, pressed && { opacity: 0.85 }]}>
             <Ionicons name="add-circle-outline" size={18} color={colors.onBrand} />
-            <Text style={[styles.btnText, { color: colors.onBrand }]}>Give Advance</Text>
+            <Text style={[styles.btnText, { color: colors.onBrand }]} numberOfLines={1}>Give Trip Advance</Text>
           </Pressable>
         ) : null}
         <Pressable testID="adv-settle-btn" onPress={onSettle} style={({ pressed }) => [styles.btn, styles.btnSecondary, pressed && { opacity: 0.85 }]}>
           <Ionicons name="checkmark-done-outline" size={18} color={colors.brandPrimary} />
-          <Text style={[styles.btnText, { color: colors.brandPrimary }]}>{toSettle !== 0 ? "Settle" : "Trip Ledger"}</Text>
+          <Text style={[styles.btnText, { color: colors.brandPrimary }]}>Settle</Text>
         </Pressable>
       </View>
+
+      <Text style={styles.section}>TRIP-WISE HISTORY</Text>
+      {groups.length === 0 ? (
+        <View style={styles.empty}>
+          <Ionicons name="wallet-outline" size={28} color={colors.muted} />
+          <Text style={styles.emptyText}>No trip advances yet.</Text>
+        </View>
+      ) : (
+        groups.map((g) => {
+          const given = sum(g.given);
+          // Signed ledger amounts (advance +, debits −) — same as the ledger.
+          const bal = [...g.given, ...g.spent, ...g.settled].reduce((s, r) => s + (Number(r.amount) || 0), 0);
+          const first = g.given[0];
+          return (
+            <View key={g.day} style={styles.card} testID={`adv-group-${g.day}`}>
+              <View style={styles.cardHead}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.cardTitle}>{formatDate(g.day + "T00:00:00")} · Given {rs(given)}</Text>
+                  <Text style={styles.meta} numberOfLines={1}>
+                    {[first?.paymentMethod, first?.givenBy ? `by ${first.givenBy}` : ""].filter(Boolean).join(" · ") || "Trip Advance"}
+                  </Text>
+                </View>
+              </View>
+              {[...g.spent, ...g.settled].map((r) => (
+                <View key={r.id} style={styles.line}>
+                  <Text style={styles.lineLbl} numberOfLines={1}>
+                    − {r.kind === "settlement" ? "Settled" : r.note || r.label}
+                  </Text>
+                  <Text style={styles.lineAmt}>{rs(Math.abs(Number(r.amount) || 0))}</Text>
+                </View>
+              ))}
+              <View style={styles.cardFoot}>
+                <Text style={[styles.balText, bal < 0 && { color: colors.error }, bal === 0 && { color: colors.success }]}>
+                  {bal === 0 ? "Settled ✓" : `Balance ${bal < 0 ? "− " : ""}${rs(Math.abs(bal))}`}
+                </Text>
+                {bal !== 0 ? (
+                  <Pressable testID={`adv-group-settle-${g.day}`} onPress={onSettle} hitSlop={8} style={styles.smallBtn}>
+                    <Text style={styles.smallBtnText}>Settle</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          );
+        })
+      )}
+      <Pressable testID="adv-ledger-link" onPress={onSettle} hitSlop={8} style={styles.ledgerLink}>
+        <Text style={styles.ledgerText}>Open full ledger</Text>
+        <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} />
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sumRow: { flexDirection: "row", gap: spacing.sm },
-  sumCard: { flex: 1, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.divider },
-  sumLbl: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.3 },
-  sumAmt: { fontFamily: monoFont, fontSize: 20, fontWeight: "800", color: colors.onSurface, marginTop: 4 },
-  sumHint: { fontSize: 11, color: colors.muted, marginTop: 4 },
-  tabs: { flexDirection: "row", gap: 6, marginTop: spacing.md, marginBottom: spacing.sm },
-  tab: { height: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: "center", borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface },
-  tabOn: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
-  tabText: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
-  tabTextOn: { color: colors.onBrandPrimary },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.divider },
-  rowIcon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceSecondary },
-  rowLbl: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
-  rowMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  rowAmt: { fontFamily: monoFont, fontSize: 15, fontWeight: "700" },
+  hero: { padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.divider },
+  heroLbl: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.4 },
+  heroAmt: { fontFamily: monoFont, fontSize: 26, fontWeight: "800", color: colors.brandPrimary, marginTop: 2 },
+  heroGrid: { flexDirection: "row", marginTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.sm },
+  heroCell: { flex: 1 },
+  cellLbl: { fontSize: 11, fontWeight: "700", color: colors.muted },
+  cellVal: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
+  actions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  btn: { height: 48, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: spacing.md },
+  btnPrimary: { flex: 1.6, backgroundColor: colors.brand },
+  btnSecondary: { flex: 1, borderWidth: 1, borderColor: colors.brandPrimary, backgroundColor: colors.surface },
+  btnText: { fontSize: 15, fontWeight: "800" },
+  section: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6, marginTop: spacing.lg, marginBottom: spacing.sm },
+  card: { borderWidth: 1, borderColor: colors.divider, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm, backgroundColor: colors.surface },
+  cardHead: { flexDirection: "row", alignItems: "center" },
+  cardTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  meta: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  line: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm, marginTop: 8 },
+  lineLbl: { flex: 1, fontSize: 13, color: colors.onSurfaceSecondary },
+  lineAmt: { fontFamily: monoFont, fontSize: 13, fontWeight: "700", color: colors.onSurface },
+  cardFoot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.divider },
+  balText: { fontSize: 13, fontWeight: "800", color: colors.brandPrimary },
+  smallBtn: { height: 32, paddingHorizontal: 14, borderRadius: 16, justifyContent: "center", backgroundColor: colors.brandTertiary },
+  smallBtnText: { fontSize: 12, fontWeight: "800", color: colors.brandPrimary },
   empty: { alignItems: "center", paddingVertical: spacing.lg, gap: 6 },
   emptyText: { fontSize: 13, color: colors.muted },
-  actions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg },
-  btn: { flex: 1, height: 48, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  btnPrimary: { backgroundColor: colors.brand },
-  btnSecondary: { borderWidth: 1, borderColor: colors.brandPrimary, backgroundColor: colors.surface },
-  btnText: { fontSize: 15, fontWeight: "800" },
+  ledgerLink: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginTop: spacing.md, minHeight: 44 },
+  ledgerText: { fontSize: 13, fontWeight: "700", color: colors.brandPrimary },
 });

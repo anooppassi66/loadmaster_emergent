@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend test of the trip-only Driver Details Trip Advance sheet, as admin Ravi on driver Sand at a 375x667 viewport. All 7 requested checks PASS. (1) The driver-sec-advances row reads 'Trip Advance | To settle ₹0' (₹447 after the advance, ₹347 after the settle). (2) The sheet has no Salary content: adv-sum-salary is absent and no 'Salary Advance' or 'Salary adv' text appears. Hero To Settle, Total Given, Spent and Settled matched the /supervisor-balance/<id>?type=driver ledger: 0/0/0/0 at baseline and 347/447/0/100 after the test. (3) adv-give-btn opens the Give Trip Advance modal directly. Saving ₹447 created card adv-group-2026-11-27 reading '27 Nov 2026 · Given ₹447 | Cash · by TEST_iter447 | Balance ₹447 | Settle'. The per-card Settle opens the ledger, where advsec-settle-2026-11-27 led to a ₹100 settlement. After going back, the card shows '− Settled ₹100 | Balance ₹347'. adv-ledger-link and adv-settle-btn both go to the ledger. (4) driver-quick-advance opens the Trip Advance modal directly; give-advance-type-sheet count is 0. (5) The Expenses sheet path (Add Expense → Sal. Advance, ₹222) saved and came back to Driver Details. The row 'Salary Advance | 27 Nov 2026 · TEST_iter447 sal adv | ₹222' shows in the Expenses sheet. The Salary sheet line driver-salary-advance read '− ₹222', and the math was correct: 2300 − 333 − 222 = 1745. Costs rose by ₹222, and the Salary Advance did not appear in the Trip Advance sheet. (6) A TEST Driver Salary payment of ₹333 (Pay Salary) did NOT show in the Expenses sheet and did show as 'Paid − ₹333' in the Salary sheet. (7) On the Trip Advances page, both driver-advance-open-<id> and btn-view-driver-<id> open /driver/<id>?section=advances with the sheet already open. Cleanup: all 4 TEST expenses were deleted by id (all returned 200). Sand is back to 0 expenses, To settle ₹0, Costs ₹1,03,450, Payable ₹11,203. No deprecated Expo packages were detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter447_helper.py"],
+  "action_items": [
+    "Optional (minor): in DriverAdvancesPanel, the card balance uses Math.abs on settlement rows. A '[REIM]' (reimbursement) settlement is therefore subtracted, while getDriverBalance adds it back (sign −1), so the card balance can disagree with the hero/ledger for REIM rows. Mirror the [REIM] sign rule in the per-card sum.",
+    "Optional (minor): admin_paid 'Driver Advance' rows come back with amount 0 but still form a card (given.length>0), which would show a 'Given ₹0' card. Consider filtering admin_paid advances out of the groups.",
+    "Optional: per-card Settle (adv-group-settle-<date>) opens the full ledger, not that date's settle modal. Consider deep-linking straight to the advsec-settle for that date.",
+    "Clean up stale comments in app/driver/[id].tsx: line ~311 ('pick Salary Advance ... or Trip Advance') and line ~1358 ('Salary Advance + Trip Advance wallet in one sheet')."
+  ],
+  "critical_code_review_comments": [
+    "app/driver/[id].tsx is 2528 lines and supervisor-advances.tsx is 2067 lines. Both are well over the 700-line guideline and should be split.",
+    "DriverAdvancesPanel groupings use the same date-linked rule as getDriverBalance; unlinked spends are correctly left out of the cards."
+  ],
+  "updated_files": ["/app/backend/tests/iter447_helper.py (new test helper only; no app code changed)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (7/7 requested checks)"},
+  "seed_data_creation": "Created and then deleted by id: Driver Advance ₹447 (mwyrpr8r-req36nx), Trip Advance Return ₹100 (mwyrqho0-o2ioibm), Salary Advance ₹222 (mwyrrdl7-r707req), Driver Salary ₹333 (mwyrs1l8-lisfvda). None remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1 (Ravi 9666505054 / 2288). Sand id mv25g46y-dbcc6lx. Baseline: Sand has 0 expenses, To settle ₹0, Costs ₹1,03,450, Payable ₹11,203. Use :visible locators. Ledger settle flow: advsec-settle-<date> → settle-amount (prefilled with the remaining amount) → settle-note → settle-save. Use iter447_helper.py to list Sand expenses and to delete them by id (delete <ids>).",
+  "rca_of_issue": ""
+}
