@@ -105,8 +105,8 @@ export default function DriversScreen() {
   const [sortBy, setSortBy] = useState<SortKey>(isSupervisor ? "name" : "profit");
   // One "Today's Attendance" sheet: all drivers (card button) or one (pill).
   const [attFor, setAttFor] = useState<null | "all" | string>(null);
-  // Total Trip Advance still to settle (all drivers) — header pill.
-  const [advPending, setAdvPending] = useState<number | null>(null);
+  // Trip Advance totals across all drivers — "Trip Advances" card.
+  const [adv, setAdv] = useState<{ given: number; spent: number; settled: number; toSettle: number; pending: number } | null>(null);
 
   const load = useCallback(async () => {
     const [s, a] = await Promise.all([
@@ -114,7 +114,16 @@ export default function DriversScreen() {
       listAttendance(),
     ]);
     listDriverAdvanceCards()
-      .then((c) => setAdvPending(c.reduce((t, d) => t + Math.max(0, d.remaining), 0)))
+      .then((c) =>
+        setAdv({
+          given: c.reduce((t, d) => t + d.totalAdvance, 0),
+          spent: c.reduce((t, d) => t + d.totalUsed, 0),
+          settled: c.reduce((t, d) => t + d.totalSettled, 0),
+          // Same net total as the Trip Advances page "Total Outstanding".
+          toSettle: c.reduce((t, d) => t + d.remaining, 0),
+          pending: c.filter((d) => Math.round(d.remaining) > 0).length,
+        }),
+      )
       .catch(() => {});
     setRows(s);
     setAttendance(a);
@@ -199,21 +208,8 @@ export default function DriversScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Drivers"
-        subtitle="Team & performance"
+        subtitle="Your team, attendance & performance"
         fallbackHref="/"
-        right={
-          <Pressable
-            testID="drivers-advance-btn"
-            onPress={() => router.push("/supervisor-advances?mode=driver")}
-            style={styles.hdrPill}
-            accessibilityLabel="Driver advances"
-          >
-            <Ionicons name="wallet-outline" size={16} color={colors.onBrand} />
-            <Text style={styles.hdrPillText} numberOfLines={1}>
-              Advances{advPending != null ? ` ${shortRs(advPending)}` : ""}
-            </Text>
-          </Pressable>
-        }
       />
 
       <ScrollView
@@ -353,6 +349,40 @@ export default function DriversScreen() {
             ))}
           </View>
         )}
+
+        {rows.length > 0 && adv ? (
+          <Pressable
+            testID="drivers-trip-advances-card"
+            onPress={() => router.push("/supervisor-advances?mode=driver")}
+            style={({ pressed }) => [styles.card, styles.advCard, pressed && { opacity: 0.9 }]}
+            accessibilityRole="button"
+          >
+            <View style={styles.advHead}>
+              <View style={styles.advIcon}>
+                <Ionicons name="wallet-outline" size={18} color={colors.brandPrimary} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.advTitle}>Trip Advances</Text>
+                <Text style={styles.advSub} numberOfLines={1}>
+                  {adv.pending > 0 ? `${adv.pending} driver${adv.pending === 1 ? "" : "s"} to settle` : "All settled"}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+            </View>
+            <Text style={styles.advLbl}>To Settle</Text>
+            <Text style={styles.advAmt} numberOfLines={1} adjustsFontSizeToFit testID="drivers-trip-advances-amt">
+              {rs(adv.toSettle)}
+            </Text>
+            <View style={styles.advGrid}>
+              {([["Given", adv.given], ["Spent", adv.spent], ["Settled", adv.settled]] as const).map(([l, v]) => (
+                <View key={l} style={{ flex: 1 }}>
+                  <Text style={styles.advCellLbl}>{l}</Text>
+                  <Text style={styles.advCellVal} numberOfLines={1} adjustsFontSizeToFit>{rs(v)}</Text>
+                </View>
+              ))}
+            </View>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       <TodayAttendanceSheet
@@ -569,17 +599,16 @@ function DriverRow({
 }
 
 const styles = StyleSheet.create({
-  hdrPill: {
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderColor: colors.onBrand,
-  },
-  hdrPillText: { fontSize: 13, fontWeight: "700", color: colors.onBrand },
+  advCard: { marginTop: spacing.lg, padding: spacing.lg },
+  advHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  advIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandTertiary },
+  advTitle: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
+  advSub: { fontSize: 12, color: colors.muted, marginTop: 1 },
+  advLbl: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.4, marginTop: spacing.md },
+  advAmt: { fontFamily: monoFont, fontSize: 24, fontWeight: "800", color: colors.brandPrimary, marginTop: 2 },
+  advGrid: { flexDirection: "row", marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider },
+  advCellLbl: { fontSize: 11, fontWeight: "700", color: colors.muted },
+  advCellVal: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
   card: {
     ...listCard,
     marginHorizontal: spacing.lg,

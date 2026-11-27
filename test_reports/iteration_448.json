@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only test of the Drivers tab Trip Advances change (admin Ravi, 375x667). The header now shows only the back button, the title 'Drivers' and the subtitle 'Your team, attendance & performance'. The subtitle is not cut off (scrollWidth 295 = clientWidth 295). There is no drivers-advance-btn and no Advances pill. The drivers-trip-advances-card shows below the All Drivers list with the title 'Trip Advances', the sub-line 'All settled', To Settle ₹0 (drivers-trip-advances-amt) and a Given/Spent/Settled row. These values match the /supervisor-advances?mode=driver summary (Total Outstanding/Trip Advance/Spent/Settled are all ₹0.00), and both per-driver cards (Sand, Ramesh) are ₹0.00. Tapping the card opens /supervisor-advances?mode=driver with the title 'Trip Advances', and the back button returns to /drivers with the card still there. When scrolled to the bottom, the card ends 40px above the collapsed Add Driver FAB, so they do not overlap. All requested checks passed. Ravi's data is all zero, so I could not check the To Settle math with non-zero or negative balances. By code review, the card and the page both use listDriverAdvanceCards(). No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Drivers tab Trip Advances card vs Trip Advances page", "issues": [
+        "The card's 'To Settle' adds up only positive balances (Math.max(0, remaining)). The page's 'Total Outstanding' adds up all signed balances. If any driver has overspent (negative balance), the two totals will differ. The labels also differ ('To Settle' vs 'Total Outstanding'). This is by design per the request, but it may confuse users.",
+        "Currency format differs: the card shows ₹0 (rs, no decimals) while the page shows ₹0.00 (formatCurrency)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: line up the card's To Settle with the page's Total Outstanding, either with the same label/formula or by showing 'Overspent' separately, and use the same currency format."
+  ],
+  "critical_code_review_comments": [
+    "drivers.tsx: the listDriverAdvanceCards() error is swallowed by .catch(() => {}), so the card just disappears silently. This is acceptable for a secondary card.",
+    "drivers.tsx is now 687 lines, close to the 700-line split threshold."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1 (Ravi 9666505054 / 2288). Ravi has 2 drivers (Sand, Ramesh), and all their trip-advance balances are ₹0. The card is drivers-trip-advances-card and the amount is drivers-trip-advances-amt. Use :visible locators."
+}
