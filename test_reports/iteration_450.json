@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the Create Invoice / Get Quote item-sheet redesign (admin Ravi, 375x667). All 9 requested flows PASS. 1) Customer section is above the INVOICE TYPE tabs (customer y=124, tabs y=218). GST customer TEST_GST Cust 429 → Tax Invoice selected (navy rgb(26,54,93) + checkmark glyph), hint 'GST charged on every item', title 'Create Invoice'. Manual switching between Tax and BOS works. Non-GST customer Twins → Bill of Supply auto-selected, title 'Create Bill of Supply', hint 'No GST charged · customer has no GSTIN', Tax tab aria-disabled with opacity 0.45, and tapping it does nothing. Invoice number switches INV-081 → BOS-006. 2) quote-add-first opens the sheet. An empty submit shows inline errors (material, rate, HSN required on a Tax Invoice, GST %). Picking 10MM fills the name and HSN 25171020 and clears those errors. The rate stays blank because the material has no saved rate. 10 × 100 at 5% shows ₹1,000 / ₹50 / ₹1,050. 3) Add & New adds the item, shows the toast 'Item added · 10MM' and keeps the sheet open with a blank form (qty 1, GST 5 carried over). Add Item closes the sheet. Cards are correct, and Sub Total 2,000 / GST 230 / Total ₹2,230 match the footer. 4) Tapping a card opens 'Edit Item #1' prefilled, with Delete and Update Item (no Add & New). Changing qty to 20 updates the card (₹2,000) and the totals (₹3,280). Delete closes the sheet, shows the 'Delete this item?' confirm, and removes the item; totals go to ₹2,100. 5) In Bill of Supply the sheet has no GST % field, HSN is shown as Optional, the amount card shows only Amount, and the totals show only Sub Total/Total. 6) Keyboard simulation (viewport shrunk to 375x380): the sheet scrolls, the focused GST field (188-234) and the Delete/Update buttons (324-368) stay visible. 7) Save Draft (after the 'Business details missing → Save Anyway' popup) saved INV-081 as a draft with 2 items. It redirected to /invoices. Reopening /quote?editId= shows 'Edit Invoice INV-081' with both items as cards and no type tabs, and an item opens 'Edit Item #2' prefilled. 8) '+ Add New Material' from the sheet picker opened /add-material?pickerReturn=1. After saving, it returned and reopened the sheet with TEST_Mat450 / HSN 25179090, keeping the typed qty and rate, and the customer was kept. 9) Get Quote (/quote) uses the same flow (no type tabs). After switching to a non-GST customer the GST is removed from the card and footer, and the sheet hides GST %. Drag handle appears only with 2+ items. The backdrop closes the sheet. No page errors. Deprecated packages detected: none. SafeAreaView issues detected: none.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Item card qty line", "issue": "At 375px width the 'Qty 10 × ₹100.00 · HSN 25171020 · GST 5%' line is cut to 'Qty 10 × ₹100.00 · HSN 25171020 · G…' by numberOfLines=1, so GST % is not visible on the card. quote.tsx ~1196 (quote-line-<i>-qtyline). Allow 2 lines or shorten it (e.g. '10 × ₹100 · HSN … · 5%').", "testID": "quote-line-0-qtyline", "priority": "LOW"},
+      {"component": "Save validation → sheet", "issue": "When Save hits an item error (e.g. Item #1: HSN is required after switching BOS→Tax), the Edit Item sheet opens and a toast shows, but the HSN field is NOT marked inline. InvoiceItemSheet resets errs to {} when it opens. Consider passing the initial field errors in.", "testID": "item-sheet-hsn", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice", "issues": ["Disabled Tax Invoice tab text at opacity 0.45 on a light surface has low contrast (by design for disabled, acceptable)", "Empty submit with a blank GST field shows 'GST % must be 0–40'; 'GST % is required' would read better for an empty field"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter450_item_sheet.py"],
+  "action_items": [
+    "LOW: Show the full qty line on the item card (GST % is truncated at 375px)",
+    "LOW: When validate() opens the item sheet for a faulty item, show the field's inline error (e.g. HSN) as well"
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1745 lines (>700). Consider splitting out the customer/type section, the items list and the totals into components.",
+    "InvoiceItemSheet uses react-native-keyboard-controller KeyboardAvoidingView inside a Modal (statusBarTranslucent + navigationBarTranslucent set). Keyboard avoidance was only simulated on web, so verify on an Android/iOS device.",
+    "materialPatch fills the rate only when the rate field is empty (by design). Picking a material with no saved rate leaves the rate blank."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter450_item_sheet.py (new helper, test-only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (9/9 flows; 2 low-priority polish items)"},
+  "seed_data_creation": "Created draft INV-081 (id mwyvte40-m9kppt1) and material TEST_Mat450 (id mwyvs8ft-mkcxlpl). Both were deleted by id (200). Other drafts were form-only and never saved. INV-081 was consumed. Pre-existing customer 'TEST_GST Cust 429' (left over from iteration 429) was used read-only and left in place.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login after setting localStorage gsm:device_id=e2e-test-device-1 (Ravi 9666505054/2288). Use home-action-new-invoice or go to /quote?type=invoice. GST customer: 7ffab34c-fd7d-4dec-a445-ec40c03bcfad (TEST_GST Cust 429). Non-GST customer: mvlxy911-bn785vg (Twins). Material 10MM: mu6m71x3-wgm5848. Customer picker: quote-cust-picker → picker-option-<id>. Sheet testIDs: item-sheet-mat / -mat-pick / -desc / -qty / -rate / -hsn / -gst / -amount / -save / -add-new / -delete / -close. Save Draft shows a 'Business details missing' popup; click 'Save Anyway'. Helper: BASE=<url> python3 /app/backend/tests/helper_iter450_item_sheet.py info|list|delq <ids>|delm <ids>."
+}

@@ -15,7 +15,6 @@ import {
   Pressable,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
@@ -46,24 +45,11 @@ import {
 import type { QuoteItem } from "../src/pdf";
 import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePodPhotos, shareToWhatsApp } from "../src/pdf";
 import { QuotePreviewModal } from "../src/QuotePreviewModal";
+import { InvoiceItemSheet, type ItemDraft } from "../src/InvoiceItemSheet";
 
 const POS_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: gstStateLabel(s) }));
 
-type LineDraft = {
-  name: string;
-  /** true when the user picked "Custom Item" and types a free-text name */
-  custom?: boolean;
-  /** Optional line description — auto-filled from the material. */
-  description: string;
-  hsn: string;
-  qty: string;
-  rate: string;
-  /** Total GST % for the line (default 5) — auto-split into
-   *  CGST/SGST halves on the PDF (e.g. 5 → 2.5 + 2.5). */
-  gstPct: string;
-  /** Source trip of a convert-from-trips line (item id "<tripId>-item"). */
-  tripId?: string;
-};
+type LineDraft = ItemDraft;
 
 const DEFAULT_HSN = "25051011"; // Sand HSN — matches the reference
 
@@ -160,15 +146,13 @@ export default function QuoteScreen() {
     if (!expiryTouchedRef.current) setExpiryDate(addDaysIso(invDate, 15));
   }, [invDate]);
   const [notes, setNotes] = useState("");
-  const [lines, setLines] = useState<LineDraft[]>([newLine()]);
-  // Accordion: only one line item is expanded at a time (null = all closed).
-  const [openIdx, setOpenIdx] = useState<number | null>(0);
+  const [lines, setLines] = useState<LineDraft[]>([]);
+  // Add / Edit Item bottom sheet (idx null = new item).
+  const [itemSheet, setItemSheet] = useState<{ idx: number | null; draft: LineDraft; check?: boolean } | null>(null);
   // "+ More details" (PO No, Due / Expiry Date) — opens itself when a PO is set.
   const [moreOpen, setMoreOpen] = useState(false);
   const [gstOpen, setGstOpen] = useState(false);
-  const [descOpen, setDescOpen] = useState<Record<number, boolean>>({});
   const [showCust, setShowCust] = useState(false);
-  const [pickerLineIdx, setPickerLineIdx] = useState<number | null>(null);
   // If editing, keep the existing record id + number so we can persist updates
   const [editingId, setEditingId] = useState<string | null>(null);
   const [existingNumber, setExistingNumber] = useState<string | null>(null);
@@ -221,10 +205,6 @@ export default function QuoteScreen() {
     },
     [newInvoice, biz.gstRegistered, params.bos],
   );
-  // Item cards: reference layout (amount centred on the right) only when
-  // there's room for the full QTY line beside it; otherwise the amount sits
-  // in the name row so "QTY: 25.600 × ₹800.00" is never cut.
-  const winW = useWindowDimensions().width;
   // Saved sale rate for a material: this customer's own rate first, then the
   // material's default. Fills a line's Rate only when it is still empty.
   // Refs so the focus-effect callback (stable deps) reads current values.
@@ -384,28 +364,29 @@ export default function QuoteScreen() {
     }, [toast, isBos, allCust, routeInvoiceType]),
   );
 
-  // Back from Select Material → Add New: refresh materials and fill the
-  // new one into the line that opened the picker.
-  const addMatLineRef = useRef<number | null>(null);
+  // Item sheet → "+ Add New Material": remember the sheet draft, then on
+  // return refresh materials and reopen the sheet with the new material.
+  const addMatLineRef = useRef<{ idx: number | null; draft: LineDraft } | null>(null);
+  const materialPatch = (m: Material, cur: LineDraft): Partial<LineDraft> => ({
+    name: m.name,
+    custom: false,
+    description: m.description || "",
+    // Per-material HSN; falls back to the sand default.
+    hsn: (m.hsn || "").trim() || DEFAULT_HSN,
+    ...(cur.rate.trim() ? {} : { rate: savedRateFor(m) }),
+  });
   useFocusEffect(
     useCallback(() => {
-      const newId = consumeLastAdded("material");
-      const idx = addMatLineRef.current;
+      const pending = addMatLineRef.current;
       addMatLineRef.current = null;
-      if (!newId) return;
+      const newId = consumeLastAdded("material");
+      if (!pending) return;
       listMaterials().then((ms) => {
         setMaterials(ms);
-        const m = ms.find((x) => x.id === newId);
-        if (m && idx !== null) {
-          setLines((prev) =>
-            prev.map((l, i) =>
-              i === idx
-                ? { ...l, name: m.name, custom: false, description: m.description || "", hsn: (m.hsn || "").trim() || DEFAULT_HSN, rate: l.rate.trim() ? l.rate : savedRateFor(m) }
-                : l,
-            ),
-          );
-        }
+        const m = newId ? ms.find((x) => x.id === newId) : undefined;
+        setItemSheet({ idx: pending.idx, draft: m ? { ...pending.draft, ...materialPatch(m, pending.draft) } : pending.draft });
       });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
 
@@ -498,7 +479,6 @@ export default function QuoteScreen() {
         expiryTouchedRef.current = true;
       }
       setNotes(q.notes || "");
-      setOpenIdx((q.items || []).length > 1 ? null : 0);
       setLines(
         (q.items || []).map((it) => ({
           name: it.name || "",
@@ -537,20 +517,20 @@ export default function QuoteScreen() {
     return { sub, cgst, sgst, igst, total: sub + cgst + sgst + igst };
   }, [lines, noGst, interState]);
 
-  const updateLine = (idx: number, patch: Partial<LineDraft>) => {
-    setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
-  };
 
   const removeLine = (idx: number) => {
-    setDescOpen({});
     setLines((prev) => prev.filter((_, i) => i !== idx));
-    setTaxOpen((prev) => prev.filter((_, i) => i !== idx));
-    setOpenIdx((o) => (o === null || o === idx ? null : o > idx ? o - 1 : o));
   };
 
-  const addLine = () => {
-    setOpenIdx(lines.length); // open the new item, collapse the rest
-    setLines((prev) => [...prev, newLine()]);
+  const addLine = () => setItemSheet({ idx: null, draft: newLine() });
+  const saveItem = (d: LineDraft, addNew: boolean) => {
+    const idx = itemSheet?.idx ?? null;
+    setLines((prev) => (idx === null ? [...prev, d] : prev.map((l, i) => (i === idx ? d : l))));
+    if (addNew) {
+      // Fresh form for the next item (sheet stays open).
+      setItemSheet({ idx: null, draft: { ...newLine(), gstPct: d.gstPct } });
+      toast.show(`Item added · ${d.name}`, "success");
+    } else setItemSheet(null);
   };
 
   // Drag-to-reorder state; other rows slide live while one is dragged.
@@ -559,36 +539,14 @@ export default function QuoteScreen() {
   const mixedGst = lines.some(
     (l) => (parseFloat(l.gstPct) || 0) !== (parseFloat(lines[0]?.gstPct) || 0),
   );
-  const [taxOpen, setTaxOpen] = useState<boolean[]>([]);
-  // A line with bad tax data opens its Tax Details and keeps it open while
-  // the user fixes it (closing mid-typing would drop keystrokes).
-  useEffect(() => {
-    setTaxOpen((prev) => {
-      let changed = false;
-      const next = lines.map((l, i) => {
-        const g = parseFloat(l.gstPct);
-        // HSN is optional on a Bill of Supply / non-GST quote.
-        const bad = (!noGst && !l.hsn.trim()) || (!noGst && (isNaN(g) || g < 0 || g > 40));
-        if (bad && !prev[i]) changed = true;
-        return bad || !!prev[i];
-      });
-      return changed ? next : prev;
-    });
-  }, [lines, noGst]);
   const moveLine = (from: number, to: number) => {
-    setDescOpen({});
     if (to < 0 || to >= lines.length || from === to) return;
-    const mv = <T,>(arr: T[]) => {
-      const a = [...arr];
+    setLines((prev) => {
+      const a = [...prev];
       const [x] = a.splice(from, 1);
       a.splice(to, 0, x);
       return a;
-    };
-    setLines((prev) => mv(prev));
-    setOpenIdx((o) =>
-      o === null ? null : o === from ? to : from < o && to >= o ? o - 1 : from > o && to <= o ? o + 1 : o,
-    );
-    setTaxOpen((prev) => mv(Array.from({ length: lines.length }, (_, i) => !!prev[i])));
+    });
   };
 
   const validate = (): string | null => {
@@ -608,7 +566,7 @@ export default function QuoteScreen() {
               ? "HSN is required on a GST invoice"
               : null;
       if (err) {
-        setOpenIdx(i); // open the item that needs fixing
+        setItemSheet({ idx: i, draft: l, check: true }); // open + mark the field to fix
         return `Item #${i + 1}: ${err}`;
       }
     }
@@ -994,35 +952,6 @@ export default function QuoteScreen() {
         >
           {/* Document number — pre-filled with the next number, editable.
               Left untouched → the server assigns it atomically on save. */}
-          {isInvoiceDoc && biz.gstRegistered && !editingId ? (
-            <View style={styles.segWrap} testID="quote-bos-toggle-row">
-              {([
-                { v: false, label: "Tax Invoice", id: "quote-type-tax" },
-                { v: true, label: "Bill of Supply", id: "quote-bos-toggle" },
-              ] as const).map((o) => {
-                const on = isBos === o.v;
-                return (
-                  <Pressable
-                    key={o.id}
-                    testID={o.id}
-                    onPress={() => {
-                      if (on) return;
-                      if (!o.v && customerId && !(billToGstin || "").trim()) {
-                        toast.show(`${billToName} has no GSTIN — a Tax Invoice needs a GST customer.`, "error");
-                        return;
-                      }
-                      setBosRecord(o.v);
-                    }}
-                    style={[styles.segBtn, on && styles.segBtnOn]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                  >
-                    <Text style={[styles.segText, on && styles.segTextOn]}>{o.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
           {isBos && !(isInvoiceDoc && biz.gstRegistered && !editingId) ? (
             <View style={styles.bosBadge} testID="quote-bos-badge">
               <Ionicons name="document-text" size={13} color={colors.brandPrimary} />
@@ -1041,6 +970,43 @@ export default function QuoteScreen() {
             <Text style={styles.custMeta} testID="quote-cust-gstin">
               GSTIN {billToGstin}
             </Text>
+          ) : null}
+          {/* Type follows the customer: GSTIN → Tax Invoice, none → Bill of
+              Supply (auto). Tax Invoice is disabled for non-GST customers. */}
+          {isInvoiceDoc && biz.gstRegistered && !editingId ? (
+            <>
+              <Text style={styles.secTitle}>INVOICE TYPE</Text>
+              <View style={styles.segWrap} testID="quote-bos-toggle-row">
+                {([
+                  { v: false, label: "Tax Invoice", id: "quote-type-tax" },
+                  { v: true, label: "Bill of Supply", id: "quote-bos-toggle" },
+                ] as const).map((o) => {
+                  const on = isBos === o.v;
+                  const blocked = !o.v && !!customerId && !(billToGstin || "").trim();
+                  return (
+                    <Pressable
+                      key={o.id}
+                      testID={o.id}
+                      disabled={on || blocked}
+                      onPress={() => setBosRecord(o.v)}
+                      style={[styles.segBtn, on && styles.segBtnOn, blocked && { opacity: 0.45 }]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on, disabled: blocked }}
+                    >
+                      {on ? <Ionicons name="checkmark-circle" size={16} color={colors.onBrand} /> : null}
+                      <Text style={[styles.segText, on && styles.segTextOn]}>{o.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.segHint} testID="quote-type-hint">
+                {isBos
+                  ? customerId && !(billToGstin || "").trim()
+                    ? "No GST charged · customer has no GSTIN"
+                    : "No GST charged"
+                  : "GST charged on every item"}
+              </Text>
+            </>
           ) : null}
           {/* Pending trips for the picked customer — wording follows the
               CUSTOMER type: GST trips must be billed via the trip picker;
@@ -1171,27 +1137,23 @@ export default function QuoteScreen() {
 
           <Text style={styles.secTitle}>ITEMS</Text>
 
+          {lines.length === 0 ? (
+            <Pressable
+              testID="quote-add-first"
+              onPress={addLine}
+              style={({ pressed }) => [styles.emptyItems, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="cube-outline" size={26} color={colors.brandPrimary} />
+              <Text style={styles.emptyItemsTitle}>Add your first item</Text>
+              <Text style={styles.emptyItemsSub}>Material, quantity, rate{noGst ? "" : " & GST"}</Text>
+            </Pressable>
+          ) : null}
           {lines.map((l, idx) => {
-            const amt =
-              (parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0);
+            const amt = (parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0);
             const gstVal = parseFloat(l.gstPct);
-            // Tax details stay open when something needs fixing, so GST
-            // data can never be left blank unnoticed.
             const taxBad = (!noGst && !l.hsn.trim()) || (!noGst && (isNaN(gstVal) || gstVal < 0 || gstVal > 40));
-            const showTax = !!taxOpen[idx] || (taxBad && taxOpen[idx] === undefined);
-            const open = openIdx === idx;
-            // Trash (32px) shows on collapsed cards when 2+ items → needs a wider screen.
-            const showQuickDel = !open && lines.length > 1;
-            const wideItems = winW >= (showQuickDel ? 430 : 380) && amt < 1e7;
-            const askDelete = () =>
-              appAlert(
-                "Delete this item?",
-                `Item #${idx + 1}: ${l.name.trim() || "Item"}${l.qty || l.rate ? `\n${l.qty || 0} × ₹${l.rate || 0} = ₹${amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ""}\nThis item will be removed from the invoice.`,
-                [
-                  { text: "Cancel", style: "cancel" },
-                  { text: "Delete", style: "destructive", onPress: () => removeLine(idx) },
-                ],
-              );
+            const meta = `Qty ${parseFloat((parseFloat(l.qty) || 0).toFixed(3))}\u00A0×\u00A0₹${(parseFloat(l.rate) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            const taxMeta = [l.hsn.trim() ? `HSN ${l.hsn.trim()}` : "", noGst ? "" : `GST ${l.gstPct.trim() || "—"}%`].filter(Boolean).join(" · ");
             return (
               <ReorderItem
                 key={idx}
@@ -1202,252 +1164,62 @@ export default function QuoteScreen() {
                 handleTestID={`quote-line-${idx}-drag`}
               >
                 {(handle) => (
-              <View style={[styles.lineCard, open && styles.lineCardOpen]}>
-                <View style={styles.lineHeader}>
-                  {lines.length > 1 ? handle : null}
-                  <Pressable
-                    testID={`quote-line-${idx}-header`}
-                    onPress={() => setOpenIdx(open ? null : idx)}
-                    style={styles.lineHeadMain}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: open }}
-                  >
-                    {/* Numbered circle replaces the separate "#n" + cube icon. */}
-                    <View style={[styles.lineIconWrap, open && styles.lineIconWrapOpen]}>
-                      <Text style={[styles.lineIdx, open && { color: colors.onBrand }]}>{idx + 1}</Text>
-                    </View>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      {/* Name + amount share the top row so the QTY line
-                          below gets the full width (rate never truncates). */}
-                      <View style={styles.lineTopRow}>
-                        <Text style={[styles.lineName, { flex: 1 }]} numberOfLines={1}>
-                          {l.name.trim() || (open ? `Item ${idx + 1}` : "Select item")}
-                        </Text>
-                        {!wideItems ? (
-                          <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
-                            ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </Text>
-                        ) : null}
-                      </View>
-                      {open ? null : (
-                      <View style={styles.lineSubRow}>
-                        <Text style={styles.lineSub} numberOfLines={1} testID={`quote-line-${idx}-qtyline`}>
-                          {`Qty ${parseFloat((parseFloat(l.qty) || 0).toFixed(3))}\u00A0×\u00A0₹${(parseFloat(l.rate) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                        </Text>
-                        {taxBad ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
-                      </View>
-                      )}
-                    </View>
-                    {wideItems ? (
-                      <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
-                        ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </Text>
-                    ) : null}
-                    <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
-                  </Pressable>
-                  {/* One-tap delete on collapsed items (open items use the
-                      tool row below). Hidden when only one item is left. */}
-                  {showQuickDel ? (
-                    <Pressable
-                      testID={`quote-quick-remove-line-${idx}`}
-                      onPress={askDelete}
-                      hitSlop={6}
-                      style={styles.lineQuickDel}
-                      accessibilityLabel="Delete item"
-                    >
-                      <Ionicons name="trash-outline" size={18} color={colors.error} />
-                    </Pressable>
-                  ) : null}
-                </View>
-                {open ? (
-                <View style={styles.lineBody}>
-                <Field
-                  testID={`quote-line-${idx}-mat`}
-                  label="Item Name *"
-                  placeholder="Select or type item"
-                  value={l.name}
-                  // Typing makes it a custom item; picking from the list
-                  // fills name + HSN (existing material logic).
-                  onChangeText={(t) => updateLine(idx, { name: t, custom: true })}
-                  right={
-                    <Pressable
-                      testID={`quote-line-${idx}-mat-pick`}
-                      onPress={() => setPickerLineIdx(idx)}
-                      hitSlop={10}
-                      accessibilityRole="button"
-                      accessibilityLabel="Select item"
-                      style={{
-                        width: 40,
-                        height: 40,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Ionicons name="chevron-down" size={20} color={colors.muted} />
-                    </Pressable>
-                  }
-                />
-                {l.description || descOpen[idx] ? (
-                  <Field
-                    testID={`quote-line-${idx}-desc`}
-                    label="Description"
-                    placeholder="Description"
-                    value={l.description}
-                    onChangeText={(t) => updateLine(idx, { description: t.slice(0, 120) })}
-                  />
-                ) : null}
-                <View style={styles.row2}>
-                  <View style={{ flex: 1 }}>
-                    <Field
-                      testID={`quote-line-${idx}-qty`}
-                      label="Qty"
-                      placeholder="1"
-                      value={l.qty}
-                      onChangeText={(t) => updateLine(idx, { qty: t })}
-                      keyboardType="decimal-pad"
-                      mono
-                    />
-                  </View>
-                  <View style={{ width: spacing.md }} />
-                  <View style={{ flex: 1 }}>
-                    <Field
-                      testID={`quote-line-${idx}-rate`}
-                      label="Rate (₹)"
-                      placeholder="0.00"
-                      value={l.rate}
-                      onChangeText={(t) => updateLine(idx, { rate: t })}
-                      keyboardType="decimal-pad"
-                      mono
-                    />
-                  </View>
-                </View>
-                <View style={styles.amtRow}>
-                  <Text style={styles.amtLabel}>Amount</Text>
-                  <Text style={styles.amtVal} testID={`quote-line-${idx}-amt-live`}>
-                    ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Text>
-                </View>
-                {!l.description && !descOpen[idx] ? (
-                  <Pressable
-                    testID={`quote-line-${idx}-add-desc`}
-                    onPress={() => setDescOpen((p) => ({ ...p, [idx]: true }))}
-                    style={styles.addDesc}
-                    hitSlop={4}
-                  >
-                    <Text style={styles.linkText}>+ Add description</Text>
-                  </Pressable>
-                ) : null}
-                <Pressable
-                  testID={`quote-line-${idx}-tax-toggle`}
-                  onPress={() =>
-                    !taxBad &&
-                    setTaxOpen((p) => {
-                      const a = [...p];
-                      a[idx] = !a[idx];
-                      return a;
-                    })
-                  }
-                  style={[styles.taxToggle, taxBad && styles.taxToggleBad]}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: showTax }}
-                >
-                  <Text style={[styles.taxToggleText, taxBad && { color: colors.error }]} numberOfLines={1}>
-                    Tax Details: HSN {l.hsn.trim() || "—"}
-                    {noGst ? "" : `  ·  GST ${l.gstPct.trim() || "—"}%`}
-                  </Text>
-                  {taxBad ? (
-                    <Ionicons name="alert-circle" size={16} color={colors.error} />
-                  ) : (
-                    <Ionicons name={showTax ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />
-                  )}
-                </Pressable>
-                {showTax ? (
-                <View style={styles.row2}>
-                  <View style={{ flex: 1 }}>
-                    <Field
-                      testID={`quote-line-${idx}-hsn`}
-                      label="HSN/SAC"
-                      placeholder="HSN code"
-                      value={l.hsn}
-                      onChangeText={(t) => updateLine(idx, { hsn: t })}
-                      keyboardType="numeric"
-                      mono
-                    />
-                  </View>
-                  {noGst ? null : (
-                  <>
-                  <View style={{ width: spacing.md }} />
-                  <View style={{ flex: 1 }}>
-                    <Field
-                      testID={`quote-line-${idx}-gst`}
-                      label="GST %"
-                      placeholder="5"
-                      value={l.gstPct}
-                      onChangeText={(t) => updateLine(idx, { gstPct: t })}
-                      keyboardType="decimal-pad"
-                      mono
-                    />
-                  </View>
-                  </>
-                  )}
-                </View>
-                ) : null}
-                <View style={styles.lineFooter}>
-                  {/* Move / delete tools appear only on the open item so the
-                      collapsed list stays clean. */}
-                  {open && lines.length > 1 ? (
-                    <View style={styles.lineHeadActions}>
+                  <View style={styles.lineCard}>
+                    <View style={styles.lineHeader}>
+                      {lines.length > 1 ? handle : null}
                       <Pressable
-                        testID={`quote-line-${idx}-up`}
-                        onPress={() => moveLine(idx, idx - 1)}
-                        disabled={idx === 0}
-                        hitSlop={6}
-                        style={styles.lineIconBtn}
-                        accessibilityLabel="Move item up"
+                        testID={`quote-line-${idx}-header`}
+                        onPress={() => setItemSheet({ idx, draft: l })}
+                        style={({ pressed }) => [styles.lineHeadMain, pressed && { opacity: 0.85 }]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit item ${idx + 1}`}
                       >
-                        <Ionicons name="chevron-up" size={18} color={idx === 0 ? colors.border : colors.muted} />
-                      </Pressable>
-                      <Pressable
-                        testID={`quote-line-${idx}-down`}
-                        onPress={() => moveLine(idx, idx + 1)}
-                        disabled={idx === lines.length - 1}
-                        hitSlop={6}
-                        style={styles.lineIconBtn}
-                        accessibilityLabel="Move item down"
-                      >
-                        <Ionicons
-                          name="chevron-down"
-                          size={18}
-                          color={idx === lines.length - 1 ? colors.border : colors.muted}
-                        />
-                      </Pressable>
-                      <Pressable
-                        testID={`quote-remove-line-${idx}`}
-                        onPress={askDelete}
-                        hitSlop={6}
-                        style={styles.lineIconBtn}
-                      >
-                        <Ionicons name="trash-outline" size={18} color={colors.error} />
+                        <View style={styles.lineIconWrap}>
+                          <Text style={styles.lineIdx}>{idx + 1}</Text>
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <View style={styles.lineTopRow}>
+                            <Text style={[styles.lineName, { flex: 1 }]} numberOfLines={1}>
+                              {l.name.trim() || `Item ${idx + 1}`}
+                            </Text>
+                            <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
+                              ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </Text>
+                          </View>
+                          {l.description ? (
+                            <Text style={styles.lineDesc} numberOfLines={1}>{l.description}</Text>
+                          ) : null}
+                          <View style={styles.lineSubRow}>
+                            <Text style={styles.lineSub} numberOfLines={1} testID={`quote-line-${idx}-qtyline`}>
+                              {meta}
+                            </Text>
+                            {taxBad ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
+                          </View>
+                          {taxMeta ? (
+                            <Text style={styles.lineSub} numberOfLines={1} testID={`quote-line-${idx}-taxline`}>
+                              {taxMeta}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                       </Pressable>
                     </View>
-                  ) : null}
-                </View>
-                </View>
-                ) : null}
-              </View>
+                  </View>
                 )}
               </ReorderItem>
             );
           })}
 
-          <Pressable
-            testID="quote-add-line"
-            onPress={addLine}
-            style={({ pressed }) => [styles.addLineBtn, pressed && { opacity: 0.85 }]}
-          >
-            <Ionicons name="add" size={18} color={colors.brandPrimary} />
-            <Text style={styles.addLineText}>Add item</Text>
-          </Pressable>
+          {lines.length > 0 ? (
+            <Pressable
+              testID="quote-add-line"
+              onPress={addLine}
+              style={({ pressed }) => [styles.addLineBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="add" size={18} color={colors.brandPrimary} />
+              <Text style={styles.addLineText}>Add Item</Text>
+            </Pressable>
+          ) : null}
 
           {/* Totals preview */}
           <View style={styles.totalsCard}>
@@ -1689,45 +1461,35 @@ export default function QuoteScreen() {
         }}
       />
 
-      <PickerModal
-        testID="quote-mat-modal"
-        visible={pickerLineIdx !== null}
-        onClose={() => setPickerLineIdx(null)}
-        title="Select Item"
-        headerAction={{
-          label: "+ Add New Material",
-          testID: "quote-mat-add-new",
-          icon: <Ionicons name="add" size={18} color={colors.success} />,
-          onPress: () => {
-            addMatLineRef.current = pickerLineIdx;
-            setPickerLineIdx(null);
-            router.push("/add-material?pickerReturn=1");
-          },
+      <InvoiceItemSheet
+        visible={!!itemSheet}
+        initial={itemSheet?.draft ?? null}
+        isEdit={itemSheet?.idx != null}
+        showErrors={!!itemSheet?.check}
+        itemNo={(itemSheet?.idx ?? lines.length) + 1}
+        noGst={noGst}
+        materials={materials}
+        materialPatch={materialPatch}
+        onClose={() => setItemSheet(null)}
+        onSave={saveItem}
+        onDelete={() => {
+          const idx = itemSheet?.idx;
+          if (idx == null) return;
+          // Close the sheet first so the confirm popup is never hidden under it.
+          setItemSheet(null);
+          setTimeout(
+            () =>
+              appAlert("Delete this item?", `Item #${idx + 1}: ${lines[idx]?.name || "Item"} will be removed from the invoice.`, [
+                { text: "Cancel", style: "cancel" },
+                { text: "Delete", style: "destructive", onPress: () => removeLine(idx) },
+              ]),
+            250,
+          );
         }}
-        options={materials.map((m) => ({
-          id: m.id,
-          label: m.name,
-          ...(m.hsn ? { hint: `HSN ${m.hsn}` } : {}),
-        }))}
-        emptyText="No materials yet. Tap Add New Material to create one, or type the item name directly in the field."
-        onSelect={(id) => {
-          if (pickerLineIdx !== null) {
-            {
-              const m = materials.find((mx) => mx.id === id);
-              if (m) {
-                updateLine(pickerLineIdx, {
-                  name: m.name,
-                  custom: false,
-                  description: m.description || "",
-                  // Per-material HSN auto-fills the line; falls back to
-                  // the sand default when the material has no HSN saved.
-                  hsn: (m.hsn || "").trim() || DEFAULT_HSN,
-                  ...(lines[pickerLineIdx]?.rate.trim() ? {} : { rate: savedRateFor(m) }),
-                });
-              }
-            }
-          }
-          setPickerLineIdx(null);
+        onAddMaterial={(d) => {
+          addMatLineRef.current = { idx: itemSheet?.idx ?? null, draft: d };
+          setItemSheet(null);
+          router.push("/add-material?pickerReturn=1");
         }}
       />
     </View>
@@ -1755,9 +1517,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceTertiary,
     marginBottom: spacing.md,
   },
-  segBtn: { flex: 1, minHeight: 44, borderRadius: radius.md - 2, alignItems: "center", justifyContent: "center" },
+  segBtn: { flex: 1, minHeight: 44, borderRadius: radius.md - 2, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 },
   segBtnOn: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.brand,
     shadowColor: "#0F172A",
     shadowOpacity: 0.08,
     shadowRadius: 4,
@@ -1765,7 +1527,12 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   segText: { fontSize: 13, fontWeight: "700", color: colors.muted },
-  segTextOn: { color: colors.brandPrimary, fontWeight: "800" },
+  segTextOn: { color: colors.onBrand, fontWeight: "800" },
+  segHint: { fontSize: 12, color: colors.muted, marginTop: -spacing.sm + 2, marginBottom: spacing.md, marginLeft: 2 },
+  emptyItems: { alignItems: "center", gap: 4, paddingVertical: spacing.lg, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.brandPrimary, backgroundColor: colors.surface, marginBottom: spacing.md },
+  emptyItemsTitle: { fontSize: 15, fontWeight: "800", color: colors.brandPrimary, marginTop: 4 },
+  emptyItemsSub: { fontSize: 12, color: colors.muted },
+  lineDesc: { fontSize: 12, color: colors.muted, marginTop: 1 },
   moreTitle: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6, marginBottom: spacing.xs, marginLeft: 2 },
   moreCard: {
     backgroundColor: colors.surface,
@@ -1911,9 +1678,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    alignSelf: "flex-start",
-    minHeight: 44,
-    paddingHorizontal: 4,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.surface,
     marginBottom: spacing.md,
   },
   addLineText: {
