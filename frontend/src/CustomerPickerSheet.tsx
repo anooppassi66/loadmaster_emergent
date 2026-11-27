@@ -26,6 +26,7 @@ export function CustomerPickerSheet({
   showTabs,
   onClose,
   onSelect,
+  onAddNew,
 }: {
   visible: boolean;
   customers: Customer[];
@@ -34,6 +35,8 @@ export function CustomerPickerSheet({
   showTabs: boolean;
   onClose: () => void;
   onSelect: (id: string) => void;
+  /** Footer "+ Add New Customer" (below the list). */
+  onAddNew?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
@@ -107,12 +110,13 @@ export function CustomerPickerSheet({
             </View>
           ) : null}
           <FlatList
+            style={{ flex: 1 }}
             data={rows}
             keyExtractor={(c) => c.id}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <Text style={s.empty} testID="cust-sheet-empty">
-                {customers.length === 0 ? "No customers yet. Add one from the Customers tab." : "No matching customers."}
+                {customers.length === 0 ? (onAddNew ? "No customers yet. Tap Add New Customer below." : "No customers yet. Add one from the Customers tab.") : "No matching customers."}
               </Text>
             }
             renderItem={({ item: c }) => {
@@ -142,6 +146,19 @@ export function CustomerPickerSheet({
               );
             }}
           />
+          {onAddNew ? (
+            <View style={s.footer}>
+              <Pressable
+                testID="quote-cust-add-new"
+                onPress={onAddNew}
+                style={({ pressed }) => [s.addBtn, pressed && { opacity: 0.85 }]}
+                accessibilityRole="button"
+              >
+                <Ionicons name="add" size={18} color={colors.brand} />
+                <Text style={s.addText}>Add New Customer</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -174,4 +191,7 @@ const s = StyleSheet.create({
   tagNon: { backgroundColor: colors.surfaceTertiary },
   tagTextNon: { color: colors.onSurfaceTertiary },
   empty: { textAlign: "center", color: colors.muted, fontSize: 13, paddingVertical: spacing.xl },
+  footer: { paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
+  addBtn: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.brand, backgroundColor: colors.surface, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  addText: { fontSize: 14, fontWeight: "700", color: colors.brand },
 });

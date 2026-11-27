@@ -4930,3 +4930,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-11: Customer card shows Khatabook-style "Last seen today / yesterday / N days ago / 12 Nov" from last trip/payment/invoice ("No transactions yet" if none).
 - 2026-11: Customer card last activity now relative time (Just now / N minutes ago / N hours ago / Yesterday / N days ago / 27 Nov 2026).
 - 2026-11: Supplier cards also show relative last activity time (latest purchase/payment).
+- 2026-11: Select Customer sheet — "+ Add New Customer" outlined Navy 44px button fixed at bottom below the list.
+- 2026-11: Create Invoice reloads customers/materials on background sync (fixes empty picker right after login); Add New Customer button uses Navy brand colour.

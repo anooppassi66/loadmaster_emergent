@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend-only retest at 375x667 on the public URL as admin Ravi, starting from cleared localStorage each time. All 3 requested items PASS. (1) Race fix: home loaded 0.28s after Sign In and /quote 0.45s after, with gsm:customers still empty. quote-cust-picker opened at 0.54s showing cust-sheet-empty. At 1.09s, with the sheet still open, it updated in place to the 4 customers (Avanthika, Raky, TEST_GST Cust 429, Twins). In a second run (picker opened right away, checked 2s later) and a third run (3s wait on the screen first), all 4 rows were present. useSyncedLoader in quote.tsx:283 calls listCustomers/listMaterials on emitSync. The sheet updates because it receives customers as a prop. (2) quote-cust-add-new is 343x44 at y=615 in a 667 viewport, pinned in the footer. Border, text and icon all compute to rgb(26,54,93) = #1A365D (colors.brand), 1px border, white fill. (3) Regression: picking Raky closes the sheet. The picker shows 'Raky', GSTIN 'NVVVVVBBVBBBBBH' and the badge 'Tax Invoice · CGST + SGST'. quote-add-first opens item-sheet with mat-pick/qty/rate/hsn/gst/save. Deprecated packages detected: none in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "pullFromServer only calls emitSync() when some collection returned more than 0 rows (sync.ts:606). That is fine for the login race. If the user has 0 customers, the empty state is correct anyway.",
+    "Raky's GSTIN 'NVVVVVBBVBBBBBH' looks like junk data. It is the user's existing data, not changed, but it won't pass GSTIN validation.",
+    "quote.tsx is 1724 lines (over 700). It should be split into modules."
+  ],
+  "updated_files": ["/app/test_reports/iteration_456.json"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (3/3 requested items)"},
+  "seed_data_creation": "None. No data was created or changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: clear localStorage, set gsm:device_id=e2e-test-device-1, then fill login-phone/login-pin/login-submit. Wait about 500ms after quote-cust-modal appears before clicking rows: the SlideInDown animation leaves the row outside the viewport otherwise. Item sheet testIDs: item-sheet, item-sheet-mat-pick, item-sheet-qty, item-sheet-rate, item-sheet-save.",
+  "rca_of_issue": "Verified fixed. The 455 empty-list race no longer reproduces: the background-sync emitSync now triggers useSyncedLoader in quote.tsx, which reloads the customers into state."
+}

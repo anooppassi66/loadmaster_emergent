@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only test at 375x667 as admin Ravi on the public URL. All 5 requested flows PASS. (1) Create Invoice (home-action-new-invoice -> /quote?type=invoice) -> quote-cust-picker opens quote-cust-modal. Customer rows sit on top, sorted A-Z. quote-cust-add-new is fixed in a footer with a 1px top divider: button 343x44 at y=615-659 inside a 667 viewport, footer top at 606, last row bottom at 561. It is visible without scrolling and does not overlap the rows. With 5 customers the list scrolls under a fixed footer. paddingBottom = insets.bottom + 8. (2) Search 'twin' and '9666' -> Twins. 'zzzq' -> 'No matching customers.' and the button stays visible. The GST, Non-GST and All tabs filter correctly. Picking TEST_GST Cust 429 closes the sheet and fills GSTIN 36AABCU9603R1ZM, Telangana (36) and Tax Invoice. (3) quote-cust-add-new closes the sheet and opens /add-customer?pickerReturn=1 with Non-GST preselected. Saving TEST_PickerAdd 455 returns to Create Invoice with that customer selected, switched to Create Bill of Supply BOS-007. The TEST customer was then deleted by its id (mwz481wf-ilj02t1). (4) Code check: when allCust is false (editing a GST invoice) the button routes to /add-customer?type=gst&pickerReturn=1. add-customer defaults to GST for that link, and on return a customer without a GSTIN gets an error toast. (5) Get Quote (/quote) shows the same bottom button (343x44 at y=615) and it routes to add-customer. One race found (pre-existing, not caused by this change): opening Create Invoice within about 1-2s of login shows an empty list with 'No customers yet. Tap Add New Customer below.' even though Ravi has 4 customers. The list never refreshes after the background sync, so users may be pushed to create duplicate customers. Deprecated packages detected: none in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Login -> immediately Create Invoice/Get Quote -> Select Customer", "issue": "quote.tsx load() reads listCustomers() from AsyncStorage key gsm:customers once on mount. Right after login that key is still empty (it fills about 1-2s later in the background sync), and the screen never re-reads it. The sheet then shows 'No customers yet. Tap Add New Customer below.' and stays empty, even after waiting 3s on the screen, until you leave and come back. Reproduced twice. The new empty-state text now actively pushes the user toward creating a duplicate customer.", "affected_testIDs": ["quote-cust-modal", "cust-sheet-empty", "quote-cust-add-new"]}
+    ],
+    "design_issues": [
+      {"screen": "Select Customer sheet", "issues": ["The Add New Customer button uses colors.brandPrimary #2563EB (blue) for its border, icon and text, not the navy colors.brand #1A365D described in the request (and used by Save Invoice / Save Customer). It matches the blue 'All' tab chip and the 'Change' link, so it looks fine. This is only a mismatch with the spec; switch to colors.brand if navy is wanted."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_customer_picker_cleanup.py"],
+  "action_items": [
+    "Fix the empty-customer race in quote.tsx: re-run listCustomers() when the store's sync/hydration finishes (subscribe to the sync event, or fetch /api/customers when the local list is empty). Otherwise the sheet shows 'No customers yet' right after login.",
+    "Optional: switch the quote-cust-add-new border, icon and text from colors.brandPrimary to colors.brand (navy) if a navy outline is what you want."
+  ],
+  "critical_code_review_comments": [
+    "CustomerPickerSheet footer is rendered only when onAddNew is passed. Both call sites in quote.tsx pass it. Fine.",
+    "quote.tsx is 1713 lines (over 700). It should be split into modules."
+  ],
+  "updated_files": ["/app/backend/tests/test_customer_picker_cleanup.py"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested flows (1 pre-existing race noted)"},
+  "seed_data_creation": "Created TEST_PickerAdd 455 (id mwz481wf-ilj02t1, phone 9000045501) via the UI; deleted via DELETE /api/customers/{id} (cascade 0). No other data changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: /api/signin {phone, pin, deviceId:'e2e-test-device-1'}; in the UI set localStorage gsm:device_id first. After login, WAIT until localStorage gsm:customers is populated before opening /quote, otherwise the sheet is empty (known race). Ravi's customers: Avanthika, Raky (GST), TEST_GST Cust 429 (GST), Twins. Sheet footer button testID quote-cust-add-new.",
+  "rca_of_issue": "Empty list race: listCustomers() reads AsyncStorage (gsm:customers). That key is filled asynchronously after login. quote.tsx load() runs once on mount. The useFocusEffect only refreshes when consumeLastAdded('customer') is set, so a later sync never reaches the screen. Repro: log in, tap Create Invoice within about 1s, open the customer picker. Mitigation: refresh customers after the sync completes or on an empty-cache fallback."
+}

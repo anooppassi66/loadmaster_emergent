@@ -47,6 +47,7 @@ import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePodPhotos, shareTo
 import { QuotePreviewModal } from "../src/QuotePreviewModal";
 import { InvoiceItemSheet, type ItemDraft } from "../src/InvoiceItemSheet";
 import { CustomerPickerSheet } from "../src/CustomerPickerSheet";
+import { useSyncedLoader } from "../src/sync";
 
 const POS_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: gstStateLabel(s) }));
 
@@ -277,6 +278,15 @@ export default function QuoteScreen() {
   useLoadingPopup(busy, "Saving...");
   const [bizMissing, setBizMissing] = useState<string[]>([]);
   const [pdfSettingsOpen, setPdfSettingsOpen] = useState(false);
+  // Right after login the local customer list may still be downloading —
+  // refresh customers / materials when the background sync lands.
+  useSyncedLoader(
+    useCallback(async () => {
+      const [cs, ms] = await Promise.all([listCustomers(), listMaterials()]);
+      setCustomers(cs);
+      setMaterials(ms);
+    }, []),
+  );
 
   const load = useCallback(async () => {
     const [cs, ms] = await Promise.all([listCustomers(), listMaterials()]);
@@ -1423,6 +1433,10 @@ export default function QuoteScreen() {
         // GST-registered customers (their GSTIN auto-fills once picked).
         customers={customers.filter((c) => allCust || (c.gstin || "").trim().length > 0)}
         showTabs={allCust}
+        onAddNew={() => {
+          setShowCust(false);
+          router.push(allCust ? "/add-customer?pickerReturn=1" : "/add-customer?type=gst&pickerReturn=1");
+        }}
         onSelect={(id) => {
           const c = customers.find((cx) => cx.id === id);
           if (c) {
