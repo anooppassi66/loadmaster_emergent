@@ -30,6 +30,29 @@ export function pickAvatarColor(seed: string): { bg: string; fg: string } {
   return AVATAR_PALETTE[idx];
 }
 
+/** Khatabook-style relative time: "Just now" · "45 minutes ago" ·
+ *  "1 hour ago" · "3 hours ago" · "Yesterday" · "3 days ago" · "27 Nov 2026". */
+function relativeTime(iso: string): string {
+  // Date-only values ("2026-10-26") have no time → parse as local midnight.
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);
+  const d = dateOnly ? new Date(`${iso}T00:00:00`) : new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const now = new Date();
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOf(now) - startOf(d)) / 86400000);
+  if (days <= 0) {
+    if (dateOnly) return "Today";
+    const mins = Math.floor((now.getTime() - d.getTime()) / 60000);
+    if (mins < 1) return "Just now";
+    if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
+    const hrs = Math.floor(mins / 60);
+    return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
+  }
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
 export function CustomerCard({
   name,
   phone,
@@ -40,6 +63,7 @@ export function CustomerCard({
   onMore,
   testID,
   hideGstTag,
+  lastSeen,
 }: {
   name: string;
   phone?: string;
@@ -54,6 +78,8 @@ export function CustomerCard({
   testID?: string;
   /** Hide the GST tag (list is already a GST-only tab). */
   hideGstTag?: boolean;
+  /** ISO date of the last trip / payment / invoice (Khatabook "last seen"). */
+  lastSeen?: string;
 }) {
   const seed = name || "?";
   const avatar = pickAvatarColor(seed);
@@ -101,6 +127,14 @@ export function CustomerCard({
             </View>
           ) : null}
         </View>
+        <Text
+          style={styles.lastSeen}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.1}
+          testID={testID ? `${testID}-last-seen` : undefined}
+        >
+          {(lastSeen && relativeTime(lastSeen)) || "No transactions yet"}
+        </Text>
         {showPending ? (
           <View style={styles.pendingPill} testID={testID ? `${testID}-gst-pending` : undefined}>
             <Text style={styles.pendingText} maxFontSizeMultiplier={1.05}>
@@ -147,6 +181,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: "700", color: colors.onSurface, letterSpacing: -0.2 },
   metaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 4, marginTop: 3 },
   meta: { fontSize: 13, color: colors.muted },
+  lastSeen: { fontSize: 11, color: colors.muted, marginTop: 3 },
   gstTag: {
     backgroundColor: colors.brandSecondary,
     borderRadius: radius.sm,

@@ -488,6 +488,9 @@ export default function CustomersScreen() {
             hideGstTag={tab !== "all"}
             pendingGstCount={item.pendingGstCount}
             net={item.net}
+            // lastActivity falls back to createdAt when there is no trip /
+            // payment yet → show "No transactions yet" in that case.
+            lastSeen={item.lastActivity && item.lastActivity !== item.customer.createdAt ? item.lastActivity : undefined}
             onPress={() => router.push(`/customer/${item.customer.id}`)}
             onMore={() => setSheet({ open: true, row: item })}
           />

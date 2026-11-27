@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only test of the Khatabook-style 'Last seen' line on Customers cards, run at 375x667 as admin Ravi on the public URL. Every requested flow passed. On the All tab, each of the 4 cards shows customer-row-<id>-last-seen. Twins and Avanthika show 'Last seen 26 Oct'; their latest trip createdAt is 2026-10-26, checked against localStorage. Raky and TEST_GST Cust 429 show 'No transactions yet'. Raky's only records are 2 credit notes against deleted invoices, which are correctly ignored. Recording a TEST payment of Rs 1 (ref TEST_lastseen_payment) for Raky worked: back on Customers, the card read 'Last seen today' and 'Rs 1 Advance'. The GST tab shows the same line with the type tag hidden, and the Non-GST tab does the same. After deleting the payment (DELETE /api/payments/<id> returned 200, and the server list confirmed it was gone), the card went back to 'No transactions yet' and 'Rs 0 Settled'. Layout at 375px is not crowded: the 82px card has the name, then phone + GST tag (bottom 52), then the 11px last-seen line (top 55), with the amount column on the right and no overlap. scrollWidth is 375. For the GST Pending check, a local-only published trip dated 3 days ago was injected for Raky; it was never sent to the server and was removed afterwards. The card read 'Last seen 3 days ago' with the '1 GST Pending' pill underneath (pill top 74 vs last-seen bottom 69), the card grew to 101px, and nothing overlapped. A Node check of the relativeDay logic gave the expected results: today, yesterday, 'N days ago' for under 7 days, '20 Nov' from 7 days on, and '12 Nov 2025' for an earlier year. No deprecated Expo packages were found in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/relative_day_check.js"],
+  "action_items": [
+    "Optional (low): relativeDay() in CustomerCard.tsx returns '' for an unparseable date, so the card shows 'Last seen ' with nothing after it. Fall back to 'No transactions yet' or hide the line.",
+    "Optional (low): a date-only 'YYYY-MM-DD' value (legacy rows without createdAt) is parsed as UTC, so in negative-offset timezones the card shows the previous day. This does not affect IST users."
+  ],
+  "critical_code_review_comments": [
+    "store.ts getAllCustomerBalances compares ISO strings lexicographically, mixing createdAt and date. This works for ISO formats. The customer createdAt fallback is then compared by string equality in customers.tsx:493 to decide 'No transactions yet'. That works, but it is fragile: returning undefined from the store when there is no activity would be cleaner (customers.tsx:170 already falls back to createdAt for sorting).",
+    "A future-dated record shows 'today' (days <= 0). That is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created a TEST payment for Raky (mvrhkqbz-emnml7k): id mwz2xxa7-66lcpnm, Rs 1, ref TEST_lastseen_payment. It was deleted by id through DELETE /api/payments/mwz2xxa7-66lcpnm, and the server list confirmed it was gone. Injected a local-only trip TEST_local_trip_lastseen into localStorage; it was never on the server and was removed. No other data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Public URL is https://customer-trips.preview.emergentagent.com (EXPO_PUBLIC_BACKEND_URL). Log in at /login after setting localStorage gsm:device_id=e2e-test-device-1 (Ravi 9666505054 / 2288). Customers tab is /customers or testID tab-customers. Tab testIDs: customers-tab-all, customers-tab-gst, customers-tab-non_gst. Card testIDs: customer-row-<id>, plus -last-seen, -phone, -gst-tag / -nongst-tag, -balance, -gst-pending. Add payment: /add-payment?customerId=<id> with add-payment-amount, add-payment-ref, add-payment-save. Data is local-first in localStorage (gsm:*) and synced through /api/<entity>."
+}
