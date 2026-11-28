@@ -1098,21 +1098,37 @@ export default function QuoteScreen() {
                   </View>
                 ) : null}
                 <View style={{ flex: 1 }}>
-                  <PickDateField
-                    testID={isInvoiceDoc ? "quote-due-date" : "quote-expiry-date"}
-                    label={isInvoiceDoc ? "Due Date" : "Expiry Date"}
-                    value={isoToDate(isInvoiceDoc ? dueDate : expiryDate)}
-                    minDate={isoToDate(invDate) || undefined}
-                    onChange={(d) => {
-                      if (isInvoiceDoc) {
-                        dueTouchedRef.current = true;
-                        setDueDate(dateToIso(d));
-                      } else {
+                  {isInvoiceDoc ? (
+                    <DateField
+                      testID="quote-due-date"
+                      label="Due Date"
+                      value={dueDate ? dueDate.split("-").reverse().join("-") : ""}
+                      onChange={(v) => {
+                        const m = (v || "").match(/^(\d{2})-(\d{2})-(\d{4})$/);
+                        if (m) {
+                          const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                          dueTouchedRef.current = true;
+                          if (invDate && iso < invDate) {
+                            toast.error("Due date can't be before the invoice date");
+                            setDueDate(invDate);
+                            return;
+                          }
+                          setDueDate(iso);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <PickDateField
+                      testID="quote-expiry-date"
+                      label="Expiry Date"
+                      value={isoToDate(expiryDate)}
+                      minDate={isoToDate(invDate) || undefined}
+                      onChange={(d) => {
                         expiryTouchedRef.current = true;
                         setExpiryDate(dateToIso(d));
-                      }
-                    }}
-                  />
+                      }}
+                    />
+                  )}
                 </View>
               </View>
               {/* Rare case: GST customer, but this bill carries no GST. */}

@@ -4938,4 +4938,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-11: Invoice Details Zoho-style refinements — tinted hero (customer left, uppercase status chip right, 📎 attachments shortcut, 30px Balance Due); Details = Invoice Date / Terms / Due Date (overdue days in red); collapsible Billing Address + More Information (Type, PO, Place of Supply, Notes); Items · Amount header row, 15px items. Invoice list amounts no longer touch right edge. Tested iteration 461.
 - 2026-11: Create Invoice restructured into section cards (CUSTOMER with Bill To/GSTIN/Address Details/Place/Tax badge, INVOICE DETAILS, ITEMS · N + subtotal, SUMMARY card with ₹ rows and 20px Navy Total, MORE OPTIONS); Invoice Date uses standard DD/MM/YYYY DateField; item cards roomier. Tested iterations 462-463.
 - 2026-11: Select Customer sheet tabs (All/GST/Non-GST) removed; Select Item picker "+ Add New Material" moved from header to bottom outline action (same style as Add New Customer). Tested iteration 464.
+- 2026-11: Create Invoice Due Date now uses the same DD/MM/YYYY DateField as Invoice Date (quote Expiry Date unchanged).
 

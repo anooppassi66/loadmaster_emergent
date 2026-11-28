@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test at 390x844 of the Create Invoice Due Date change, logged in as admin Task (6363636363/2288, trusted device). Due Date (quote-due-date) now uses the same DateField as Invoice Date (quote-inv-date): same placeholder DD/MM/YYYY, numeric keypad, maxLength 10, 16px Inter-Medium, 48x162 box, same border and radius, a calendar icon (32x44) and a hidden native date input. Auto-suggest from credit days works: with creditDays=30 injected via an intercepted /api/sync response, the due date was 28/12/2026 (invoice date 28/11/2026). Changing the invoice date to 05/12/2026 moved an untouched due date to 04/01/2027. Typing 15012027 masked to 15/01/2027. 31/02/2027 showed 'Enter a valid date (DD/MM/YYYY)' and went back to 15/01/2027 on blur. Picking 2027-02-20 in the calendar gave 20/02/2027. A due date the user had set stayed put when the invoice date changed. Edit pre-fill works: INV-10 shows 27/11/2026, and INV-114 shows 15/12/2026 (that due date was injected). On a quote, Expiry Date is still a PickDateField ('13 Dec 2026') and there is no due-date field. One minor regression: the old PickDateField had minDate=invDate, the new Due Date field does not, so a due date before the invoice date can be typed (01/11/2026 with invoice date 01/12/2026). saveQuote silently changes it to the invoice date. Nothing was saved.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Due Date DateField", "issue": "Regression: the old PickDateField had minDate={invDate}; the new DateField has no minimum. Typing or picking a due date earlier than the invoice date is accepted with no error, and on save it is silently changed to the invoice date (quote.tsx:732/801 `dueDate < date ? date : dueDate`). Reference: /app/frontend/app/quote.tsx:1102-1113", "testID": "quote-due-date", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/due_date_probe.py"],
+  "action_items": [
+    "Optional: show an inline error on Due Date when it is earlier than Invoice Date, e.g. pass error='Due date cannot be before invoice date' to DateField when dueDate < invDate, or add a minDate prop to DateField, so the date is not silently changed on save."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1814 lines; it should be split into smaller modules.",
+    "The DD-MM-YYYY <-> YYYY-MM-DD conversion and regex are copied for Invoice Date and Due Date (quote.tsx:1069-1073 and 1105-1111); a small helper would remove the duplication."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (1 minor regression noted)"},
+  "seed_data_creation": "None. creditDays=30 for GRR (mwyt5zb2-mod0yuf) and dueDate=2026-12-15 for INV-114 were injected only into the browser by intercepting /api/sync. No backend data was changed and no invoice was saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Customers and quotes are read from localStorage (gsm:customers / gsm:quotes), which pull-sync fills from /api/sync. To fake fields without changing the DB, intercept **/api/sync* with page.route and edit data.customers or data.quotes; clear localStorage first so a full pull runs. No Task customer has creditDays. Task invoices with a dueDate: INV-10 mwytbfm7-6do2i92 (due = date 27/11/2026), INV-114 mwzv70kw-8jl7g1i, INV-115. The quote prefill URL /quote?type=invoice&customerId=<id> selects the customer. DateField testIDs: <id>, <id>-cal, <id>-cal-input (web input type=date, use .fill('YYYY-MM-DD')).",
+  "rca_of_issue": ""
+}
