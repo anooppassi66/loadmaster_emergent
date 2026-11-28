@@ -985,8 +985,9 @@ export function QuotesList({
                     <InvoiceListRow
                       rec={rec}
                       ps={!rec.voided ? payStatus.get(rec.id) : undefined}
-                      onMore={() => setMenuRec(rec)}
-                      onPress={() => router.push(`/invoice/${rec.id}` as any)}
+                      // No ⋮ — every action lives on Invoice Details; a
+                      // draft opens straight in the editor.
+                      onPress={() => router.push((isDraftInvoice(rec) && !rec.voided ? `/quote?editId=${rec.id}` : `/invoice/${rec.id}`) as any)}
                     />
                   </NewTripHighlight>
                 );
