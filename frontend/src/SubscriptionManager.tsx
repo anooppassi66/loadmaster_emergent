@@ -676,8 +676,8 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                   onChangeText={setReason}
                   placeholder={
                     planPickerFor === "extend" || planPickerFor === "renew"
-                      ? "Reason (required, saved in audit log)"
-                      : "Reason / note"
+                      ? "Reason"
+                      : "Reason"
                   }
                   placeholderTextColor={colors.muted}
                   style={styles.reasonInput}

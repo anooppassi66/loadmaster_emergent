@@ -1,0 +1,46 @@
+{
+  "summary": "Frontend-only test of Telugu Phase 2 at 390x844 as admin Task (6363636363/2288, deviceId e2e-test-device-1). The Manage → Language → తెలుగు switch works (lm.lang=te, 111 Telugu tokens on Manage), and switching back to English works (0 Telugu tokens on Trips, Add Trip, Add Driver, Advances and Add Expense; English placeholders back). No page errors or crashes. Forms still work: typing in Add Expense amount/note and opening the Add Trip customer sheet both work (nothing was saved). Each page is partly translated. Headers, subtitles, Telugu-only labels, picker placeholders, the trip search placeholder, the Attendance search, the Bhatta table, Supervisor balance labels and the Monthly Expense Report title show Telugu. Three things are missing. (1) SYSTEMIC: no label ending with ' *' is translated when it goes through Field/withRequiredStar (Add Trip: Customer *, DC Date *, Material *, Driver *). (2) Many static strings are missing from the dictionary (list below). (3) Telugu text is cut off with an ellipsis in 4 places. Placeholder checks pass: login 'Phone Number'/'PIN' and Add Driver Monthly Salary = 'Monthly Salary' (English) / 'నెల జీతం' (Telugu). Login placeholders stay English in Telugu mode. No deprecated packages were checked this run (not in scope).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "withRequiredStar (src/RequiredStar.tsx:11-20) + AppText translateChildren (src/AppText.tsx:59-64)", "issue": "Labels ending with ' *' stay English. withRequiredStar returns <>{m[1]}<RequiredStar/></>, so AppText receives a Fragment element (not a string or array) and never translates the inner text. Add Trip shows 'Customer *', 'DC Date *', 'Material *', 'Driver *' in English even though 'Customer' is in the dictionary. This affects every Field/SelectRow/DateField/PaymentFields/MultiPhotoField label with a star. Fix: in withRequiredStar return [m[1], <RequiredStar key='s'/>] (an array, which translateChildren already handles), or call tr(m[1]) and subscribe with useLang.", "testID": "add-trip-customer", "priority": "HIGH"},
+      {"component": "Telugu cut off with ellipsis", "issue": "Cut off at 390px: Add Trip route row 'ఇటీవలి లొకేషన్ ఎంచుకోవడానికి నొక్కండి' (316/250px); Driver details 3rd action button 'ట్రిప్ అడ్వాన్స్' shows 'ట్రిప్ అడ్వా…'; Add Expense category tile 'జీతం అడ్వాన్స్' (Sal. Advance) shows 'జీతం అడ్వా…'; Drivers list row '0 ట్రిప్పులు · 9686658888' cuts off the phone number. Allow 2 lines (numberOfLines=2) or use shorter Telugu text such as 'ట్రిప్ అడ్వా.' / 'అడ్వాన్స్'.", "testID": "", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips tab", "issues": ["English: 'All', 'Non-GST' tabs; 'N billed on GST invoices'; '1 load' / 'N loads' counts"]},
+      {"screen": "Add Trip", "issues": ["English: subtitle 'Log a new delivery', section headers 'TRIP DETAILS', 'VEHICLE & DRIVER', 'ROUTE', 'SALE', 'Purchase Photos', 'Add Photos', 'Save Trip' button, 'DC No' label and placeholder, '+ Add New Customer' in the customer sheet (the dictionary has 'Add New Customer' but the leading '+ ' stops the match)"]},
+      {"screen": "Drivers tab", "issues": ["English: 'Today · 28 Nov', 'Mark Attendance' button, 'Half' stat, 'N% margin', 'All Drivers (N)', singular '1 trip' (plural 'trips' is translated, so rows are inconsistent), '1 driver to settle'"]},
+      {"screen": "Driver details", "issues": ["English: 'Active', 'Payable now', 'Pending', 'This month', 'To settle', 'payable days', 'trips · Last', 'Trip material … · Driver …', 'Loss'/'Profit' badge. Many of these are template strings; split the label from the value so the label can be translated"]},
+      {"screen": "Attendance", "issues": ["English: 'Half' chip count label"]},
+      {"screen": "Driver Daily Bhatta", "issues": ["English: 'Load' prefix in the Trip/DC column (data otherwise)"]},
+      {"screen": "Trip Advances (/supervisor-advances)", "issues": ["English: title 'Advances', subtitle 'Supervisor & driver advance balances', 'TOTAL OUTSTANDING', 'USED', 'Spent'/'Settled' inside the driver row template"]},
+      {"screen": "Supervisor balance", "issues": ["English: 'REMAINING BALANCE'"]},
+      {"screen": "Add Expense", "issues": ["English: subtitle 'Track your daily overheads', payment modes 'Cash', 'Cheque', 'Bank Transfer', 'Choose Photo', 'RECENT EXPENSES', 'Save Expense', recent-row category/source names ('Trip Advance Return', 'Driver Advance', 'Collected from Driver')"]},
+      {"screen": "Monthly Expense Report", "issues": ["English: 'BHATTA' summary header, 'Bhatta'/'Exp' in the row template"]},
+      {"screen": "Add Driver", "issues": ["English: subtitle 'Enter driver details', '24 Hours', 'Day', 'Night', 'Save Driver'"]},
+      {"screen": "Login (Telugu mode)", "issues": ["The 'Phone Number' / 'PIN' placeholders are not translated (no dictionary entries). This is acceptable if login is meant to stay English"]},
+      {"screen": "Telugu font rendering (web preview)", "issues": ["In headless Chromium, Telugu shows broken conjunct shaping because Inter has no Telugu glyphs and the system fallback is used. Check on a device; consider bundling Noto Sans Telugu as a fallback"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/te_helpers.js"],
+  "action_items": [
+    "HIGH: Fix withRequiredStar (src/RequiredStar.tsx) so starred labels are translated. Return an array [m[1], <RequiredStar key='star'/>] instead of a Fragment; AppText translateChildren already translates string items in arrays.",
+    "Add the missing dictionary keys: 'Save Trip', 'Save Driver', 'Save Expense', 'Log a new delivery', 'Trip Details', 'Vehicle & Driver', 'Route', 'Sale', 'Purchase Photos', 'Add Photos', 'DC No', 'DC Date', 'All', 'Non-GST', 'Mark Attendance', 'Half', 'Advances', 'Supervisor & driver advance balances', 'Total Outstanding', 'Used', 'Remaining Balance', 'Track your daily overheads', 'Cash', 'Cheque', 'Bank Transfer', 'Choose Photo', 'Recent Expenses', 'Bhatta', 'Enter driver details', '24 Hours', 'Day', 'Night', 'Active', 'trip' (singular), 'Today', 'Payable now', 'Pending', 'This month', 'To settle'.",
+    "Make tr() ignore a leading '+ ' (like the trailing ' *' / ':' handling), or add '+ Add New Customer'.",
+    "Fix the 4 Telugu text cut-offs listed in ui_bugs (numberOfLines/flexShrink, or shorter Telugu strings).",
+    "Template strings that mix a label with a value ('1 trip · phone', 'Payable now ₹X', 'N billed on GST invoices') need the label in its own Text, or a tr() call on the label part."
+  ],
+  "critical_code_review_comments": [
+    "src/AppText.tsx translateChildren only handles string or array children. Fragments and nested elements (withRequiredStar, conditional fragments) silently skip translation; the code should recurse into Fragment props.children.",
+    "src/i18n.ts tr(): keys longer than 120 characters are never translated, which is fine for UI. Language state is per device (AsyncStorage), as expected."
+  ],
+  "updated_files": ["/app/tests/te_helpers.js (new test helper only, no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "75% (switch, persistence, revert to English, forms, placeholders: pass; full Telugu coverage: partial)"},
+  "seed_data_creation": "None. No data was saved (Add Expense fields typed into but never submitted).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, and lm.lang='te' to start in Telugu; then use 6363636363/2288 (testIDs login-phone, login-pin, login-submit). IDs: driver Paramesh mvsxykav-ag8us34, driver Ramesh mwygd6h6-mwz5tmo, supervisor Rajendar mwylx1v2-taz2nwt (/supervisor-balance/mwylx1v2-taz2nwt). /tests/te_helpers.js returns visible English leaf texts, cut-off Telugu elements (scrollWidth > clientWidth) and input placeholders; read it in the Python script with open() and run it with page.evaluate. Language was left English (lm.lang=en) at the end.",
+  "rca_of_issue": "Starred labels stay English: Field calls withRequiredStar(label), which returns a React Fragment. AppText.translateChildren receives [Fragment, null], and only string array items are passed to tr(), so the label text inside the Fragment is skipped. Add Expense's 'Amount *' is translated only because that screen renders the label string and <RequiredStar/> as direct siblings."
+}

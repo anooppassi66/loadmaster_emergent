@@ -1380,7 +1380,7 @@ export function SettleModal({
             <Text style={modalStyles.lbl}>Who Received</Text>
             <TextInput
               testID="settle-received-by"
-              placeholder="Enter Name"
+              placeholder="Name"
               placeholderTextColor={colors.muted}
               value={receivedBy}
               onChangeText={setReceivedBy}

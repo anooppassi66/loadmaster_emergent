@@ -400,7 +400,7 @@ export function CreditNotesSheet({
           testID="cn-cancel-reason"
           value={cancelReason}
           onChangeText={setCancelReason}
-          placeholder="Reason for cancelling"
+          placeholder="Reason"
           placeholderTextColor={colors.muted}
           style={styles.input}
         />
@@ -434,7 +434,7 @@ export function CreditNotesSheet({
           testID="cn-refund-note"
           value={refundNote}
           onChangeText={setRefundNote}
-          placeholder="Add a note"
+          placeholder="Note"
           placeholderTextColor={colors.muted}
           style={styles.input}
         />

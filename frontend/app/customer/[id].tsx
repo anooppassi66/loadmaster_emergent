@@ -1962,7 +1962,7 @@ export default function CustomerLedgerScreen() {
                 onChangeText={(v) =>
                   setFollowUpModal((prev) => ({ ...prev, note: v }))
                 }
-                placeholder='e.g. "Promised Friday", "Called Mon"'
+                placeholder="Note"
                 placeholderTextColor={colors.muted}
                 style={styles.modalInput}
               />

@@ -298,7 +298,7 @@ export default function RegisterAdminScreen() {
               testID="ra-business"
               label="Business Name"
               icon="business-outline"
-              placeholder="Enter business name"
+              placeholder="Business Name"
               value={businessName}
               onChangeText={(t) => {
                 setBusinessName(t);
@@ -353,7 +353,7 @@ export default function RegisterAdminScreen() {
               autoComplete="name"
               label="Your Name"
               icon="person-outline"
-              placeholder="Enter your name"
+              placeholder="Your Name"
               value={name}
               onChangeText={(t) => {
                 setName(t);
@@ -371,7 +371,7 @@ export default function RegisterAdminScreen() {
               hint="OTP will be sent to this Gmail"
               label="Gmail ID"
               icon="mail-outline"
-              placeholder="Enter your Gmail address"
+              placeholder="Gmail ID"
               value={gmail}
               onChangeText={(t) => {
                 setGmail(t);
@@ -390,7 +390,7 @@ export default function RegisterAdminScreen() {
               label="Phone Number"
               icon="call-outline"
               prefix="+91"
-              placeholder="Enter 10-digit phone number"
+              placeholder="Phone Number"
               value={phone}
               onChangeText={(t) => {
                 setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
@@ -409,7 +409,7 @@ export default function RegisterAdminScreen() {
               onSubmitEditing={() => pin2Ref.current?.focus()}
               label="Create PIN"
               icon="lock-closed-outline"
-              placeholder="4 digits"
+              placeholder="Create PIN"
               value={pin}
               onChangeText={(t) => {
                 setPin(t.replace(/[^\d]/g, "").slice(0, 4));
@@ -431,7 +431,7 @@ export default function RegisterAdminScreen() {
               onSubmitEditing={onSubmit}
               label="Confirm PIN"
               icon="lock-closed-outline"
-              placeholder="Re-enter"
+              placeholder="Confirm PIN"
               value={pin2}
               onChangeText={(t) => {
                 setPin2(t.replace(/[^\d]/g, "").slice(0, 4));

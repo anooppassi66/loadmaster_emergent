@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend-only check of placeholder = label rule (Field in src/ui.tsx forces placeholder = label minus ' *'). Logged in as admin Task (6363636363/2288, deviceId e2e-test-device-1) at 390x844 and read the placeholder of every visible input/textarea on 25+ screens and sheets. Also ran a static audit over app/ and src/ (tests/placeholder_audit.py). Every screen named in the request passes: bank-account-form (all 7 fields), site-form including Reminder Note, add-customer (Name/Phone/Address/Opening Balance/Advance/Credit Days), add-material, add-vehicle, add-expense, add-payment, the Create Invoice item sheet (Material/Description/Qty/Rate/HSN/GST %) and business-settings (Email = 'Email'). add-trip, add-purchase-bill, add-loading-point, profile, forgot-pin, the Add Supervisor form and the driver Bhatta/Rent/PIN fields also pass. Typing into site-name, site-rem-note and add-driver-name works. These inputs still do NOT follow the rule: Add Driver Monthly Salary ('Enter Monthly Salary'), Login (2 fields), Register Admin (6 fields), driver Give Advance 'Given by' ('Name'), supervisor-advances 'Who Received' ('Name'), PaymentFields 'Transaction Reference' ('Reference No.') and the add-customer GST ledger-name field (capital-letter difference only). Pickers (SelectRow) also show descriptive text such as 'Which lorry is this for?'. No data was created. Deprecated packages / SafeAreaView: not in scope this run.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add Driver > Monthly salary", "issue": "Placeholder 'Enter Monthly Salary' but label is 'Monthly salary (₹)'. The Field gets label=\"\" with an explicit placeholder because the screen draws its own label row (with the info icon), so the auto-override never runs. Ref: app/add-driver.tsx:554-557", "testID": "add-driver-salary", "priority": "HIGH"},
+      {"component": "Login", "issue": "Phone placeholder is '10-digit phone number' (label 'Phone Number'). PIN placeholder is '4-digit PIN' (label 'PIN'). Both are raw TextInputs. Ref: app/login.tsx:462, 509", "testID": "login-phone, login-pin", "priority": "HIGH"},
+      {"component": "Register Admin (IconField)", "issue": "The local IconField passes the placeholder straight to TextInput, so the label rule does not apply. Mismatches: 'Enter business name' (Business Name), 'Enter your name' (Your Name), 'Enter your Gmail address' (Gmail ID), 'Enter 10-digit phone number' (Phone Number), '4 digits' (Create PIN), 'Re-enter' (Confirm PIN). Ref: app/register-admin.tsx:301-434, 665", "testID": "ra-business, ra-name, ra-gmail, ra-phone, ra-pin, ra-pin2", "priority": "HIGH"},
+      {"component": "Give Advance sheet (driver detail > Quick Advance)", "issue": "Placeholder 'Name' but label is 'Given by (optional)'. Ref: app/supervisor-advances.tsx:972", "testID": "give-advance-givenby", "priority": "MEDIUM"},
+      {"component": "Supervisor advances > Who Received", "issue": "Raw TextInput placeholder 'Name' under the label 'Who Received'. Ref: app/supervisor-advances.tsx:1383", "testID": "-", "priority": "LOW"},
+      {"component": "PaymentFields (users / payments / SubscriptionManager)", "issue": "Placeholder 'Reference No.' under the label 'Transaction Reference'. Ref: src/PaymentFields.tsx:145", "testID": "<prefix>-ref", "priority": "LOW"},
+      {"component": "Add Customer > GST ledger edit", "issue": "Placeholder 'Business / Ledger name' vs label text 'Business / Ledger Name' (lowercase n). The label is a separate Text and the Field gets label=\"\". Ref: app/add-customer.tsx:462-467", "testID": "add-customer-ledger-name", "priority": "LOW"},
+      {"component": "SelectRow pickers", "issue": "Picker placeholders don't match their labels: 'Which lorry is this for?' (label Vehicle, add-expense.tsx:394), 'Tap to pick a recent location' (add-trip.tsx:1696, create-new-trip.tsx:362), 'Pick a customer' (customer-report.tsx:531), 'All Tenants (unassigned)' (add-customer.tsx:296). They are pickers, not text inputs, but they break the 'no extra text' request.", "testID": "add-expense-vehicle", "priority": "LOW"},
+      {"component": "Customer default-rate inputs (Add Customer)", "issue": "Placeholders show the material's default rate (e.g. '₹750', '₹580') rather than the label. This may be intended as a hint value, so it needs confirming with the user.", "testID": "customer-rate-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Users > Add Supervisor", "issues": ["In the half-width column at 390px the 'Confirm PIN' placeholder is cut off to 'Confirm F' because the lock and eye icons take up the space."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/placeholder_audit.py"],
+  "action_items": [
+    "add-driver.tsx:557 — change the placeholder to 'Monthly Salary' (or match the label text).",
+    "login.tsx:462/509 — change the placeholders to 'Phone Number' and 'PIN'.",
+    "register-admin.tsx IconField — set placeholder = label (strip ' *') inside IconField, the same way Field does.",
+    "supervisor-advances.tsx:972 — 'Given by'. supervisor-advances.tsx:1383 — 'Who Received'. PaymentFields.tsx:145 — 'Transaction Reference'. add-customer.tsx:467 — 'Business / Ledger Name'.",
+    "Optionally make the SelectRow placeholders label-like ('Vehicle', 'Location', 'Customer') to fully meet the 'no extra text' request.",
+    "Run `python3 /app/tests/placeholder_audit.py` to list any remaining non-Field placeholders."
+  ],
+  "critical_code_review_comments": [
+    "The Field override only works when label is non-empty. Several screens draw their own label Text and pass label=\"\" plus a custom placeholder, which skips the rule. Consider adding a placeholderLabel prop, or auditing every label=\"\" usage.",
+    "Local wrapper inputs (register-admin IconField, raw TextInputs) don't go through Field, so the rule has to be applied in each one separately."
+  ],
+  "updated_files": ["/app/tests/placeholder_audit.py (new static audit script; no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "~88% (every field on the requested screens passes; 15 inputs on other screens fail, plus SelectRow wording)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then log in with 6363636363/2288 using testIDs login-phone, login-pin, login-submit. Use the JS dump of input placeholders together with the previous-sibling label text. Not checked: the add-customer GST ledger flow (needs GSTIN verification), the supervisor-balance modals, super-admin PlanEditSheet / SuperAdminCenter (Fields with labels, so they should be overridden) and the driver-dashboard driver role."
+}

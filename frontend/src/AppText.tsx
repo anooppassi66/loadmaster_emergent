@@ -59,7 +59,7 @@ function withFamily(style: TextProps["style"]) {
 function translateChildren(children: React.ReactNode, lang: Lang): React.ReactNode {
   if (lang === "en") return children;
   if (typeof children === "string") return tr(children, lang);
-  if (Array.isArray(children)) return children.map((c) => (typeof c === "string" ? tr(c, lang) : c));
+  if (Array.isArray(children)) return children.map((c) => (typeof c === "string" || Array.isArray(c) ? translateChildren(c, lang) : c));
   return children;
 }
 

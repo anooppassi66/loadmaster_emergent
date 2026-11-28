@@ -410,7 +410,7 @@ export default function RegisterSubscriptionScreen() {
               testID="rs-edit-name"
               value={editName}
               onChangeText={setEditName}
-              placeholder="Enter business name"
+              placeholder="Business Name"
               placeholderTextColor={colors.muted}
               autoCapitalize="words"
               style={s.input}

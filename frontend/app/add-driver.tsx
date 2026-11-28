@@ -554,7 +554,7 @@ export default function AddDriverScreen() {
                 testID="add-driver-salary"
                 icon="cash-outline"
                 label=""
-                placeholder="Enter Monthly Salary"
+                placeholder="Monthly Salary"
                 value={salary}
                 onChangeText={(t) => {
                   setSalary(t.replace(/[^\d]/g, ""));

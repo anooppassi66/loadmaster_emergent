@@ -59,7 +59,13 @@ export function tr(s: string, lang: Lang = current): string {
   if (lang === "en" || !s) return s;
   const k = s.trim();
   if (!k || k.length > 120) return s;
-  const hit = DICTS[lang][k.toLowerCase()];
-  if (!hit) return s;
+  let hit = DICTS[lang][k.toLowerCase()];
+  if (!hit) {
+    // "Customer *" / "Vehicle Number:" / "+ Add New Customer" → translate the bare label.
+    const m = k.match(/^(\+\s*)?(.*?)(\s*[*:])?$/);
+    const base = m && (m[1] || m[3]) ? DICTS[lang][m[2].trim().toLowerCase()] : undefined;
+    if (!base) return s;
+    hit = (m![1] || "") + base + (m![3] || "");
+  }
   return s === k ? hit : s.replace(k, hit);
 }

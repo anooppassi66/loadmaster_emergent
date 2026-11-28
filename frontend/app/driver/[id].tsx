@@ -729,7 +729,7 @@ export default function DriverDetailsScreen() {
                 style={({ pressed }) => [styles.quickBtn, pressed && { opacity: 0.85 }]}
               >
                 <Ionicons name="wallet-outline" size={18} color={colors.brandPrimary} />
-                <Text style={styles.quickText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                <Text style={styles.quickText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}>
                   Trip Advance
                 </Text>
               </Pressable>

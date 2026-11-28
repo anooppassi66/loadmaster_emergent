@@ -459,7 +459,7 @@ export default function LoginScreen() {
                 if (errors.phone || errors.form)
                   setErrors((e) => ({ ...e, phone: undefined, form: undefined }));
               }}
-              placeholder="10-digit phone number"
+              placeholder="Phone Number"
               placeholderTextColor="#94A3B8"
               keyboardType="number-pad"
               maxLength={10}
@@ -506,7 +506,7 @@ export default function LoginScreen() {
               }}
               onFocus={() => setFocused("pin")}
               onBlur={() => setFocused((f) => (f === "pin" ? null : f))}
-              placeholder="4-digit PIN"
+              placeholder="PIN"
               placeholderTextColor="#94A3B8"
               keyboardType="number-pad"
               secureTextEntry={!showPin}

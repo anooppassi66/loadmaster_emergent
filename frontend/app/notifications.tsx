@@ -941,7 +941,7 @@ export default function NotificationsScreen() {
                 onChangeText={(v) =>
                   setEditModal((prev) => ({ ...prev, note: v }))
                 }
-                placeholder='e.g. "Promised Friday"'
+                placeholder="Note"
                 placeholderTextColor={colors.muted}
                 style={styles.modalInput}
               />

@@ -464,7 +464,7 @@ export default function AddCustomerScreen() {
                     <Field
                       testID="add-customer-ledger-name"
                       label=""
-                      placeholder="Business / Ledger name"
+                      placeholder="Business / Ledger Name"
                       value={ledgerName}
                       onChangeText={setLedgerName}
                       autoFocus

@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only retest of Telugu Phase 2 at 390x844 as admin Task (6363636363/2288, deviceId e2e-test-device-1). Switching language in the UI works both ways: Manage → manage-language → language-sheet → తెలుగు sets lm.lang=te and shows the 'Language changed' toast, and choosing English sets lm.lang=en. FIXED (1): starred labels on Add Trip now show in Telugu with a red star (rgb(220,38,38)): కస్టమర్ *, DC తేదీ *, మెటీరియల్ *, డ్రైవర్ *, సైట్ లొకేషన్ *, పరిమాణం *, రేటు (₹) *. FIXED (2): the customer sheet shows '+ కొత్త కస్టమర్ జోడించు'. FIXED (3): these iteration-471 strings now show in Telugu: Add Trip subtitle, section titles, Purchase Photos, Add Photos, DC No and Save Trip; Trips All and Non-GST; Drivers Mark Attendance and Half; Driver details Active; Advances title, subtitle, TOTAL OUTSTANDING and USED; REMAINING BALANCE; Add Expense Cash, Cheque, Bank Transfer, Choose Photo, RECENT EXPENSES and Save Expense; Add Driver subtitle, 24 Hours, Day, Night and Save Driver; BHATTA. A scan of the Supervisor Advances, Supervisor Balance, Add Driver, Monthly Expense Report and Attendance pages found no static English except data and brand names. FIXED (4): 2 of the 4 cut-off spots: the Add Trip route row ('ఇటీవలి లొకేషన్ ఎంచుకోండి') and the Add Expense 'జీతం అడ్వా.' tile now fit. STILL CUT OFF: (a) on Driver details, the quick-action button 'ట్రిప్ అడ్వాన్స్' (107px of text in a 94px button, shows 'ట్రిప్ అడ్వ…'); (b) on the Drivers list, row '0 ట్రిప్పులు · 9686658888' (160/157px). English regression: PASS. Red * shows on Add Trip, Add Customer, Bank Account (Bank Name, Account Number) and Add Expense. English mode shows 0 Telugu characters, and '+ Add New Customer' is back in English. No page errors. No data was created. Language left English. Deprecated packages were not checked (not in scope).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Driver details quick-action button (app/driver/[id].tsx:732, styles.quickText numberOfLines=1)", "issue": "'ట్రిప్ అడ్వాన్స్' is still cut off ('ట్రిప్ అడ్వ…'). The text is 107px wide and the button has 94px. Use a shorter Telugu label for this button (e.g. 'అడ్వాన్స్'), or allow 2 lines / adjustsFontSizeToFit.", "testID": "driver-quick-advance", "priority": "MEDIUM"},
+      {"component": "Drivers list row meta (app/(tabs)/drivers.tsx:574)", "issue": "'0 ట్రిప్పులు · 9686658888' is cut off at the phone number's last digits (160/157px). Same row: singular 'trip' stays English ('1 trip · 9912159294') because the string piece is 'trip', and the dictionary only has '1 trip'. Add a 'trip' key and shorten the text or allow wrapping.", "testID": "", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Remaining English (template strings, known limitation)", "issues": ["Trips: '21 billed on GST invoices', '1 load'", "Drivers: 'Today · 28 Nov', '16% margin', 'All Drivers (2)', '1 trip', '1 driver to settle'", "Driver details: 'Payable now ₹X', 'Earned ₹X', 'Pending ₹X', 'This month ₹X', 'To settle ₹X', 'N payable days', 'N trips · Last …', 'Trip material ₹X · Driver ₹X', 'Loss · -58%', '24h duty · ₹X/mo' (the dictionary has 'Payable now' and 'This month', but they are inside template strings at app/driver/[id].tsx:760-785)", "Add Expense recent rows: 'Trip Advance Return', 'Driver Advance', 'Collected from Driver' (data or category names)", "Manage: 'Sign out (Name)', 'Largest: Trips'"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/te_helpers.js"],
+  "action_items": [
+    "Fix the 'ట్రిప్ అడ్వాన్స్' cut-off on the Driver details quick button (driver-quick-advance) with a shorter Telugu string or adjustsFontSizeToFit.",
+    "Add a dictionary key 'trip' (singular) and fix the cut-off of the Drivers-row meta text '0 ట్రిప్పులు · phone'.",
+    "Optional: put the labels in driver-details row subtitles (Payable now / Pending / This month / To settle) in their own Text or call tr() on the label, because the dictionary entries exist but are never matched."
+  ],
+  "critical_code_review_comments": [
+    "RequiredStar fix works: withRequiredStar returns [label, <RequiredStar/>], and translateChildren recurses into arrays. Fragments are still not traversed, so any other Fragment-wrapped label would stay English.",
+    "tr() regex ^(\\+\\s*)?(.*?)(\\s*[*:])?$ handles the '+ ' prefix and the trailing '*' / ':' correctly."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "92% (all 4 fixes verified; English regression passes; 2 of 4 cut-off spots still cut off)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1 and lm.lang ('te' or 'en') before reload, then use 6363636363/2288 (login-phone, login-pin, login-submit). Driver Paramesh id mvsxykav-ag8us34, supervisor Rajendar mwylx1v2-taz2nwt. In browser_automation, f-string screenshot paths break the tool; use literal paths. Language left English.",
+  "rca_of_issue": "Remaining cut-offs: Telugu text is wider than the fixed-width numberOfLines=1 containers. Singular 'trip' is untranslated because the Drivers row renders 'trip' as its own child string, and the added key was '1 trip'."
+}

@@ -66,7 +66,7 @@ export function VoidInvoiceSheet({
           <Field
             testID="void-reason"
             label="Void Reason *"
-            placeholder="Why is this invoice being voided?"
+            placeholder="Reason"
             value={reason}
             onChangeText={setReason}
           />

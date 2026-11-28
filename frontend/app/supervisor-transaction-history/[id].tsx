@@ -618,7 +618,7 @@ export default function SupervisorTransactionHistoryScreen() {
               testID="edit-note"
               value={editNote}
               onChangeText={setEditNote}
-              placeholder="Enter Note"
+              placeholder="Note"
               placeholderTextColor={colors.muted}
               style={styles.editInput}
             />

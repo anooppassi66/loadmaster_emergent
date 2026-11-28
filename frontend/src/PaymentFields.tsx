@@ -142,7 +142,7 @@ export function PaymentFields({ value, onChange, price, testIDPrefix = "pay", pa
             testID={`${testIDPrefix}-ref`}
             value={value.ref}
             onChangeText={(t) => set({ ref: t })}
-            placeholder="UPI / bank ref no."
+            placeholder="Transaction Reference"
             placeholderTextColor={colors.muted}
             style={styles.input}
             autoCapitalize="characters"

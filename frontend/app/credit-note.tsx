@@ -325,7 +325,7 @@ export default function CreateCreditNote() {
                 testID="cn-note"
                 value={note}
                 onChangeText={setNote}
-                placeholder="e.g. 2 tons returned — wet sand"
+                placeholder={reason === "other" ? "Reason Details" : "Note"}
                 placeholderTextColor={colors.muted}
                 style={styles.input}
               />

@@ -306,7 +306,7 @@ export default function PaymentsScreen() {
             testID="subpay-refund-reason"
             value={refundReason}
             onChangeText={setRefundReason}
-            placeholder="Why is this money returned?"
+            placeholder="Reason"
             placeholderTextColor={colors.muted}
             style={styles.input}
           />

@@ -1308,7 +1308,7 @@ export default function SupervisorBalanceDetailScreen() {
             />
             <TextInput
               testID="advance-note"
-              placeholder="Add a note"
+              placeholder="Note"
               placeholderTextColor={colors.muted}
               value={note}
               onChangeText={setNote}
@@ -1506,7 +1506,7 @@ export default function SupervisorBalanceDetailScreen() {
             />
             <TextInput
               testID="settle-note"
-              placeholder="Add a note"
+              placeholder="Note"
               placeholderTextColor={colors.muted}
               value={note}
               onChangeText={setNote}
@@ -1638,7 +1638,7 @@ export default function SupervisorBalanceDetailScreen() {
               testID="edit-note"
               value={editNote}
               onChangeText={setEditNote}
-              placeholder="Enter Note"
+              placeholder="Note"
               placeholderTextColor={colors.muted}
               style={styles.input}
             />

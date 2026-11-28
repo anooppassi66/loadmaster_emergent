@@ -581,7 +581,7 @@ export function SupplierPayFlow({
               <View style={st.manualBox}>
                 <TextInput
                   testID="pay-manual-upi"
-                  placeholder="Paste UPI QR link or UPI ID"
+                  placeholder="UPI ID"
                   placeholderTextColor="rgba(255,255,255,0.55)"
                   value={manual}
                   onChangeText={setManual}

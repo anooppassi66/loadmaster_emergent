@@ -953,7 +953,7 @@ export default function GstStatementScreen() {
             testID="gst-lock-reason"
             value={lockReason}
             onChangeText={setLockReason}
-            placeholder="Reason to unlock (required)"
+            placeholder="Reason"
             placeholderTextColor={colors.muted}
             style={styles.lockInput}
           />

@@ -12,10 +12,5 @@ export function withRequiredStar(label: React.ReactNode): React.ReactNode {
   if (typeof label !== "string") return label;
   const m = label.match(/^(.*?)\s*\*\s*$/);
   if (!m) return label;
-  return (
-    <>
-      {m[1]}
-      <RequiredStar />
-    </>
-  );
+  return [m[1], <RequiredStar key="req" />];
 }

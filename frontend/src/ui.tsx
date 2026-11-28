@@ -117,6 +117,9 @@ type FieldProps = TextInputProps & {
 };
 
 export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, icon, prefix, compact, optional, height, ...rest }: FieldProps) {
+  // App standard (client request, Nov 2026): a labelled input's
+  // placeholder is exactly its label — no "e.g." / sample text.
+  if (label && label.trim()) rest.placeholder = label.replace(/\s*\*\s*$/, "").trim();
   // Focus ring (design review, Oct 2026): a 1.5px brand-blue border while
   // the field is active so the user can tell which box they're typing in,
   // even outdoors in glare. Error state still wins over the focus ring.
