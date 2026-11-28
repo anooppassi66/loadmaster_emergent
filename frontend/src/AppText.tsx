@@ -7,6 +7,7 @@ import {
   type TextProps,
   type TextStyle,
 } from "react-native";
+import { tr, useLang, type Lang } from "./i18n";
 
 /**
  * App-wide typography gate — every Text / TextInput in the product
@@ -55,20 +56,38 @@ function withFamily(style: TextProps["style"]) {
   ];
 }
 
+function translateChildren(children: React.ReactNode, lang: Lang): React.ReactNode {
+  if (lang === "en") return children;
+  if (typeof children === "string") return tr(children, lang);
+  if (Array.isArray(children)) return children.map((c) => (typeof c === "string" ? tr(c, lang) : c));
+  return children;
+}
+
 export const AppText = React.forwardRef<RNText, TextProps>(
   function AppText(props, ref) {
-    return <RNText ref={ref} {...props} style={withFamily(props.style)} />;
+    const lang = useLang();
+    return (
+      <RNText ref={ref} {...props} style={withFamily(props.style)}>
+        {translateChildren(props.children, lang)}
+      </RNText>
+    );
   },
 );
 
 export const AppTextInput = React.forwardRef<RNTextInput, TextInputProps>(
   function AppTextInput(props, ref) {
+    const lang = useLang();
     // Input font weight is a PER-FIELD design decision (client request,
     // Oct 2026): the wrapper only maps whatever fontWeight the call-site
     // style carries to the matching Inter cut — money/count entries use
     // 600, OTP codes 900, plain text fields 400. No global forcing.
     return (
-      <RNTextInput ref={ref} {...props} style={withFamily(props.style)} />
+      <RNTextInput
+        ref={ref}
+        {...props}
+        placeholder={props.placeholder ? tr(props.placeholder, lang) : props.placeholder}
+        style={withFamily(props.style)}
+      />
     );
   },
 );

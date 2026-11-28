@@ -15,12 +15,16 @@ import { hasAccess, useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useToast } from "../src/Toast";
 import { colors, radius, spacing } from "../src/theme";
+import { PickerModal } from "../src/Picker";
+import { LANGS, setLang, useLang, type Lang } from "../src/i18n";
 
 export default function ManageScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user: me, refresh: refreshAuth } = useAuth();
   const toast = useToast();
+  const lang = useLang();
+  const [langOpen, setLangOpen] = useState(false);
 
   // --- Storage health ---
   const [storage, setStorage] = useState<{
@@ -281,6 +285,14 @@ export default function ManageScreen() {
           />
         ) : null}
         <Row
+          icon="language-outline"
+          label="Language"
+          hint="App language"
+          value={LANGS.find((l) => l.id === lang)?.label}
+          testID="manage-language"
+          onPress={() => setLangOpen(true)}
+        />
+        <Row
           icon="cloud-outline"
           label="Data Backup"
           hint="Export all data to a JSON file"
@@ -341,6 +353,19 @@ export default function ManageScreen() {
         />
         </Group>
       </ScrollView>
+      <PickerModal
+        testID="language-sheet"
+        visible={langOpen}
+        onClose={() => setLangOpen(false)}
+        title="Language / భాష"
+        selectedId={lang}
+        options={LANGS.map((l) => ({ id: l.id, label: l.label, ...(l.id !== "en" ? { hint: l.hint } : {}) }))}
+        onSelect={(id) => {
+          if (id === lang) return;
+          setLang(id as Lang);
+          toast.success("Language changed");
+        }}
+      />
     </View>
   );
 }
@@ -371,6 +396,7 @@ function Row({
   testID,
   onPress,
   danger,
+  value,
 }: {
   icon: string;
   label: string;
@@ -378,6 +404,8 @@ function Row({
   testID?: string;
   onPress: () => void;
   danger?: boolean;
+  /** Current value shown before the chevron (e.g. selected language). */
+  value?: string;
 }) {
   return (
     <Pressable
@@ -411,6 +439,7 @@ function Row({
         </Text>
         <Text style={styles.hint} numberOfLines={1}>{hint}</Text>
       </View>
+      {value ? <Text style={styles.rowValue} numberOfLines={1}>{value}</Text> : null}
       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
   );
@@ -430,6 +459,7 @@ function prettyKey(k: string): string {
 }
 
 const styles = StyleSheet.create({
+  rowValue: { fontSize: 13, fontWeight: "700", color: colors.brand, marginRight: 2 },
   storageCard: {
     backgroundColor: colors.surface,
     borderColor: colors.border,

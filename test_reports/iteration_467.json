@@ -1,0 +1,40 @@
+{
+  "summary": "Frontend-only test of Language option Phase 1 (English | తెలుగు) at 390x844, logged in with 6363636363/2288 and trusted device e2e-test-device-1. The account shows as 'Ravindar' on tenant PRASARA AGGREGATES. All requested flows passed. Manage → SETTINGS & DATA → Language row (manage-language) shows 'English'. Tapping it opens language-sheet titled 'Language / భాష' with English ✓ and తెలుగు (hint Telugu). Picking తెలుగు closes the sheet and the UI switches right away with no reload: నిర్వహణ, మాస్టర్ డేటా, మెటీరియల్స్, భాష, row value తెలుగు, toast 'భాష మార్చబడింది'. Tabs show హోమ్ / పార్టీలు / ట్రిప్పులు / లాభ నష్టాలు. Home quick actions and section titles in the dictionary are translated. localStorage lm.lang=te and Telugu stays after a reload. Customer names, amounts and dates did not change. Create Invoice (/quote?type=invoice) and Add Trip (/add-trip) open in Telugu mode with no crash and no page errors. Switching back to English brings back all English text with no Telugu left on Manage or Home (lm.lang=en). Language is left as English. Problems found: Telugu text is cut off with an ellipsis in 2 Home quick-action labels and 4 Manage hints, and many strings are still English (expected for phase 1, listed below). The Drivers tab is not in the bottom bar for this admin because tabs are filtered by role, so 'డ్రైవర్లు' could not be checked on the tab bar. It does show on Manage.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home Quick Create grid", "issue": "Telugu labels are cut off with an ellipsis: 'ట్రిప్ బుక్ చేయి' (Book Trip) shows as 'ట్రిప్ బు…' (scrollWidth 98 vs width 77) and 'ట్రిప్ అప్పగించు' (Assign Trip) shows as 'ట్రిప్ అ…' (108 vs 77). They fit in English. Fix: allow 2 lines, use adjustsFontSizeToFit, or use shorter words (e.g. 'ట్రిప్ బుక్', 'అప్పగించు').", "testID": "home quick-action tiles", "priority": "MEDIUM"},
+      {"component": "Manage Row hint (numberOfLines=1)", "issue": "These Telugu hints are cut off with an ellipsis at 390px: Quotation 'కొటేషన్లు — చరిత్ర, మళ్ళీ తెరవండి, మార్చండి, తొలగించండి', Invoice 'ఇన్వాయిస్‌లు — చరిత్ర…', GST Statement 'నెలవారీ GSTR-1 అమ్మకాల స్టేట్‌మెంట్ & P…', Invoice Tracker 'వెండర్ ఇన్వాయిస్‌లు పెండింగ్, అందినవి & ఫైల్…'. Fix: shorten the translations or allow numberOfLines={2} for hints.", "testID": "manage-quotes, manage-invoices, manage-gst-statement, manage-purchase-bills", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (Telugu)", "issues": ["Still English: You'll Pay (Suppliers), All settled, 'N invoice overdue', 'past the due date', View, Setup 5/7, 'Next: add Logo', Add, '2 invoices need E-Way Bill', 'Value is above the E-Way Bill limit', Create, '1 draft to approve', 'Review and publish', Review, Quantity, Collected, 'N billed', 'N trip', Notes (FAB)", "More sheet: section titles STAFF and SALES are English while ట్రిప్పులు and మరిన్ని are Telugu, so the sheet mixes both. All row hints are English: 'Record a finished trip yourself', 'Driver attendance, advance', 'Salary, attendance, advance', 'See all invoices and their status', 'Business, users, reports'"]},
+      {"screen": "Manage (Telugu)", "issues": ["Still English: 'Manage your Supervisors' / 'Add Admins & Supervisors' (Users hint), 'ADMIN · View profile' (built from a template, so it never matches the dictionary), 'Sign out (Name)', and 'X KB of Y MB used · Largest: Trips'"]},
+      {"screen": "Tabs / other screens (Telugu)", "issues": ["Parties: 'You'll get/You'll pay', All/GST/Non-GST, 'Search customers', 'Will give', Settled, 'No transactions yet', 'Add New Customer'", "Trips: 'All Trips', 'Track every load', Drafts, All, 'N loads', 'Add New Trip'", "P&L: 'Profit & Loss', 'This Month', '+ Expense', 'Last Month', REVENUE, 'MATERIAL COST', 'Net Profit', 'Monthly P&L Report', DAILY BREAKDOWN", "Create Invoice and Add Trip are mostly English, with a few words in Telugu (కస్టమర్ above 'Bill To', మొత్తం next to 'Sub Total', ఖర్చులు / కొనుగోలు ఐచ్ఛికం in Add Trip). The mix looks odd. This is expected for phase 1."]},
+      {"screen": "All Telugu text (test environment)", "issues": ["Telugu letters looked split apart in the headless browser because the test machine has no Telugu font (fc-list shows no Noto Sans Telugu). Real Android and iOS phones fall back to a system Telugu font, but the web preview depends on the user's OS. Consider bundling Noto Sans Telugu and checking on a real phone."]}
+    ],
+    "react_native_issues": [
+      {"component": "CollapsibleSection raw Text", "issue": "This file imports Text from react-native instead of AppText, so section titles and summaries are never translated (and do not get the Inter font). Reference: /app/frontend/src/CollapsibleSection.tsx:3"}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_467.json"],
+  "action_items": [
+    "Fix the cut-off Telugu labels in the Home Quick Create grid (Book Trip, Assign Trip): use 2 lines, auto-shrink, or shorter Telugu words.",
+    "Shorten the Telugu hints on Manage for Quotation, Invoice, GST Statement and Invoice Tracker, or allow 2 lines.",
+    "Switch src/CollapsibleSection.tsx (line 3) to AppText so its text gets translated and uses the Inter font.",
+    "Phase 2: add dictionary entries for the strings listed in design_issues. Translate template strings (e.g. 'View profile', 'Sign out', storage text, 'N invoices overdue') by calling tr() on the static parts.",
+    "Consider bundling Noto Sans Telugu for web and setting it as a fallback when lang=te."
+  ],
+  "critical_code_review_comments": [
+    "i18n.ts: matching is exact and ignores case, and AppText translates every plain string child. User data that happens to equal a dictionary key (a customer, site or expense note named 'Home', 'Customer', 'Supplier', 'Paid', 'Pending', 'Done', 'Total', 'Sites') would be translated. The requirement says user data must never change. Consider an opt-out prop (e.g. noTranslate) on AppText where names or notes are shown.",
+    "i18n.ts: the saved language is read from AsyncStorage asynchronously when the module loads. After a reload the first render is in English and then switches to Telugu, so the text flickers briefly. Minor; you could load the language before hiding the splash screen.",
+    "AppText only translates string children that sit directly inside it. Strings built from templates or with variables mixed in are never translated. This is by design but explains most of the English left over."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% of the requested flows passed (7/7). 2 layout issues with cut-off Telugu text found."},
+  "seed_data_creation": "None. No data was created or changed. lm.lang is left as 'en'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then use 6363636363/2288 at /login. The account shows as 'Ravindar', tenant PRASARA AGGREGATES. To start in Telugu, set localStorage lm.lang='te' before the app loads. Language row testID: manage-language. Sheet testID: language-sheet; options: picker-option-en and picker-option-te. Bottom tabs (tab-index, tab-customers, tab-trips, tab-pnl) do not include Drivers for this admin (filtered by role). Find cut-off text with an element check: scrollWidth > clientWidth on leaf div[dir=auto] containing characters U+0C00–U+0C7F.",
+  "rca_of_issue": "Cut-off text: Telugu words are about 30–40% wider than the English ones, while the Home quick-action labels (77px wide) and Manage Row hints use numberOfLines={1}."
+}
