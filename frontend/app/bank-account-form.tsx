@@ -9,7 +9,8 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import { footerBar, footerPadBottom } from "../src/footerBar";
 import { apiPatchBusinessSettings } from "../src/api";
 import { deleteBankAccount, getMyAdminScope, listBankAccounts, saveBankAccount } from "../src/store";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, spacing } from "../src/theme";
+import { FormSection } from "../src/FormSection";
 import { useToast } from "../src/Toast";
 import { Button, Field } from "../src/ui";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -150,12 +151,20 @@ export default function BankAccountForm() {
         }
       />
       <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Field testID="bank-name" label="Bank Name *" placeholder="Bank name" value={f.bankName} onChangeText={set("bankName")} error={errs.bankName} />
-        <Field testID="bank-holder" label="Account Holder Name" placeholder="Account holder name" value={f.holderName} onChangeText={set("holderName")} />
-        <Field testID="bank-number" label="Account Number *" placeholder="Account number" keyboardType="number-pad" value={f.accountNumber} onChangeText={set("accountNumber")} error={errs.accountNumber} />
-        <Field testID="bank-ifsc" label="IFSC" placeholder="IFSC code" autoCapitalize="characters" value={f.ifsc} onChangeText={set("ifsc")} error={errs.ifsc} />
-        <Field testID="bank-branch" label="Branch" placeholder="Branch" value={f.branch} onChangeText={set("branch")} />
-        <Text style={styles.label}>Account Type</Text>
+        <FormSection title="Bank Details" testID="bank-sec-details">
+          <Field testID="bank-name" label="Bank Name *" icon="business-outline" placeholder="e.g. State Bank of India" value={f.bankName} onChangeText={set("bankName")} error={errs.bankName} />
+          <Field testID="bank-holder" label="Account Holder Name" icon="person-outline" placeholder="Name as per bank" value={f.holderName} onChangeText={set("holderName")} />
+          <Field testID="bank-number" label="Account Number *" icon="card-outline" placeholder="Account number" keyboardType="number-pad" mono value={f.accountNumber} onChangeText={set("accountNumber")} error={errs.accountNumber} />
+          <View style={styles.row2}>
+            <View style={{ flex: 1 }}>
+              <Field testID="bank-ifsc" label="IFSC" placeholder="SBIN0001234" autoCapitalize="characters" mono value={f.ifsc} onChangeText={set("ifsc")} error={errs.ifsc} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Field testID="bank-branch" label="Branch" placeholder="Branch" value={f.branch} onChangeText={set("branch")} />
+            </View>
+          </View>
+        </FormSection>
+        <FormSection title="Account Type & UPI" testID="bank-sec-type">
         <View style={styles.chipRow}>
           {["Current", "Savings"].map((t) => (
             <Pressable
@@ -168,7 +177,9 @@ export default function BankAccountForm() {
             </Pressable>
           ))}
         </View>
-        <Field testID="bank-upi" label="UPI ID" placeholder="UPI ID" autoCapitalize="none" value={f.upiId} onChangeText={set("upiId")} />
+        <Field testID="bank-upi" label="UPI ID" icon="qr-code-outline" placeholder="name@bank" autoCapitalize="none" value={f.upiId} onChangeText={set("upiId")} />
+        </FormSection>
+        <FormSection title="Cheque" testID="bank-sec-cheque">
         <BillPhotoField
           testID="bank-cheque-photo"
           label="Cheque Photo"
@@ -177,8 +188,13 @@ export default function BankAccountForm() {
           value={chequePhoto}
           onChange={(u) => setChequePhoto(u || "")}
         />
-        <Field testID="bank-cheque-note" label="Cheque Details" placeholder="Cheque details" value={f.chequeNote} onChangeText={set("chequeNote")} />
+        <Field testID="bank-cheque-note" label="Cheque Details" icon="document-text-outline" placeholder="e.g. Cheque book no., signatory" value={f.chequeNote} onChangeText={set("chequeNote")} />
+        </FormSection>
+        <FormSection title="Invoice Settings" testID="bank-sec-primary" style={styles.primaryCard}>
         <View style={styles.primaryRow}>
+          <View style={styles.primaryIcon}>
+            <Ionicons name="star" size={18} color={primary ? colors.brand : colors.muted} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.primaryTitle}>Primary account</Text>
             <Text style={styles.primarySub}>
@@ -187,6 +203,7 @@ export default function BankAccountForm() {
           </View>
           <Switch testID="bank-primary" value={primary} onValueChange={(v) => setPrimary(wasPrimary ? true : v)} disabled={wasPrimary} trackColor={{ true: colors.brand, false: colors.border }} />
         </View>
+        </FormSection>
       </KeyboardAwareScrollView>
       <View style={[footerBar, { paddingBottom: footerPadBottom(insets.bottom) }]}>
         <Button testID="bank-save" label={busy ? "Saving…" : id ? "Save Changes" : "Save Bank Account"} onPress={onSave} disabled={busy} fullWidth />
@@ -196,16 +213,17 @@ export default function BankAccountForm() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
-  // Same rhythm as Add Trip: Field owns its bottom margin, no extra gap.
+  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   body: { padding: spacing.lg, paddingBottom: spacing.xl },
-  label: { fontSize: 14, fontWeight: "600", color: colors.onSurface, marginBottom: 8 },
-  chipRow: { flexDirection: "row", gap: 8, marginBottom: spacing.lg },
-  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, justifyContent: "center" },
-  chipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  chipText: { fontSize: 13, fontWeight: "600", color: colors.onSurface },
-  chipTextOn: { color: colors.onBrand },
-  primaryRow: { flexDirection: "row", alignItems: "center", minHeight: 56, gap: spacing.md },
+  row2: { flexDirection: "row", gap: spacing.sm },
+  chipRow: { flexDirection: "row", gap: 8, marginBottom: spacing.md },
+  chip: { flex: 1, minHeight: 44, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  chipOn: { backgroundColor: colors.brandTertiary, borderColor: colors.brandPrimary },
+  chipText: { fontSize: 15, fontWeight: "700", color: colors.muted },
+  chipTextOn: { color: colors.brandPrimary },
+  primaryCard: { paddingBottom: spacing.md },
+  primaryRow: { flexDirection: "row", alignItems: "center", minHeight: 48, gap: spacing.md },
+  primaryIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.brandTertiary, alignItems: "center", justifyContent: "center" },
   primaryTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   primarySub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   delBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },

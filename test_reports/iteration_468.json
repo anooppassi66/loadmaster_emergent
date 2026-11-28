@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the redesigned Add Bank Account (/bank-account-form) and Add Site (/site-form) pages at 390x844. Logged in as admin Task (6363636363 / 2288, device e2e-test-device-1). All requested flows passed and there were no page errors. BANK: the 4 sections show in order (BANK DETAILS, ACCOUNT TYPE & UPI, CHEQUE, INVOICE SETTINGS) as white cards on a grey background. IFSC and Branch sit side by side (136px each). Errors work: empty form shows 'Enter the bank name' and 'Enter a valid account number'; '12ab' shows the account number error; 'WRONG1' shows 'IFSC looks wrong'. The IFSC error wraps to 2 lines inside its half-width column without overlapping. The Current/Savings chips toggle and switch between each other, and tapping the selected chip again clears it. Primary defaults OFF when other accounts exist. Created 'TEST BANK' 12345678 (Savings). Edit mode filled every field and showed the Savings chip selected, the title 'Edit Bank Account' and the 'Save Changes' label. It was then deleted with bank-delete and is gone from the list. The existing Primary (HDFC ••0404) is still Primary. Opening it in edit mode fills the fields, the switch is checked and disabled, and the hint says 'set another account as Primary to change'. It was not saved. SITE: the 3 sections show (SITE DETAILS, LOCATION, NOTES & REMINDER). An empty name shows 'Enter the site name', and the error clears when you type. Add Reminder opens the reminder box with Reminder Date and Reminder Note. The close button (site-reminder-remove, 44x44) brings back the Add Reminder button. With geolocation allowed, Use current location turns green ('Exact location saved · Update', bg #DCFCE7). Saved 'TEST_Site QA' with a builder, phone, location, notes and a reminder date + note. The list card shows the reminder chip. Edit mode filled every field and opened the reminder box with the date. The site was then deleted with site-delete. On both forms, when scrolled to the end, the last card ends at y=779 and the sticky Save footer starts at y=792, so nothing is cut off or overlapping. All test data was removed and the language is still English. No deprecated Expo packages were found in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "bank-account-form / site-form", "issues": ["The sticky Save button (shared Button, testIDs bank-save / site-save) is 358x40, which is under the 44pt minimum touch target. Fix: minHeight 44–48 in the shared Button or in the footer variant."]},
+      {"screen": "bank-account-form / site-form header", "issues": ["The delete icon buttons (styles.delBtn) are 40x40. hitSlop 8 makes the tap area large enough, but formSectionStyles.delBtn is 44x44, so they are inconsistent (cosmetic)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/bank_top.png", ".screenshots/bank_errs.png", ".screenshots/bank_edit_bottom.png", ".screenshots/site_top.png", ".screenshots/site_reminder.png", ".screenshots/site_edit_loc.png", ".screenshots/site_edit_bottom.png"],
+  "action_items": [
+    "Optional: raise the shared footer Button height to at least 44px (it is 40px now).",
+    "Optional: the BillPhotoField testID 'bank-cheque-photo' is not on any DOM element. Pass testID through to the root or touchable so it can be tested."
+  ],
+  "critical_code_review_comments": [
+    "Child indentation inside FormSection is off in bank-account-form.tsx (lines 168-205) and site-form.tsx (lines 171-230). This is cosmetic only; running prettier fixes it.",
+    "There are no logic changes compared with the previous behaviour: validation, primary handling and the reminder rules are the same."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created bank account 'TEST BANK' (id mx08lbr0-h3zrsay) and site 'TEST_Site QA' (id mx08njg5-l3nxjy0). Both were deleted through the UI. Existing data was not changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Each browser_automation call starts a fresh session, so log in in every script: set localStorage gsm:device_id=e2e-test-device-1 and lm.lang=en, then fill login-phone/login-pin and tap login-submit. Bank list: bank-add, bank-edit-<id>. Sites list: sites-add, site-card-<id>. Reminder date on web: fill the hidden [data-testid=site-rem-date-input] (type=date) with YYYY-MM-DD. Delete uses window.confirm, so accept the dialog. Existing Primary bank is mwvqmizi-syre8mq (HDFC)."
+}

@@ -10,6 +10,7 @@ import { footerBar, footerPadBottom } from "../src/footerBar";
 import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel } from "../src/geo";
 import { deleteSite, listSites, saveSite } from "../src/store";
 import { colors, radius, spacing } from "../src/theme";
+import { FormSection } from "../src/FormSection";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
 import { Button, Field } from "../src/ui";
@@ -166,10 +167,12 @@ export default function SiteForm() {
         }
       />
       <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <FormSection title="Site Details" testID="site-sec-details">
         <Field
           testID="site-name"
           label="Site Name *"
-          placeholder="Site name"
+          icon="business-outline"
+          placeholder="e.g. Green Valley Villas"
           value={name}
           onChangeText={(v) => {
             setName(v);
@@ -177,22 +180,28 @@ export default function SiteForm() {
           }}
           error={err}
         />
-        <Field testID="site-builder-name" label="Builder Name" placeholder="Builder name" value={builderName} onChangeText={setBuilderName} />
+        <Field testID="site-builder-name" label="Builder Name" icon="person-outline" placeholder="Builder name" value={builderName} onChangeText={setBuilderName} />
         <Field
           testID="site-builder-phone"
           label="Builder Contact"
-          placeholder="Builder contact"
+          icon="call-outline"
+          mono
+          placeholder="Mobile number"
           keyboardType="phone-pad"
           maxLength={14}
           value={builderPhone}
           onChangeText={setBuilderPhone}
         />
-        <Field testID="site-location" label="Site Location" placeholder="Site location" value={location} onChangeText={setLocation} multiline />
-        <Pressable testID="site-use-location" onPress={useCurrentLocation} disabled={locBusy} style={({ pressed }) => [styles.locBtn, pressed && { opacity: 0.85 }]}>
+        </FormSection>
+        <FormSection title="Location" testID="site-sec-location">
+        <Field testID="site-location" label="Site Location" icon="location-outline" placeholder="Address or landmark" value={location} onChangeText={setLocation} multiline />
+        <Pressable testID="site-use-location" onPress={useCurrentLocation} disabled={locBusy} style={({ pressed }) => [styles.locBtn, coords && styles.locBtnOk, pressed && { opacity: 0.85 }]}>
           <Ionicons name={coords ? "checkmark-circle" : "locate-outline"} size={18} color={coords ? colors.success : colors.brand} />
-          <Text style={styles.locText}>{locBusy ? "Getting location…" : coords ? "Exact location saved · Update" : "Use current location"}</Text>
+          <Text style={[styles.locText, coords && { color: colors.success }]}>{locBusy ? "Getting location…" : coords ? "Exact location saved · Update" : "Use current location"}</Text>
         </Pressable>
-        <Field testID="site-notes" label="Additional Details" placeholder="Additional details" value={notes} onChangeText={setNotes} multiline />
+        </FormSection>
+        <FormSection title="Notes & Reminder" testID="site-sec-notes" style={{ paddingBottom: spacing.md }}>
+        <Field testID="site-notes" label="Additional Details" icon="document-text-outline" placeholder="Material needs, gate timings, etc." value={notes} onChangeText={setNotes} multiline />
         {!remOpen ? (
           <Pressable
             testID="site-add-reminder"
@@ -216,9 +225,10 @@ export default function SiteForm() {
               </Pressable>
             </View>
             <PickDateField testID="site-rem-date" label="Reminder Date" value={remDate} onChange={setRemDate} minDate={startOfToday()} />
-            <Field testID="site-rem-note" label="Reminder Note" placeholder="Reminder note" value={remNote} onChangeText={setRemNote} />
+            <Field testID="site-rem-note" label="Reminder Note" placeholder="e.g. Call builder for next order" value={remNote} onChangeText={setRemNote} />
           </View>
         )}
+        </FormSection>
       </KeyboardAwareScrollView>
       <View style={[footerBar, { paddingBottom: footerPadBottom(insets.bottom) }]}>
         <Button testID="site-save" label={busy ? "Saving…" : id ? "Save Changes" : "Save Site"} onPress={onSave} disabled={busy} fullWidth />
@@ -228,14 +238,17 @@ export default function SiteForm() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
-  // Same rhythm as Add Trip: Field owns its bottom margin, no extra gap.
+  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   body: { padding: spacing.lg, paddingBottom: spacing.xl },
-  remBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, paddingBottom: 0 },
-  remHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: spacing.sm },
+  remBox: { borderWidth: 1, borderColor: colors.brandSecondary, backgroundColor: colors.brandTertiary, borderRadius: 14, padding: spacing.md, paddingTop: 4, paddingBottom: 0 },
+  remHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   remTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  locBtnOk: { backgroundColor: colors.successBg },
   locBtn: {
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
