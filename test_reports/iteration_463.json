@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the visual restructure of Create Invoice (/quote) at 390x844 as admin Task (6363636363/2288). Covered both a new invoice (/quote?type=invoice) and editing INV-10 (/invoice/mwytbfm7-6do2i92 → inv-act-edit). Everything requested passed. 1) Section titles render in this order: CUSTOMER (quote-sec-customer), INVOICE DETAILS (quote-sec-details), ITEMS · N (quote-items-title) with quote-items-sum right-aligned at the card edge (x end=374), SUMMARY (quote-sec-summary), MORE OPTIONS. 2) The Customer card has the 'Bill To *' label, the picker (48px), GSTIN, the Address Details toggle (44px, collapsed by default, opens and closes; shows 'GRR Construction Pvt Ltd / Ameenpur'), Place of Supply + Change (44px), and the type badge, all inside one white card. Choosing Karnataka (29) changes the badge to 'Tax Invoice · IGST'. 3) Details card: Invoice No (INV-116 for new, INV-10 on edit) and Invoice Date DD/MM/YYYY (28/11/2026 for new, 27/11/2026 on edit). + More details expands PO No and Due Date inside the card, plus the Bill of Supply switch on new invoices only (hidden on edit). 4) Items: added 2 items through the sheet (typed material) and edited item 1 (qty 10→12). The title count updates (ITEMS · 1/2) and quote-items-sum equals Sub Total (₹20,000.00). INV-10: 17 lines summing to ₹4,40,237.40, matching quote-items-sum and Sub Total. Add Item button is 358x44. 5) Summary: Sub Total and GST show ₹. The GST toggle expands CGST (9%)/SGST (9%) at ₹1,800 each. Total is ₹23,600.00 (20px, #1A365D) and matches the footer total. 6) Notes row opens the Notes field, Attachments opens inv-att-sheet, PDF Settings opens inv-pdf-settings-sheet. Footer shows Save Draft/Save Invoice on new and Save & Update on edit. 7) Nothing overlaps, no quote-* element clips, no horizontal scroll (scrollWidth=390), no page errors. Nothing was saved, so no test data was created.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Summary GST breakdown (edit INV-10)", "issue": "1-paisa display mismatch, not caused by this change. The GST row shows ₹22,011.87, but CGST ₹11,005.94 + SGST ₹11,005.94 = ₹22,011.88, because each half of 22,011.87 is rounded up separately. Total ₹4,62,249.27 is correct. Fix: show SGST as gstTotal - round(CGST) so the halves add up exactly. Reference: /app/frontend/app/quote.tsx:1261-1271", "testID": "quote-gst-toggle", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice /quote", "issues": [
+        "The MORE OPTIONS title (styles.moreTitle has marginLeft: 2) starts at x=18, while the other section titles start at x=16, so it is 2px out of line. Use styles.secTitle for consistency (quote.tsx:1579/1285).",
+        "Empty new invoice: the Summary shows 'GST 0%' before any item is added. Cosmetic; consider just 'GST' when there are no lines."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: make CGST/SGST add up exactly to the GST row (show SGST as total minus CGST) — quote.tsx:1270-1271",
+    "Optional: align the MORE OPTIONS title with the other section titles (drop marginLeft: 2 or reuse styles.secTitle)"
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1805 lines (>700). Consider splitting the section cards (Customer, Details, Items, Summary, More Options) into components.",
+    "Inner content of secCard and the SelectRow in the customer card is not indented, which makes the JSX hard to read. Visual only."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None — no invoices or materials were saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, go to /login (the root URL may show the register page), then 6363636363/2288. Item sheet: the material is a text field (item-sheet-mat) and can be filled directly; there are also item-sheet-qty/rate/hsn/gst and item-sheet-save. POS modal: quote-pos-modal, rows are found by text (e.g. 'Karnataka (29)'). INV-10 edit: /invoice/mwytbfm7-6do2i92 → inv-act-edit → /quote?editId=mwytbfm7-6do2i92. Summary card text is the nextElementSibling of quote-sec-summary."
+}

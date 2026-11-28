@@ -968,9 +968,11 @@ export default function QuoteScreen() {
         >
           {/* Document number — pre-filled with the next number, editable.
               Left untouched → the server assigns it atomically on save. */}
+          <Text style={[styles.secTitle, { marginTop: 0 }]} testID="quote-sec-customer">CUSTOMER</Text>
+          <View style={styles.secCard}>
           <SelectRow
             testID="quote-cust-picker"
-            label="Customer *"
+            label="Bill To *"
             value={billToName || undefined}
             placeholder="Select customer"
             onPress={() => setShowCust(true)}
@@ -1001,6 +1003,7 @@ export default function QuoteScreen() {
               {isInvoiceDoc ? (isBos ? "Bill of Supply" : "Tax Invoice") : "Quote"}
               {noGst ? " · No GST" : <Text testID="quote-tax-type">{interState ? " · IGST" : " · CGST + SGST"}</Text>}
             </Text>
+          </View>
           </View>
           {/* Pending trips for the picked customer — wording follows the
               CUSTOMER type: GST trips must be billed via the trip picker;
@@ -1041,7 +1044,8 @@ export default function QuoteScreen() {
             );
           })() : null}
 
-          <View style={{ height: spacing.sm }} />
+          <Text style={styles.secTitle} testID="quote-sec-details">{isInvoiceDoc ? "INVOICE DETAILS" : "QUOTE DETAILS"}</Text>
+          <View style={[styles.secCard, { paddingBottom: spacing.xs }]}>
           <View style={styles.dateRow}>
             <View style={{ flex: 1 }}>
               <Field
@@ -1142,8 +1146,16 @@ export default function QuoteScreen() {
               </Text>
             </Pressable>
           )}
+          </View>
 
-          <Text style={styles.secTitle} testID="quote-items-title">{lines.length ? `ITEMS · ${lines.length}` : "ITEMS"}</Text>
+          <View style={styles.secHead}>
+            <Text style={[styles.secTitle, styles.secTitleRow]} testID="quote-items-title">{lines.length ? `ITEMS · ${lines.length}` : "ITEMS"}</Text>
+            {lines.length ? (
+              <Text style={styles.secHeadAmt} testID="quote-items-sum">
+                ₹{totals.sub.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Text>
+            ) : null}
+          </View>
 
           {lines.length === 0 ? (
             <Pressable
@@ -1230,9 +1242,10 @@ export default function QuoteScreen() {
           ) : null}
 
           {/* Totals preview */}
+          <Text style={styles.secTitle} testID="quote-sec-summary">SUMMARY</Text>
           <View style={styles.totalsCard}>
             <Row label="Sub Total" value={totals.sub} />
-            {noGst ? null : (
+            {noGst || !lines.length ? null : (
               <>
                 <Pressable
                   testID="quote-gst-toggle"
@@ -1246,7 +1259,7 @@ export default function QuoteScreen() {
                     <Ionicons name={gstOpen ? "chevron-up" : "chevron-down"} size={14} color={colors.muted} />
                   </View>
                   <Text style={styles.totalVal}>
-                    {(totals.cgst + totals.sgst + totals.igst).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ₹{(totals.cgst + totals.sgst + totals.igst).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </Text>
                 </Pressable>
                 {gstOpen ? (
@@ -1508,7 +1521,7 @@ function Row({ label, value }: { label: string; value: number }) {
     <View style={styles.totalRow}>
       <Text style={styles.totalLabel}>{label}</Text>
       <Text style={styles.totalVal}>
-        {value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        ₹{value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
       </Text>
     </View>
   );
@@ -1563,10 +1576,26 @@ const styles = StyleSheet.create({
   emptyItemsTitle: { fontSize: 15, fontWeight: "800", color: colors.brandPrimary, marginTop: 4 },
   emptyItemsSub: { fontSize: 12, color: colors.muted },
   lineDesc: { fontSize: 12, color: colors.muted, marginTop: 1 },
-  moreTitle: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6, marginBottom: spacing.xs, marginLeft: 2 },
+  moreTitle: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.8, marginBottom: spacing.sm },
+  secCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: 20,
+    shadowColor: "#1E3A8A",
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  secHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm },
+  secTitleRow: { marginTop: 0, marginBottom: 0 },
+  secHeadAmt: { fontFamily: monoFont, fontSize: 13, fontWeight: "800", color: colors.onSurfaceSecondary },
   moreCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
@@ -1599,7 +1628,7 @@ const styles = StyleSheet.create({
   custMeta: { fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary, marginTop: -8, marginBottom: spacing.lg, fontFamily: monoFont },
   inlineLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44, marginTop: -8, marginBottom: spacing.sm },
   inlineText: { flex: 1, fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
-  inlineHint: { flex: 1, textAlign: "right", fontSize: 12, color: colors.muted },
+  inlineHint: { flex: 1, textAlign: "right", fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
   linkText: { fontSize: 13, fontWeight: "700", color: colors.brandPrimary },
   amtRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: -4, marginBottom: spacing.sm },
   amtLabel: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
@@ -1705,36 +1734,38 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 44,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderStyle: "dashed",
     borderColor: colors.brandPrimary,
-    backgroundColor: colors.surface,
-    marginBottom: spacing.md,
+    backgroundColor: colors.brandTertiary,
+    marginBottom: 20,
   },
   addLineText: {
     color: colors.brandPrimary,
     fontWeight: "800",
-    fontSize: 13,
+    fontSize: 14,
   },
   totalsCard: {
-    backgroundColor: colors.surfaceTertiary,
-    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.md,
-    marginBottom: spacing.lg,
+    marginBottom: 20,
   },
   totalRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: 4,
+    paddingVertical: 5,
   },
   totalLabel: {
-    fontSize: 13,
-    color: colors.onSurface,
+    fontSize: 14,
+    color: colors.onSurfaceSecondary,
     fontWeight: "600",
   },
   totalVal: {
     fontFamily: monoFont,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "800",
     color: colors.onSurface,
   },
@@ -1748,15 +1779,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   grandLabel: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "900",
     color: colors.onSurface,
   },
   grandVal: {
     fontFamily: monoFont,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "900",
-    color: colors.brandPrimary,
+    color: colors.brand,
   },
   pdfSettingsRow: {
     flexDirection: "row",
