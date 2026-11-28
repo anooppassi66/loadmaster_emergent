@@ -194,6 +194,10 @@ export default function InvoiceDetails() {
     { sub: 0, cg: 0, sg: 0, ig: 0 },
   );
   const round = +(total - (sums.sub + sums.cg + sums.sg + sums.ig)).toFixed(2);
+  const dueDate =
+    rec.dueDate ||
+    (cust?.creditDays != null ? new Date(new Date(`${rec.date}T00:00:00`).getTime() + cust.creditDays * 86400000).toISOString().slice(0, 10) : undefined);
+  const termDays = dueDate ? Math.max(0, Math.round((new Date(`${dueDate}T00:00:00`).getTime() - new Date(`${rec.date}T00:00:00`).getTime()) / 86400000)) : null;
   const ewb = ewbStatus(rec);
   const showBalance = !rec.voided && !draft && due > 0.5;
   const isOwner = me?.role === "admin" || me?.role === "super_admin";
@@ -297,29 +301,34 @@ export default function InvoiceDetails() {
       <ScrollView contentContainerStyle={[s.body, { paddingBottom: 120 + insets.bottom }]}>
         {/* Hero — customer first, then status, then the number that matters
             (Balance Due while unpaid, Total once settled). */}
-        <View style={s.card} testID="inv-hero">
-          {rec.customerId ? (
-            <Pressable
-              testID="inv-customer-link"
-              onPress={() => router.push(`/customer/${rec.customerId}?highlight=${rec.id}` as any)}
-              style={({ pressed }) => [s.custLink, pressed && { opacity: 0.8 }]}
-              accessibilityRole="link"
-            >
-              <Text style={s.custText} numberOfLines={1}>{rec.billToName}</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.brand} />
-            </Pressable>
-          ) : (
-            <Text style={[s.custText, { color: colors.onSurface }]}>{rec.billToName}</Text>
-          )}
-          <View style={s.statusRow}>
-            <View style={[s.chip, { backgroundColor: chip.bg }]} testID="inv-status">
-              <Text style={[s.chipText, { color: chip.fg }]}>{chip.t}</Text>
+        <View style={[s.card, s.hero]} testID="inv-hero">
+          <View style={s.heroTop}>
+            {rec.customerId ? (
+              <Pressable
+                testID="inv-customer-link"
+                onPress={() => router.push(`/customer/${rec.customerId}?highlight=${rec.id}` as any)}
+                style={({ pressed }) => [s.custLink, pressed && { opacity: 0.8 }]}
+                accessibilityRole="link"
+              >
+                <Text style={s.custText} numberOfLines={1}>{rec.billToName}</Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.brand} />
+              </Pressable>
+            ) : (
+              <Text style={[s.custText, { flex: 1 }]} numberOfLines={1}>{rec.billToName}</Text>
+            )}
+            <View style={[s.chip, { alignSelf: "center", backgroundColor: chip.bg }]} testID="inv-status">
+              <Text style={[s.chipText, { color: chip.fg }]}>{st?.tone === "overdue" && !rec.voided && !draft ? "OVERDUE" : chip.t.toUpperCase()}</Text>
             </View>
-            {rec.dueDate && due > 0.5 ? <Text style={s.dueText}>Due {d8(rec.dueDate)}</Text> : null}
+          </View>
+          <View style={s.heroLblRow}>
+            <Text style={s.heroLbl}>{showBalance ? "Balance Due" : "Total"}</Text>
+            <Pressable testID="inv-hero-att" onPress={() => setAttOpen(true)} hitSlop={6} style={s.attBtn} accessibilityLabel="POD / Bill attachments">
+              <Ionicons name="attach-outline" size={20} color={colors.brand} />
+              {rec.attachments?.length ? <Text style={s.attCount}>{rec.attachments.length}</Text> : null}
+            </Pressable>
           </View>
           {showBalance ? (
             <>
-              <Text style={s.heroLbl}>Balance Due</Text>
               <Text style={[s.heroAmt, st?.tone === "overdue" && { color: colors.error }]} testID="inv-balance">{formatCurrency(due)}</Text>
               <Text style={s.heroSub} testID="inv-due-line">
                 Total {formatCurrency(total)}{paid > 0 ? ` · Received / Credited ${formatCurrency(paid)}` : ""}
@@ -327,7 +336,6 @@ export default function InvoiceDetails() {
             </>
           ) : (
             <>
-              <Text style={s.heroLbl}>Total</Text>
               <Text style={[s.heroAmt, rec.voided && s.strike]} testID="inv-total">{formatCurrency(total)}</Text>
               <Text style={s.heroSub} testID="inv-due-line">
                 {rec.voided ? "Voided" : draft ? "Not added to balance yet" : "Paid in full ✓"}
@@ -350,17 +358,36 @@ export default function InvoiceDetails() {
         <Text style={s.sec}>DETAILS</Text>
         <View style={s.card}>
           <Row l="Invoice Date" v={d8(rec.date)} />
-          {rec.poNumber ? <Row l="PO No" v={rec.poNumber} /> : null}
-          <Row l="Type" v={bos ? "Bill of Supply · No GST" : `Tax Invoice · ${sums.ig > 0 ? "IGST" : "CGST + SGST"}`} />
-          {rec.placeOfSupply ? <Row l="Place of Supply" v={rec.placeOfSupply} /> : null}
-          {rec.billToGstin ? <Row l="Customer GSTIN" v={rec.billToGstin} mono /> : null}
+          <Row l="Terms" v={termDays == null ? "—" : termDays === 0 ? "Due on receipt" : `Net ${termDays}`} />
+          <Row l="Due Date" v={dueDate ? `${d8(dueDate)}${st?.tone === "overdue" && chip.t.length > 7 ? ` · ${chip.t.replace(/^Overdue\s*·?\s*/i, "")}` : ""}` : "—"} tone={st?.tone === "overdue" ? colors.error : undefined} />
         </View>
+
+        <Accordion testID="inv-acc-address" title="Billing Address" style={{ marginTop: spacing.md }}>
+          <Text style={s.addrName}>{rec.billToLegalName || rec.billToName}</Text>
+          {rec.billToAddress ? <Text style={s.addrText}>{rec.billToAddress}</Text> : <Text style={s.addrMuted}>No address added</Text>}
+          {rec.billToGstin ? <Row l="GSTIN" v={rec.billToGstin} mono /> : null}
+        </Accordion>
+        <Accordion testID="inv-acc-more" title="More Information" style={{ marginTop: spacing.sm }}>
+          <Row l="Invoice Type" v={bos ? "Bill of Supply · No GST" : `Tax Invoice · ${sums.ig > 0 ? "IGST" : "CGST + SGST"}`} />
+          {rec.poNumber ? <Row l="PO No" v={rec.poNumber} /> : null}
+          {rec.placeOfSupply ? <Row l="Place of Supply" v={rec.placeOfSupply} /> : null}
+          {rec.notes ? (
+            <>
+              <Text style={[s.rowL, { marginTop: 5 }]}>Notes</Text>
+              <Text style={s.addrText}>{rec.notes}</Text>
+            </>
+          ) : null}
+        </Accordion>
 
         {/* Items */}
         <Text style={s.sec}>ITEMS · {rec.items.length}</Text>
         <View style={s.card}>
+          <View style={s.itemHdr}>
+            <Text style={s.itemHdrText}>Items</Text>
+            <Text style={s.itemHdrText}>Amount</Text>
+          </View>
           {rec.items.map((it, i) => (
-            <View key={i} style={[s.item, i > 0 && s.divTop]} testID={`inv-item-${i}`}>
+            <View key={i} style={[s.item, s.itemTop, i > 0 && s.divTop]} testID={`inv-item-${i}`}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.itemName} numberOfLines={2}>{it.name}</Text>
                 <Text style={s.itemQty}>{`${it.qty} × ₹${Number(it.rate).toLocaleString("en-IN")}`}</Text>
@@ -528,6 +555,19 @@ export default function InvoiceDetails() {
   );
 }
 
+function Accordion({ title, children, style, testID }: { title: string; children: React.ReactNode; style?: any; testID?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={[s.card, s.accCard, style]}>
+      <Pressable testID={testID} onPress={() => setOpen((o) => !o)} style={s.accHead} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+        <Text style={s.accTitle}>{title}</Text>
+        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
+      </Pressable>
+      {open ? <View style={s.accBody}>{children}</View> : null}
+    </View>
+  );
+}
+
 function Row({ l, v, mono, bold, tone }: { l: string; v: string; mono?: boolean; bold?: boolean; tone?: string }) {
   return (
     <View style={s.row}>
@@ -546,14 +586,27 @@ const s = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.divider, padding: spacing.md },
   chip: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
   chipText: { fontSize: 12, fontWeight: "800" },
-  heroAmt: { fontFamily: monoFont, fontSize: 28, fontWeight: "800", color: colors.onSurface, marginTop: 2 },
+  heroAmt: { fontFamily: monoFont, fontSize: 30, fontWeight: "800", color: colors.onSurface, marginTop: 2 },
+  hero: { backgroundColor: colors.brandTertiary, borderColor: colors.brandSecondary, padding: spacing.lg },
+  heroTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  heroLblRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.md },
+  attBtn: { minWidth: 44, height: 36, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.brandSecondary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2 },
+  attCount: { fontSize: 12, fontWeight: "800", color: colors.brand },
+  accCard: { paddingVertical: 0 },
+  accHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
+  accTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  accBody: { paddingBottom: spacing.md, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.sm },
+  addrName: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  addrText: { fontSize: 13, color: colors.onSurfaceSecondary, marginTop: 2, lineHeight: 19 },
+  addrMuted: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  itemHdr: { flexDirection: "row", justifyContent: "space-between", paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  itemHdrText: { fontSize: 12, fontWeight: "700", color: colors.muted },
+  itemTop: { alignItems: "flex-start", paddingVertical: 10 },
   strike: { textDecorationLine: "line-through", color: colors.muted },
   heroSub: { fontSize: 13, color: colors.onSurfaceSecondary, marginTop: 2, fontWeight: "600" },
-  custLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
+  custLink: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
   custText: { flexShrink: 1, fontSize: 16, fontWeight: "800", color: colors.brand },
-  statusRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 6 },
-  dueText: { fontSize: 12, fontWeight: "600", color: colors.muted },
-  heroLbl: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.4, marginTop: spacing.md },
+  heroLbl: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
   hdrBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   itemQty: { fontFamily: monoFont, fontSize: 13, color: colors.onSurfaceSecondary, marginTop: 2 },
   actions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
@@ -566,9 +619,9 @@ const s = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 8 },
   divTop: { borderTopWidth: 1, borderTopColor: colors.divider },
   inline: { flexDirection: "row", alignItems: "center", gap: 6 },
-  itemName: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  itemName: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   itemMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  itemAmt: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  itemAmt: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface },
   totLbl: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
   totVal: { fontFamily: monoFont, fontSize: 17, fontWeight: "800", color: colors.brandPrimary },
   chipSm: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill },

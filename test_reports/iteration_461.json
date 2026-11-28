@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test at 390x844 as admin 6363636363/2288 on the public URL. All requested items pass. LIST: amounts/due now end at x=374 (16px right padding, no longer touching edge); no ⋮ buttons. INV-010 (overdue) opens /invoice/mwytbfm7-6do2i92. HERO: light navy tint bg rgb(239,246,255); customer link left + uppercase chip 'OVERDUE BY 1 DAY' right on same row (y=89); 'Balance Due' label + 44x36 attachment button on the same row; balance 30px red ₹4,47,173.47; hero 📎 opens inv-att-sheet and inv-att-close closes it. DETAILS card shows only Invoice Date / Terms ('Due on receipt') / Due Date. inv-acc-address and inv-acc-more are collapsed by default; tapping expands (address: legal name, 'Ameenpur', GSTIN 36AADCG5526B2ZY; more: Invoice Type 'Tax Invoice · CGST + SGST', Place of Supply 'Telangana (36)'); tapping again collapses. ITEMS card has an 'Items | Amount' header; item name and amount are 15px; no horizontal overflow (scrollWidth 390). REGRESSION: WhatsApp/PDF/Print/Edit present; ⋮ menu lists cn/ewb/att/ledger/void/delete; Record Payment footer 44px on INV-010/115; INV-114 shows chip PAID, label 'Total' ₹67,719.75, 'Paid in full ✓' and a 'Paid in full' footer, with no balance. No data was created or modified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoice Details hero", "issues": [
+        "Status chip (inv-status) is top-aligned, not vertically centred with the customer link, because styles.chip has alignSelf:'flex-start' inside heroTop (alignItems:center). The chip (h21, y=89) sits visibly higher than the 32px customer name row. Fix: remove alignSelf from the chip in the hero, or use a separate style. Reference: /app/frontend/app/invoice/[id].tsx:587",
+        "A long chip label ('OVERDUE BY 1 DAY', 134px) truncates the customer name to 'GRR CONSTRUCTI…' at 390px. Acceptable, but consider shortening the chip (e.g. 'OVERDUE') or letting the name take 2 lines.",
+        "inv-hero-att is 44x36 (it has hitSlop 6, so the effective touch area is fine)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: vertically centre the hero status chip (remove alignSelf:'flex-start' for the hero chip)."
+  ],
+  "critical_code_review_comments": [
+    "accessibilityState={{expanded}} on the Accordion Pressable does not render aria-expanded on web (null in DOM). This is minor and only affects a11y.",
+    "The PO No and Notes rows and the 'No address added' branch were not exercised: none of the Task invoices have PO, notes or a missing address. The code paths look correct.",
+    "invoice/[id].tsx is 635 lines, close to the 700-line limit."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: /login → clear localStorage → set gsm:device_id=e2e-test-device-1 → login-phone/login-pin/login-submit, wait 8s. The public URL is EXPO_PUBLIC_BACKEND_URL. Invoice ids: INV-010 mwytbfm7-6do2i92 (overdue, has CN), INV-114 mwzv70kw-8jl7g1i (paid), INV-115 mwzv87bf-gk1g9gc (due today; its hero now shows 1 manual attachment, not added by this run). Accordions: inv-acc-address / inv-acc-more; read their content via the parentElement innerText."
+}
