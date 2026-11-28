@@ -11,6 +11,7 @@ import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import { colors, radius, spacing } from "./theme";
+import Ionicons from "@react-native-vector-icons/ionicons";
 
 export type PickerOption = {
   id: string;
@@ -42,7 +43,12 @@ export function PickerModal({
   headerAction,
   testID,
   selectedId,
+  addNewLabel,
+  addNewTestID,
 }: {
+  /** Bottom outline action (e.g. "Add New Material") below the list. */
+  addNewLabel?: string;
+  addNewTestID?: string;
   visible: boolean;
   onClose: () => void;
   title: string;
@@ -243,7 +249,23 @@ export function PickerModal({
             </Pressable>
           )}
         />
-        {onAddNew ? (
+        {onAddNew && addNewLabel ? (
+          /* Same bottom action as the Select Customer sheet. */
+          <View style={styles.footer}>
+            <Pressable
+              testID={addNewTestID || "picker-add-new"}
+              onPress={() => {
+                onClose();
+                onAddNew();
+              }}
+              style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.85 }]}
+              accessibilityRole="button"
+            >
+              <Ionicons name="add" size={18} color={colors.brand} />
+              <Text style={styles.addBtnText}>{addNewLabel}</Text>
+            </Pressable>
+          </View>
+        ) : onAddNew ? (
           <Pressable
             testID="picker-add-new"
             onPress={() => {
@@ -386,6 +408,9 @@ const styles = StyleSheet.create({
     borderColor: colors.brandSecondary,
   },
   addNewText: { color: colors.onBrandTertiary, fontWeight: "800" },
+  footer: { paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
+  addBtn: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.brand, backgroundColor: colors.surface, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  addBtnText: { fontSize: 14, fontWeight: "700", color: colors.brand },
   // Quick-create row shown at the top of the list when the search text
   // matches nothing (see onCreateFromQuery) — same accent treatment as
   // the "+ Add New" footer button.

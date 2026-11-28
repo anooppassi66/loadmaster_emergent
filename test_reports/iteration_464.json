@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only test of Create Invoice (/quote?type=invoice) picker changes at 390x844, logged in as admin Task. All requested items PASS: (1) Select Customer sheet (quote-cust-modal) has no All/GST/Non-GST tabs (0 cust-sheet-tab-* testIDs, no tab text); search filters (no-match shows cust-sheet-empty, 'C' -> 2 rows); 4 customer rows + bottom 'Add New Customer' (quote-cust-add-new); selecting Candeur closes the sheet and fills Bill To. (2) Select Item picker (quote-mat-modal) has no top '+ Add New Material' / picker-header-action; lists Robo Sand, 20MM Aggregate, 40MIX; bottom 'Add New Material' (quote-mat-add-new) sits below the list (last row bottom 765px, button top 784px) and its computed style is IDENTICAL to quote-cust-add-new (44px high, 358px wide, 1px rgb(26,54,93) border, white bg, 12px radius, 14px Navy text, 18px Navy + icon, footer hairline divider + 8px top padding). Tapping it goes to /add-material?pickerReturn=1; Back returns to /quote and reopens the Add Item sheet with the draft kept (qty 7). Picking Robo Sand fills Material=Robo Sand, Description=Fine sand, HSN 25051011, Rate 750, GST 5. (3) Add Trip vehicle/driver pickers still show the old '+ Add New Vehicle' / '+ Add New Driver' light-blue 48px footer (picker-add-new), not affected. No data saved.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Select Item picker (PickerModal)", "issues": ["Minor, not new: the header close button is a 36x36 grey circle with ✕ (hitSlop 4), while the Select Customer sheet uses a 44x44 Ionicons close. The two sheets now share a footer but their headers still look different. Reference: /app/frontend/src/Picker.tsx:321"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: make the PickerModal close button match CustomerPickerSheet (44px target, Ionicons close) so the two sheets look the same."
+  ],
+  "critical_code_review_comments": [
+    "Picker.tsx: the new addNewLabel/addNewTestID branch reuses the same addBtn/footer style values as CustomerPickerSheet, so no new colours were added. The style is copied rather than shared, so consider moving it into one shared component. Without addNewLabel, the old '+ Add New ...' footer is still used, which keeps other pickers unchanged.",
+    "InvoiceItemSheet.tsx:219-234: the material picker sits inside the item-sheet Modal so it stacks correctly. onAddNew closes the picker and then calls onAddMaterial(d), which saves the draft for when the user comes back."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. No invoices, items or materials were saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, go to /login, use 6363636363/2288. Create Invoice: /quote?type=invoice. Customer sheet: quote-cust-picker -> quote-cust-modal, rows cust-sheet-row-<id>, search cust-sheet-search, footer quote-cust-add-new. Items: quote-add-first opens item-sheet; item-sheet-mat-pick opens quote-mat-modal; options picker-option-<id>; footer quote-mat-add-new -> /add-material?pickerReturn=1. Add Trip pickers: add-trip-vehicle / add-trip-driver, legacy footer picker-add-new, close picker-close."
+}

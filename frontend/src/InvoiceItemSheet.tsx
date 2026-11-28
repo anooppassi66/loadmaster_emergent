@@ -221,15 +221,9 @@ export function InvoiceItemSheet({
         visible={pickOpen}
         onClose={() => setPickOpen(false)}
         title="Select Item"
-        headerAction={{
-          label: "+ Add New Material",
-          testID: "quote-mat-add-new",
-          icon: <Ionicons name="add" size={18} color={colors.success} />,
-          onPress: () => {
-            setPickOpen(false);
-            onAddMaterial(d);
-          },
-        }}
+        addNewLabel="Add New Material"
+        addNewTestID="quote-mat-add-new"
+        onAddNew={() => onAddMaterial(d)}
         options={materials.map((m) => ({ id: m.id, label: m.name, ...(m.hsn ? { hint: `HSN ${m.hsn}` } : {}) }))}
         emptyText="No materials yet. Tap Add New Material to create one, or type the item name directly in the field."
         onSelect={(id) => {

@@ -10,20 +10,12 @@ import { colors, radius, spacing } from "./theme";
 import { pickAvatarColor } from "./CustomerCard";
 import type { Customer } from "./types";
 
-type Tab = "all" | "gst" | "non_gst";
-const TABS: [Tab, string][] = [
-  ["all", "All"],
-  ["gst", "GST"],
-  ["non_gst", "Non-GST"],
-];
-
 /** Select Customer sheet — same row style as the Customers tab (avatar,
  *  name, phone, GST / Non-GST tag). Existing customers only. */
 export function CustomerPickerSheet({
   visible,
   customers,
   selectedId,
-  showTabs,
   onClose,
   onSelect,
   onAddNew,
@@ -31,8 +23,6 @@ export function CustomerPickerSheet({
   visible: boolean;
   customers: Customer[];
   selectedId?: string | null;
-  /** Hide tabs when the list is already GST-only. */
-  showTabs: boolean;
   onClose: () => void;
   onSelect: (id: string) => void;
   /** Footer "+ Add New Customer" (below the list). */
@@ -41,25 +31,16 @@ export function CustomerPickerSheet({
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<Tab>("all");
   useEffect(() => {
-    if (visible) {
-      setQ("");
-      setTab("all");
-    }
+    if (visible) setQ("");
   }, [visible]);
 
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
     return customers
-      .filter((c) => {
-        const gst = !!(c.gstin || "").trim();
-        if (tab === "gst" && !gst) return false;
-        if (tab === "non_gst" && gst) return false;
-        return !t || (c.name || "").toLowerCase().includes(t) || (c.phone || "").includes(t);
-      })
+      .filter((c) => !t || (c.name || "").toLowerCase().includes(t) || (c.phone || "").includes(t))
       .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-  }, [customers, q, tab]);
+  }, [customers, q]);
 
   return (
     <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="fade" transparent onRequestClose={onClose}>
@@ -90,27 +71,8 @@ export function CustomerPickerSheet({
               autoCorrect={false}
             />
           </View>
-          {showTabs ? (
-            <View style={s.tabs}>
-              {TABS.map(([k, l]) => {
-                const on = tab === k;
-                return (
-                  <Pressable
-                    key={k}
-                    testID={`cust-sheet-tab-${k}`}
-                    onPress={() => setTab(k)}
-                    hitSlop={4}
-                    style={[s.tab, on && s.tabOn]}
-                    accessibilityState={{ selected: on }}
-                  >
-                    <Text style={[s.tabText, on && s.tabTextOn]}>{l}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
           <FlatList
-            style={{ flex: 1 }}
+            style={{ flex: 1, marginTop: spacing.xs }}
             data={rows}
             keyExtractor={(c) => c.id}
             keyboardShouldPersistTaps="handled"
@@ -175,11 +137,6 @@ const s = StyleSheet.create({
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.inputBorder, paddingHorizontal: spacing.md, marginTop: spacing.xs },
   searchInput: { flex: 1, fontSize: 15, color: colors.onSurface, height: 44 },
-  tabs: { flexDirection: "row", gap: 6, marginTop: spacing.sm, marginBottom: spacing.xs },
-  tab: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface },
-  tabOn: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
-  tabText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
-  tabTextOn: { color: colors.onBrandPrimary },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   avatarText: { fontSize: 17, fontWeight: "800" },

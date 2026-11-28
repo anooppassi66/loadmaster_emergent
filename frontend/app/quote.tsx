@@ -1459,7 +1459,6 @@ export default function QuoteScreen() {
         // Quotes / new invoices: any customer. Editing a GST invoice: only
         // GST-registered customers (their GSTIN auto-fills once picked).
         customers={customers.filter((c) => allCust || (c.gstin || "").trim().length > 0)}
-        showTabs={allCust}
         onAddNew={() => {
           setShowCust(false);
           router.push(allCust ? "/add-customer?pickerReturn=1" : "/add-customer?type=gst&pickerReturn=1");
