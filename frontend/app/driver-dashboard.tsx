@@ -78,6 +78,8 @@ import { useToast } from "../src/Toast";
 import { LanguageSheet } from "../src/LanguageSheet";
 import { LANGS, useLang } from "../src/i18n";
 
+const TE_MONTHS = ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జులై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"];
+
 /** Local YYYY-MM-DD (in device timezone) for today. Matches the format
  *  used by `setAttendance` — never call `toISOString().slice(0,10)`
  *  because that shifts by up to a day for users east of UTC. */
@@ -713,8 +715,11 @@ export default function DriverDashboardScreen() {
 
   const displayName = driver?.name || user.name || "Driver";
   const initial = displayName.charAt(0).toUpperCase();
-  const dtLabel =
-    driver?.driverType === "rent" ? "RENT DRIVER" : "SALARIED";
+  // Payable-day target for the month bar (24h duty counts alternate days).
+  const monthDays =
+    driver?.dutyType === "24h"
+      ? 15
+      : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
   const dutyLabel =
     driver?.dutyType === "24h"
       ? "24 Hours Duty"
@@ -848,96 +853,70 @@ export default function DriverDashboardScreen() {
             Name lives in the header only; this card leads with what the
             driver cares about most — what he has earned this month. */}
         <View style={styles.profileCard} testID="driver-profile-card">
-          <View style={styles.profileBadgeRow}>
-                <View
-                  style={[
-                    styles.badge,
-                    driver?.driverType === "rent"
-                      ? { backgroundColor: "#FEF3C7" }
-                      : { backgroundColor: colors.brandSecondary },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.badgeText,
-                      {
-                        color:
-                          driver?.driverType === "rent"
-                            ? "#B45309"
-                            : colors.onBrandSecondary,
-                      },
-                    ]}
-                  >
-                    {dtLabel}
-                  </Text>
-                </View>
-                <View style={[styles.dutyPill, { flexDirection: "row", alignItems: "center", gap: 4 }]}>
-                  <Ionicons name={dutyIcon} size={12} color={colors.onSurfaceSecondary} />
-                  <Text style={styles.dutyPillText}>{dutyLabel}</Text>
-                </View>
-              </View>
-
-          <View style={styles.monthSalaryRow} testID="driver-month-salary">
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.monthSalaryLabel}>
-                {driver?.driverType === "rent" ? "This Month Rent" : "This Month Earned"}
-              </Text>
-              <Text
-                testID="driver-month-salary-amt"
-                style={styles.monthSalaryAmt}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.6}
-              >
-                {finance.rate > 0 ? inr0(finance.earned) : "—"}
-              </Text>
-              <Text style={styles.monthSalaryHint} numberOfLines={1}>
-                {finance.monthLabel} · {Number.isInteger(finance.payableDays) ? finance.payableDays : finance.payableDays.toFixed(1)} present day{finance.payableDays === 1 ? "" : "s"}
-                {driver?.driverType === "rent"
-                  ? typeof driver.dailyRent === "number" ? ` · ${inr0(driver.dailyRent)}/day` : ""
-                  : typeof driver?.monthlySalary === "number" ? ` · ${inr0(driver.monthlySalary)}/mo` : ""}
+          <View style={styles.heroTopRow}>
+            <Text style={styles.monthSalaryLabel} numberOfLines={1}>
+              {lang === "te" ? TE_MONTHS[new Date().getMonth()] : finance.monthLabel.split(" ")[0]} {driver?.driverType === "rent" ? "Rent" : "Salary"}
+            </Text>
+            <View style={[styles.dutyPill, { flexDirection: "row", alignItems: "center", gap: 4 }]}>
+              <Ionicons name={dutyIcon} size={12} color={colors.onSurfaceSecondary} />
+              <Text style={styles.dutyPillText}>
+                {driver?.driverType === "rent" && typeof driver.dailyRent === "number" ? `Rent · ${inr0(driver.dailyRent)}/day` : dutyLabel}
               </Text>
             </View>
           </View>
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${Math.min(100, (finance.payableDays / (driver?.dutyType === "24h" ? 15 : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate())) * 100)}%` },
-              ]}
-            />
-          </View>
-        </View>
-
-        {/* "New trip assigned" notification cards removed per client
-            request (Oct 2026) — the dashboard goes straight from the
-            wallet card to the monthly stats. */}
-
-        {/* -------- Trip counts (this month) --------
-            Compact 2-tile row: today vs this month total trips. KM and
-            QTY tiles were removed for a cleaner professional look. */}
-        <View style={styles.statsStrip}>
-          <View style={styles.statCell} testID="driver-stat-today">
-            <Text style={styles.statValue}>{todayTrips}</Text>
-            <Text style={styles.statSub}>Today {todayTrips === 1 ? "trip" : "trips"}</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statCell} testID="driver-stat-month">
-            <Text style={styles.statValue}>{monthTrips}</Text>
-            <Text style={styles.statSub}>Month {monthTrips === 1 ? "trip" : "trips"}</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statCell} testID="driver-stat-present">
-            <Text style={styles.statValue}>
-              {Number.isInteger(finance.payableDays) ? finance.payableDays : finance.payableDays.toFixed(1)}
+          <View style={styles.monthSalaryRow} testID="driver-month-salary">
+            <Text
+              testID="driver-month-salary-amt"
+              style={styles.monthSalaryAmt}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+            >
+              {finance.rate > 0 ? inr0(finance.earned) : "—"}
             </Text>
-            <Text style={styles.statSub}>Present {finance.payableDays === 1 ? "day" : "days"}</Text>
           </View>
+          <Text style={styles.monthSalaryHint} numberOfLines={1}>
+            {lang === "te"
+              ? `సంపాదన · ${monthDays} రోజుల్లో ${Number.isInteger(finance.payableDays) ? finance.payableDays : finance.payableDays.toFixed(1)}`
+              : `Earned · ${Number.isInteger(finance.payableDays) ? finance.payableDays : finance.payableDays.toFixed(1)} of ${monthDays} days`}
+          </Text>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${Math.min(100, (finance.payableDays / monthDays) * 100)}%` }]} />
+          </View>
+          <View style={styles.heroSplit} testID="driver-hero-split">
+            <View style={styles.heroSplitCell}>
+              <Text style={styles.heroSplitLbl}>Paid</Text>
+              <Text style={styles.heroSplitVal} numberOfLines={1}>{inr0(finance.paid)}</Text>
+            </View>
+            <View style={styles.heroSplitCell}>
+              <Text style={styles.heroSplitLbl}>Advance</Text>
+              <Text style={styles.heroSplitVal} numberOfLines={1}>{inr0(finance.advance)}</Text>
+            </View>
+            <View style={[styles.heroSplitCell, { alignItems: "flex-end" }]}>
+              <Text style={styles.heroSplitLbl}>Balance</Text>
+              <Text
+                testID="driver-hero-balance"
+                style={[styles.heroSplitVal, { color: finance.balance < 0 ? colors.danger : colors.success }]}
+                numberOfLines={1}
+              >
+                {`${finance.balance < 0 ? "−" : ""}${inr0(Math.abs(finance.balance))}`}
+              </Text>
+            </View>
+          </View>
+          <Pressable testID="driver-view-salary" onPress={() => setSheet("salary")} hitSlop={6} style={styles.heroLink}>
+            <Text style={styles.heroLinkText}>View Salary</Text>
+            <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} />
+          </Pressable>
         </View>
 
         {/* ------------- Assigned trips (newest first) ------------- */}
         <View style={styles.tripsHeader}>
-          <Text style={styles.sectionLabel}>ASSIGNED LOADS</Text>
+          <Text style={[styles.sectionLabel, { marginTop: 0, marginBottom: 0 }]}>ASSIGNED LOADS</Text>
+          <Text style={styles.tripsMeta} testID="driver-trip-stats">
+            <Text testID="driver-stat-today">{"Today"} {todayTrips}</Text>
+            {"  ·  "}
+            <Text testID="driver-stat-month">{"Month"} {monthTrips}</Text>
+          </Text>
         </View>
         {/* Tabs: New → Loading → In Review. The active tab follows the
             trip flow automatically; the driver can also tap to peek at
@@ -1001,11 +980,14 @@ export default function DriverDashboardScreen() {
             />
             <Text style={styles.emptyText}>
               {activeLoadsTab === "new"
-                ? "No new loads yet — assigned loads will appear here."
+                ? "No new loads"
                 : activeLoadsTab === "loading"
                   ? "No trips loading right now."
                   : "No loads waiting for review."}
             </Text>
+            {activeLoadsTab === "new" ? (
+              <Text style={styles.emptySub}>Loads assigned by your admin will appear here.</Text>
+            ) : null}
           </View>
         ) : (
           visibleTrips.map((t) => {
@@ -1252,26 +1234,22 @@ export default function DriverDashboardScreen() {
           })
         )}
 
-        {/* ---------- Section buttons: Attendance / Bhatta / Salary ----------
-            Three independent action buttons (NOT tabs) — each opens its
-            own slide-up bottom sheet with that section's details while
-            the dashboard stays visible behind it. */}
+        {/* ---------- Quick actions: Attendance / Bhatta / Wallet ----------
+            Salary lives on the hero card ("View Salary"); Wallet opens the
+            shared driver advance ledger. */}
+        <Text style={[styles.sectionLabel, { marginTop: spacing.lg }]}>QUICK ACTIONS</Text>
         <View style={styles.actionRow}>
           {(
             [
               ["attendance", "Attendance", "calendar-outline"],
               ["bhatta", "Bhatta", "cash-outline"],
-              ["salary", "Salary", "card-outline"],
             ] as [FinTab, string, any][]
           ).map(([k, label, icon]) => (
             <Pressable
               key={k}
               testID={`driver-open-${k}`}
               onPress={() => setSheet(k)}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                pressed && { opacity: 0.9 },
-              ]}
+              style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.9 }]}
             >
               <View style={styles.actionIcon}>
                 <Ionicons name={icon} size={18} color={colors.brand} />
@@ -1279,45 +1257,20 @@ export default function DriverDashboardScreen() {
               <Text style={styles.actionLabel}>{label}</Text>
             </Pressable>
           ))}
+          <Pressable
+            testID="driver-home-wallet"
+            onPress={() => router.push(`/supervisor-balance/${user.driverId}?type=driver` as any)}
+            style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.9 }]}
+          >
+            <View style={styles.actionIcon}>
+              <Ionicons name="wallet-outline" size={18} color={colors.brand} />
+            </View>
+            <Text style={styles.actionLabel}>Wallet</Text>
+            <Text style={[styles.actionSub, walletBal.remaining < 0 && { color: colors.danger }]} numberOfLines={1}>
+              {inr0(walletBal.remaining)}
+            </Text>
+          </Pressable>
         </View>
-
-        {/* ------------- MY WALLET (driver advance) -------------
-            Supervisor-style wallet hero card: light-blue panel, white
-            circular wallet badge, big remaining balance and the total
-            advance received underneath. Tapping opens the shared
-            supervisor-balance ledger page in driver mode — the exact
-            same design the admin sees for this driver. */}
-        <Pressable
-          testID="driver-home-wallet"
-          onPress={() =>
-            router.push(
-              `/supervisor-balance/${user.driverId}?type=driver` as any,
-            )
-          }
-          style={({ pressed }) => [
-            styles.heroWalletCard,
-            pressed && { opacity: 0.92 },
-          ]}
-        >
-          <View style={styles.heroWalletBadge}>
-            <Ionicons name="wallet-outline" size={18} color={colors.brand} />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text
-              style={[
-                styles.heroWalletValue,
-                walletBal.remaining < 0 && { color: colors.danger },
-              ]}
-              numberOfLines={1}
-            >
-              Wallet {inr0(walletBal.remaining)}
-            </Text>
-            <Text style={styles.heroWalletHint} numberOfLines={1}>
-              Advance received {inr0(walletBal.total)}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </Pressable>
 
         <DashSheet
           visible={sheet === "attendance"}
@@ -2029,18 +1982,19 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   sectionLabel: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 11,
+    fontWeight: "800",
     color: colors.muted,
-    letterSpacing: 0.6,
+    letterSpacing: 0.8,
     marginTop: spacing.md,
     marginBottom: spacing.sm,
     textTransform: "uppercase",
   },
   profileCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: 16,
     padding: spacing.md,
+    paddingBottom: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
     shadowColor: "#0F172A",
@@ -2203,8 +2157,10 @@ const styles = StyleSheet.create({
   },
   tripsHeader: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     justifyContent: "space-between",
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   statsStrip: {
     flexDirection: "row",
@@ -2233,17 +2189,18 @@ const styles = StyleSheet.create({
   actionRow: {
     flexDirection: "row",
     gap: spacing.sm,
-    marginTop: spacing.md,
   },
   actionBtn: {
     flex: 1,
     alignItems: "center",
+    justifyContent: "center",
     gap: 6,
+    minHeight: 80,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm + 4,
+    borderRadius: 16,
+    paddingVertical: spacing.sm + 2,
     shadowColor: "#0F172A",
     shadowOpacity: 0.06,
     shadowRadius: 8,
@@ -2376,19 +2333,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
   },
+  heroTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  heroSplit: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, marginTop: spacing.md, paddingTop: spacing.md },
+  heroSplitCell: { flex: 1, minWidth: 0 },
+  heroSplitLbl: { fontSize: 12, fontWeight: "600", color: colors.muted },
+  heroSplitVal: { fontSize: 15, fontWeight: "800", color: colors.onSurface, fontFamily: monoFont, marginTop: 2 },
+  heroLink: { flexDirection: "row", alignItems: "center", alignSelf: "flex-end", gap: 2, minHeight: 36, marginTop: 4 },
+  heroLinkText: { fontSize: 13, fontWeight: "700", color: colors.brandPrimary },
+  tripsMeta: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
+  actionSub: { fontSize: 11.5, fontWeight: "700", color: colors.onSurfaceSecondary, fontFamily: monoFont, marginTop: -2 },
   monthSalaryLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700",
-    color: colors.muted,
-    marginTop: spacing.sm,
+    color: colors.onSurfaceSecondary,
   },
   monthSalaryHint: {
-    fontSize: 11,
+    fontSize: 12.5,
     color: colors.muted,
     marginTop: 2,
   },
   monthSalaryAmt: {
-    fontSize: 28,
+    fontSize: 32,
     fontWeight: "900",
     color: colors.brand,
     fontFamily: monoFont,
@@ -2751,10 +2716,10 @@ const styles = StyleSheet.create({
     color: colors.brand,
   },
   loadsTabCount: {
-    minWidth: 17,
-    height: 17,
+    minWidth: 20,
+    height: 20,
     borderRadius: 999,
-    backgroundColor: "#EFF6FF",
+    backgroundColor: colors.brandSecondary,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 4,
@@ -2763,7 +2728,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand,
   },
   loadsTabCountText: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: "900",
     color: colors.brand,
   },
@@ -2791,17 +2756,25 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
+    minHeight: 96,
+    padding: spacing.md,
     alignItems: "center",
-    gap: spacing.sm,
+    justifyContent: "center",
+    gap: 6,
   },
   emptyText: {
+    fontSize: 13,
+    color: colors.onSurfaceSecondary,
+    fontWeight: "700",
+    textAlign: "center",
+    lineHeight: 18,
+  },
+  emptySub: {
     fontSize: 12,
     color: colors.muted,
-    fontWeight: "700",
     textAlign: "center",
     lineHeight: 16,
   },

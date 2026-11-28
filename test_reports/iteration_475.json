@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the Driver Dashboard redesign on the frontend (390x844 web preview) logged in as driver Sand (9000000017/9017). PASS: the hero shows 'November Salary' with a 'Day Duty' chip, ₹2,300 earned, 'Earned · 3 of 30 days', a progress bar, and Paid ₹0 | Advance ₹0 | Balance ₹2,300. These match the Salary sheet opened via View Salary (driver-sheet-earned +₹2,300.00, paid ₹0, advance ₹0, balance ₹2,300.00, PRESENT 3 / PAYABLE 3). Attendance and Bhatta tiles open their sheets and close again. The Wallet tile shows ₹0 and opens /supervisor-balance/<driverId>?type=driver (TO SETTLE ₹0.00, matches the tile); both browser back and the in-app back arrow return to the dashboard. The New, Loading and In Review tabs switch and show their empty states; all counts are 0. 'Today 0 · Month 0' agrees with these counts, since Sand has no trips this month. The profile menu's Language switch to తెలుగు works and survives logout and login; switching back to English also works, and the server confirms language=en. Logout returns to /login. No page errors or crashes. Pull-to-refresh: a simulated touch-drag caused no crash, but RN-web has no pull gesture, so the refresh itself cannot be checked on web. Telugu gaps on new labels: 'Earned · N of M days' and 'Month N' stay English, and so does the month name 'November'. The 'In Review' tab label wraps to 2 lines in Telugu but is not clipped. LIMITATION: Sand has ₹0 Paid/Advance and no trips this month, so the hero split could only be checked with zero values, and no Today/Month count above 0 could be checked (creating data was not allowed). No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Hero hint 'Earned · N of M days'", "issue": "Not translated in Telugu mode. It is a template string without an i18n key. Reference: /app/frontend/app/driver-dashboard.tsx:877", "testID": "driver-profile-card", "priority": "LOW"},
+      {"component": "Trip stats 'Month N'", "issue": "In Telugu mode 'Today' translates (ఈరోజు) but 'Month' stays English. 'Month' is missing from i18n.te.ts; only 'Month trips' exists. Reference: /app/frontend/app/driver-dashboard.tsx:914", "testID": "driver-stat-month", "priority": "LOW"},
+      {"component": "Hero label month name", "issue": "The month name comes from toLocaleString('en-US'), so Telugu shows 'November జీతం' with an English month. Reference: /app/frontend/app/driver-dashboard.tsx:856", "testID": "driver-profile-card", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Driver Dashboard - loads tabs", "issues": ["In Telugu at 390px, the 'In Review' label (పరిశీలనలో ఉంది) wraps to 2 lines, which makes that tab look uneven next to the others. Not clipped.", "The inactive count bubble background (#EFF6FF) is almost invisible on the tab-row background, so the 'bigger count bubbles' only stand out on the active tab."]},
+      {"screen": "Driver Dashboard - hero vs Salary sheet", "issues": ["A positive balance is green on the hero (₹2,300) but red on the Salary sheet (₹2,300.00, 'Admin still owes you this much'). The same value has inconsistent colours."]},
+      {"screen": "Salary sheet (Telugu)", "issues": ["Strings that were already in the sheet stay English: PAYABLE, 'payable days', 'Given during this month', 'Balance for this month', 'Admin still owes you this much', Download PDF."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Add a Telugu translation for 'Earned · N of M days' (hero hint) and a 'Month' key (driver-stat-month) to i18n.te.ts / make them translatable",
+    "Optional: show the hero month name in Telugu when lang=te",
+    "Optional: give the inactive loads-tab count bubble a more visible background; avoid the 2-line wrap of 'In Review' in Telugu (shorter label or smaller font)",
+    "Optional: use the same colour for a positive balance on the hero and on the Salary sheet",
+    "Optional: translate the remaining Salary sheet strings (PAYABLE, Balance for this month, etc.)"
+  ],
+  "critical_code_review_comments": [
+    "driver-dashboard.tsx is 2,937 lines, well over the 700-line guideline. Consider extracting the hero card, loads list, quick actions and the sheets into components.",
+    "todayTrips/monthTrips count only trips that pass isPublishedTrip(), while the tabs count new/loading/review. This matches the design, but the numbers can look different to the driver.",
+    "The wallet ledger back arrow (supervisor-balance/[id].tsx) has no testID."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "95%"},
+  "seed_data_creation": "None. No data created. Sand language left as English (checked with POST /api/signin: language=en).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Go to /login and set localStorage gsm:device_id=e2e-test-device-1. Sand has 0 trips this month, ₹0 paid/advance, 3 present days in Nov 2026, 3 pending trip bhattas (Oct, ₹402) and a ₹0 wallet. Language sheet: click the text 'తెలుగు' / 'English' in the picker (picker-close closes it). The wallet back arrow has no testID; click at (36,28)."
+}
