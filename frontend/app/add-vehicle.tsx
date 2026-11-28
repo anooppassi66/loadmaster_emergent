@@ -14,7 +14,8 @@ import { setLastAdded } from "../src/pickerHints";
 import type { Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ListSkeleton } from "../src/ListSkeleton";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, monoFont, spacing } from "../src/theme";
+import { FormSection, formSectionStyles as fs } from "../src/FormSection";
 import { Button, EmptyState, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 import { appAlert } from "../src/ActionPopup";
@@ -108,9 +109,10 @@ export default function AddVehicleScreen() {
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}
           keyboardShouldPersistTaps="handled"
         >
+          <FormSection title="Add Vehicle" testID="vehicle-form-card">
           <Field
             testID="add-vehicle-number"
-            label="Vehicle Number"
+            label="Vehicle Number *"
             placeholder="Vehicle registration number"
             value={num}
             onChangeText={(t) => {
@@ -123,16 +125,11 @@ export default function AddVehicleScreen() {
             style={{ fontWeight: "700" }}
             error={error}
           />
-          <Button
-            testID="add-vehicle-save"
-            label="+ Add Vehicle"
-            onPress={onSave}
-            variant="secondary"
-            fullWidth
-          />
-          {null}
+          <View style={{ marginBottom: spacing.md }}>
+            <Button testID="add-vehicle-save" label="+ Add Vehicle" onPress={onSave} fullWidth />
+          </View>
+          </FormSection>
 
-          <Text style={styles.section}>SAVED VEHICLES · {items.length}</Text>
           {!firstLoadDone && items.length === 0 ? (
             <ListSkeleton rows={3} />
           ) : items.length === 0 ? (
@@ -143,11 +140,12 @@ export default function AddVehicleScreen() {
               subtitle="Add your first vehicle above."
             />
           ) : (
-            items.map((v) => {
+            <FormSection title={`Saved Vehicles · ${items.length}`} flush>
+            {items.map((v, i) => {
               const n = monthTrips[v.id] || 0;
               return (
-                <View key={v.id} style={styles.row} testID={`vehicle-row-${v.id}`}>
-                  <View style={styles.iconWrap}>
+                <View key={v.id} style={[fs.listRow, i > 0 && fs.divider]} testID={`vehicle-row-${v.id}`}>
+                  <View style={fs.iconWrap}>
                     <Ionicons name="bus-outline" size={20} color={colors.brand} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -159,7 +157,7 @@ export default function AddVehicleScreen() {
                   <Pressable
                     testID={`vehicle-delete-${v.id}`}
                     onPress={() => onDelete(v.id)}
-                    style={({ pressed }) => [styles.delBtn, pressed && { opacity: 0.6 }]}
+                    style={({ pressed }) => [fs.delBtn, pressed && { opacity: 0.6 }]}
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${v.number}`}
                   >
@@ -167,7 +165,8 @@ export default function AddVehicleScreen() {
                   </Pressable>
                 </View>
               );
-            })
+            })}
+            </FormSection>
           )}
         </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
@@ -176,35 +175,6 @@ export default function AddVehicleScreen() {
 }
 
 const styles = StyleSheet.create({
-  section: {
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.8,
-    color: colors.onSurfaceSecondary,
-    marginTop: spacing.xl,
-    marginBottom: spacing.md,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.xs,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    marginBottom: spacing.sm,
-  },
-  iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.surfaceTertiary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   plateText: {
     fontFamily: monoFont,
     fontSize: 15,
@@ -212,6 +182,5 @@ const styles = StyleSheet.create({
     color: colors.brand,
     letterSpacing: 1,
   },
-  subText: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  delBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  subText: { fontSize: 12.5, color: colors.muted, marginTop: 3 },
 });

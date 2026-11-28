@@ -14,7 +14,8 @@ import { setLastAdded } from "../src/pickerHints";
 import type { Material } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ListSkeleton } from "../src/ListSkeleton";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, monoFont, spacing } from "../src/theme";
+import { FormSection, formSectionStyles as fs } from "../src/FormSection";
 import { Button, EmptyState, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 import { appAlert } from "../src/ActionPopup";
@@ -151,6 +152,11 @@ export default function AddMaterialScreen() {
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}
           keyboardShouldPersistTaps="handled"
         >
+          <FormSection
+            title={editingId ? `Edit Material · ${items.find((x) => x.id === editingId)?.name || ""}` : "Add Material"}
+            testID="material-form-card"
+            style={editingId ? { borderColor: colors.brandPrimary } : undefined}
+          >
           <Field
             testID="add-material-name"
             label="Material Name *"
@@ -164,24 +170,34 @@ export default function AddMaterialScreen() {
             autoFocus
             error={error}
           />
-          <Field
-            testID="add-material-hsn"
-            label="HSN Code"
-            icon="barcode-outline"
-            placeholder="Enter HSN Code"
-            value={hsn}
-            onChangeText={setHsn}
-            keyboardType="numeric"
-          />
-          <Field
-            testID="add-material-desc"
-            label="Description"
-            icon="document-text-outline"
-            placeholder="Enter material description"
-            value={desc}
-            onChangeText={(t) => setDesc(t.slice(0, 120))}
-          />
+          <View style={{ flexDirection: "row", gap: spacing.md }}>
+            <View style={{ flex: 1 }}>
+              <Field
+                testID="add-material-hsn"
+                label="HSN Code"
+                icon="barcode-outline"
+                placeholder="HSN"
+                value={hsn}
+                onChangeText={setHsn}
+                keyboardType="numeric"
+              />
+            </View>
+            <View style={{ flex: 1.4 }}>
+              <Field
+                testID="add-material-desc"
+                label="Description"
+                placeholder="e.g. Fine sand"
+                value={desc}
+                onChangeText={(t) => setDesc(t.slice(0, 120))}
+              />
+            </View>
+          </View>
           {/* Default rates — auto-fill new trips (editable per trip). */}
+          <View style={styles.subHead}>
+            <View style={styles.subLine} />
+            <Text style={styles.subHeadText}>DEFAULT RATES</Text>
+            <View style={styles.subLine} />
+          </View>
           <View style={{ flexDirection: "row", gap: spacing.md }}>
             <View style={{ flex: 1 }}>
               <Field
@@ -208,13 +224,14 @@ export default function AddMaterialScreen() {
             </View>
             ) : <View style={{ flex: 1 }} />}
           </View>
-          <Button
-            testID="add-material-save"
-            label={editingId ? "Update Material" : "+ Add Material"}
-            onPress={onSave}
-            variant="secondary"
-            fullWidth
-          />
+          <View style={{ marginBottom: editingId ? 0 : spacing.md }}>
+            <Button
+              testID="add-material-save"
+              label={editingId ? "Update Material" : "+ Add Material"}
+              onPress={onSave}
+              fullWidth
+            />
+          </View>
           {editingId ? (
             <Pressable
               testID="add-material-cancel-edit"
@@ -225,9 +242,8 @@ export default function AddMaterialScreen() {
               <Text style={styles.cancelEditText}>Cancel edit</Text>
             </Pressable>
           ) : null}
-          {null}
+          </FormSection>
 
-          <Text style={styles.section}>SAVED MATERIALS · {items.length}</Text>
           {!firstLoadDone && items.length === 0 ? (
             <ListSkeleton rows={3} />
           ) : items.length === 0 ? (
@@ -238,10 +254,11 @@ export default function AddMaterialScreen() {
               subtitle="Add your first material above."
             />
           ) : (
-            items.map((m) => (
+            <FormSection title={`Saved Materials · ${items.length}`} flush>
+            {items.map((m, i) => (
               <View
                 key={m.id}
-                style={[styles.row, editingId === m.id && styles.rowEditing]}
+                style={[fs.listRow, i > 0 && fs.divider, editingId === m.id && styles.rowEditing]}
               >
                 <Pressable
                   testID={`material-row-${m.id}`}
@@ -250,36 +267,38 @@ export default function AddMaterialScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Edit ${m.name}`}
                 >
-                <View style={styles.iconWrap}>
+                <View style={fs.iconWrap}>
                   <Ionicons name="cube-outline" size={20} color={colors.brand} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.rowText} numberOfLines={1}>{m.name}</Text>
-                  {m.hsn ? <Text style={styles.rowHsn}>HSN {m.hsn}</Text> : null}
+                  {m.hsn || m.description ? (
+                    <Text style={styles.rowHsn} numberOfLines={2}>
+                      {[m.hsn ? `HSN ${m.hsn}` : null, m.description || null].filter(Boolean).join(" · ")}
+                    </Text>
+                  ) : null}
                   {m.purchaseRate != null || (canSeeSale && m.saleRate != null) ? (
-                    <Text style={styles.rowHsn} testID={`material-rates-${m.id}`}>
+                    <Text style={styles.rowRates} testID={`material-rates-${m.id}`}>
                       {[
                         m.purchaseRate != null ? `Buy ₹${m.purchaseRate.toLocaleString("en-IN")}` : null,
                         canSeeSale && m.saleRate != null ? `Sell ₹${m.saleRate.toLocaleString("en-IN")}` : null,
                       ].filter(Boolean).join(" · ")}
                     </Text>
                   ) : null}
-                  {m.description ? (
-                    <Text style={styles.rowHsn} numberOfLines={2}>{m.description}</Text>
-                  ) : null}
                 </View>
                 </Pressable>
                 <Pressable
                   testID={`material-delete-${m.id}`}
                   onPress={() => onDelete(m.id)}
-                  style={({ pressed }) => [styles.delBtn, pressed && { opacity: 0.6 }]}
+                  style={({ pressed }) => [fs.delBtn, pressed && { opacity: 0.6 }]}
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ${m.name}`}
                 >
                   <Ionicons name="trash-outline" size={20} color={colors.muted} />
                 </Pressable>
               </View>
-            ))
+            ))}
+            </FormSection>
           )}
         </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
@@ -288,40 +307,14 @@ export default function AddMaterialScreen() {
 }
 
 const styles = StyleSheet.create({
-  section: {
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.8,
-    color: colors.onSurfaceSecondary,
-    marginTop: spacing.xl,
-    marginBottom: spacing.md,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.xs,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    marginBottom: spacing.sm,
-  },
+  subHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.md },
+  subLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.divider },
+  subHeadText: { fontSize: 10.5, fontWeight: "800", letterSpacing: 0.8, color: colors.muted },
   rowMain: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: spacing.md },
-  rowEditing: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
-  iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.surfaceTertiary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  rowEditing: { backgroundColor: colors.brandTertiary },
   rowText: { color: colors.brand, fontSize: 15, fontWeight: "700" },
-  rowHsn: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  cancelEdit: { alignSelf: "center", marginTop: spacing.sm, minHeight: 36, justifyContent: "center" },
+  rowHsn: { color: colors.muted, fontSize: 12.5, marginTop: 3, lineHeight: 17 },
+  rowRates: { color: colors.onSurfaceSecondary, fontSize: 12.5, fontWeight: "700", fontFamily: monoFont, marginTop: 3 },
+  cancelEdit: { alignSelf: "center", marginVertical: spacing.xs, minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.lg },
   cancelEditText: { color: colors.muted, fontWeight: "700", fontSize: 13 },
-  delBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 });

@@ -21,7 +21,8 @@ import {
 } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, spacing, fieldLabelStyle } from "../src/theme";
+import { colors, spacing } from "../src/theme";
+import { FormSection } from "../src/FormSection";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
@@ -272,7 +273,7 @@ export default function AddCustomerScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surface }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={isSupplier ? (editing ? "Edit Supplier" : "New Supplier") : editing ? "Edit Customer" : "New Customer"}
         subtitle={isSupplier ? "Quarry, plant or material seller" : editing ? "Update customer details" : "Add a new client"}
@@ -286,6 +287,7 @@ export default function AddCustomerScreen() {
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120 }}
           keyboardShouldPersistTaps="handled"
         >
+          <FormSection title="Basic Details" testID="customer-sec-basic">
           {isSuperAdmin ? (
             <SelectRow
               testID="add-customer-owner"
@@ -303,7 +305,7 @@ export default function AddCustomerScreen() {
           ) : null}
           <Field
             testID="add-customer-name"
-            label={isSupplier ? "Supplier Name *" : customerType === "gst" ? "Customer Display Name" : "Customer Name"}
+            label={isSupplier ? "Supplier Name *" : customerType === "gst" ? "Customer Display Name *" : "Customer Name *"}
             icon="person-outline"
             placeholder={isSupplier ? "Supplier name" : "Customer name"}
             value={name}
@@ -358,8 +360,10 @@ export default function AddCustomerScreen() {
             numberOfLines={1}
             style={{ textAlignVertical: "top" }}
           />
-          <View style={[styles.typeWrap, isSupplier && { display: "none" }]} testID="customer-type">
-            <Text style={styles.typeLabel}>Customer Type</Text>
+          </FormSection>
+          {!isSupplier ? (
+          <FormSection title="Customer Type" testID="customer-sec-type">
+          <View style={styles.typeWrap} testID="customer-type">
             <View style={styles.typeRow}>
               <Pressable
                 testID="customer-type-non-gst"
@@ -493,9 +497,9 @@ export default function AddCustomerScreen() {
               ) : null}
             </View>
           ) : null}
-          {/* Money fields — Opening + Advance share one row; Credit Days
-              sits alone below at half width so the block stays compact. */}
-          <Text style={styles.moneyHead}>Balances</Text>
+          </FormSection>
+          ) : null}
+          <FormSection title="Balances" testID="customer-sec-balances">
           <View style={styles.moneyRow}>
           <View style={{ flex: 1 }}>
           <Field
@@ -535,17 +539,19 @@ export default function AddCustomerScreen() {
             mono
           />
           </View>
-          <View style={{ flex: 1 }} />
+          <View style={styles.creditHintWrap}>
+            <Text style={styles.creditHint}>Due date = invoice date + credit days</Text>
           </View>
+          </View>
+          </FormSection>
           {/* Sale prices are hidden from supervisors / drivers. */}
           {!isSupplier && mats.length && me?.role !== "supervisor" && me?.role !== "driver" ? (
-            <View testID="customer-material-rates">
-              <Text style={styles.ratesTitle}>MATERIAL RATES FOR THIS CUSTOMER</Text>
+            <FormSection title="Material Rates" testID="customer-material-rates">
               <Text style={styles.ratesHint}>
                 Leave blank to use the material&rsquo;s own sale rate.
               </Text>
-              {mats.map((m) => (
-                <View key={m.id} style={styles.rateRow}>
+              {mats.map((m, i) => (
+                <View key={m.id} style={[styles.rateRow, i > 0 && styles.rateDivider]}>
                   <Text style={styles.rateName} numberOfLines={1}>{m.name}</Text>
                   <View style={{ width: 140 }}>
                     <Field
@@ -561,7 +567,7 @@ export default function AddCustomerScreen() {
                   </View>
                 </View>
               ))}
-            </View>
+            </FormSection>
           ) : null}
         </KeyboardAwareScrollView>
         <View style={[styles.footer, { paddingBottom: footerPadBottom(insets.bottom) }]}>
@@ -596,15 +602,10 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     gap: 8,
   },
-  // Matches the registration-style Field label (13 / 800 / onSurface).
-  typeLabel: { ...fieldLabelStyle },
-  typeRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
+  typeRow: { flexDirection: "row", gap: 8 },
   typeBtn: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 12,
     borderRadius: 14,
     borderWidth: 1,
@@ -631,19 +632,12 @@ const styles = StyleSheet.create({
     color: colors.muted,
     lineHeight: 15,
   },
-  moneyHead: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-    color: colors.muted,
-    textTransform: "uppercase",
-    marginBottom: spacing.sm,
-    marginTop: spacing.xs,
-  },
   moneyRow: { flexDirection: "row", gap: spacing.sm },
-  ratesTitle: { fontSize: 12, fontWeight: "700", letterSpacing: 0.8, color: colors.onSurfaceSecondary, marginTop: spacing.lg },
-  ratesHint: { fontSize: 12, color: colors.muted, marginTop: 2, marginBottom: spacing.md },
-  rateRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  creditHintWrap: { flex: 1, justifyContent: "center", paddingTop: 18 },
+  creditHint: { fontSize: 12, lineHeight: 16, color: colors.muted, fontWeight: "600" },
+  ratesHint: { fontSize: 12.5, color: colors.muted, marginBottom: spacing.sm },
+  rateRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingTop: spacing.sm },
+  rateDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
   rateName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: "600", color: colors.onSurface, marginBottom: spacing.md },
   footer: { ...footerBar, },
   phoneRow: {
@@ -679,10 +673,10 @@ const styles = StyleSheet.create({
   fetchText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
   gstCard: {
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.brandSecondary,
     borderRadius: 14,
     padding: spacing.md,
-    backgroundColor: colors.surfaceSecondary,
+    backgroundColor: colors.brandTertiary,
     gap: 4,
     marginTop: -4,
     marginBottom: spacing.md,

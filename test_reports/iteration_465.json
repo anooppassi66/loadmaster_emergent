@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test at 390x844 of the card redesign for Vehicles, Materials and New Customer/Supplier, logged in as admin Task (6363636363/2288, trusted device). Everything requested passed. Vehicles: the ADD VEHICLE card renders, an empty number shows an error, input is uppercased, TEST-VH-99 was added (header SAVED VEHICLES · 2, '0 trips this month' shown) and then deleted through the confirm popup. Materials: TEST_Mat_QA was added with HSN 2505, a description and rates; the row shows 'HSN 2505 · Fine river sand' and 'Buy ₹1,200 · Sell ₹1,500'. Tapping the row opens edit mode: title 'EDIT MATERIAL · …', blue border rgb(37,99,235), fields prefilled, 'Update Material' button. Cancel edit resets the form and border. Update persisted (name and sale rate changed), and delete works. New Customer: BASIC DETAILS, CUSTOMER TYPE, BALANCES and MATERIAL RATES (3 rows) cards render. Toggling GST shows GSTIN + Fetch inside the CUSTOMER TYPE card. Empty name and bad phone errors work. Credit days strips non-digits. The Save button stays pinned at the bottom. Created TEST_Cust_QA with opening 500, credit 30 and a material rate of 777; the saved data was correct; deleted it through the API. Supplier mode (Suppliers tab → Add Supplier → /add-customer?party=supplier) hides Customer Type, Advance, Credit Days and Material Rates and shows 'Supplier name is required'. Picker return: Create Invoice → Add Item → Material → Add New → save returns to the Add Item sheet with the new material selected and rate 999 filled in. No overlap, clipping or page errors. No deprecated Expo packages.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/gst/lookup", "issue": "Returns 503 'GST lookup is not set up yet' because APISERVER_KEY is not in backend/.env. Not caused by the redesign, but it means the light-blue ledger box could not be shown live. Its style (#EFF6FF bg, brandSecondary border) was checked in code only."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "add-material (edit mode)", "issues": ["FormSection title uses textTransform uppercase, so the material name in 'EDIT MATERIAL · <name>' is also uppercased (TEST_Mat_QA shows as TEST_MAT_QA). Cosmetic. If the original casing is wanted, put the name in a separate non-uppercased Text."]},
+      {"screen": "add-customer", "issues": ["'Supplier Name *' has a required asterisk but 'Customer Name' / 'Customer Display Name' does not, even though the name is required in both modes. Minor inconsistency."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/veh2.png", ".screenshots/mat_edit.png", ".screenshots/cust_rates.png", ".screenshots/supp.png", ".screenshots/picker_return.png"],
+  "action_items": [
+    "Optional: keep the material name in its original casing in the 'EDIT MATERIAL · <name>' title.",
+    "Optional: add '*' to the Customer Name label so it matches Supplier Name.",
+    "Optional: wrap addVehicle/addMaterial/updateMaterial in try/catch in onSave (add-vehicle.tsx:70, add-material.tsx:78/91) so API errors show a toast instead of an unhandled rejection. This is not a regression.",
+    "Config: set APISERVER_KEY so GST Fetch and the ledger box can be tested end-to-end."
+  ],
+  "critical_code_review_comments": [
+    "FormSection.tsx is clean and reused correctly. Delete buttons are 44x44 and Cancel edit has minHeight 44.",
+    "add-customer.tsx is 706 lines, just over the 700-line guideline. Consider extracting the GST/ledger block and the material-rates list into components.",
+    "onSave in add-vehicle/add-material has no error handling around the store calls (pre-existing)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created and deleted: vehicle TEST-VH-99 (mx073sbm-2oue60x), material TEST_Mat_QA/QA2 (mx074k69-kbbnztn), customer TEST_Cust_QA (mx0772ns-okglqk0, deletion confirmed in /api/customers list), material TEST_PickMat (mx07852n-pk4oami). No seed data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, go to /login, use 6363636363/2288. Vehicles: add-vehicle-number, add-vehicle-save, vehicle-row-<id>, vehicle-delete-<id>; the confirm popup button is the text 'Delete'. Materials: add-material-name/hsn/desc/buy-rate/sell-rate/save/cancel-edit, material-row-<id> (tap = edit), material-rates-<id>, material-delete-<id>. Customer: customer-sec-basic/type/balances, customer-material-rates, customer-type-gst/non-gst, add-customer-gstin/gst-fetch, customer-rate-<matId>, add-customer-save. Supplier: /customers?party=suppliers → suppliers-add-btn. DELETE /api/customers/{id} works; GET of a single customer returns 405. GST lookup returns 503 (no APISERVER_KEY). Task tenant has no GST customer with a ledgerName."
+}
