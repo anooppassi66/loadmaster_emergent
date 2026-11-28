@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only retest of the Invoice Details fixes from iteration 457. Run at 375x667 on the public URL with admin 6363636363 / PIN 2288 (tenant with INV-010, INV-114 and INV-115). All 5 requested checks PASS. 1) /invoice/does-not-exist-xyz shows testID inv-not-found 'This invoice was not found. It may have been deleted.' under the 'Invoice' header with a working back button. It no longer loads forever. 2) The status chip matches the list label: INV-010 list 'OVERDUE BY 1 DAY' → chip 'Overdue by 1 day'; INV-115 'DUE TODAY' → 'Due today'; INV-114 'PAID' → 'Paid'. 3) INV-010 PAYMENTS · 0 shows inv-auto-applied '₹5,000.00 auto-applied from other receipts of this customer (oldest invoice first).' This reconciles: Received/Credited ₹15,075.80 = CN-001 ₹10,075.80 + ₹5,000 auto-applied. 4) INV-114 payment rows read 'Cash · #049' and 'Cash · #050' (single #). 5) Regression: tapping the qh-row for INV-115 opens /invoice/<id>. inv-record-payment (343x48) opens /add-payment prefilled with amount 20443.5 and INV-115 selected. Back returns to Invoice Details. Nothing was saved. No page errors. Not covered by live data: a partially paid invoice. Code review found that the partial chip is hardcoded as 'Partially Paid' (capital P), while the other states are sentence-cased from the label, which would give 'Partially paid'. Deprecated packages detected: none in the reviewed file.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoice Details status chip (partial)", "issue": "The partial state is hardcoded as 'Partially Paid'. The other states are derived from st.label in sentence case, so this one should read 'Partially paid' to match the list's 'PARTIALLY PAID'. Cosmetic only. Not verifiable with live data (no partially paid invoice). Reference: app/invoice/[id].tsx:169", "testID": "inv-status", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoice Details (paid)", "issues": ["INV-114 hero line reads 'Paid in full ✓ · Due 28 Nov 2026'. Showing the due date on a fully paid invoice is slightly confusing. Optional: hide it when paid."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: change the partial chip text to 'Partially paid', or derive it from st.label like the other states (invoice/[id].tsx:169).",
+    "Optional: drop the '· Due <date>' suffix from inv-due-line when the invoice is paid in full."
+  ],
+  "critical_code_review_comments": [
+    "The not-found state uses a `missing` flag set after getQuote. On a cold deep link before the first sync it may briefly show not-found, but useSyncedLoader re-runs load and recovers.",
+    "autoApplied = paid − (linked payments + active CN net of refunds). The line is shown only when ≥ ₹1, which correctly hides rounding noise and negatives.",
+    "Receipt formatting strips leading '#' before adding one, so the output is correct for both '048' and '#048'."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (5/5 requested checks pass)"},
+  "seed_data_creation": "None. No data was created or modified. Add-payment was opened but not saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Tenant 6363636363/2288: INV-114 (mwzv70kw-8jl7g1i) is now PAID by real receipts #049 ₹20,000 and #050 ₹47,719.75, and the next receipt is #051. INV-010 (mwytbfm7-6do2i92) is overdue with CN-001 plus ₹5,000 auto-applied. INV-115 (mwzv87bf-gk1g9gc) is due today, ₹20,443.50. Login: clear localStorage, set gsm:device_id=e2e-test-device-1, fill login-phone, login-pin and login-submit, then wait ~8s.",
+  "rca_of_issue": ""
+}

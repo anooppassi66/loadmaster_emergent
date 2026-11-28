@@ -938,11 +938,7 @@ export function QuotesList({
                       rec={rec}
                       ps={!rec.voided ? payStatus.get(rec.id) : undefined}
                       onMore={() => setMenuRec(rec)}
-                      onPress={() =>
-                        rec.customerId
-                          ? router.push(`/customer/${rec.customerId}?highlight=${rec.id}&summary=${rec.id}` as any)
-                          : setMenuRec(rec)
-                      }
+                      onPress={() => router.push(`/invoice/${rec.id}` as any)}
                     />
                   </NewTripHighlight>
                 );

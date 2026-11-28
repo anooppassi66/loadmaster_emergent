@@ -1,0 +1,452 @@
+import React, { useCallback, useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import { AppText as Text } from "../../src/AppText";
+import { ScreenHeader } from "../../src/ScreenHeader";
+import { useSafeAreaInsets } from "../../src/safeArea";
+import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { useToast } from "../../src/Toast";
+import { useAuth } from "../../src/auth";
+import { useSyncedLoader } from "../../src/sync";
+import { apiGetBusinessSettings } from "../../src/api";
+import { ownerBrandName } from "../../src/bizDetails";
+import { buildQuoteHTML, buildQuoteSummary, docFileName, printPdf, shareToWhatsApp } from "../../src/pdf";
+import { QuotePreviewModal } from "../../src/QuotePreviewModal";
+import { CreditNotesSheet } from "../../src/CreditNotesSheet";
+import { computeDebitStatus, type DebitStatus } from "../../src/ledgerStatus";
+import { ewbStatus, setEwbRules } from "../../src/ewayBill";
+import {
+  CREDIT_REASONS,
+  creditNotesAsPayments,
+  formatCurrency,
+  formatDate,
+  formatInvNo,
+  getCustomer,
+  getMyAdminScope,
+  getQuote,
+  isDraftInvoice,
+  listCreditNotes,
+  listPayments,
+  listQuotes,
+  listTripsForCustomer,
+} from "../../src/store";
+import type { CreditNote, Customer, Payment, QuoteRecord } from "../../src/types";
+
+const d8 = (s?: string) => (s ? formatDate(s.length === 10 ? `${s}T00:00:00` : s) : "—");
+const dayKey = () => new Date().toISOString().slice(0, 10);
+
+/** Invoice Details (Zoho style): status + amount hero → customer link →
+ *  quick actions → details → items → totals → payments → credit notes →
+ *  E-Way Bill → sticky Record Payment. Read-only; all edits use the
+ *  existing pages. */
+export default function InvoiceDetails() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const { user: me } = useAuth();
+  const canManage = me?.role === "admin" || me?.role === "super_admin";
+  const [rec, setRec] = useState<QuoteRecord | null>(null);
+  const [cust, setCust] = useState<Customer | null>(null);
+  const [st, setSt] = useState<DebitStatus | undefined>();
+  const [pays, setPays] = useState<Payment[]>([]);
+  const [cns, setCns] = useState<CreditNote[]>([]);
+  const [biz, setBiz] = useState<any>(null);
+  const [html, setHtml] = useState<string | null>(null);
+  const [cnOpen, setCnOpen] = useState(false);
+  const [missing, setMissing] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    const q = await getQuote(id);
+    setRec(q);
+    setMissing(!q);
+    if (!q) return;
+    const [allPays, allCns, c] = await Promise.all([
+      listPayments(),
+      listCreditNotes({ includeCancelled: true }),
+      q.customerId ? getCustomer(q.customerId) : Promise.resolve(undefined),
+    ]);
+    setCust(c || null);
+    setPays(allPays.filter((p) => p.invoiceId === q.id).sort((a, b) => (b.date || "").localeCompare(a.date || "")));
+    setCns(allCns.filter((x) => x.invoiceId === q.id));
+    // Same ledger rule as the Invoices page (FIFO + linked payments + CN).
+    if (c && !q.voided && !isDraftInvoice(q)) {
+      try {
+        const [trips, quotes] = await Promise.all([listTripsForCustomer(c.id), listQuotes()]);
+        const inv = quotes.filter((x) => x.documentType === "invoice" && !x.voided && !isDraftInvoice(x) && x.customerId === c.id);
+        const active = allCns.filter((x) => x.status !== "cancelled" && x.customerId === c.id);
+        const p = [...allPays.filter((x) => x.customerId === c.id), ...creditNotesAsPayments(active, inv)];
+        setSt(computeDebitStatus(c, trips, p, inv, dayKey()).get(q.id));
+      } catch {
+        /* keep last */
+      }
+    }
+    try {
+      const scope = await getMyAdminScope();
+      const s: any = await apiGetBusinessSettings(scope);
+      setEwbRules(s);
+      setBiz({
+        name: (await ownerBrandName(s.businessName)) || s.businessName || "",
+        address: s.address || "",
+        gstin: s.gstin || "",
+        phone: s.phone || "",
+        email: s.email || "",
+        logo: s.pdfLogo || s.logo || undefined,
+        bankName: s.bankName || "",
+        bankAccountHolder: s.bankAccountHolder || "",
+        bankAccountNumber: s.bankAccountNumber || "",
+        bankIfsc: s.bankIfsc || "",
+        bankBranch: s.bankBranch || "",
+        signature: s.signature || undefined,
+      });
+    } catch {
+      /* offline */
+    }
+  }, [id]);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+  useSyncedLoader(load);
+
+  const input = useMemo(() => {
+    if (!rec) return null;
+    let left = st?.paid || 0;
+    return {
+      documentType: "invoice" as const,
+      billOfSupply: !!rec.billOfSupply,
+      quoteNumber: rec.number,
+      quoteDate: rec.date,
+      poNumber: rec.poNumber || undefined,
+      dueDate: rec.dueDate || undefined,
+      amountPaid: st?.paid,
+      credits: cns
+        .filter((c) => c.status !== "cancelled")
+        .map((c) => {
+          const a = Math.min((Number(c.total) || 0) - (Number(c.refunded) || 0), left);
+          left -= a;
+          return { number: c.number, amount: +a.toFixed(2) };
+        }),
+      voided: !!rec.voided,
+      business: biz || { name: "", address: "", gstin: "", phone: "", email: "" },
+      billTo: { name: rec.billToLegalName || rec.billToName, gstin: rec.billToGstin || undefined, address: rec.billToAddress || undefined },
+      placeOfSupply: rec.placeOfSupply,
+      items: rec.items.map((it) => ({ name: it.name, description: it.description, hsn: it.hsn, qty: it.qty, rate: it.rate, cgstPct: it.cgstPct, sgstPct: it.sgstPct, igstPct: it.igstPct })),
+      notes: rec.notes,
+    };
+  }, [rec, st, cns, biz]);
+
+  if (!rec) {
+    return (
+      <View style={[s.screen, { paddingTop: insets.top }]}>
+        <ScreenHeader title="Invoice" fallbackHref="/invoices" />
+        <Text style={s.loading} testID={missing ? "inv-not-found" : undefined}>
+          {missing ? "This invoice was not found. It may have been deleted." : "Loading…"}
+        </Text>
+      </View>
+    );
+  }
+
+  const bos = !!rec.billOfSupply;
+  const draft = isDraftInvoice(rec);
+  const total = Number(rec.total) || 0;
+  const due = rec.voided ? 0 : st ? st.due : draft ? 0 : total;
+  const paid = st?.paid ?? 0;
+  const overdueDays =
+    st?.tone === "overdue" && rec.dueDate ? Math.max(1, Math.floor((Date.now() - new Date(`${rec.dueDate}T00:00:00`).getTime()) / 86400000)) : 0;
+  const chip = rec.voided
+    ? { t: "Void", bg: colors.surfaceTertiary, fg: colors.onSurfaceTertiary }
+    : draft
+      ? { t: "Draft", bg: colors.surfaceTertiary, fg: colors.onSurfaceTertiary }
+      : st?.tone === "paid"
+        ? { t: "Paid", bg: colors.successBg, fg: colors.success }
+        : st?.tone === "overdue"
+          ? { t: st.label ? st.label.charAt(0) + st.label.slice(1).toLowerCase() : `Overdue · ${overdueDays} days`, bg: colors.errorBg, fg: colors.error }
+          : st?.tone === "partial"
+            ? { t: "Partially paid", bg: colors.warningBg, fg: colors.warningStrong }
+            : { t: st?.label ? st.label.charAt(0) + st.label.slice(1).toLowerCase() : "Unpaid", bg: colors.warningBg, fg: colors.warningStrong };
+  const sums = rec.items.reduce(
+    (a, it) => {
+      const amt = (Number(it.qty) || 0) * (Number(it.rate) || 0);
+      a.sub += amt;
+      a.cg += (amt * (Number(it.cgstPct) || 0)) / 100;
+      a.sg += (amt * (Number(it.sgstPct) || 0)) / 100;
+      a.ig += (amt * (Number(it.igstPct) || 0)) / 100;
+      return a;
+    },
+    { sub: 0, cg: 0, sg: 0, ig: 0 },
+  );
+  const round = +(total - (sums.sub + sums.cg + sums.sg + sums.ig)).toFixed(2);
+  const ewb = ewbStatus(rec);
+  // Part of "Received" can come from earlier receipts auto-applied (oldest
+  // invoice first) — not linked rows, so explain the gap.
+  const linked = pays.reduce((a, p) => a + (Number(p.amount) || 0), 0) +
+    cns.filter((c) => c.status !== "cancelled").reduce((a, c) => a + (Number(c.total) || 0) - (Number(c.refunded) || 0), 0);
+  const autoApplied = +(paid - linked).toFixed(2);
+  const fileName = docFileName(biz?.name || "", rec.billToName, bos ? "Bill-of-Supply" : "GST-Invoice", rec.number);
+
+  const share = async () => {
+    if (!input) return;
+    try {
+      const h = buildQuoteHTML(input);
+      await shareToWhatsApp({ html: h, summary: buildQuoteSummary(input), phone: cust?.phone, filename: fileName });
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to share", "error");
+    }
+  };
+  const print = async () => {
+    if (!input) return;
+    try {
+      await printPdf(buildQuoteHTML(input), fileName);
+    } catch (e: any) {
+      toast.show(e?.message || "Print failed", "error");
+    }
+  };
+  const actions = [
+    { k: "wa", label: "WhatsApp", icon: "logo-whatsapp", on: share },
+    { k: "pdf", label: "PDF", icon: "document-text-outline", on: () => input && setHtml(buildQuoteHTML(input)) },
+    { k: "print", label: "Print", icon: "print-outline", on: print },
+    ...(rec.voided ? [] : [{ k: "edit", label: "Edit", icon: "create-outline", on: () => router.push(`/quote?editId=${rec.id}` as any) }]),
+  ];
+  const recordPay = () =>
+    router.push(`/add-payment?customerId=${rec.customerId}&amount=${Math.round(due * 100) / 100}&note=${encodeURIComponent(`${bos ? "Bill" : "Invoice"} ${rec.number}`)}&invoiceId=${rec.id}` as any);
+
+  return (
+    <View style={[s.screen, { paddingTop: insets.top }]}>
+      <ScreenHeader title={formatInvNo(rec.number)} fallbackHref="/invoices" />
+      <ScrollView contentContainerStyle={[s.body, { paddingBottom: 120 + insets.bottom }]}>
+        {/* Hero */}
+        <View style={s.card} testID="inv-hero">
+          <View style={[s.chip, { backgroundColor: chip.bg }]} testID="inv-status">
+            <Text style={[s.chipText, { color: chip.fg }]}>{chip.t}</Text>
+          </View>
+          <Text style={[s.heroAmt, rec.voided && s.strike]} testID="inv-total">{formatCurrency(total)}</Text>
+          {!rec.voided && !draft ? (
+            <Text style={s.heroSub} testID="inv-due-line">
+              {due > 0.5 ? `Balance Due ${formatCurrency(due)}` : "Paid in full ✓"}
+              {rec.dueDate && due > 0.5 ? ` · Due ${d8(rec.dueDate)}` : ""}
+            </Text>
+          ) : draft ? (
+            <Text style={s.heroSub}>Not added to balance yet</Text>
+          ) : null}
+          {rec.customerId ? (
+            <Pressable
+              testID="inv-customer-link"
+              onPress={() => router.push(`/customer/${rec.customerId}?highlight=${rec.id}` as any)}
+              style={({ pressed }) => [s.custLink, pressed && { opacity: 0.8 }]}
+              accessibilityRole="link"
+            >
+              <Ionicons name="person-circle-outline" size={20} color={colors.brandPrimary} />
+              <Text style={s.custText} numberOfLines={1}>{rec.billToName}</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.brandPrimary} />
+            </Pressable>
+          ) : (
+            <Text style={s.custPlain}>{rec.billToName}</Text>
+          )}
+        </View>
+
+        {/* Quick actions */}
+        <View style={s.actions}>
+          {actions.map((a) => (
+            <Pressable key={a.k} testID={`inv-act-${a.k}`} onPress={a.on} style={({ pressed }) => [s.act, pressed && { opacity: 0.8 }]}>
+              <Ionicons name={a.icon as any} size={20} color={a.k === "wa" ? "#16A34A" : colors.brandPrimary} />
+              <Text style={s.actText}>{a.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {/* Details */}
+        <Text style={s.sec}>DETAILS</Text>
+        <View style={s.card}>
+          <Row l="Invoice Date" v={d8(rec.date)} />
+          {rec.poNumber ? <Row l="PO No" v={rec.poNumber} /> : null}
+          <Row l="Type" v={bos ? "Bill of Supply · No GST" : `Tax Invoice · ${sums.ig > 0 ? "IGST" : "CGST + SGST"}`} />
+          {rec.placeOfSupply ? <Row l="Place of Supply" v={rec.placeOfSupply} /> : null}
+          {rec.billToGstin ? <Row l="Customer GSTIN" v={rec.billToGstin} mono /> : null}
+        </View>
+
+        {/* Items */}
+        <Text style={s.sec}>ITEMS · {rec.items.length}</Text>
+        <View style={s.card}>
+          {rec.items.map((it, i) => (
+            <View key={i} style={[s.item, i > 0 && s.divTop]} testID={`inv-item-${i}`}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.itemName} numberOfLines={2}>{it.name}</Text>
+                <Text style={s.itemMeta} numberOfLines={1}>
+                  {[`${it.qty} × ₹${Number(it.rate).toLocaleString("en-IN")}`, it.hsn ? `HSN ${it.hsn}` : "", bos ? "" : `GST ${(Number(it.cgstPct) || 0) + (Number(it.sgstPct) || 0) + (Number(it.igstPct) || 0)}%`]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              </View>
+              <Text style={s.itemAmt}>{formatCurrency((Number(it.qty) || 0) * (Number(it.rate) || 0))}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Totals */}
+        <View style={[s.card, { marginTop: spacing.md }]} testID="inv-totals">
+          <Row l="Sub Total" v={formatCurrency(sums.sub)} mono />
+          {sums.cg ? <Row l="CGST" v={formatCurrency(sums.cg)} mono /> : null}
+          {sums.sg ? <Row l="SGST" v={formatCurrency(sums.sg)} mono /> : null}
+          {sums.ig ? <Row l="IGST" v={formatCurrency(sums.ig)} mono /> : null}
+          {Math.abs(round) >= 0.01 ? <Row l="Round Off" v={formatCurrency(round)} mono /> : null}
+          <View style={[s.row, s.divTop, { paddingTop: spacing.sm }]}>
+            <Text style={s.totLbl}>Total</Text>
+            <Text style={s.totVal}>{formatCurrency(total)}</Text>
+          </View>
+          {paid > 0 ? <Row l="Received / Credited" v={`− ${formatCurrency(paid)}`} mono tone={colors.success} /> : null}
+          {!rec.voided && !draft && paid > 0 ? <Row l="Balance Due" v={formatCurrency(due)} mono bold tone={due > 0.5 ? colors.error : colors.onSurface} /> : null}
+        </View>
+
+        {/* Payments */}
+        <Text style={s.sec}>PAYMENTS · {pays.length}</Text>
+        <View style={s.card}>
+          {pays.length === 0 ? (
+            <Text style={s.empty}>No payments recorded for this invoice.</Text>
+          ) : (
+            pays.map((p, i) => (
+              <View key={p.id} style={[s.item, i > 0 && s.divTop]} testID={`inv-pay-${p.id}`}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.itemName}>{d8(p.date)}</Text>
+                  <Text style={s.itemMeta} numberOfLines={1}>{[p.method, p.receiptNo ? `#${String(p.receiptNo).replace(/^#+/, "")}` : ""].filter(Boolean).join(" · ") || "Payment"}</Text>
+                </View>
+                <Text style={[s.itemAmt, { color: colors.success }]}>{formatCurrency(Number(p.amount) || 0)}</Text>
+              </View>
+            ))
+          )}
+          {autoApplied >= 1 ? (
+            <Text style={[s.itemMeta, s.divTop, { paddingTop: spacing.sm }]} testID="inv-auto-applied">
+              {formatCurrency(autoApplied)} auto-applied from other receipts of this customer (oldest invoice first).
+            </Text>
+          ) : null}
+        </View>
+
+        {/* Credit notes */}
+        {!bos && !draft ? (
+          <>
+            <Text style={s.sec}>CREDIT NOTES · {cns.length}</Text>
+            <View style={s.card} testID="inv-cn-card">
+              {cns.map((c, i) => {
+                const t = c.status === "cancelled"
+                  ? { t: "Void", bg: colors.surfaceTertiary, fg: colors.onSurfaceTertiary }
+                  : c.refunded
+                    ? { t: "Refunded", bg: colors.brandTertiary, fg: colors.brandPrimary }
+                    : { t: "Applied", bg: colors.successBg, fg: colors.success };
+                return (
+                  <Pressable key={c.id} onPress={() => setCnOpen(true)} style={[s.item, i > 0 && s.divTop]} testID={`inv-cn-${c.id}`}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={s.inline}>
+                        <Text style={s.itemName}>{c.number}</Text>
+                        <View style={[s.chipSm, { backgroundColor: t.bg }]}>
+                          <Text style={[s.chipSmText, { color: t.fg }]}>{t.t}</Text>
+                        </View>
+                      </View>
+                      <Text style={s.itemMeta} numberOfLines={1}>{d8(c.date)} · {CREDIT_REASONS[c.reason] || "Credit"}</Text>
+                    </View>
+                    <Text style={[s.itemAmt, c.status === "cancelled" && s.strike]}>{formatCurrency(Number(c.total) || 0)}</Text>
+                  </Pressable>
+                );
+              })}
+              {!rec.voided && canManage ? (
+                <Pressable testID="inv-cn-new" onPress={() => router.push(`/credit-note?invoiceId=${rec.id}` as any)} style={[s.link, cns.length > 0 && s.divTop]}>
+                  <Ionicons name="add" size={18} color={colors.brandPrimary} />
+                  <Text style={s.linkText}>Create Credit Note</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </>
+        ) : null}
+
+        {/* E-Way Bill */}
+        {ewb && ewb.key !== "not_required" ? (
+          <>
+            <Text style={s.sec}>E-WAY BILL</Text>
+            <Pressable testID="inv-ewb-card" onPress={() => router.push(`/eway-bill?invoiceId=${rec.id}` as any)} style={({ pressed }) => [s.card, s.item, pressed && { opacity: 0.85 }]}>
+              <Ionicons name="car-outline" size={22} color={ewb.color} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[s.itemName, { color: ewb.color }]}>{ewb.label}</Text>
+                <Text style={s.itemMeta} numberOfLines={1}>
+                  {rec.ewb?.number ? `EWB ${rec.ewb.number}${rec.ewb.validUntil ? ` · valid till ${d8(rec.ewb.validUntil)}` : ""}` : "Tap to create the E-Way Bill"}
+                </Text>
+              </View>
+              <Text style={s.linkText}>{rec.ewb?.number ? "View" : "Create"}</Text>
+            </Pressable>
+          </>
+        ) : null}
+      </ScrollView>
+
+      {/* Sticky footer */}
+      {!rec.voided && !draft ? (
+        <View style={[s.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+          {due > 0.5 && rec.customerId ? (
+            <Pressable testID="inv-record-payment" onPress={recordPay} style={({ pressed }) => [s.primary, pressed && { opacity: 0.85 }]}>
+              <Ionicons name="cash-outline" size={18} color={colors.onBrand} />
+              <Text style={s.primaryText}>Record Payment · {formatCurrency(due)}</Text>
+            </Pressable>
+          ) : (
+            <View style={s.paidBar} testID="inv-paid-full">
+              <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+              <Text style={[s.primaryText, { color: colors.success }]}>Paid in full</Text>
+            </View>
+          )}
+        </View>
+      ) : null}
+
+      <QuotePreviewModal html={html} title={formatInvNo(rec.number)} onClose={() => setHtml(null)} onShare={share} />
+      <CreditNotesSheet invoice={cnOpen ? rec : null} onClose={() => setCnOpen(false)} onChanged={load} canManage={canManage} />
+    </View>
+  );
+}
+
+function Row({ l, v, mono, bold, tone }: { l: string; v: string; mono?: boolean; bold?: boolean; tone?: string }) {
+  return (
+    <View style={s.row}>
+      <Text style={s.rowL}>{l}</Text>
+      <Text style={[s.rowV, mono && { fontFamily: monoFont }, bold && { fontWeight: "800" }, tone ? { color: tone } : null]} numberOfLines={1}>
+        {v}
+      </Text>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  loading: { textAlign: "center", color: colors.muted, marginTop: spacing.xl },
+  body: { padding: spacing.lg },
+  card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.divider, padding: spacing.md },
+  chip: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
+  chipText: { fontSize: 12, fontWeight: "800" },
+  heroAmt: { fontFamily: monoFont, fontSize: 28, fontWeight: "800", color: colors.onSurface, marginTop: spacing.sm },
+  strike: { textDecorationLine: "line-through", color: colors.muted },
+  heroSub: { fontSize: 13, color: colors.onSurfaceSecondary, marginTop: 2, fontWeight: "600" },
+  custLink: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider, minHeight: 44 },
+  custText: { flex: 1, fontSize: 15, fontWeight: "700", color: colors.brandPrimary },
+  custPlain: { marginTop: spacing.md, fontSize: 15, fontWeight: "700", color: colors.onSurface },
+  actions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  act: { flex: 1, height: 60, borderRadius: 12, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", gap: 3 },
+  actText: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
+  sec: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6, marginTop: spacing.lg, marginBottom: spacing.sm },
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md, paddingVertical: 5 },
+  rowL: { fontSize: 13, color: colors.onSurfaceSecondary },
+  rowV: { fontSize: 14, fontWeight: "600", color: colors.onSurface, flexShrink: 1, textAlign: "right" },
+  item: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 8 },
+  divTop: { borderTopWidth: 1, borderTopColor: colors.divider },
+  inline: { flexDirection: "row", alignItems: "center", gap: 6 },
+  itemName: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  itemMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  itemAmt: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  totLbl: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
+  totVal: { fontFamily: monoFont, fontSize: 17, fontWeight: "800", color: colors.brandPrimary },
+  chipSm: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill },
+  chipSmText: { fontSize: 10, fontWeight: "800" },
+  empty: { fontSize: 13, color: colors.muted, paddingVertical: 4 },
+  link: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 44, marginTop: 2 },
+  linkText: { fontSize: 14, fontWeight: "700", color: colors.brandPrimary },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.divider },
+  primary: { height: 48, borderRadius: 12, backgroundColor: colors.brand, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  paidBar: { height: 48, borderRadius: 12, backgroundColor: colors.successBg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  primaryText: { fontSize: 15, fontWeight: "800", color: colors.onBrand },
+});

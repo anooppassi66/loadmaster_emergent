@@ -65,6 +65,20 @@ export default function EwayBillScreen() {
   const [biz, setBiz] = useState({ name: "", gstin: "", address: "" });
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [f, setF] = useState<EwayBill>({ status: "draft" });
+  // Saved transporters = ones used on earlier E-Way Bills (tap to fill).
+  const [recentTr, setRecentTr] = useState<{ name: string; id: string }[]>([]);
+  useEffect(() => {
+    listQuotes()
+      .then((qs) => {
+        const seen = new Map<string, { name: string; id: string }>();
+        for (const q of qs) {
+          const n = (q.ewb?.transporterName || "").trim();
+          if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), { name: n, id: q.ewb?.transporterId || "" });
+        }
+        setRecentTr([...seen.values()].slice(0, 5));
+      })
+      .catch(() => {});
+  }, []);
   const [ewbNo, setEwbNo] = useState("");
   const [genDate, setGenDate] = useState(toDmy(new Date()));
   const [validText, setValidText] = useState("");
@@ -362,7 +376,7 @@ export default function EwayBillScreen() {
                   keyboard="number-pad"
                   editable={!locked}
                 />
-                <Text style={styles.hint}>Supply type: Outward · Supply · Tax Invoice</Text>
+                <Text style={styles.hint}>Supply type: Outward · Supply · Tax Invoice · Distance not sure? Enter 0 — the portal calculates it</Text>
               </View>
 
               {/* 3 · Vehicle (Part B) */}
@@ -405,6 +419,22 @@ export default function EwayBillScreen() {
                     caps
                   />
                 </View>
+                {!locked && recentTr.length ? (
+                  <View style={styles.trRow} testID="ewb-recent-transporters">
+                    {recentTr.map((t) => (
+                      <Pressable
+                        key={t.id + t.name}
+                        testID={`ewb-tr-${t.id || t.name}`}
+                        onPress={() => set({ transporterName: t.name, transporterId: t.id })}
+                        style={styles.trChip}
+                        hitSlop={4}
+                      >
+                        <Ionicons name="time-outline" size={13} color={colors.brandPrimary} />
+                        <Text style={styles.trChipText} numberOfLines={1}>{t.name}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
               </View>
 
               {!generated && !cancelled && !excluded ? (
@@ -605,6 +635,9 @@ const styles = StyleSheet.create({
   cust: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   muted: { fontSize: 12, color: colors.muted, fontWeight: "600" },
   hint: { fontSize: 12, color: colors.muted, fontWeight: "600", marginBottom: spacing.sm },
+  trRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: -4 },
+  trChip: { flexDirection: "row", alignItems: "center", gap: 4, height: 32, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface, maxWidth: 180 },
+  trChipText: { fontSize: 12, fontWeight: "700", color: colors.brandPrimary, flexShrink: 1 },
   statRow: { flexDirection: "row", gap: 8, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.divider },
   statLabel: { fontSize: 10.5, color: colors.muted, fontWeight: "700" },
   statVal: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginTop: 2 },

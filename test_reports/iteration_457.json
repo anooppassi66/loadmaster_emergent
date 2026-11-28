@@ -1,0 +1,49 @@
+{
+  "summary": "Frontend-only test of the new Invoice Details page (/invoice/<id>), run at 375x667 on the public URL. BLOCKER for the requested account: admin Ravi 9666505054 has 0 live invoices. All 132 of his quotes have deleted:true in the DB (so do 14/16 payments, 180/184 customers and 126/145 trips), and the Invoices page shows 'No invoices yet'. I therefore tested with tenant admin 6363636363 / PIN 2288 (user 'Ravindar', Prasara Aggregates), which has 3 live invoices: INV-010, INV-114 and INV-115. Results: 1) Tapping qh-row-<id> opens /invoice/<id>. Number, total and status match the list card (INV-010 'OVERDUE BY 1 DAY' / 'Overdue · 1 day'; list due ₹4,47,173 vs details ₹4,47,173.47). 2) inv-customer-link opens /customer/<id>?highlight=<inv>. Back returns to Invoice Details, and back again returns to /invoices. 3) Items (17) and Sub/CGST/SGST/Total render. inv-act-pdf opens the preview and quote-preview-close closes it. Mismatch: the PDF shows Total ₹462,249.26 (CGST/SGST 11,005.93 each) and Balance Due 447,173.46, while the page shows ₹4,62,249.27 / ₹4,47,173.47. 4) Record Payment on INV-115 opens add-payment prefilled with amount=20443.5 and INV-115 selected. Saving ₹1 returns to Invoice Details. The due drops from ₹20,443.50 to ₹20,442.50, the chip changes to Partially Paid and the payment is listed. I then deleted the TEST payment (soft-deleted on the server, verified). After a fresh login the due is back to ₹20,443.50 with 0 payments. 5) The CN card on INV-010 shows CN-001 with the 'Applied' chip. Tapping it opens cn-sheet. inv-cn-new opens /credit-note?invoiceId with the correct summary (nothing saved). 6) The E-Way Bill card shows for INV-010 and INV-114 (both above ₹50k) and is hidden for INV-115 (₹20k). It opens /eway-bill?invoiceId and the 'Enter 0' distance hint is present. Recent transporter chips: no real EWB has a transporter, so I injected one into the LOCAL cache only. The chip appeared and filled both name and ID. 7-8) Bill of Supply, draft and paid states were simulated with LOCAL cache edits only, because the tenant has no such invoices. BOS shows Type 'Bill of Supply · No GST', no CN card, no EWB card and no GST in the item meta. Draft shows the Draft chip and 'Not added to balance yet', with no footer and no CN card. Paid shows the Paid chip, 'Paid in full ✓' and the inv-paid-full footer. 9) Layout at 375px: no horizontal overflow (scrollWidth 375). At full scroll the last element (inv-cn-new) ends at y=534 and the footer starts at y=602, so the footer does not cover content. The Record Payment button is 48px tall. No page errors or crashes. Issues found: bad id shows 'Loading…' forever; PDF total is 1 paisa off; FIFO payments are counted in 'Received / Credited' but not listed; list says 'DUE TODAY' while details says 'Unpaid'; the receipt showed '##048' (FIXED). Deprecated packages detected: none in the reviewed files.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/sync", "issue": "Tombstones (deleted:true) are returned with the full document. Ravi's full sync ships 132 deleted quotes at 5.97 MB, about 5.87 MB of which is 4 deleted TEST_INV-164 rows with 1.47 MB base64 attachments each. Tombstones should be slim ({id, deleted, updatedAt})."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoice Details – unknown/deleted id", "issue": "/invoice/does-not-exist shows 'Invoice | Loading…' forever. When getQuote returns null there is no not-found/empty state. Reference: app/invoice/[id].tsx:140-147", "testID": "inv-hero", "priority": "MEDIUM"},
+      {"component": "Invoice Details payment row receipt", "issue": "receiptNo is stored as '#048', and the code prefixed another '#', so the row read 'Cash · ##048'. FIXED by stripping leading '#'. Reference: app/invoice/[id].tsx:305", "testID": "inv-pay-<id>", "priority": "LOW"},
+      {"component": "PDF vs Details totals", "issue": "INV-010 PDF shows Total ₹462,249.26, CGST/SGST 11,005.93 and Balance Due 447,173.46. The Details page and the list show ₹4,62,249.27 and ₹4,47,173.47 (the stored rec.total). The PDF re-computes tax with different rounding. Neither view shows a Round Off line. Reference: src/pdf.ts:2110-2118 vs app/invoice/[id].tsx:167-178", "testID": "inv-act-pdf", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Invoice Details payments vs Received", "issue": "INV-010 shows 'Received / Credited − ₹15,075.80' but 'PAYMENTS · 0' and only CN-001 at ₹10,075.80. The ₹5,000 receipt #047 is FIFO auto-applied (no invoiceId), so it is counted but never listed. The PDF likewise shows only 'Credit Balance (−) 10,075.80' with Balance Due 447,173.46, which does not reconcile visually. Consider listing FIFO-applied amounts too (e.g. 'Auto-applied from #047 ₹5,000').", "affected_testIDs": ["inv-totals", "inv-pay-*"]},
+      {"flow": "Status chip consistency", "issue": "The list card says 'DUE TODAY' for INV-114/115, but the Details chip says 'Unpaid'. Details has no due-today state.", "affected_testIDs": ["qh-status-<id>", "inv-status"]},
+      {"flow": "Stale payment after server delete", "issue": "After the TEST payment was deleted via API, reloading /invoice/<id> and waiting 6s still listed it. Only a fresh login removed it. Low priority, because a same-device delete updates the local cache directly.", "affected_testIDs": ["inv-pay-*"]}
+    ],
+    "design_issues": [
+      {"screen": "E-Way Bill", "issues": ["Recent transporter chip ewb-tr-* is 126x32, below the 44pt touch target."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Data/credentials: admin Ravi 9666505054 has every invoice soft-deleted, so the Invoices page is empty. Confirm whether this mass soft-delete was intended, or update test_credentials.md to point invoice tests at 6363636363/2288 (INV-010/114/115).",
+    "Add a not-found state on /invoice/[id] when getQuote returns null (currently 'Loading…' forever).",
+    "Align PDF tax rounding with rec.total (PDF ₹462,249.26 vs app ₹4,62,249.27), or show Round Off.",
+    "Show FIFO auto-applied payments on Invoice Details (and PDF) so Received/Credited reconciles with the PAYMENTS list.",
+    "Add a 'Due today' chip state on Details to match the list.",
+    "Backend /api/sync: send slim tombstones (no attachments) for deleted rows.",
+    "Optional: compute overdue days with a day-key diff instead of Math.round(ms/86400000), so Details can't show N+1 days vs the list late in the day (invoice/[id].tsx:154-155).",
+    "Optional: raise transporter chip height to 44."
+  ],
+  "critical_code_review_comments": [
+    "invoice/[id].tsx: the overdueDays Math.round on a local-midnight diff can round up after 12:00 and show one day more than the list's 'OVERDUE BY N DAYS'.",
+    "invoice/[id].tsx load(): getQuote null → setRec(null) → permanent Loading state, with no error/empty UI.",
+    "invoice/[id].tsx load() runs listPayments/listCreditNotes/listQuotes over the whole tenant on every focus and sync. That is fine at the current scale, but O(N) per invoice view.",
+    "CreditNotesSheet onChanged={load} and useSyncedLoader are wired correctly. No raw HTML elements; StyleSheet is used; testIDs are present on the key elements."
+  ],
+  "updated_files": ["/app/frontend/app/invoice/[id].tsx (line 305: strip leading '#' from receiptNo to avoid '##048')"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "~90% – all 9 requested flows pass on tenant 6363636363 (BOS/draft/paid via local-cache simulation); blocked on Ravi 9666505054 (no live invoices)"},
+  "seed_data_creation": "One TEST payment ₹1 (id mwzwonwt-v8b4pwx, note 'Cash TEST_iter457', receipt #048) on INV-115 for tenant mvrlsc83-iyunfoj. It was soft-deleted via DELETE /api/payments/<id>. Side effect: receipt serial #048 is consumed, so the next real receipt will be #049. All other simulations were local localStorage edits only, and storage was cleared afterwards. No invoices, E-Way Bills or credit notes were saved.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi 9666505054 has 0 live invoices (all soft-deleted). Use 6363636363/2288 (tenant mvrlsc83-iyunfoj, customer GRR CONSTRUCTION mwyt5zb2-mod0yuf): INV-010 mwytbfm7-6do2i92 (₹4.62L, overdue, CN-001 applied, EWB pending), INV-114 mwzv70kw-8jl7g1i (₹67,719.75, EWB card), INV-115 mwzv87bf-gk1g9gc (₹20,443.50, no EWB). Login: clear localStorage, set gsm:device_id=e2e-test-device-1, go to /login, then fill login-phone, login-pin and login-submit, and wait ~6s for sync. The PDF preview renders in an iframe; read frames[1] inner_text. The ScrollView is a div with overflow auto, so page.mouse.wheel does not scroll it; set scrollTop instead.",
+  "rca_of_issue": "Empty Invoices for Ravi: GET /api/sync returns all 132 quotes with deleted:true, so mergeIntoCache writes gsm:quotes='[]'. The data is soft-deleted in Mongo (quotes.adminId=3ae13683…, deleted:true). This is not a frontend bug."
+}
