@@ -25,6 +25,7 @@ import { OfflineBanner } from "../src/OfflineBanner";
 import { ActionPopupHost } from "../src/ActionPopup";
 import { OverlayOutlet } from "../src/OverlayPortal";
 import { AuthProvider, hasAccess, useAuth } from "../src/auth";
+import { FirstLanguagePrompt } from "../src/LanguageSheet";
 import { AppLockGate } from "../src/AppLock";
 
 LogBox.ignoreAllLogs(true);
@@ -456,6 +457,7 @@ export default function RootLayout() {
             <AuthGate>
               <AppLockGate>
               <OfflineBanner />
+              <FirstLanguagePrompt />
               <Stack
                 screenOptions={{
                   headerShown: false,

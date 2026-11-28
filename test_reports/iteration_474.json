@@ -1,0 +1,37 @@
+{
+  "summary": "Retested per-user language after the iteration 473 fixes (frontend, 390x844 web preview). All 4 fixes PASS. (1) Supervisor: tapping the Home header avatar (home-logo-edit) opens /profile. The LANGUAGE section's profile-language row (56px tall) opens language-sheet. Switching to Telugu translates the page and toasts. It is saved locally and on the server (GET signin language=te), stays after reload, comes back on a new device, and switching back to English works. (2) After admin Ravi used Telugu on the same device, a new TEST_ supervisor and a new TEST_ driver with no saved language both saw first-lang-prompt with 0 Telugu characters behind it. The prompt closes after a choice and does not reappear once a language is saved. (3) Switching businesses all worked on the FIRST try with no bounce to Login: Task admin to Sand driver, Sand to Task, Task to TEST supervisor (Ravi's business), supervisor to Task, Task to Ravi admin, Ravi to Task, Ravi's driver to Task. (4) 'This Month Earned', 'Assigned Loads' and 'Wallet' show in Telugu on the driver dashboard. Regressions PASS: Admin Manage → Language; Driver profile menu Language (te → reload persists → en); each admin keeps their own language (Task stayed English while Ravi was Telugu); a deleted user is signed out after reload. Cleanup: TEST supervisor, TEST driver user and driver record deleted; Task, Ravi and Sand all English (checked via signin). No deprecated Expo packages in the files reviewed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/users/{uid}", "issue": "The response includes pinHash (seen when an admin patched a TEST driver's driverId). The bcrypt hash should be removed from user responses."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supervisor Home (Telugu)", "issues": ["The Quick Action labels 'మెటీరియల్ జో...' and 'ఇన్వాయిస్ ట్...' are cut off", "The bottom tab labels 'ట్రిప్ జోడించు' and 'కస్టమర్...' run into each other with no gap"]},
+      {"screen": "Untranslated strings (Telugu)", "issues": ["Supervisor Home: 'Advance received', 'MY ATTENDANCE & SALARY · …', 'Your admin hasn't set a monthly salary yet.'", "Profile: 'ACCOUNT', 'SECURITY', 'Phone Number', 'Gmail', 'Login PIN', 'Regenerate', 'Confirm PIN'", "Driver dashboard: 'Day Duty', 'Month' (in 'Month trips'), 'days' (in 'present days'), 'In Review', 'No new loads yet — assigned loads will appear here.', 'Advance received', 'November 2026 · N present days'"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helpers_lang_474.py"],
+  "action_items": [
+    "MEDIUM (code review, not reproduced): In store.getCurrentUser the fallback uses tenant = s.createdBy || s.id. For admins created by the Super Admin (createdBy='s1': Ravindar 9666505054, 'Yy' 8686985243, and one more), this resolves to 's1'. Switching between two such admins on one device (e.g. Ravi → Yy) will find the old admin (createdBy 's1') in the cached list, return null, and bounce to Login. Use tenant = s.role==='admin' ? s.id : (s.adminId || s.createdBy) or similar.",
+    "LOW: Add Telugu for the untranslated strings listed in design_issues. Fix the cut-off Telugu Quick Action labels and the overlapping bottom tab labels.",
+    "LOW: Remove pinHash from the PATCH /api/users/{uid} response.",
+    "LOW (UX): A driver user with no driverId sees 'Welcome, <name>', then driver-dashboard silently signs them out (driver-dashboard.tsx:214) with no message. Show an explanation such as 'Driver profile not linked'."
+  ],
+  "critical_code_review_comments": [
+    "store.ts getCurrentUser: the tenant calculation is wrong for admins whose createdBy is the Super Admin (see action item).",
+    "i18n.bindUserLang: an Admin with no saved language keeps whatever the device currently shows, which may be the previous user's language. This is deliberate (code comment) but goes against 'admin's choice must not affect others' for a second admin. Consider defaulting to English.",
+    "profile.tsx is 1711 lines (and store.ts 4864). Consider splitting them."
+  ],
+  "updated_files": ["/app/backend/tests/helpers_lang_474.py (new test helper only; no app code changed)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows (12/12 scenarios)"},
+  "seed_data_creation": "Created a TEST_LangSup474 supervisor (8474474474) and a TEST_LangDrv474 driver user (8474474475) with a TEST driver record under Ravi. All were deleted by id afterwards. Languages of Task, Ravi and Sand were reset to 'en'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "A fresh web context lands on Create Account, so go to /login directly and set localStorage gsm:device_id=e2e-test-device-1. Use profile-logout-btn, then the 'Sign Out' (or 'సైన్ అవుట్') confirm. A TEST driver must have a linked driverId (POST /api/drivers, then PATCH /api/users/{id} {driverId}), otherwise driver-dashboard signs them out. All accounts are currently English.",
+  "rca_of_issue": ""
+}

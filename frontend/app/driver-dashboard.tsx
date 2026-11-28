@@ -75,6 +75,8 @@ import { useAuth } from "../src/auth";
 import type { Attendance, Driver, DriverBhatta, Expense, LoadingPoint, Trip, Vehicle } from "../src/types";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
+import { LanguageSheet } from "../src/LanguageSheet";
+import { LANGS, useLang } from "../src/i18n";
 
 /** Local YYYY-MM-DD (in device timezone) for today. Matches the format
  *  used by `setAttendance` — never call `toISOString().slice(0,10)`
@@ -192,6 +194,8 @@ export default function DriverDashboardScreen() {
   useLoadingPopup(bhattaBusy, "Saving...");
   const [sheet, setSheet] = useState<FinTab | null>(null);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const lang = useLang();
   // MY WALLET hero card (supervisor-style) — live driver advance
   // wallet snapshot: total advance received vs remaining balance.
   const [walletBal, setWalletBal] = useState({ total: 0, remaining: 0 });
@@ -805,6 +809,16 @@ export default function DriverDashboardScreen() {
         title={displayName}
         actions={[
           {
+            key: "language",
+            label: `Language · ${LANGS.find((l) => l.id === lang)?.label || "English"}`,
+            ionicon: "language-outline",
+            testID: "driver-language",
+            onPress: () => {
+              setProfileMenuOpen(false);
+              setLangOpen(true);
+            },
+          },
+          {
             key: "logout",
             label: "Logout",
             ionicon: "log-out-outline",
@@ -814,6 +828,8 @@ export default function DriverDashboardScreen() {
           },
         ]}
       />
+
+      <LanguageSheet visible={langOpen} onClose={() => setLangOpen(false)} />
 
       <KeyboardAwareScrollView bottomOffset={24}
         contentContainerStyle={{

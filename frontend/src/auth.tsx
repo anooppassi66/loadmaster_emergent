@@ -7,6 +7,7 @@ import { getSessionToken } from "./sessionToken";
 import { tryRestoreSession } from "./sessionRestore";
 import { fullResync } from "./sync";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { bindUserLang } from "./i18n";
 
 const TOKEN_MIGRATED = "gsm:session_token_migrated";
 
@@ -66,6 +67,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     }
     setUser(u);
+    // Each user's own language (never another account's choice).
+    bindUserLang(u as any).catch(() => {});
     // Keep the API layer's actor id in sync so every backend call
     // carries the X-User-Id header for the disabled-account guard.
     setApiActor(u ? u.id : null);

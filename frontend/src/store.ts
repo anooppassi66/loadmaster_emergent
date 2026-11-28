@@ -3023,6 +3023,17 @@ export async function getCurrentUser(): Promise<User | null> {
       return found;
     }
     if (list.length > 0) {
+      // Signed into ANOTHER business on this device: the cached list
+      // still holds the old business's users. Trust the fresh sign-in
+      // snapshot when none of its business is in the list (it re-syncs).
+      try {
+        const snap = await AsyncStorage.getItem(K.sessionUser);
+        const s = snap ? (JSON.parse(snap) as User) : null;
+        const tenant = s?.role === "admin" || s?.role === "super_admin" ? s?.id : s?.createdBy || s?.id;
+        if (s?.id === id && !list.some((u) => u.id === tenant || u.createdBy === tenant)) return s;
+      } catch {
+        /* snapshot unreadable */
+      }
       // The list is readable and populated but no longer contains this
       // user — the account was genuinely removed. End the session.
       return null;

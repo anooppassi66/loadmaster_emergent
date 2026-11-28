@@ -11,10 +11,64 @@ export const LANGS: { id: Lang; label: string; hint: string }[] = [
   { id: "te", label: "తెలుగు", hint: "Telugu" },
 ];
 
+/** Device "last used" language — only for the login screen. Each signed-in
+ *  user has their own choice (KEY.<userId> locally + `language` on the
+ *  server), so an Admin's change never affects a Driver/Supervisor. */
 const KEY = "lm.lang";
+const userKey = (id: string) => `${KEY}.${id}`;
+const pendingKey = (id: string) => `${KEY}.pending.${id}`;
 const DICTS: Record<Exclude<Lang, "en">, Record<string, string>> = { te: lowerKeys(TE) };
 let current: Lang = "en";
+let activeUserId: string | null = null;
+/** True for a Driver/Supervisor who has never picked a language. */
+let needsChoice = false;
 const listeners = new Set<() => void>();
+const isLang = (v: unknown): v is Lang => v === "en" || v === "te";
+const emit = () => listeners.forEach((fn) => fn());
+
+async function pushToServer(uid: string, l: Lang) {
+  try {
+    const { apiSetMyLanguage } = await import("./api");
+    await apiSetMyLanguage(l);
+    await AsyncStorage.removeItem(pendingKey(uid));
+  } catch {
+    await AsyncStorage.setItem(pendingKey(uid), l).catch(() => {});
+  }
+}
+
+/** Called on every sign-in / account switch / sign-out. */
+export async function bindUserLang(u: { id: string; role?: string; language?: string } | null) {
+  if (!u) {
+    activeUserId = null;
+    needsChoice = false;
+    emit();
+    return;
+  }
+  activeUserId = u.id;
+  const [local, pending] = await Promise.all([
+    AsyncStorage.getItem(userKey(u.id)).catch(() => null),
+    AsyncStorage.getItem(pendingKey(u.id)).catch(() => null),
+  ]);
+  if (activeUserId !== u.id) return;
+  const chosen = isLang(local) ? local : isLang(u.language) ? u.language : null;
+  if (chosen) {
+    current = chosen;
+    needsChoice = false;
+    AsyncStorage.setItem(KEY, chosen).catch(() => {});
+    if (!isLang(local)) AsyncStorage.setItem(userKey(u.id), chosen).catch(() => {});
+  } else {
+    // No saved choice: start in English (never the previous account's
+    // language); staff are also asked once.
+    needsChoice = u.role === "driver" || u.role === "supervisor";
+    current = "en";
+  }
+  if (isLang(pending)) pushToServer(u.id, pending);
+  emit();
+}
+
+export function useNeedsLangChoice(): boolean {
+  return useSyncExternalStore(subscribe, () => needsChoice, () => needsChoice);
+}
 
 function lowerKeys(d: Record<string, string>) {
   const o: Record<string, string> = {};
@@ -24,9 +78,9 @@ function lowerKeys(d: Record<string, string>) {
 
 AsyncStorage.getItem(KEY)
   .then((v) => {
-    if (v === "te" && current !== v) {
+    if (!activeUserId && v === "te" && current !== v) {
       current = v;
-      listeners.forEach((l) => l());
+      emit();
     }
   })
   .catch(() => {});
@@ -35,11 +89,18 @@ export function getLang(): Lang {
   return current;
 }
 
+/** Sets the language for the signed-in user only (and device last-used). */
 export function setLang(l: Lang) {
-  if (l === current) return;
+  const changed = l !== current || needsChoice;
   current = l;
+  needsChoice = false;
   AsyncStorage.setItem(KEY, l).catch(() => {});
-  listeners.forEach((fn) => fn());
+  const uid = activeUserId;
+  if (uid) {
+    AsyncStorage.setItem(userKey(uid), l).catch(() => {});
+    pushToServer(uid, l);
+  }
+  if (changed) emit();
 }
 
 const subscribe = (fn: () => void) => {

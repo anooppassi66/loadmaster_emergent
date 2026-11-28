@@ -1,0 +1,36 @@
+{
+  "summary": "Tested per-user language. Backend: PATCH /api/me/language passes 7/7 tests: te → 200; GET /me and signin both return the saved language; 'hi' → 400; no session or X-User-Id alone → 401; each account's choice is kept separately. UI: Admin Manage → Language works and is saved on the server and on this device (it comes back on a new device). Driver: the one-time first-login popup appears and closes after choosing. The profile menu shows 'Language · <current>', changes work and stay after reload. Admin's Telugu stayed after the driver picked English, and a new device restores each user's own language. FAILURES: (1) A Supervisor has NO way to change language. The AuthGate in app/_layout.tsx blocks /manage for supervisors, the supervisor Home has no Manage action, and Profile has no Language row. (2) Before staff choose in the popup, their screen behind it is shown in the previous user's language (Telugu). (3) A bug that existed before this change, in getCurrentUser: signing out one tenant's admin and then signing in a user from another tenant bounces back to Login the first time. Admin Task → driver Sand and Task → supervisor both failed this way. No deprecated Expo packages.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Supervisor language access", "issue": "Supervisor cannot reach Manage: the AuthGate supervisor allow-list (allowedTop) does not include 'manage', so router.replace('/(tabs)') runs. home-action-manage is not shown for supervisors, and Profile has no Language item. Once a supervisor picks a language in the first-login popup they can never change it. Reference: app/_layout.tsx:303-332", "testID": "manage-language", "priority": "HIGH"},
+      {"component": "FirstLanguagePrompt background language", "issue": "bindUserLang does not reset `current` when a Driver or Supervisor has no saved language (needsChoice=true). The screen behind the popup shows the previous user's language (Telugu after the Telugu admin signs out), and an Admin with no saved language inherits it permanently. Reference: src/i18n.ts:59-62", "testID": "first-lang-prompt", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Sign out → sign in as a user of a different tenant on the same device", "issue": "Bug from before this change. getCurrentUser() (src/store.ts:3016-3028) returns null because the cached gsm:users list belongs to the previous tenant (it is non-empty and has no new user id). The auth user becomes null and driver-dashboard load() (app/driver-dashboard.tsx:214-221) calls signOut(), then a /sync 401 follows. The user is bounced to Login once; the second attempt works after the background fullResync. Reproduced: Task admin (6363636363) → Sand driver, and Task → TEST supervisor. Same-tenant switches (Ravi → Sand) work.", "affected_testIDs": ["login-submit", "manage-signout"]}
+    ],
+    "design_issues": [
+      {"screen": "Driver dashboard (Telugu)", "issues": ["Some labels are still English in Telugu mode: 'This Month Earned', 'Month', 'days', 'Assigned Loads', 'In Review', 'No new loads yet…', 'Wallet', 'Advance received'"]},
+      {"screen": "Manage (Telugu)", "issues": ["'Sign out (Name)' and 'Manage your Supervisors' are not translated"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_473_per_user_language.py", "/app/test_reports/pytest/pytest_iter473.xml"],
+  "action_items": [
+    "HIGH: Give supervisors a way to change language. Either add 'manage' to the supervisor allowedTop in app/_layout.tsx (then check which Manage rows supervisors should see), or add a Language row/sheet to the supervisor's Profile or the home-sup-my-profile area.",
+    "MEDIUM: In bindUserLang, when no language is saved, set current='en' (or the device default) for staff before showing the popup, so the previous user's Telugu does not show through. Decide the same for an Admin with no saved language.",
+    "HIGH (bug from before this change): getCurrentUser should fall back to the gsm:session_user snapshot when the cached users list does not contain the session id right after a fresh sign-in, or clear/replace the local users cache on sign-in to a different tenant. Otherwise a cross-tenant account switch bounces back to Login once."
+  ],
+  "critical_code_review_comments": [
+    "i18n.ts setLang: pushToServer errors such as 401 are also stored as 'pending'. That is fine, but pending is only retried on the next bindUserLang.",
+    "LanguageSheet onSelect returns early when the chosen id equals the current lang. With needsChoice this is fine because the popup is a separate component.",
+    "driver-dashboard.tsx is 2968 lines; consider splitting it."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_473_per_user_language.py"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "~75% (admin, driver, popup and isolation pass; supervisor cannot change language; inherited background language; cross-tenant bounce)"},
+  "seed_data_creation": "Created TEST_LangSup (pytest, deleted in teardown) and TEST_UISup 8111222473/4473 (id b74828cd-..., deleted afterwards) under Ravi. Set language='en' for Task, Ravi and Sand (none had the field before; Sand's was briefly unset to test the popup). No TEST_ users remain.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use Ravi admin 9666505054 for same-tenant switches with driver Sand, to avoid the cross-tenant bounce. To retest the first-login popup, $unset users.language for a TEST_ user. All accounts are currently English.",
+  "rca_of_issue": "Cross-tenant bounce: Admin Task's sync stores Task-tenant users in gsm:users. Signing in as Sand: commitSignIn → refresh() → getCurrentUser finds a non-empty list without Sand → null → driver-dashboard load() sees !user → signOut() → the token is removed → GET /sync 401. Supervisor no-language: the AuthGate supervisor allow-list does not include 'manage'."
+}

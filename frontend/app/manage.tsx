@@ -15,8 +15,8 @@ import { hasAccess, useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useToast } from "../src/Toast";
 import { colors, radius, spacing } from "../src/theme";
-import { PickerModal } from "../src/Picker";
-import { LANGS, setLang, useLang, type Lang } from "../src/i18n";
+import { LanguageSheet } from "../src/LanguageSheet";
+import { LANGS, useLang } from "../src/i18n";
 
 export default function ManageScreen() {
   const router = useRouter();
@@ -353,19 +353,7 @@ export default function ManageScreen() {
         />
         </Group>
       </ScrollView>
-      <PickerModal
-        testID="language-sheet"
-        visible={langOpen}
-        onClose={() => setLangOpen(false)}
-        title="Language / భాష"
-        selectedId={lang}
-        options={LANGS.map((l) => ({ id: l.id, label: l.label, ...(l.id !== "en" ? { hint: l.hint } : {}) }))}
-        onSelect={(id) => {
-          if (id === lang) return;
-          setLang(id as Lang);
-          toast.success("Language changed");
-        }}
-      />
+      <LanguageSheet visible={langOpen} onClose={() => setLangOpen(false)} />
     </View>
   );
 }

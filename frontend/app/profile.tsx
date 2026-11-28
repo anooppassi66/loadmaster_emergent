@@ -36,6 +36,8 @@ import { UpgradeBusinessCard } from "../src/UpgradeBusinessCard";
 import { PdfDisplaySettings } from "../src/PdfDisplaySettings";
 import { confirmDestructive } from "../src/confirm";
 import { colors, radius, spacing } from "../src/theme";
+import { LanguageSheet } from "../src/LanguageSheet";
+import { LANGS, useLang } from "../src/i18n";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 import { pickAndCompressLogo } from "../src/logoPicker";
@@ -59,6 +61,8 @@ export default function ProfileScreen() {
 
   // Editable fields, seeded from the current user on load.
   const [name, setName] = useState("");
+  const [langOpen, setLangOpen] = useState(false);
+  const lang = useLang();
   // Which section-info popup is open — shown only when the user taps
   // the ⓘ icon next to a card title.
   const [infoSheet, setInfoSheet] = useState<"pin" | null>(null);
@@ -595,6 +599,20 @@ export default function ProfileScreen() {
               </View>
             </View>
           </View>
+
+          <Text style={styles.sectionLabel} testID="profile-section-language">LANGUAGE</Text>
+          <Pressable
+            testID="profile-language"
+            onPress={() => setLangOpen(true)}
+            style={({ pressed }) => [styles.card, styles.langRow, pressed && { opacity: 0.85 }]}
+            accessibilityRole="button"
+          >
+            <Ionicons name="language-outline" size={20} color={colors.brand} />
+            <Text style={styles.langLabel}>Language</Text>
+            <Text style={styles.langValue}>{LANGS.find((l) => l.id === lang)?.label}</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+          <LanguageSheet visible={langOpen} onClose={() => setLangOpen(false)} />
 
           <Text style={styles.sectionLabel} testID="profile-section-account">ACCOUNT</Text>
           {/* Basic details */}
@@ -1237,6 +1255,9 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  langRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
+  langLabel: { flex: 1, fontSize: 15, fontWeight: "700", color: colors.onSurface },
+  langValue: { fontSize: 14, fontWeight: "700", color: colors.brand },
   bioRow: {
     marginTop: spacing.md,
     paddingTop: spacing.md,

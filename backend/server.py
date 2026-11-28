@@ -3927,6 +3927,22 @@ class PinnedTenantsIn(BaseModel):
     ids: List[str] = []
 
 
+class LanguageIn(BaseModel):
+    language: str
+
+
+@api.patch("/me/language")
+async def set_my_language(body: LanguageIn, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    """Each user's own app language (English / Telugu) — never shared."""
+    if not me:
+        raise HTTPException(401, "Please sign in again")
+    if body.language not in ("en", "te"):
+        raise HTTPException(400, "Unsupported language")
+    await db.users.update_one({"id": me["id"]}, {"$set": {"language": body.language}})
+    return {"language": body.language}
+
+
+
 @api.patch("/me/pinned-tenants")
 async def set_pinned_tenants(
     body: PinnedTenantsIn,

@@ -469,6 +469,8 @@ export const apiPlanAudit = () =>
   api.get<{ items: PlanAuditItem[] }>("/subscription-plans/audit");
 export const apiGetMe = () => api.get<any>("/me");
 export const apiGetMeSilent = () => silentApi.get<any>("/me");
+/** Signed-in user's own UI language (per user, not per device). */
+export const apiSetMyLanguage = (language: string) => silentApi.patch<{ language: string }>("/me/language", { language });
 export const apiSetPinnedTenants = (ids: string[]) =>
   silentApi.patch<{ pinnedTenantIds: string[] }>("/me/pinned-tenants", { ids });
 export type PendingReason = "payment_pending" | "payment_failed" | "plan_not_chosen" | "approval_pending";
