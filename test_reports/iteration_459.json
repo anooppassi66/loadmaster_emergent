@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test of the Invoices Summary Strip on /invoices at 375x667, logged in as admin 6363636363/2288. Everything requested works. qh-inv-summary shows Outstanding ₹4,67,616.97, which equals INV-115 due ₹20,443.50 plus INV-010 due ₹4,47,173.47 (INV-114 is paid and excluded) and matches the header '₹4,67,617 due'. Overdue · 1 shows ₹4,47,173.47 in red (rgb 220,38,38). Tapping Outstanding sets the dropdown to 'Unpaid', shows INV-115 and INV-010, and highlights the cell (blue border and tint); tapping it again returns to 'All Invoices' with 3 rows. Tapping Overdue sets the dropdown to 'Overdue' and shows only INV-010; tapping it again returns to All. Tapping one cell while the other is on switches straight across. Choosing Overdue from the dropdown also highlights the Overdue cell, so the two stay in sync. Layout: two 167.5x62 cells side by side with an 8px gap and no clipping (scrollWidth equals clientWidth). The search toggle, dropdown, sort sheet and cards are unchanged. Regression checks passed: tapping a card opens /invoice/mwzv87bf-gk1g9gc, and /quotes has no strip and still shows its 4 status chips. Found 2 minor issues; the search one predates this feature. No data was created.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoices search (pre-existing, not part of this feature)", "issue": "Cards show the formatted number from formatInvNo, e.g. 'INV-010', but search only matches the stored number, e.g. 'INV-10'. Searching 'INV-010' or '010' returns 0 rows; 'INV-10' finds it. Reference: /app/frontend/src/QuotesList.tsx:329", "testID": "qh-search", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices", "issues": [
+        "With 'Tax Invoices' or 'Bills of Supply' picked in the dropdown, tapping Outstanding filters the list to Tax+Unpaid (2 rows) and highlights the cell, but the dropdown still says 'Tax Invoices'. The active Unpaid filter is shown only by the highlight. The strip totals also ignore the kind filter. Reference: QuotesList.tsx:785,811",
+        "The strip shows paise (₹4,67,616.97) while the cards and header round to whole rupees (₹4,47,173 / ₹4,67,617 due). This is a small inconsistency; Zoho shows decimals too, so it is acceptable."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_459.json"],
+  "action_items": [
+    "(Optional) When a strip cell is tapped, reset kindFilter to 'all' so the dropdown label matches, or show a combined label such as 'Tax · Unpaid'.",
+    "(Optional, pre-existing) Make invoice search also match formatInvNo(it.number), so 'INV-010' and '010' find INV-010."
+  ],
+  "critical_code_review_comments": [
+    "The invSummary useMemo is correct: it skips non-invoices, voided and draft invoices, uses payStatus.due (credit notes and receipts already applied) and ignores dues of 0.5 or less.",
+    "The strip filters match the dropdown filters: 'unpaid' includes partial and 'overdue' uses ps.tone, so the totals and the filtered lists agree."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (feature); 1 minor pre-existing search issue"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: go to /login (/ goes to registration), clear localStorage, set gsm:device_id=e2e-test-device-1, fill login-phone, login-pin and login-submit, then wait about 8s. The public URL is EXPO_PUBLIC_BACKEND_URL in frontend/.env. Tenant 6363636363 has INV-115 (due today, ₹20,443.50), INV-114 (paid) and INV-010 (overdue, ₹4,47,173.47). Invoice rows use testID qh-row-<id>; tapping one opens /invoice/<id>.",
+  "rca_of_issue": "Search: the filter at QuotesList.tsx:329 compares the query with the raw it.number ('INV-10'), but the UI shows formatInvNo(number) ('INV-010')."
+}

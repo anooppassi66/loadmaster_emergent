@@ -4933,3 +4933,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-11: Select Customer sheet — "+ Add New Customer" outlined Navy 44px button fixed at bottom below the list.
 - 2026-11: Create Invoice reloads customers/materials on background sync (fixes empty picker right after login); Add New Customer button uses Navy brand colour.
 - 2026-11: New Invoice Details page /invoice/[id] (status hero, customer link, WhatsApp/PDF/Print/Edit, details, items, totals, payments, credit notes w/ Applied/Refunded/Void, E-Way Bill card, sticky Record Payment); invoice card tap opens it; E-Way Bill page: recent transporters chips + distance 0 hint.
+- 2026-11: Invoices page Zoho-style summary strip (Outstanding / Overdue · n, tap = Unpaid/Overdue filter, resets Tax/BOS) + search matches formatted invoice no (INV-010) (iteration 459 pass).

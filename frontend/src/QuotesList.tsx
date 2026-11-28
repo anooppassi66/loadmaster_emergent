@@ -274,6 +274,25 @@ export function QuotesList({
     [items, fixedType],
   );
 
+  // Zoho-style summary strip: balance due on all live invoices + overdue part.
+  const invSummary = useMemo(() => {
+    let out = 0;
+    let over = 0;
+    let overN = 0;
+    for (const it of items) {
+      if (it.documentType !== "invoice" || it.voided || isDraftInvoice(it)) continue;
+      const ps = payStatus.get(it.id);
+      const due = ps ? ps.due : it.status === "paid" ? 0 : Number(it.total) || 0;
+      if (due <= 0.5) continue;
+      out += due;
+      if (ps?.tone === "overdue") {
+        over += due;
+        overN++;
+      }
+    }
+    return { out, over, overN };
+  }, [items, payStatus]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const out = items.filter((it) => {
@@ -308,6 +327,7 @@ export function QuotesList({
       if (!q) return true;
       return (
         it.number.toLowerCase().includes(q) ||
+        formatInvNo(it.number).toLowerCase().includes(q) ||
         it.billToName.toLowerCase().includes(q) ||
         (it.billToGstin || "").toLowerCase().includes(q)
       );
@@ -759,6 +779,33 @@ export function QuotesList({
           />
         )}
         {fixedType === "invoice" ? (
+          <>
+          <View style={styles.invSumStrip} testID="qh-inv-summary">
+            <Pressable
+              testID="qh-sum-outstanding"
+              onPress={() => {
+                setKindFilter("all");
+                setPayFilter(payFilter === "unpaid" ? "all" : "unpaid");
+              }}
+              style={({ pressed }) => [styles.invSumCell, payFilter === "unpaid" && styles.invSumCellOn, pressed && { opacity: 0.85 }]}
+            >
+              <Text style={styles.invSumLbl}>Outstanding</Text>
+              <Text style={styles.invSumVal} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(invSummary.out)}</Text>
+            </Pressable>
+            <Pressable
+              testID="qh-sum-overdue"
+              onPress={() => {
+                setKindFilter("all");
+                setPayFilter(payFilter === "overdue" ? "all" : "overdue");
+              }}
+              style={({ pressed }) => [styles.invSumCell, payFilter === "overdue" && styles.invSumCellOn, pressed && { opacity: 0.85 }]}
+            >
+              <Text style={styles.invSumLbl}>Overdue{invSummary.overN ? ` · ${invSummary.overN}` : ""}</Text>
+              <Text style={[styles.invSumVal, invSummary.over > 0 && { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit>
+                {formatCurrency(invSummary.over)}
+              </Text>
+            </Pressable>
+          </View>
           <View style={styles.invTabsBar}>
             <Pressable
               testID="qh-inv-more"
@@ -794,6 +841,7 @@ export function QuotesList({
               {sortKey !== "created_desc" ? <View style={styles.invDot} /> : null}
             </Pressable>
           </View>
+          </>
         ) : (
         <View style={styles.statusFilterRow}>
           {(["all", "draft", "sent", "paid"] as const).map((s) => (
@@ -1621,6 +1669,11 @@ const styles = StyleSheet.create({
   ewbChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 10, minHeight: 40, borderRadius: radius.pill ?? 999 },
   ewbChipText: { fontWeight: "900", fontSize: 10.5, letterSpacing: 0.3 },
   invTabsBar: { flexDirection: "row", alignItems: "center", minHeight: 44 },
+  invSumStrip: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
+  invSumCell: { flex: 1, padding: spacing.md, borderRadius: 12, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.surface },
+  invSumCellOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
+  invSumLbl: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.3 },
+  invSumVal: { fontFamily: monoFont, fontSize: 17, fontWeight: "800", color: colors.onSurface, marginTop: 2 },
   invDropdown: { flexDirection: "row", alignItems: "center", gap: 4, height: 44, paddingRight: spacing.sm },
   invDropdownText: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   filtersInv: { paddingTop: 0, paddingBottom: 0 },
