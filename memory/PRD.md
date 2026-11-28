@@ -4940,4 +4940,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-11: Select Customer sheet tabs (All/GST/Non-GST) removed; Select Item picker "+ Add New Material" moved from header to bottom outline action (same style as Add New Customer). Tested iteration 464.
 - 2026-11: Create Invoice Due Date now uses the same DD/MM/YYYY DateField as Invoice Date (quote Expiry Date unchanged).
 - 2026-11: Language Phase 1 — src/i18n.ts (en/te, AsyncStorage lm.lang, useLang/tr) + src/i18n.te.ts dictionary (English text = key, case-insensitive). AppText/AppTextInput auto-translate plain string children & placeholders. Manage → SETTINGS & DATA → Language row + PickerModal sheet with ✓. Covered: tabs, Manage, Home strings, common buttons. Phase 2 (Trips/Drivers/Expenses) & 3 (Parties/Invoices/Reports) pending — add keys to i18n.te.ts.
+- 2026-11: Bank Account redesign (FormSection cards) + Cheque scan auto-fill: POST /api/ocr/cheque (Gemini gemini-3-flash-preview via EMERGENT_LLM_KEY, printed text only, IFSC verified via ifsc.razorpay.com). Fills only empty fields, "Auto" tag per field until edited, status banner. Site form redesigned with cards.
 

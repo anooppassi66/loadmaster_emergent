@@ -1,13 +1,13 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../src/AppText";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { footerBar, footerPadBottom } from "../src/footerBar";
-import { apiPatchBusinessSettings } from "../src/api";
+import { apiPatchBusinessSettings, apiScanCheque } from "../src/api";
 import { deleteBankAccount, getMyAdminScope, listBankAccounts, saveBankAccount } from "../src/store";
 import { colors, spacing } from "../src/theme";
 import { FormSection } from "../src/FormSection";
@@ -24,6 +24,8 @@ export default function BankAccountForm() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const [f, setF] = useState({ nickname: "", bankName: "", holderName: "", accountNumber: "", ifsc: "", branch: "", accountType: "", upiId: "", chequeNote: "" });
+  const fRef = useRef(f);
+  fRef.current = f;
   const [chequePhoto, setChequePhoto] = useState("");
   const [primary, setPrimary] = useState(false);
   const [wasPrimary, setWasPrimary] = useState(false);
@@ -32,7 +34,62 @@ export default function BankAccountForm() {
   const set = (k: keyof typeof f) => (v: string) => {
     setF((p) => ({ ...p, [k]: v }));
     setErrs((e) => ({ ...e, [k]: "" }));
+    setAuto((a) => (a.has(k) ? new Set([...a].filter((x) => x !== k)) : a));
   };
+  // Cheque scan → fills only EMPTY fields; each filled field shows "Auto".
+  const [auto, setAuto] = useState<Set<string>>(new Set());
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanMsg, setScanMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const onChequePhoto = async (u?: string) => {
+    setChequePhoto(u || "");
+    setScanMsg(null);
+    if (!u) return;
+    setScanBusy(true);
+    try {
+      const r = await apiScanCheque(u);
+      const note = [r.chequeNumber && `Cheque No. ${r.chequeNumber}`, r.micr && `MICR ${r.micr}`].filter(Boolean).join(" · ");
+      const found: Partial<typeof f> = {
+        bankName: r.bankName,
+        holderName: r.holderName,
+        accountNumber: r.accountNumber,
+        ifsc: r.ifsc,
+        branch: r.branch,
+        accountType: r.accountType,
+        chequeNote: note,
+      };
+      const cur = fRef.current;
+      const n = { ...cur };
+      const filled: string[] = [];
+      (Object.keys(found) as (keyof typeof f)[]).forEach((k) => {
+        const v = (found[k] || "").trim();
+        if (v && !cur[k].trim()) {
+          n[k] = v;
+          filled.push(k);
+        }
+      });
+      setF(n);
+      setAuto((prev) => new Set([...prev, ...filled]));
+      const anyRead = Object.values(found).some((v) => (v || "").trim());
+      setScanMsg(
+        filled.length
+          ? { ok: true, text: `Filled ${filled.length} detail${filled.length === 1 ? "" : "s"} from the cheque${r.ifscVerified ? " · IFSC verified" : ""}. Please check before saving.` }
+          : anyRead
+            ? { ok: true, text: "Cheque read. Your existing details were kept — clear a field to refill it." }
+            : { ok: false, text: "Couldn't read details from this photo. Type them below or try a clearer photo." },
+      );
+    } catch {
+      setScanMsg({ ok: false, text: "Couldn't read the cheque (check internet). Photo is kept — type the details below." });
+    } finally {
+      setScanBusy(false);
+    }
+  };
+  const autoTag = (k: string) =>
+    auto.has(k) ? (
+      <View style={styles.autoTag} testID={`bank-auto-${k}`}>
+        <Ionicons name="sparkles" size={11} color={colors.brandPrimary} />
+        <Text style={styles.autoTagText}>Auto</Text>
+      </View>
+    ) : undefined;
 
   useEffect(() => {
     listBankAccounts().then((all) => {
@@ -151,16 +208,39 @@ export default function BankAccountForm() {
         }
       />
       <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <FormSection title="Scan Cheque" testID="bank-sec-cheque">
+          <Text style={styles.scanHint}>Add a cheque photo — bank details fill in automatically.</Text>
+          <BillPhotoField
+            testID="bank-cheque-photo"
+            label="Cheque Photo"
+            emptyText="Scan or upload cheque"
+            compact
+            value={chequePhoto}
+            onChange={onChequePhoto}
+          />
+          {scanBusy ? (
+            <View style={[styles.scanBox, styles.scanBoxInfo]} testID="bank-scan-busy">
+              <ActivityIndicator size="small" color={colors.brandPrimary} />
+              <Text style={styles.scanText}>Reading cheque…</Text>
+            </View>
+          ) : scanMsg ? (
+            <View style={[styles.scanBox, scanMsg.ok ? styles.scanBoxOk : styles.scanBoxWarn]} testID="bank-scan-msg">
+              <Ionicons name={scanMsg.ok ? "checkmark-circle" : "alert-circle"} size={18} color={scanMsg.ok ? colors.success : colors.warning} />
+              <Text style={styles.scanText}>{scanMsg.text}</Text>
+            </View>
+          ) : null}
+          <Field testID="bank-cheque-note" label="Cheque Details" icon="document-text-outline" placeholder="e.g. Cheque book no., signatory" value={f.chequeNote} onChangeText={set("chequeNote")} right={autoTag("chequeNote")} />
+        </FormSection>
         <FormSection title="Bank Details" testID="bank-sec-details">
-          <Field testID="bank-name" label="Bank Name *" icon="business-outline" placeholder="e.g. State Bank of India" value={f.bankName} onChangeText={set("bankName")} error={errs.bankName} />
-          <Field testID="bank-holder" label="Account Holder Name" icon="person-outline" placeholder="Name as per bank" value={f.holderName} onChangeText={set("holderName")} />
-          <Field testID="bank-number" label="Account Number *" icon="card-outline" placeholder="Account number" keyboardType="number-pad" mono value={f.accountNumber} onChangeText={set("accountNumber")} error={errs.accountNumber} />
+          <Field testID="bank-name" label="Bank Name *" icon="business-outline" placeholder="e.g. State Bank of India" value={f.bankName} onChangeText={set("bankName")} error={errs.bankName} right={autoTag("bankName")} />
+          <Field testID="bank-holder" label="Account Holder Name" icon="person-outline" placeholder="Name as per bank" value={f.holderName} onChangeText={set("holderName")} right={autoTag("holderName")} />
+          <Field testID="bank-number" label="Account Number *" icon="card-outline" placeholder="Account number" keyboardType="number-pad" mono value={f.accountNumber} onChangeText={set("accountNumber")} error={errs.accountNumber} right={autoTag("accountNumber")} />
           <View style={styles.row2}>
             <View style={{ flex: 1 }}>
-              <Field testID="bank-ifsc" label="IFSC" placeholder="SBIN0001234" autoCapitalize="characters" mono value={f.ifsc} onChangeText={set("ifsc")} error={errs.ifsc} />
+              <Field testID="bank-ifsc" label={auto.has("ifsc") ? "IFSC · Auto" : "IFSC"} placeholder="SBIN0001234" autoCapitalize="characters" mono value={f.ifsc} onChangeText={set("ifsc")} error={errs.ifsc} />
             </View>
             <View style={{ flex: 1 }}>
-              <Field testID="bank-branch" label="Branch" placeholder="Branch" value={f.branch} onChangeText={set("branch")} />
+              <Field testID="bank-branch" label={auto.has("branch") ? "Branch · Auto" : "Branch"} placeholder="Branch" value={f.branch} onChangeText={set("branch")} />
             </View>
           </View>
         </FormSection>
@@ -178,17 +258,6 @@ export default function BankAccountForm() {
           ))}
         </View>
         <Field testID="bank-upi" label="UPI ID" icon="qr-code-outline" placeholder="name@bank" autoCapitalize="none" value={f.upiId} onChangeText={set("upiId")} />
-        </FormSection>
-        <FormSection title="Cheque" testID="bank-sec-cheque">
-        <BillPhotoField
-          testID="bank-cheque-photo"
-          label="Cheque Photo"
-          emptyText="Add cheque photo"
-          compact
-          value={chequePhoto}
-          onChange={(u) => setChequePhoto(u || "")}
-        />
-        <Field testID="bank-cheque-note" label="Cheque Details" icon="document-text-outline" placeholder="e.g. Cheque book no., signatory" value={f.chequeNote} onChangeText={set("chequeNote")} />
         </FormSection>
         <FormSection title="Invoice Settings" testID="bank-sec-primary" style={styles.primaryCard}>
         <View style={styles.primaryRow}>
@@ -216,6 +285,14 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   body: { padding: spacing.lg, paddingBottom: spacing.xl },
   row2: { flexDirection: "row", gap: spacing.sm },
+  scanHint: { fontSize: 12.5, color: colors.muted, marginBottom: spacing.sm },
+  scanBox: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, borderWidth: 1, padding: spacing.sm, marginBottom: spacing.md },
+  scanBoxInfo: { backgroundColor: colors.brandTertiary, borderColor: colors.brandSecondary },
+  scanBoxOk: { backgroundColor: colors.successBg, borderColor: colors.success },
+  scanBoxWarn: { backgroundColor: colors.warningBg, borderColor: colors.warning },
+  scanText: { flex: 1, fontSize: 12.5, lineHeight: 17, fontWeight: "600", color: colors.onSurface },
+  autoTag: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 7, height: 22, borderRadius: 11, backgroundColor: colors.brandTertiary, marginLeft: 4 },
+  autoTagText: { fontSize: 11, fontWeight: "800", color: colors.brandPrimary },
   chipRow: { flexDirection: "row", gap: 8, marginBottom: spacing.md },
   chip: { flex: 1, minHeight: 44, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   chipOn: { backgroundColor: colors.brandTertiary, borderColor: colors.brandPrimary },

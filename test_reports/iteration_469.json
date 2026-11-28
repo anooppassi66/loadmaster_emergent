@@ -1,0 +1,41 @@
+{
+  "summary": "Cheque scan on Add Bank Account fully verified. Backend POST /api/ocr/cheque (Gemini gemini-3-flash-preview via Emergent key + ifsc.razorpay.com) returned exact values for /app/test_cheque.jpg: State Bank of India / BELLAVISTA (IFSC directory override) / SBIN0020063 / 30129876543 / SRI SAI AGGREGATES / Current / 123456 / 500002011, ifscVerified=true in ~5s. 401 unauthenticated, 400 for empty and non data/http image. Frontend (390x844): Gallery upload -> 'Reading cheque…' busy box -> green banner 'Filled 7 details from the cheque · IFSC verified'; Bank Name, Holder, Account No, IFSC, Branch, Cheque Details filled with Auto tags; Current chip selected; editing Branch removes only its Auto tag. Pre-typed Bank Name 'MY BANK' and pre-selected Savings chip were NOT overwritten (5 details filled). Network failure (route abort) -> warning banner, photo kept. No bank account saved, Primary untouched. No deprecated Expo packages in the touched files.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/ocr/cheque", "issue": "Possible SSRF: any 'http...' URL (including http:// and internal hosts) is fetched by the server with no host/scheme allow-list. Allow https only and block private/loopback IPs, or accept only our own upload URLs."},
+      {"endpoint": "POST /api/ocr/cheque", "issue": "No per-tenant rate limit (gst/lookup has one), so the Emergent LLM key can be spent by repeated calls."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "IFSC field (half-width)", "issue": "With the Auto tag shown, the 11-char IFSC is cut off on a 390px screen ('SBIN0020' visible). The user can't see the full auto-filled value to check it.", "testID": "bank-ifsc / bank-auto-ifsc", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "bank-account-form", "issues": [
+        "Re-scanning (Replace) when all fields are already filled shows the warning 'Couldn't read new details from this photo… try a clearer photo' even though the scan worked. Better: 'Cheque read — your typed details were kept'.",
+        "A re-scan clears the Auto tags of fields filled by the earlier scan (setAuto(new Set(filled)) replaces the set). Merging the sets would fix this."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_469_cheque_ocr.py", "/app/test_reports/pytest/pytest_iter469.xml"],
+  "action_items": [
+    "(Low) Restrict /api/ocr/cheque URL input to https and block private/loopback hosts (SSRF)",
+    "(Low) Add a daily per-tenant limit to /api/ocr/cheque like gst_lookup",
+    "(Low) Stop the IFSC value being cut off by the Auto tag: make the tag icon-only, or put IFSC on its own full-width row",
+    "(Low) Re-scan wording: when the scan works but every field is already filled, show a neutral message instead of the 'try a clearer photo' warning"
+  ],
+  "critical_code_review_comments": [
+    "The ifsc.razorpay.com result replaces the bank and branch read by the AI. This is by design, but for the test cheque the branch became BELLAVISTA (the directory value) while the printed branch is AMEERPET. This is correct for that IFSC.",
+    "The frontend uses fRef.current after the await, so anything the user types during the scan is kept. Good."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_469_cheque_ocr.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% (all requested flows)"},
+  "seed_data_creation": "None kept. One device_refresh record (uid Task, deviceId TEST_cheque_dev_469) created by the first test run was deleted with an exact filter; the test no longer sends a deviceId.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login is POST /api/signin {phone, pin} -> sessionToken (no deviceId needed for admin Task). Cheque upload in Playwright: click bank-cheque-photo-camera -> bank-cheque-photo-choose-gallery inside page.expect_file_chooser() -> set_files('/app/test_cheque.jpg'). Use page.route('**/api/ocr/cheque', abort) for the failure path.",
+  "rca_of_issue": ""
+}

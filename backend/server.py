@@ -8,7 +8,9 @@ import httpx, hmac, hashlib, json, time, math
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import re
+import base64
 import uuid
+from urllib.parse import urlparse
 import secrets
 import logging
 import unicodedata
@@ -3191,6 +3193,96 @@ async def gst_lookup(body: GstLookupIn, me: Optional[Dict[str, Any]] = Depends(s
         {"gstin": g}, {"$set": {"gstin": g, "result": result, "fetchedAt": now}}, upsert=True,
     )
     return result
+
+
+class ChequeScanIn(BaseModel):
+    image: str  # data:image/...;base64,... or an https URL
+
+
+OCR_DAILY_LIMIT = 50
+
+_CHEQUE_PROMPT = (
+    "You read Indian bank cheques. From the PRINTED text only (ignore handwriting: payee, amount, date, signature), "
+    "return ONLY a JSON object with these keys (empty string when not clearly readable): "
+    '{"bankName":"","branch":"","ifsc":"","accountNumber":"","holderName":"","accountType":"","chequeNumber":"","micr":""}. '
+    "accountType must be \"Current\", \"Savings\" or \"\" (CA/CC/OD = Current, SB = Savings). "
+    "accountNumber: digits only. ifsc: 11 chars like SBIN0001234. holderName: the printed name above the signature line. "
+    "chequeNumber: the 6-digit number at the start of the MICR band; micr: the 9-digit MICR code. "
+    "If the image is not a cheque, return all empty strings."
+)
+
+
+@api.post("/ocr/cheque")
+async def ocr_cheque(body: ChequeScanIn, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    if not me:
+        raise HTTPException(401, "Please sign in again")
+    from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
+
+    img = (body.image or "").strip()
+    if img.startswith("data:"):
+        b64 = img.split(",", 1)[1] if "," in img else ""
+    elif img.startswith("https://"):
+        host = (urlparse(img).hostname or "").lower()
+        if not host or host == "localhost" or re.fullmatch(r"[\d.:\[\]a-f]+", host) or host.endswith(".local") or host.endswith(".internal"):
+            raise HTTPException(400, "Couldn't open the cheque photo")
+        try:
+            async with httpx.AsyncClient(timeout=15, follow_redirects=False) as c:
+                r = await c.get(img)
+            r.raise_for_status()
+            b64 = base64.b64encode(r.content).decode()
+        except Exception:
+            raise HTTPException(400, "Couldn't open the cheque photo")
+    else:
+        b64 = ""
+    if not b64 or len(b64) > 8_000_000:
+        raise HTTPException(400, "Add a clear cheque photo")
+    key = os.environ.get("EMERGENT_LLM_KEY", "")
+    if not key:
+        raise HTTPException(503, "Cheque scan is not set up")
+    tenant = me["id"] if me.get("role") in ("admin", "super_admin") else (me.get("createdBy") or me["id"])
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    used = await db.ocr_usage.find_one({"tenant": tenant, "day": day}) or {}
+    if used.get("n", 0) >= OCR_DAILY_LIMIT:
+        raise HTTPException(429, "Daily cheque scan limit reached. Please type the details.")
+    await db.ocr_usage.update_one({"tenant": tenant, "day": day}, {"$inc": {"n": 1}}, upsert=True)
+    chat = LlmChat(api_key=key, session_id=f"cheque-{uuid.uuid4()}", system_message=_CHEQUE_PROMPT).with_model(
+        "gemini", "gemini-3-flash-preview"
+    )
+    try:
+        raw = await chat.send_message(UserMessage(text="Read this cheque.", file_contents=[ImageContent(image_base64=b64)]))
+    except Exception as e:
+        logging.warning("cheque scan failed: %s", e)
+        raise HTTPException(503, "Couldn't read the cheque. Please type the details.")
+    txt = str(raw or "")
+    m = re.search(r"\{.*\}", txt, re.S)
+    try:
+        data = json.loads(m.group(0)) if m else {}
+    except Exception:
+        data = {}
+    out = {k: str(data.get(k) or "").strip() for k in ("bankName", "branch", "ifsc", "accountNumber", "holderName", "accountType", "chequeNumber", "micr")}
+    out["accountNumber"] = re.sub(r"\D", "", out["accountNumber"])
+    out["ifsc"] = re.sub(r"\s", "", out["ifsc"]).upper()
+    if not re.fullmatch(r"\d{6,18}", out["accountNumber"]):
+        out["accountNumber"] = ""
+    if out["accountType"] not in ("Current", "Savings"):
+        out["accountType"] = ""
+    out["ifscVerified"] = False
+    if re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", out["ifsc"]):
+        # Free public IFSC directory — confirms bank + branch.
+        try:
+            async with httpx.AsyncClient(timeout=6) as c:
+                r = await c.get(f"https://ifsc.razorpay.com/{out['ifsc']}")
+            if r.status_code == 200:
+                d = r.json()
+                out["bankName"] = d.get("BANK") or out["bankName"]
+                out["branch"] = d.get("BRANCH") or out["branch"]
+                out["ifscVerified"] = True
+        except Exception:
+            pass
+    else:
+        out["ifsc"] = ""
+    return out
+
 
 
 @api.get("/billing/config")

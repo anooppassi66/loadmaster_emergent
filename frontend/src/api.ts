@@ -483,6 +483,19 @@ export type GstLookup = {
   state: string;
 };
 export const apiGstLookup = (gstin: string) => api.post<GstLookup>("/gst/lookup", { gstin });
+export type ChequeScan = {
+  bankName: string;
+  branch: string;
+  ifsc: string;
+  accountNumber: string;
+  holderName: string;
+  accountType: string;
+  chequeNumber: string;
+  micr: string;
+  ifscVerified: boolean;
+};
+/** Reads printed bank details from a cheque photo (AI, online only). */
+export const apiScanCheque = (image: string) => api.post<ChequeScan>("/ocr/cheque", { image });
 export const apiBillingConfig = () => api.get<{ enabled: boolean }>("/billing/config");
 export const apiBillingCreateLink = (plan: string) =>
   api.post<{ orderId: string; url: string }>("/billing/create-link", { plan });
