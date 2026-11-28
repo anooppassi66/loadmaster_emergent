@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend tests of the 3 Create Invoice (/quote) changes at 390x844 as admin Task (6363636363). All passed. 1) Address Details row (quote-addr-toggle, 358x44) is hidden until a customer is picked, then shows collapsed under GSTIN. Tapping it opens quote-addr-body, tapping again closes it. Body shows the legal name if set (else the display name), the address or 'No address added', and the phone if there is one. Checked with GRR (address, no phone), Ravi (no address, phone) and a TEST_ customer (legal name, address, phone). It goes back to collapsed when the customer changes (key=customerId) and on edit load. 2) Invoice Date (quote-inv-date) is DD/MM/YYYY (default 28/11/2026). Typing 05112026 gives 05/11/2026. An impossible date (31/02/2026) shows the inline error. Blur with a bad or half-typed value goes back to the last valid date. Picking through quote-inv-date-cal-input works. Due Date follows invoice date + creditDays=10 (28/11→08 Dec, 05/11→15 Nov, 20/11→30 Nov, 01/12→11 Dec). Due Date and Quote Date still use the old PickDateField ('28 Nov 2026'). Edit prefill matches: INV-10 shows 27/11/2026, INV-114 shows 28/11/2026. Saved date is correct: a TEST draft typed as 03/11/2026 was saved as date=2026-11-03, dueDate=2026-11-13, and reopening it shows 03/11/2026 (deleted afterwards). 3) Item cards: qty/tax lines are 12.5px/18px with no truncation (scrollWidth == clientWidth). Cards are 63px tall, or 79px with a description, with no overlap. Tapping quote-line-0-header opens the Edit Item sheet. No page errors. No deprecated Expo packages in the files changed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "Response includes pinHash (bcrypt) for the admin user. Remove it from serialize_user_public. This was already there before this change."},
+      {"endpoint": "POST /api/customers", "issue": "If the body has no adminId, an admin's session stores the customer with adminId=null. It then never shows in GET /api/customers and DELETE returns 404 (an orphan record). The server should take adminId from the session. The test orphan I created by mistake was removed by its id."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/quote (invoice) More details", "issues": ["Invoice Date (DD/MM/YYYY input) sits next to Due Date ('30 Nov 2026' picker), so two date formats show side by side. This is as requested (only Invoice Date was to change), but it looks inconsistent. Consider moving Due Date to DateField later if the user agrees.", "Narrow DateField calendar button is 32px wide (with hitSlop), under 44px. This is the same as the existing shared component."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots (browser automation run outputs)"],
+  "action_items": [
+    "Optional: remove pinHash from the /api/signin response.",
+    "Optional: set adminId from the session on POST /api/customers when the body leaves it out."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx:1062-1070: DD-MM-YYYY ⇄ ISO conversion is correct. onChange only fires for full valid dates, so a half-typed value never reaches invDate.",
+    "quote.tsx:983: AddressDetails key=customerId correctly resets the expanded state when the customer changes.",
+    "quote.tsx is 1774 lines (over 700). Consider splitting out the item list, the item sheet and AddressDetails."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_ customer TEST_cust_iter462 (creditDays 10) and draft invoice TEST-462 (id mwzz5jlg-c9m10ak) with a custom number, so no counter was used. Both deleted by id (the customer is soft-deleted). Also an orphan customer 9e33a08b-... (adminId null), deleted by id in the DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then log in with 6363636363/2288. Task's invoices: INV-10 mwytbfm7-6do2i92 (17 items), INV-114 mwzv70kw-8jl7g1i, INV-115 mwzv87bf-gk1g9gc. Customer picker rows use testID cust-sheet-row-<id>. The web calendar input is <testID>-cal-input (type=date, fill with YYYY-MM-DD)."
+}

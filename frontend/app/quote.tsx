@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { formatCurrency, formatInvNo, getQuote, getMyAdminScope, gstLockedMessage, cacheGstLock, listCustomers, listMaterials, listQuotes, listTripsForCustomer, reservedTripIdSet, releaseTripsFromInvoice, saveQuote } from "../src/store";
 import { PickDateField, fmtDayMonYear } from "../src/PickDateField";
+import { DateField } from "../src/DateField";
 import type { Customer, Material, QuoteRecord, QuoteStatus, Trip } from "../src/types";
 import { InvoiceAttachmentsSheet, invoiceLoadPhotos } from "../src/InvoiceAttachmentsSheet";
 import { hasRoleAtLeast, useAuth } from "../src/auth";
@@ -979,6 +980,7 @@ export default function QuoteScreen() {
               GSTIN {billToGstin}
             </Text>
           ) : null}
+          {customerId ? <AddressDetails key={customerId} cust={customers.find((c) => c.id === customerId)} /> : null}
           {/* Place of Supply follows the customer's GSTIN → lives here. */}
           <Pressable
             testID="quote-place"
@@ -1056,12 +1058,24 @@ export default function QuoteScreen() {
               />
             </View>
             <View style={{ flex: 1 }}>
-              <PickDateField
-                testID={isInvoiceDoc ? "quote-inv-date" : "quote-date"}
-                label={isInvoiceDoc ? "Invoice Date" : "Quote Date"}
-                value={isoToDate(invDate)}
-                onChange={(d) => setInvDate(dateToIso(d))}
-              />
+              {isInvoiceDoc ? (
+                <DateField
+                  testID="quote-inv-date"
+                  label="Invoice Date"
+                  value={invDate ? invDate.split("-").reverse().join("-") : ""}
+                  onChange={(v) => {
+                    const m = (v || "").match(/^(\d{2})-(\d{2})-(\d{4})$/);
+                    if (m) setInvDate(`${m[3]}-${m[2]}-${m[1]}`);
+                  }}
+                />
+              ) : (
+                <PickDateField
+                  testID="quote-date"
+                  label="Quote Date"
+                  value={isoToDate(invDate)}
+                  onChange={(d) => setInvDate(dateToIso(d))}
+                />
+              )}
             </View>
           </View>
           {moreOpen ? (
@@ -1500,6 +1514,35 @@ function Row({ label, value }: { label: string; value: number }) {
   );
 }
 
+/** Collapsed customer address under GSTIN — tap to see what prints as Bill To. */
+function AddressDetails({ cust }: { cust?: Customer }) {
+  const [open, setOpen] = useState(false);
+  if (!cust) return null;
+  return (
+    <View style={styles.addrWrap}>
+      <Pressable
+        testID="quote-addr-toggle"
+        onPress={() => setOpen((o) => !o)}
+        style={({ pressed }) => [styles.addrHead, pressed && { opacity: 0.8 }]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+      >
+        <Ionicons name="location-outline" size={16} color={colors.onSurfaceSecondary} />
+        <Text style={styles.addrHeadText}>Address Details</Text>
+        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
+      </Pressable>
+      {open ? (
+        <View style={styles.addrBody} testID="quote-addr-body">
+          <Text style={styles.addrName}>{cust.ledgerName || cust.name}</Text>
+          {cust.address?.trim() ? <Text style={styles.addrLine}>{cust.address.trim()}</Text> : <Text style={styles.addrMuted}>No address added</Text>}
+          {cust.phone ? <Text style={styles.addrLine}>Phone {cust.phone}</Text> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+
 const styles = StyleSheet.create({
   typeBadge: {
     flexDirection: "row",
@@ -1543,7 +1586,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    paddingVertical: 4,
+    paddingVertical: 10,
     marginBottom: 12,
     shadowColor: "#1E3A8A",
     shadowOpacity: 0.05,
@@ -1582,10 +1625,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   lineIconWrapOpen: { backgroundColor: colors.brandPrimary },
-  lineName: { fontSize: 14.5, fontWeight: "800", color: colors.onSurface },
+  lineName: { fontSize: 15, lineHeight: 20, fontWeight: "800", color: colors.onSurface },
   lineTopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  lineSubRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
-  lineSub: { flexShrink: 1, fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary, fontFamily: monoFont },
+  lineSubRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4, marginBottom: 3 },
+  lineSub: { flexShrink: 1, fontSize: 12.5, lineHeight: 18, fontWeight: "600", color: colors.onSurfaceSecondary, fontFamily: monoFont },
+  addrWrap: { marginTop: -8, marginBottom: spacing.sm },
+  addrHead: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
+  addrHeadText: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
+  addrBody: { backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.divider, padding: spacing.md, gap: 3, marginBottom: spacing.sm },
+  addrName: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  addrLine: { fontSize: 13, lineHeight: 19, color: colors.onSurfaceSecondary },
+  addrMuted: { fontSize: 13, color: colors.muted },
   lineBody: {
     marginTop: 4,
     paddingTop: spacing.sm,
