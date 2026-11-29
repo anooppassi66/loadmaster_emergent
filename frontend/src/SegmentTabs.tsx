@@ -6,6 +6,8 @@ import { colors, spacing } from "./theme";
 export type SegmentTab<K extends string> = {
   key: K;
   label: string;
+  /** Optional compact count badge after the label (hidden when 0). */
+  count?: number;
 };
 
 /** App standard PRIMARY tabs (switch the data set): white bar, 44px,
@@ -42,6 +44,11 @@ export function SegmentTabs<K extends string>({
         <Text style={[s.label, on && s.labelOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
           {t.label}
         </Text>
+        {t.count ? (
+          <View style={[s.badge, on && s.badgeOn]} testID={testIDPrefix ? `${testIDPrefix}-${t.key}-count` : undefined}>
+            <Text style={[s.badgeText, on && s.badgeTextOn]}>{t.count > 99 ? "99+" : t.count}</Text>
+          </View>
+        ) : null}
         <View style={[s.underline, on && s.underlineOn]} />
       </Pressable>
     );
@@ -78,6 +85,10 @@ const s = StyleSheet.create({
   tabScroll: { flexShrink: 0, paddingHorizontal: 14 },
   label: { flexShrink: 1, fontSize: 14, fontWeight: "600", color: colors.onSurfaceSecondary },
   labelOn: { color: colors.brand, fontWeight: "800" },
+  badge: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: colors.surfaceTertiary, alignItems: "center", justifyContent: "center" },
+  badgeOn: { backgroundColor: colors.brand },
+  badgeText: { fontSize: 11, fontWeight: "800", color: colors.onSurfaceSecondary },
+  badgeTextOn: { color: colors.onBrand },
   underline: { position: "absolute", left: 12, right: 12, bottom: 0, height: 2, borderRadius: 1 },
   underlineOn: { backgroundColor: colors.brand },
 });

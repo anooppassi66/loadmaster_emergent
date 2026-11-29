@@ -442,6 +442,7 @@ export const TE: Record<string, string> = {
   Half: "సగం",
   "This Month Earned": "ఈ నెల సంపాదన",
   "View Salary": "జీతం చూడండి",
+  "Delete trip": "ట్రిప్ తొలగించు",
   Month: "నెల",
   "QUICK ACTIONS": "త్వరిత చర్యలు",
   Balance: "బ్యాలెన్స్",

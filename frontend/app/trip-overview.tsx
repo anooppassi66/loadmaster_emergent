@@ -259,7 +259,7 @@ export default function TripOverviewScreen() {
 
   /** Permanently remove a cancelled trip (irreversible). */
   const onDelete = useCallback(
-    (t: Trip) => {
+    (t: Trip, allowCancel?: boolean) => {
       const doIt = async () => {
         setFadingId(t.id);
         await waitCardFadeOut();
@@ -279,22 +279,26 @@ export default function TripOverviewScreen() {
           },
         });
       };
-      void getTripLinkedExpenses(t.id).then(({ count, total }) =>
+      void getTripLinkedExpenses(t.id)
+        .catch(() => ({ count: 0, total: 0 }))
+        .then(({ count, total }) =>
         appAlert(
-          "Delete permanently?",
-          `You can tap Undo within 5 seconds to bring it back.${
+          "Delete trip?",
+          `Are you sure you want to delete this trip?${
             count > 0
               ? `\nIts ${count} linked expense${count === 1 ? "" : "s"} (${formatCurrency(total)}) will also be deleted.`
               : ""
           }`,
           [
-            { text: "Keep", style: "cancel" },
-            { text: "Delete", style: "destructive", onPress: doIt },
+            { text: "Cancel", style: "cancel" },
+            // Non-cancelled trips can also be moved to Cancelled from here.
+            ...(allowCancel ? [{ text: "Cancel Trip", onPress: () => onCancel(t) }] : []),
+            { text: "Delete", style: "destructive" as const, onPress: doIt },
           ],
         ),
       );
     },
-    [load, toast],
+    [load, toast, onCancel],
   );
 
   /** Bring a cancelled trip back to "new" and jump straight into the
@@ -419,7 +423,11 @@ export default function TripOverviewScreen() {
         testIDPrefix="trip-overview-tab"
         value={active}
         onChange={setActive}
-        tabs={TABS.map((t) => ({ key: t.key, label: t.label }))}
+        tabs={TABS.map((t) => ({
+          key: t.key,
+          label: t.label,
+          count: t.key === "new" ? undefined : buckets[t.key].length,
+        }))}
       />
 
       <ScrollView
@@ -491,7 +499,7 @@ export default function TripOverviewScreen() {
                   statusLabel={t.status === "completed" ? "completed" : active}
                   onOpen={() => router.push(`/add-trip?editId=${t.id}` as any)}
                   onCancel={active === "cancelled" ? undefined : () => onCancel(t)}
-                  onDelete={active === "cancelled" ? () => onDelete(t) : undefined}
+                  onDelete={() => onDelete(t, active !== "cancelled")}
                   onReload={active === "cancelled" ? () => onReload(t) : undefined}
                   onAssign={
                     !canDrivers || active === "cancelled" || t.status === "completed"
@@ -630,22 +638,20 @@ function TripCard({
               <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
             </View>
           ) : null}
-          {/* ⋯ More → Cancel Trip (same confirm flow as before). */}
-          {onCancel ? (
+          {/* ✕ → Delete confirmation (Cancel / Delete) — no overflow menu. */}
+          {onDelete ? (
             <Pressable
-              testID={`trip-cancel-${trip.id}`}
-              accessibilityLabel="More options"
+              testID={`trip-x-delete-${trip.id}`}
+              accessibilityLabel="Delete trip"
+              accessibilityRole="button"
               onPress={(e) => {
                 e.stopPropagation();
-                appAlert("Trip options", trip.customerName || undefined, [
-                  { text: "Cancel Trip", style: "destructive", onPress: () => onCancel() },
-                  { text: "Close", style: "cancel" },
-                ]);
+                onDelete();
               }}
-              hitSlop={6}
-              style={({ pressed }) => [styles.moreBtn, pressed && { opacity: 0.7 }]}
+              hitSlop={8}
+              style={({ pressed }) => [styles.moreBtn, pressed && { opacity: 0.7, backgroundColor: colors.errorBg }]}
             >
-              <Ionicons name="ellipsis-horizontal" size={18} color={colors.muted} />
+              <Ionicons name="close" size={20} color={colors.muted} />
             </Pressable>
           ) : null}
         </View>
@@ -887,20 +893,6 @@ function TripCard({
            it), Delete permanently removes the record. */
         <View style={styles.actionRow}>
           <Pressable
-            testID={`trip-delete-${trip.id}`}
-            onPress={(e) => {
-              e.stopPropagation();
-              onDelete?.();
-            }}
-            style={({ pressed }) => [
-              styles.smallDelete,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="trash-outline" size={14} color="#B91C1C" />
-            <Text style={styles.smallDeleteText}>Delete</Text>
-          </Pressable>
-          <Pressable
             testID={`trip-reload-${trip.id}`}
             onPress={(e) => {
               e.stopPropagation();
@@ -959,9 +951,9 @@ const styles = StyleSheet.create({
   // Delivered row: three equal-width 44px buttons.
   triBtn: { flex: 1, flexBasis: 0, paddingHorizontal: 6, minWidth: 0 },
   moreBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1055,19 +1047,6 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.muted,
   },
-  smallDelete: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    borderWidth: 1,
-    borderColor: "#FCA5A5",
-    backgroundColor: "#FEF2F2",
-    height: 44,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-  },
-  smallDeleteText: { color: "#B91C1C", fontSize: 12, fontWeight: "800" },
   actionRow: {
     flexDirection: "row",
     flexWrap: "wrap",
