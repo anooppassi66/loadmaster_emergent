@@ -9,7 +9,12 @@ export type Customer = {
   partyType?: PartyType | null;
   name: string;
   phone: string;
+  /** Billing address line (door no, street, area). */
   address?: string;
+  city?: string;
+  /** State label, same as Place of Supply: "Telangana (36)". */
+  state?: string;
+  pincode?: string;
   /** Customer's GST number — auto-fills the Bill To GSTIN on quotes/invoices. */
   gstin?: string;
   /** Business / Ledger Name — auto-filled from the GST Legal Name on Fetch.
@@ -960,6 +965,9 @@ export type Site = {
   builderName?: string;
   builderPhone?: string;
   location?: string;
+  pincode?: string;
+  /** Set when this is a customer's delivery site. */
+  customerId?: string | null;
   lat?: number | null;
   lng?: number | null;
   notes?: string;

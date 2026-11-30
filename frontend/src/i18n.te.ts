@@ -960,4 +960,13 @@ export const TE: Record<string, string> = {
   "Drivers & staff: ask your owner for login": "డ్రైవర్లు & సిబ్బంది: లాగిన్ కోసం మీ యజమానిని అడగండి",
   "New here?": "కొత్తవారా?",
   "Business details saved": "వ్యాపార వివరాలు సేవ్ అయ్యాయి",
+  "Address Line": "చిరునామా లైన్",
+  "PIN Code": "PIN కోడ్",
+  "City": "నగరం",
+  "State": "రాష్ట్రం",
+  "Delivery Sites": "డెలివరీ సైట్లు",
+  "Add Site": "సైట్ జోడించు",
+  "Use billing address": "బిల్లింగ్ చిరునామా వాడు",
+  "Location": "లొకేషన్",
+  "Site Details": "సైట్ వివరాలు",
 };

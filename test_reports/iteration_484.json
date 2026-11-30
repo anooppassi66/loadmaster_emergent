@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the Customer Address / Delivery Sites redesign on the backend (11/11 pytest pass) and in the UI at 390x844 as the Admin 6363636363. Everything requested works: PIN lookup fills City and State, Billing Address shows 'line, city, Telangana - 500072', 'Use billing address' fills Site Location and PIN, the site appears under Delivery Sites (1), the site chip on /add-trip fills Site Location, and Place of Supply on /quote?type=invoice became Karnataka (29) from the customer's saved State. Editing keeps the saved values, clearing City saves '' and the State change persists. The legacy customer (Murli, since Ravi is deleted) shows its address unchanged, and the Telugu labels are present. One bug found by code review and reproduced in node (not reproduced in the UI): customers filled by GSTIN fetch show the state twice in the address. No deprecated Expo packages found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/pincode/{pin}", "issue": "City is taken from India Post 'Block', which is often a mandal rather than the city users expect. For 500072 (KPHB/Kukatpally) it returns city='Tirumalagiri' while district='Hyderabad'. Consider using District, or the first PostOffice Name/Division."},
+      {"endpoint": "GET /api/pincode/{pin}", "issue": "_PIN_CACHE is an unbounded in-process dict (low risk)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "src/address.ts fullAddress()", "issue": "The state is printed twice for any customer filled by GSTIN fetch. The fetch sets address = backend _gst_address(), e.g. '1-2-3, Ameerpet, Hyderabad, Telangana - 500016', and also sets state = 'Telangana (36)'. fullAddress() skips the PIN and city if they are already in the line, but not the state, so it outputs '..., Telangana - 500016, Telangana'. Reproduced with the exact function in node. Affects Customer Details Billing Address, the Bill To address and PDF in Create Invoice, Credit Note and site 'Use billing address'. Fix: skip the state when line.toLowerCase() already contains stateName(state).toLowerCase().", "testID": "ledger-details-card", "priority": "HIGH"},
+      {"component": "quote.tsx customer pick (lines 358, 1495)", "issue": "Place of Supply is only updated when the customer has a GSTIN or a state ('if (pos) setPlaceOfSupply(pos)'). If you pick a customer with a state and then switch to one with neither, the previous customer's Place of Supply stays, which can wrongly keep IGST.", "testID": "quote-place", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "add-trip", "issues": ["The delivery site chips (add-trip-site-chip-*) are 36px tall, below the 44px minimum touch target."]},
+      {"screen": "site-form (Telugu)", "issues": ["The FormSection title 'Location' has no Telugu entry and shows 'LOCATION'. 'Site Details' also appears to have no entry."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_484_customer_address_sites.py", "/app/test_reports/pytest/pytest_iter484.xml"],
+  "action_items": [
+    "Fix fullAddress() in src/address.ts so the state is not appended again when the address line already contains it (all GSTIN-fetched customers).",
+    "Optional: in pincode_lookup use District (or the PostOffice Name) for city instead of Block, which gives mandal names like 'Tirumalagiri' for 500072.",
+    "Optional: in quote.tsx, reset Place of Supply to the business default when the picked customer has no GSTIN and no state.",
+    "Optional: make the add-trip site chips at least 44px tall, and add Telugu entries for 'Location' and 'Site Details'."
+  ],
+  "critical_code_review_comments": [
+    "The customers and sites CRUD only has list (GET /api/{name}), POST, PATCH /{id} and DELETE /{id}. There is no GET by id and no PUT; the tests use list and PATCH.",
+    "add-customer.tsx is 790 lines (over 700) and quote.tsx and add-trip.tsx are much larger; consider splitting.",
+    "The GSTIN fetch sets the PIN with setPincode directly, so the PIN lookup never runs and City stays empty for GST customers.",
+    "No deprecated packages (expo-av, expo-barcode-scanner, expo-background-fetch) in package.json."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_484_customer_address_sites.py"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% of requested flows (1 HIGH address-format bug found by code review)"},
+  "seed_data_creation": "Created and then deleted by id: TEST_Addr484 plus its site (pytest), and TEST_Addr484UI (mx3er0ck-pslxt0w) plus TEST_SiteUI484 (mx3es0e0-gptmzt8) from the UI run. No trips, invoices or credit notes were saved (0 references). The admin's Telugu setting was applied only through localStorage and reset to 'en'; the server language field is unchanged.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login (the root shows the welcome screen). For Telugu, set localStorage 'lm.lang.mvrlsc83-iyunfoj'='te' before login. Customer picker modals on add-trip and quote have no search box when there are only a few customers; use picker-option-{id}. Ravi customers are all deleted; use Murli (mwyf1tlp-q9lch97) as the legacy-address customer.",
+  "rca_of_issue": "Duplicate state: the backend _gst_address() already includes the state and PIN, and add-customer stores that string as address and also sets state. fullAddress() de-duplicates the PIN and city but not the state."
+}

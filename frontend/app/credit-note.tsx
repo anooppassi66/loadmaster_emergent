@@ -1,6 +1,7 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
 // Create Credit Note against an issued invoice (Admin only).
 // The original invoice is never modified — the CN is its own record.
+import { fullAddress } from "../src/address";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -94,7 +95,7 @@ export default function CreateCreditNote() {
       setInv(q);
       setExisting(cns.filter((c) => c.invoiceId === invoiceId));
       const c = custs.find((x) => x.id === q?.customerId);
-      setLedger({ legal: c?.ledgerName || q?.billToLegalName || "", address: q?.billToAddress || c?.address || "" });
+      setLedger({ legal: c?.ledgerName || q?.billToLegalName || "", address: q?.billToAddress || fullAddress(c) });
     })();
   }, [invoiceId]);
 

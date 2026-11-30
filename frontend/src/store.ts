@@ -213,6 +213,9 @@ export async function addCustomer(input: {
   phone: string;
   address?: string;
   gstin?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
   ledgerName?: string;
   customerType?: "gst" | "non_gst";
   openingBalance?: number;
@@ -241,6 +244,9 @@ export async function addCustomer(input: {
     name: input.name.trim(),
     phone: input.phone.trim(),
     address: input.address?.trim() || undefined,
+    city: input.city?.trim() || undefined,
+    state: input.state || undefined,
+    pincode: input.pincode || undefined,
     gstin: input.gstin?.trim().toUpperCase() || undefined,
     ledgerName: input.ledgerName?.trim() || undefined,
     customerType: input.customerType ?? "non_gst",

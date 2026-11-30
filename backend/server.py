@@ -524,7 +524,10 @@ class Customer(BaseModel):
     partyType: Optional[Literal["customer", "supplier"]] = None
     name: str
     phone: Optional[str] = ""
-    address: Optional[str] = ""
+    address: Optional[str] = ""  # billing address line (door no, street, area)
+    city: Optional[str] = ""
+    state: Optional[str] = ""  # "Telangana (36)" — same label as Place of Supply
+    pincode: Optional[str] = ""
     gstin: Optional[str] = ""  # customer GST number — auto-fills invoice Bill To
     ledgerName: Optional[str] = ""  # GST Legal / Business name (separate from display `name`)
     customerType: Optional[str] = None  # "gst" | "non_gst" — trips inherit this as their Bill Type
@@ -797,6 +800,9 @@ class Site(BaseModel):
     builderName: Optional[str] = ""
     builderPhone: Optional[str] = ""
     location: Optional[str] = ""
+    pincode: Optional[str] = ""
+    # Delivery site of a customer (Customer Details → Delivery Sites).
+    customerId: Optional[str] = None
     lat: Optional[float] = None
     lng: Optional[float] = None
     notes: Optional[str] = ""
@@ -3135,6 +3141,38 @@ def _gst_address(p: Optional[Dict[str, Any]]) -> str:
 
 class GstLookupIn(BaseModel):
     gstin: str
+
+
+
+_PIN_CACHE: Dict[str, Dict[str, str]] = {}
+
+
+@api.get("/pincode/{pin}")
+async def pincode_lookup(pin: str, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    """India Post PIN → city / district / state (address auto-fill)."""
+    if not me:
+        raise HTTPException(401, "Please sign in again")
+    if not re.fullmatch(r"[1-9]\d{5}", pin or ""):
+        raise HTTPException(400, "Enter a valid 6-digit PIN code")
+    if pin in _PIN_CACHE:
+        return _PIN_CACHE[pin]
+    try:
+        async with httpx.AsyncClient(timeout=8) as cx:
+            r = await cx.get(f"https://api.postalpincode.in/pincode/{pin}")
+        data = r.json()
+        po = ((data or [{}])[0].get("PostOffice") or [])
+    except Exception:
+        raise HTTPException(503, "Couldn't look up the PIN code. Enter details manually.")
+    if not po:
+        raise HTTPException(404, "PIN code not found")
+    first = po[0]
+    out = {
+        "city": first.get("District") or "",
+        "district": first.get("District") or "",
+        "state": first.get("State") or "",
+    }
+    _PIN_CACHE[pin] = out
+    return out
 
 
 @api.post("/gst/lookup")

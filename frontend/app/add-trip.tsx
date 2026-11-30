@@ -43,7 +43,8 @@ import {
   updateCustomer,
   isWalletOnlyExpense,
 } from "../src/store";
-import type { Customer, Driver, LoadingPoint, Material, Trip, Vehicle } from "../src/types";
+import type { Customer, Driver, LoadingPoint, Material, Site, Trip, Vehicle } from "../src/types";
+import { listSites } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing, input, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
@@ -176,6 +177,15 @@ export default function AddTripScreen() {
   const [hiddenSites, setHiddenSites] = useState<Set<string>>(new Set());
   const [showSitePicker, setShowSitePicker] = useState(false);
   const [siteTyped, setSiteTyped] = useState(false);
+  // The picked customer's saved Delivery Sites → one-tap chips.
+  const [custSites, setCustSites] = useState<Site[]>([]);
+  useEffect(() => {
+    if (!customerId) {
+      setCustSites([]);
+      return;
+    }
+    listSites().then((all) => setCustSites(all.filter((x) => x.customerId === customerId)));
+  }, [customerId]);
   // Loading Point + delivery coords (offline Haversine distance calc)
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [loadingPointId, setLoadingPointId] = useState<string | null>(null);
@@ -1622,6 +1632,30 @@ export default function AddTripScreen() {
               writes into siteLandmark; the GPS pin above still auto-fills
               it when empty. */}
           <View ref={anchorRef("site")} collapsable={false} />
+          {custSites.length && !isLoadingStep ? (
+            <View style={styles.siteChips} testID="add-trip-site-chips">
+              {custSites.map((st) => {
+                const label = st.location?.trim() || st.name;
+                const on = siteLandmark.trim() === label;
+                return (
+                  <Pressable
+                    key={st.id}
+                    testID={`add-trip-site-chip-${st.id}`}
+                    onPress={() => {
+                      setSiteLandmark(label);
+                      if (errors.site) setErrors((e) => ({ ...e, site: undefined }));
+                    }}
+                    style={[styles.siteChip, on && styles.siteChipOn]}
+                  >
+                    <Ionicons name="flag-outline" size={14} color={on ? colors.onBrand : colors.brand} />
+                    <Text style={[styles.siteChipText, on && { color: colors.onBrand }]} numberOfLines={1}>
+                      {st.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
           {siteTyped ? (
             <View>
               <Field
@@ -2291,6 +2325,10 @@ function isoToDateText(iso: string): string {
 }
 
 const styles = StyleSheet.create({
+  siteChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.sm },
+  siteChip: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, maxWidth: "100%", paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.brandSecondary, backgroundColor: colors.brandTertiary },
+  siteChipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  siteChipText: { fontSize: 13, fontWeight: "700", color: colors.brand, flexShrink: 1 },
   allowanceBox: {
     backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.md,

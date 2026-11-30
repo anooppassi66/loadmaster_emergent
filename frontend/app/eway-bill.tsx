@@ -2,6 +2,7 @@ import { footerBar, footerPadBottom, FOOTER_GAP } from "../src/footerBar";
 // E-Way Bill for an issued GST invoice (Phase 1).
 // Prefills Part A + Part B, exports the portal JSON, then records the
 // EWB number the user gets from ewaybillgst.gov.in and tracks validity.
+import { fullAddress } from "../src/address";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -113,11 +114,13 @@ export default function EwayBillScreen() {
       if (!q) return;
       const cust = custs.find((c) => c.id === q.customerId);
       const tripVehicle = trips.find((t) => t.invoicedInInvoiceId === q.id && t.vehicleNumber)?.vehicleNumber || "";
-      const toAddress = q.billToAddress || cust?.address || "";
+      const toAddress = q.billToAddress || fullAddress(cust);
       setF({
         status: "draft",
         fromPin: pinFromAddress(b.address),
-        toPin: pinFromAddress(toAddress),
+        // Saved PIN / City on the customer beat guessing from the text.
+        toPin: cust?.pincode || pinFromAddress(toAddress),
+        ...(cust?.city ? { toPlace: cust.city } : {}),
         toAddress,
         vehicleNo: tripVehicle,
         ...(q.ewb || {}),

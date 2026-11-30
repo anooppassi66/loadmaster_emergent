@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors, radius, spacing } from "./theme";
 import { useToast } from "./Toast";
-import type { Customer } from "./types";
+import type { Customer, Site } from "./types";
+import { fullAddress } from "./address";
+import { listSites } from "./store";
 
 /** One rule for GST vs Non-GST everywhere: the Customer Type field, or —
  *  for legacy / imported customers without it — whether a GSTIN is saved. */
@@ -28,7 +31,18 @@ export function CustomerDetailsCard({
   const isGst = isGstCustomer(customer);
   const phone = (customer.phone || "").trim();
   const gstin = (customer.gstin || "").trim();
-  const address = (customer.address || "").trim();
+  const address = fullAddress(customer);
+  const router = useRouter();
+  const [sites, setSites] = useState<Site[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      listSites().then((all) => live && setSites(all.filter((x) => x.customerId === customer.id)));
+      return () => {
+        live = false;
+      };
+    }, [customer.id]),
+  );
   const ledgerName = (customer.ledgerName || "").trim();
   const hasSite = customer.siteLat != null && customer.siteLng != null;
 
@@ -81,7 +95,7 @@ export function CustomerDetailsCard({
               <IconBtn testID="ledger-details-copy-ledger" icon="copy-outline" onPress={() => copy(ledgerName, "Ledger Name")} />
             </Row>
           ) : null}
-          <Row icon="location-outline" label="Address" value={address || "—"}>
+          <Row icon="location-outline" label="Billing Address" value={address || "—"}>
             {address ? (
               <IconBtn testID="ledger-details-copy-address" icon="copy-outline" onPress={() => copy(address, "Address")} />
             ) : null}
@@ -91,6 +105,49 @@ export function CustomerDetailsCard({
               <IconBtn testID="ledger-details-open-site" icon="navigate-outline" onPress={openSite} />
             </Row>
           ) : null}
+          <View style={styles.sitesHead}>
+            <Ionicons name="flag-outline" size={16} color={colors.muted} />
+            <Text style={styles.sitesTitle}>Delivery Sites{sites.length ? ` (${sites.length})` : ""}</Text>
+            <Pressable
+              testID="ledger-details-add-site"
+              onPress={() => router.push({ pathname: "/site-form", params: { customerId: customer.id } } as any)}
+              hitSlop={6}
+              style={styles.addSite}
+            >
+              <Ionicons name="add" size={16} color={colors.brandPrimary} />
+              <Text style={styles.editText}>Add Site</Text>
+            </Pressable>
+          </View>
+          {sites.map((st) => (
+            <Pressable
+              key={st.id}
+              testID={`ledger-site-${st.id}`}
+              onPress={() => router.push({ pathname: "/site-form", params: { id: st.id } } as any)}
+              style={({ pressed }) => [styles.siteRow, pressed && { opacity: 0.7 }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.siteName} numberOfLines={1}>{st.name}</Text>
+                {st.location || st.pincode ? (
+                  <Text style={styles.siteSub} numberOfLines={2}>
+                    {[st.location, st.pincode && !(st.location || "").includes(st.pincode) ? st.pincode : ""].filter(Boolean).join(" - ")}
+                  </Text>
+                ) : null}
+              </View>
+              {st.lat != null && st.lng != null ? (
+                <IconBtn
+                  testID={`ledger-site-map-${st.id}`}
+                  icon="navigate-outline"
+                  onPress={() =>
+                    Linking.openURL(
+                      Platform.OS === "ios"
+                        ? `http://maps.apple.com/?q=${st.lat},${st.lng}`
+                        : `https://www.google.com/maps/search/?api=1&query=${st.lat},${st.lng}`,
+                    )
+                  }
+                />
+              ) : null}
+            </Pressable>
+          ))}
           {onEdit ? (
             <Pressable testID="ledger-details-edit" onPress={onEdit} style={styles.editBtn} hitSlop={4}>
               <Ionicons name="create-outline" size={16} color={colors.brandPrimary} />
@@ -139,6 +196,12 @@ function IconBtn({ icon, onPress, testID }: { icon: string; onPress: () => void;
 }
 
 const styles = StyleSheet.create({
+  sitesHead: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: spacing.sm, minHeight: 44 },
+  sitesTitle: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.muted },
+  addSite: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingHorizontal: 4 },
+  siteRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
+  siteName: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  siteSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

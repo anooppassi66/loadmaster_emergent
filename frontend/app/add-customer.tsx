@@ -5,6 +5,7 @@ import { appAlert } from "../src/ActionPopup";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Platform,
   Pressable,
   StyleSheet,
@@ -37,6 +38,10 @@ import {
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { apiGstLookup, type GstLookup } from "../src/api";
 import { isValidGstin } from "../src/gstin";
+import { GST_STATES, gstStateLabel } from "../src/gstStates";
+import { apiPincode, pinIn, stateLabelFromGstin, stateLabelFromName } from "../src/address";
+
+const STATE_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: s.name }));
 
 type Errors = Partial<Record<"name" | "phone", string>>;
 
@@ -50,6 +55,11 @@ export default function AddCustomerScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
+  const [stateLbl, setStateLbl] = useState("");
+  const [pincode, setPincode] = useState("");
+  const [pinBusy, setPinBusy] = useState(false);
+  const [showState, setShowState] = useState(false);
   const [gstin, setGstin] = useState("");
   const [ledgerName, setLedgerName] = useState("");
   const [ledgerEditing, setLedgerEditing] = useState(false);
@@ -95,7 +105,13 @@ export default function AddCustomerScreen() {
         setName(nm);
         setErrors((p) => ({ ...p, name: undefined }));
       }
-      if (r.address) setAddress(r.address);
+      if (r.address) {
+        setAddress(r.address);
+        const pin = pinIn(r.address);
+        if (pin) setPincode(pin);
+      }
+      const st = stateLabelFromGstin(g);
+      if (st) setStateLbl(st);
       if (r.status && r.status.toLowerCase() !== "active") {
         toast.show(`This GSTIN is ${r.status}. Please check before saving.`, "error");
       } else {
@@ -119,12 +135,15 @@ export default function AddCustomerScreen() {
   // (client request, Oct 2026). Create mode only.
   const customerDraft = useFormDraft(
     isSupplier ? "add-supplier" : "add-customer",
-    { name, phone, address, gstin, ledgerName, opening, advance, customerType },
+    { name, phone, address, city, stateLbl, pincode, gstin, ledgerName, opening, advance, customerType },
     (d) => {
       if (d.name !== undefined) setName(String(d.name));
       if (d.ledgerName !== undefined) setLedgerName(String(d.ledgerName));
       if (d.phone !== undefined) setPhone(String(d.phone));
       if (d.address !== undefined) setAddress(String(d.address));
+      if (d.city !== undefined) setCity(String(d.city));
+      if (d.stateLbl !== undefined) setStateLbl(String(d.stateLbl));
+      if (d.pincode !== undefined) setPincode(String(d.pincode));
       if (d.gstin !== undefined) setGstin(String(d.gstin));
       if (d.opening !== undefined) setOpening(String(d.opening));
       if (d.advance !== undefined) setAdvance(String(d.advance));
@@ -161,6 +180,9 @@ export default function AddCustomerScreen() {
       setName(c.name);
       setPhone(c.phone || "");
       setAddress(c.address || "");
+      setCity(c.city || "");
+      setStateLbl(c.state || "");
+      setPincode(c.pincode || "");
       setGstin(c.gstin || "");
       setLedgerName(c.ledgerName || "");
       setOpening(c.openingBalance != null ? String(c.openingBalance) : "");
@@ -202,6 +224,20 @@ export default function AddCustomerScreen() {
     }
   };
 
+  const lookupPin = async (pin: string) => {
+    setPinBusy(true);
+    try {
+      const r = await apiPincode(pin);
+      if (r.city) setCity((c) => c.trim() || r.city);
+      const st = stateLabelFromName(r.state);
+      if (st) setStateLbl(st);
+    } catch {
+      /* offline / unknown PIN — user types city & state */
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
   const onSave = async () => {
     const e: Errors = {};
     if (!name.trim()) e.name = isSupplier ? "Supplier name is required" : "Customer name is required";
@@ -222,6 +258,9 @@ export default function AddCustomerScreen() {
         name,
         phone,
         address,
+        city: city.trim() || (editing ? "" : undefined),
+        state: stateLbl || (editing ? "" : undefined),
+        pincode: pincode || (editing ? "" : undefined),
         // When editing, a cleared value must reach the server ("" / 0),
         // otherwise the old GSTIN / balances stay saved.
         gstin: gstin.trim().toUpperCase() || (editing ? "" : undefined),
@@ -349,17 +388,49 @@ export default function AddCustomerScreen() {
               </Pressable>
             }
           />
+</FormSection>
+          <FormSection title="Billing Address" testID="customer-sec-address">
           <Field
             testID="add-customer-address"
-            label="Address"
+            label="Address Line"
             icon="location-outline"
-            placeholder="Address"
+            placeholder="Address Line"
             value={address}
             onChangeText={setAddress}
             multiline
             numberOfLines={1}
             style={{ textAlignVertical: "top" }}
           />
+          <Field
+            testID="add-customer-pincode"
+            label="PIN Code"
+            icon="mail-outline"
+            placeholder="PIN Code"
+            mono
+            keyboardType="number-pad"
+            maxLength={6}
+            value={pincode}
+            onChangeText={(v) => {
+              const pin = v.replace(/\D/g, "").slice(0, 6);
+              setPincode(pin);
+              if (pin.length === 6) lookupPin(pin);
+            }}
+            right={pinBusy ? <ActivityIndicator size="small" color={colors.brand} /> : undefined}
+          />
+          <View style={styles.cityRow}>
+            <View style={{ flex: 1 }}>
+              <Field testID="add-customer-city" label="City" placeholder="City" value={city} onChangeText={setCity} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <SelectRow
+                testID="add-customer-state"
+                label="State"
+                value={stateLbl ? stateLbl.replace(/\s*\(\d{2}\)$/, "") : ""}
+                placeholder="State"
+                onPress={() => setShowState(true)}
+              />
+            </View>
+          </View>
           </FormSection>
           {!isSupplier ? (
           <FormSection title="Customer Type" testID="customer-sec-type">
@@ -580,6 +651,18 @@ export default function AddCustomerScreen() {
           />
         </View>
       </KeyboardAvoidingView>
+      <PickerModal
+        testID="add-customer-state-modal"
+        visible={showState}
+        onClose={() => setShowState(false)}
+        title="State"
+        options={STATE_OPTIONS}
+        selectedId={stateLbl}
+        onSelect={(id) => {
+          setStateLbl(id);
+          setShowState(false);
+        }}
+      />
       {isSuperAdmin ? (
         <PickerModal
           visible={showOwnerPicker}
@@ -598,6 +681,7 @@ export default function AddCustomerScreen() {
 }
 
 const styles = StyleSheet.create({
+  cityRow: { flexDirection: "row", gap: spacing.sm },
   typeWrap: {
     marginBottom: spacing.md,
     gap: 8,

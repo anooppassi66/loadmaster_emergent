@@ -1,4 +1,5 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
+import { fullAddress, stateLabelFromGstin } from "../src/address";
 import { isGstCustomer } from "../src/CustomerDetailsCard";
 import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -353,8 +354,9 @@ export default function QuoteScreen() {
     setBillToGstin(c.gstin || "");
     // Customer without a GSTIN → this invoice must be a Bill of Supply.
     if (params.type === "invoice" && !(c.gstin || "").trim()) setBosRecord(true);
-    const st = GST_STATES.find((s) => s.code === (c.gstin || "").trim().slice(0, 2));
-    if (st) setPlaceOfSupply(gstStateLabel(st));
+    // Place of Supply: GSTIN state, else the customer's billing State.
+    const pos = stateLabelFromGstin(c.gstin) || c.state || "";
+    if (pos) setPlaceOfSupply(pos);
   }, [customers, params.customerId, params.editId, params.copyId, params.type]);
 
   // Back from Bill To → Add New: refresh customers and auto-pick the new
@@ -740,7 +742,7 @@ export default function QuoteScreen() {
       billToLegalName: legalName,
       billToGstin: billToGstin.trim() || "",
       billToAddress: (
-        customers.find((c) => c.id === customerId)?.address || ""
+        fullAddress(customers.find((c) => c.id === customerId))
       ).trim(),
       placeOfSupply,
       // A trip whose line was removed is released (back to a normal trip
@@ -805,7 +807,7 @@ export default function QuoteScreen() {
         name: legalName || billToName.trim(),
         gstin: billToGstin.trim() || undefined,
         address:
-          (customers.find((c) => c.id === customerId)?.address || "").trim() ||
+          (fullAddress(customers.find((c) => c.id === customerId))).trim() ||
           undefined,
       },
       placeOfSupply,
@@ -1489,8 +1491,12 @@ export default function QuoteScreen() {
             setBillToGstin(c.gstin || "");
             routeInvoiceType(c);
             // Place of Supply follows the GSTIN's state code.
-            const st = GST_STATES.find((s) => s.code === (c.gstin || "").trim().slice(0, 2));
-            if (st) setPlaceOfSupply(gstStateLabel(st));
+            // …or the customer's billing State when there is no GSTIN.
+            // Neither → back to the business's own state (never the
+            // previous customer's).
+            setPlaceOfSupply(
+              stateLabelFromGstin(c.gstin) || c.state || stateLabelFromGstin(biz.gstin) || "Telangana (36)",
+            );
           }
           setShowCust(false);
         }}
@@ -1562,7 +1568,7 @@ function AddressDetails({ cust }: { cust?: Customer }) {
       {open ? (
         <View style={styles.addrBody} testID="quote-addr-body">
           <Text style={styles.addrName}>{cust.ledgerName || cust.name}</Text>
-          {cust.address?.trim() ? <Text style={styles.addrLine}>{cust.address.trim()}</Text> : <Text style={styles.addrMuted}>No address added</Text>}
+          {fullAddress(cust) ? <Text style={styles.addrLine}>{fullAddress(cust)}</Text> : <Text style={styles.addrMuted}>No address added</Text>}
           {cust.phone ? <Text style={styles.addrLine}>Phone {cust.phone}</Text> : null}
         </View>
       ) : null}
