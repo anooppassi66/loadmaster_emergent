@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend-only test of the first-open → login/setup → Home redesign at 390x844 on the public URL. All 5 requested flows work. (1) With localStorage cleared, / goes to /welcome (not /register-admin). Login → /login, 'Start a New Business' → /register-admin, and both browser back and register-admin-back return to /welcome. (2) The తెలుగు toggle translates the tagline, Login, hint and 'Start a New Business'. After choosing Telugu on Welcome, a TEST_ supervisor login lands on / (Home) with no first-lang-prompt and the UI in Telugu. Server users.language is 'te' and localStorage has lm.lang.<uid>=te, and the prelogin key is used up. (3) Admin 6363636363 (all steps done): no Get Started card. A fresh TEST_ admin with needsBusinessSetup=true shows 'Get Started 0/3' (vehicle step hidden because material_supplier has vehicles off). Business → /business-setup, bs-back → Home (also works on a deep link with no history), customer → /add-customer, trip → /create-new-trip. Business Setup Save sets needsBusinessSetup=false in the DB and the card shows 1/3 with the step struck through. Home is reachable without doing setup. (4) Supervisor login → Home tab. (5) A logged-in reload goes straight to Home with no welcome. However, the BootLoader never appears on web; see issues. Issues found: the brand word 'Load' is translated to 'లోడ్' in Telugu; on web a blank screen shows instead of the BootLoader; a duplicate setup banner sits on Home; an extra Home copy stays in the stack after Business Setup save; the Welcome/BootLoader logo is still the default Emergent 'e' placeholder icon.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Welcome brand wordmark", "issue": "In Telugu, 'Load<Text>Master</Text>' renders as 'లోడ్Master'. AppText auto-translates the plain string 'Load', so the brand name gets half translated. The brand should never be translated: use a non-translating Text or a single 'LoadMaster' string excluded from tr(). Reference: /app/frontend/app/welcome.tsx:44-46 (business-setup wordmark may have the same issue).", "testID": "welcome-lang-te", "priority": "MEDIUM"},
+      {"component": "BootLoader (web)", "issue": "The BootLoader never renders on web. The DOM was polled every 100ms on fresh and returning loads and boot-loader never appeared; the timeline is blank body from 0 to ~600-1600ms, then welcome or Home directly. Cause: <AuthGate> (which renders <BootLoader/>) sits inside the `glyphsReady || Platform.OS !== 'web'` gate in _layout.tsx:449, so on web the font-loading gap renders null (blank), and auth 'ready' resolves before the fonts. Fix: render <BootLoader/> in the else branch of the glyphsReady ternary. Native is covered by the splash.", "testID": "boot-loader", "priority": "LOW"},
+      {"component": "Business Setup save navigation", "issue": "Home → Get Started → Business Setup → Save calls router.replace('/(tabs)') (business-setup.tsx:108), which leaves 2 Home instances in the stack. After save the DOM has two [data-testid=getting-started] elements, so hardware or browser back from Home goes to a stale Home. Use router.back() when canGoBack(), else replace.", "testID": "bs-save", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (new admin)", "issues": ["Two competing setup checklists show at once: the new 'Get Started 0/3' card and the old 'Setup 1/7 · Next: add Address' banner (it changes to 'Setup 3/6' after saving Business Setup, so the denominator changes too). This is confusing; hide the old setup banner while the Get Started card is visible, or merge them."]},
+      {"screen": "Welcome / BootLoader", "issues": ["assets/images/icon.png is the default Emergent 'e' placeholder icon, not a LoadMaster/GSM logo (assets/images/logo.png has the GSM Suppliers logo). It is shown as the hero logo on Welcome and BootLoader.", "icon.png is 318KB, and the Welcome logo pops in late (missing or half-drawn in the first screenshots). Use a smaller logo asset.", "The English|తెలుగు toggle buttons are 36px tall (below the 44px touch target)."]},
+      {"screen": "Login (Telugu)", "issues": ["After choosing Telugu, only the field labels and the Login button are translated. 'Welcome back', 'Sign in to continue', 'Forgot PIN?', 'New here?', 'Create Super Admin' and 'Drivers & staff: ask your owner for login' stay in English.", "On a fresh device the Login screen offers 'Create Super Admin' (login-open-onboarding), which looks odd next to the new Welcome → 'Start a New Business' path."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter483_getstarted_admin.py", "/app/backend/tests/sup_helper.py"],
+  "action_items": [
+    "Stop translating the brand: render 'LoadMaster' (Load + Master) without tr() in welcome.tsx (and other wordmarks).",
+    "_layout.tsx: render <BootLoader/> instead of null while glyph fonts load on web, so web shows white + logo instead of a blank screen.",
+    "business-setup.tsx onSave: use router.back() (or dismiss) when canGoBack() instead of replace('/(tabs)') to avoid a duplicate Home in the stack.",
+    "Hide the old 'Setup x/y' business banner on Home while the Get Started card is shown (or merge them).",
+    "Replace the placeholder Emergent icon.png on Welcome and BootLoader with the real LoadMaster logo (smaller file).",
+    "Add Telugu strings for the remaining Login screen texts; raise the language toggle to 44px tall."
+  ],
+  "critical_code_review_comments": [
+    "i18n.bindUserLang: the Welcome pre-login language only applies when the account has no local or server language. An existing account with server language 'en' quietly switches back to English after the user picked Telugu on Welcome. This is by design, but worth confirming with the user.",
+    "GettingStartedCard: the 'done' state of the business step relies on me.needsBusinessSetup. Admins with needsBusinessSetup undefined/null are treated as done (correct for legacy admins)."
+  ],
+  "updated_files": ["/app/backend/tests/iter483_getstarted_admin.py (new helper: creates/deletes a TEST_ admin with needsBusinessSetup=true)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested flows functionally pass (5/5); 3 minor UI bugs + design issues"},
+  "seed_data_creation": "Created TEST_ admin 285ec509-793a-49f0-a681-bdf8c85349d7 (7300649996) and TEST_Supgreet supervisor 50f651a3-cc16-4005-86dd-5c26913f8672 (9000099871, under Ravi). Both were deleted by id afterwards (business_settings/customers/trips orphans = 0). The supervisor's language was reset to 'en' before deletion. Ravi and Task admin language are still 'en'. Trip mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin 6363636363/2288 is tenant 'PRASARA AGGREGATES' (id mvrlsc83-iyunfoj). Fresh welcome = localStorage without gsm:has_account and gsm:last_login_phone. The Telugu pre-login key is lm.lang.prelogin. sup_helper.py needs EXPO_PUBLIC_BACKEND_URL exported. To test the BootLoader on web, poll for [data-testid=boot-loader] after goto(wait_until='commit').",
+  "rca_of_issue": "BootLoader not visible on web: in RootLayout, AuthGate (which returns <BootLoader/> while !ready) only mounts after glyphsReady on web, and ready (AsyncStorage auth cache) resolves before fonts. So the only pre-app state on web is the null branch, a blank screen."
+}

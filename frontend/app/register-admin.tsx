@@ -7,8 +7,7 @@ import {
   Pressable,
   StyleSheet,
   View,
-  useWindowDimensions,
-} from "react-native";
+  useWindowDimensions, Text as RNText } from "react-native";
 import type { TextInput as RNTextInput } from "react-native";
 import { Modal } from "../src/AppModal";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -243,9 +242,9 @@ export default function RegisterAdminScreen() {
             resizeMode="cover"
             style={{ width: winW, height: layout.heroH }}
           />
-          <Text testID="ra-wordmark" style={[styles.wordmark, { top: insets.top + 10 }]}>
-            Load<Text style={{ color: "#F59E0B" }}>Master</Text>
-          </Text>
+          <RNText testID="ra-wordmark" style={[styles.wordmark, { top: insets.top + 10 }]}>
+            Load<RNText style={{ color: "#F59E0B" }}>Master</RNText>
+          </RNText>
         </View>
         {/* Back arrow floats on the hero image's top-left corner so it
             takes no space above the form. */}

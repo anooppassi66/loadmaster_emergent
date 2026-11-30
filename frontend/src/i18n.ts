@@ -17,6 +17,8 @@ export const LANGS: { id: Lang; label: string; hint: string }[] = [
 const KEY = "lm.lang";
 const userKey = (id: string) => `${KEY}.${id}`;
 const pendingKey = (id: string) => `${KEY}.pending.${id}`;
+/** Language picked on the Welcome screen before any account existed. */
+const PRE_KEY = `${KEY}.prelogin`;
 const DICTS: Record<Exclude<Lang, "en">, Record<string, string>> = { te: lowerKeys(TE) };
 let current: Lang = "en";
 let activeUserId: string | null = null;
@@ -45,12 +47,20 @@ export async function bindUserLang(u: { id: string; role?: string; language?: st
     return;
   }
   activeUserId = u.id;
-  const [local, pending] = await Promise.all([
+  const [local, pending, pre] = await Promise.all([
     AsyncStorage.getItem(userKey(u.id)).catch(() => null),
     AsyncStorage.getItem(pendingKey(u.id)).catch(() => null),
+    AsyncStorage.getItem(PRE_KEY).catch(() => null),
   ]);
   if (activeUserId !== u.id) return;
-  const chosen = isLang(local) ? local : isLang(u.language) ? u.language : null;
+  let chosen = isLang(local) ? local : isLang(u.language) ? u.language : null;
+  // First sign-in after picking a language on Welcome → keep that choice
+  // for this account (no second "choose your language" prompt).
+  if (!chosen && isLang(pre)) {
+    chosen = pre;
+    pushToServer(u.id, pre);
+  }
+  if (isLang(pre)) AsyncStorage.removeItem(PRE_KEY).catch(() => {});
   if (chosen) {
     current = chosen;
     needsChoice = false;
@@ -90,11 +100,12 @@ export function getLang(): Lang {
 }
 
 /** Sets the language for the signed-in user only (and device last-used). */
-export function setLang(l: Lang) {
+export function setLang(l: Lang, opts?: { preLogin?: boolean }) {
   const changed = l !== current || needsChoice;
   current = l;
   needsChoice = false;
   AsyncStorage.setItem(KEY, l).catch(() => {});
+  if (opts?.preLogin) AsyncStorage.setItem(PRE_KEY, l).catch(() => {});
   const uid = activeUserId;
   if (uid) {
     AsyncStorage.setItem(userKey(uid), l).catch(() => {});

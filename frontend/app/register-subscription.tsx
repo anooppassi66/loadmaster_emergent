@@ -1,7 +1,7 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
 import { useEffect, useMemo, useState } from "react";
 import { fmtDate } from "../src/dateFormat";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, Text as RNText } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { emojiToIonicon } from "../src/emojiIcon";
@@ -454,8 +454,8 @@ function Wordmark() {
         <Ionicons name="bus" size={26} color="#FFFFFF" />
       </View>
       <Text style={s.wordmark} maxFontSizeMultiplier={1.2}>
-        <Text style={{ color: LM_NAVY }}>Load</Text>
-        <Text style={{ color: LM_AMBER }}>Master</Text>
+        <RNText style={{ color: LM_NAVY }}>Load</RNText>
+        <RNText style={{ color: LM_AMBER }}>Master</RNText>
       </Text>
     </View>
   );

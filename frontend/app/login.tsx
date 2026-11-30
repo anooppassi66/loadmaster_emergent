@@ -167,7 +167,7 @@ export default function LoginScreen() {
       markSessionUnlocked();
       toast.show(`Welcome, ${u.name} 👋`);
       if (u.role === "driver") router.replace("/driver-dashboard");
-      else if (u.role === "supervisor") router.replace("/(tabs)/trips");
+      else if (u.role === "supervisor") router.replace("/(tabs)");
       else router.replace("/(tabs)");
     },
     [refresh, markSessionUnlocked, router, toast],

@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
+import { GettingStartedCard } from "../../src/GettingStartedCard";
 import { fmtDate } from "../../src/dateFormat";
 import { paymentMetaLine } from "../../src/paymentMeta";
 import { EmptyScene, HomeToday } from "../../src/HomeToday";
@@ -93,6 +94,7 @@ export default function HomeScreen() {
   // Payables: total we owe suppliers + how many suppliers are still unpaid.
   const [payables, setPayables] = useState({ total: 0, due: 0, suppliers: 0 });
   const [moreOpen, setMoreOpen] = useState(false);
+  const [vehCount, setVehCount] = useState(0);
   const winWidth = useWindowDimensions().width;
   // White Home header → dark status-bar icons while Home is focused.
   useFocusEffect(
@@ -246,7 +248,7 @@ export default function HomeScreen() {
     // bar was removed (Sep 2026).
     void _trips;
     void _mats;
-    void _vehs;
+    setVehCount(_vehs.length);
     // Admin / Super Admin see the GST monthly reminder from the 14th onward.
     // IMPORTANT: use `getMyAdminScope()` here so the dismiss key matches
     // the one written from the Notifications page. Using the raw active
@@ -563,6 +565,15 @@ export default function HomeScreen() {
             brand row lives in the fixed header above so it never scrolls
             away. Supervisors skip this block entirely so no empty dark
             strip appears under the pinned header. */}
+        {me?.role === "admin" ? (
+          <GettingStartedCard
+            businessDone={!me.needsBusinessSetup}
+            customers={allCustomers.length}
+            vehicles={vehCount}
+            trips={totals.tripCount}
+            showVehicles={me.permissions?.canAccessVehicles !== false}
+          />
+        ) : null}
         {me?.role !== "supervisor" ? (
         <View style={styles.hero}>
           {isSuperAdmin ? (
@@ -738,7 +749,17 @@ export default function HomeScreen() {
         {me?.role === "admin" || (isSuperAdmin && activeTenant) ? (
           <>
             <Gstr1Reminder />
-            <HomeSmartBanner trips={allTripsList} me={me} />
+            <HomeSmartBanner
+              trips={allTripsList}
+              me={me}
+              hideSetup={
+                me?.role === "admin" &&
+                (!!me.needsBusinessSetup ||
+                  !allCustomers.length ||
+                  !totals.tripCount ||
+                  (me.permissions?.canAccessVehicles !== false && !vehCount))
+              }
+            />
           </>
         ) : null}
 

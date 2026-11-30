@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, View, Text as RNText } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -105,7 +105,8 @@ export default function BusinessSetupScreen() {
       } as any);
       await refresh();
       toast.success("Business details saved");
-      router.replace("/(tabs)");
+      if (router.canGoBack()) router.back();
+      else router.replace("/(tabs)");
     } catch (e: any) {
       toast.show(e?.message || "Couldn't save. Check your internet and try again.", "error");
     } finally {
@@ -165,9 +166,18 @@ export default function BusinessSetupScreen() {
         contentContainerStyle={{ padding: spacing.md, paddingBottom: insets.bottom + 120 }}
       >
         <View style={s.wrap}>
+          <Pressable
+            testID="bs-back"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+            hitSlop={8}
+            style={s.back}
+            accessibilityLabel="Back"
+          >
+            <Ionicons name="chevron-back" size={24} color={colors.onSurface} />
+          </Pressable>
           <Text style={s.wordmark} maxFontSizeMultiplier={1.2}>
-            <Text style={{ color: LM_NAVY }}>Load</Text>
-            <Text style={{ color: LM_AMBER }}>Master</Text>
+            <RNText style={{ color: LM_NAVY }}>Load</RNText>
+            <RNText style={{ color: LM_AMBER }}>Master</RNText>
           </Text>
           <Text style={s.title} testID="bs-title">Set up your business</Text>
           <Text style={s.sub}>These details appear on your invoices and statements. You can edit them later in Profile.</Text>
@@ -231,6 +241,7 @@ export default function BusinessSetupScreen() {
 }
 
 const s = StyleSheet.create({
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -spacing.sm },
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   wrap: { width: "100%", maxWidth: 640, alignSelf: "center" },
   wordmark: { fontSize: 26, fontWeight: "900", textAlign: "center", marginTop: spacing.md },

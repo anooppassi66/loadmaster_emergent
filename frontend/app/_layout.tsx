@@ -26,6 +26,7 @@ import { ActionPopupHost } from "../src/ActionPopup";
 import { OverlayOutlet } from "../src/OverlayPortal";
 import { AuthProvider, hasAccess, useAuth } from "../src/auth";
 import { FirstLanguagePrompt } from "../src/LanguageSheet";
+import { BootLoader } from "../src/BootLoader";
 import { AppLockGate } from "../src/AppLock";
 
 LogBox.ignoreAllLogs(true);
@@ -213,6 +214,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const first = segments[0] as string | undefined;
     const isAuthScreen =
       first === "onboarding" ||
+      first === "welcome" ||
       first === "login" ||
       first === "forgot-pin" ||
       first === "register-admin" ||
@@ -220,11 +222,10 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
     (async () => {
       if (!user) {
-        // First launch on this install → Registration (it links to
-        // Login for existing users). Devices that have signed in
-        // before → Login.
+        // First launch on this install → Welcome (language + Login or
+        // Start a New Business). Devices that have signed in before → Login.
         if (!isAuthScreen) {
-          router.replace((await isFirstLaunch()) ? "/register-admin" : "/login");
+          router.replace((await isFirstLaunch()) ? "/welcome" : "/login");
         }
         return;
       }
@@ -265,12 +266,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         }
         return;
       }
-      // First-time Business Setup — new self-registered Admins only. The
-      // flag lives on the user record, so it survives logout / restart.
-      if (user.role === "admin" && user.needsBusinessSetup) {
-        if (first !== "business-setup") router.replace("/business-setup");
-        return;
-      }
+      // Business details are no longer a forced gate after sign-up: the
+      // Home "Get Started" card links to Business Setup (Nov 2026).
       if (user.role === "supervisor") {
         // Supervisors see Home + Trips + Drivers tabs, plus a few
         // permission-gated side routes. Customers tab and per-customer
@@ -360,9 +357,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     })();
   }, [ready, user, segments, router, sub.blocked]);
 
-  if (!ready) {
-    return <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }} />;
-  }
+  if (!ready) return <BootLoader />;
   return <>{children}</>;
 }
 
@@ -470,6 +465,7 @@ export default function RootLayout() {
                 }}
               >
                 <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: "fade", animationDuration: 200 }} />
+                <Stack.Screen name="welcome" options={{ animation: "fade" }} />
                 <Stack.Screen name="onboarding" options={{ presentation: "card" }} />
                 <Stack.Screen name="register-admin" options={{ presentation: "card" }} />
                 <Stack.Screen name="register-subscription" options={{ presentation: "card", gestureEnabled: false }} />
@@ -509,12 +505,14 @@ export default function RootLayout() {
                 <Stack.Screen name="driver-allowances" options={{ presentation: "card" }} />
                 <Stack.Screen name="create-new-trip" options={createFormOptions} />
                 <Stack.Screen name="subscribe" options={{ presentation: "card", gestureEnabled: false }} />
-                <Stack.Screen name="business-setup" options={{ presentation: "card", gestureEnabled: false }} />
+                <Stack.Screen name="business-setup" options={{ presentation: "card" }} />
               </Stack>
               </AppLockGate>
             </AuthGate>
             </>
-            ) : null}
+            ) : (
+              <BootLoader />
+            )}
           </AuthProvider>
           <ActionPopupHost />
           {/* Base overlay layer — toasts / alerts land here when no

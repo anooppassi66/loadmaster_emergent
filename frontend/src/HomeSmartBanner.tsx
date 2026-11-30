@@ -60,7 +60,7 @@ async function setupBanner(uid: string): Promise<Banner | null> {
 /** Home "Smart Info Banner": one slim swipeable card showing only what
  *  needs action now (overdue bills, plan renewal, setup, E-Way Bills,
  *  drafts, trips to invoice). Hidden completely when nothing is pending. */
-export function HomeSmartBanner({ trips, me }: { trips: Trip[]; me: User | null }) {
+export function HomeSmartBanner({ trips, me, hideSetup }: { trips: Trip[]; me: User | null; hideSetup?: boolean }) {
   const { width } = useWindowDimensions();
   const cardW = width - spacing.lg * 2;
   const [items, setItems] = useState<Banner[]>([]);
@@ -163,7 +163,8 @@ export function HomeSmartBanner({ trips, me }: { trips: Trip[]; me: User | null 
               cta: "Renew",
               route: "/subscription-plans",
             });
-          try {
+          // The Home "Get Started" card covers setup while it is visible.
+          if (!hideSetup) try {
             const s = await setupBanner(me.id);
             if (s) list.push(s);
           } catch {
@@ -192,7 +193,7 @@ export function HomeSmartBanner({ trips, me }: { trips: Trip[]; me: User | null 
       return () => {
         alive = false;
       };
-    }, [trips, me]),
+    }, [trips, me, hideSetup]),
   );
 
   const visible = items.filter((i) => !sessionDismissed.has(`${uid}:${i.key}`));
