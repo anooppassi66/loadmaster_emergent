@@ -1,7 +1,8 @@
 import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { apiBootstrapStatus } from "../src/api";
+import { useEffect, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -33,6 +34,14 @@ export default function OnboardingScreen() {
   }>({});
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Creating account...");
+  // First-run only: once any account exists this page sends people to Login.
+  useEffect(() => {
+    apiBootstrapStatus()
+      .then((r) => {
+        if (r?.hasUsers) router.replace("/login");
+      })
+      .catch(() => {});
+  }, [router]);
 
   const onSubmit = async () => {
     const errs: typeof errors = {};

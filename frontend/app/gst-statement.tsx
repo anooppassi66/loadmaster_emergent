@@ -629,7 +629,7 @@ export default function GstStatementScreen() {
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
       <ScreenHeader
-        title="GST Report"
+        title="GST Statement"
         subtitle="Sales GST summary & invoices"
         right={
           <Pressable

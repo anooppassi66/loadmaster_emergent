@@ -638,7 +638,7 @@ export default function UsersScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title={isAdmin ? "Manage Supervisors" : "Manage Users"}
+        title={isAdmin ? "Supervisors" : "Manage Users"}
         subtitle={isAdmin ? "Salary, attendance, advance & access" : "Each user signs in with their phone number and PIN"}
       />
       <KeyboardAvoidingView
@@ -711,7 +711,7 @@ export default function UsersScreen() {
           ) : (
             <View style={styles.statsRow}>
               <StatCard
-                label="My Supers"
+                label="Supervisors"
                 value={mySupervisors.length}
                 icon="people"
                 tint={colors.brand}
@@ -1301,7 +1301,7 @@ export default function UsersScreen() {
           <View style={styles.sectionHeader}>
             <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
               <Text style={styles.sectionTitle}>
-                {tenantAdmin ? `${tenantAdmin.name}'s Users` : "All Users"}
+                {tenantAdmin ? `${tenantAdmin.name}'s Users` : isAdmin ? "Supervisors" : "All Users"}
               </Text>
               <Text testID="users-count" style={styles.listCount}>
                 {listItems.length === visibleItems.length

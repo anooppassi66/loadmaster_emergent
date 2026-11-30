@@ -179,7 +179,7 @@ export default function ManageScreen() {
         (me?.role === "admin" && hasAccess(me, "canManageSupervisors")) ? (
           <Row
             icon="people-outline"
-            label="Users"
+            label={me?.role === "super_admin" ? "Users" : "Supervisors"}
             hint={
               me?.role === "super_admin"
                 ? "Add Admins & Supervisors"

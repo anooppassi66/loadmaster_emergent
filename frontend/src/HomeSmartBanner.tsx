@@ -121,7 +121,7 @@ export function HomeSmartBanner({ trips, me }: { trips: Trip[]; me: User | null 
               icon: "alert-circle-outline",
               tint: colors.error,
               title: `${oc} invoice${oc > 1 ? "s" : ""} overdue`,
-              sub: `${formatCurrency(oa).replace(/\.00$/, "")} past the due date`,
+              sub: `${formatCurrency(Math.round(oa)).replace(/\.00$/, "")} past the due date`,
               cta: "View",
               route: "/invoices",
             };

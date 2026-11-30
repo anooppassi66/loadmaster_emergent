@@ -182,7 +182,7 @@ export default function SupervisorAdvancesScreen() {
             ? "Trip Advances"
             : mode === "supervisor"
               ? "Supervisor Advances"
-              : "Advances"
+              : "Trip Advances"
         }
         subtitle={
           mode === "driver"

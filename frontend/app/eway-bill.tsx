@@ -3,7 +3,7 @@ import { footerBar, footerPadBottom, FOOTER_GAP } from "../src/footerBar";
 // Prefills Part A + Part B, exports the portal JSON, then records the
 // EWB number the user gets from ewaybillgst.gov.in and tracks validity.
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -59,6 +59,7 @@ const digits = (s: string, n: number) => s.replace(/\D/g, "").slice(0, n);
 
 export default function EwayBillScreen() {
   const { invoiceId } = useLocalSearchParams<{ invoiceId: string }>();
+  const router = useRouter();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const [inv, setInv] = useState<QuoteRecord | null>(null);
@@ -316,6 +317,16 @@ export default function EwayBillScreen() {
     );
 
   const locked = cancelled || excluded || isDirectEwb;
+  if (!invoiceId)
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title="E-Way Bill" />
+        <View style={{ padding: spacing.lg, alignItems: "center", gap: spacing.md, marginTop: spacing.xl }} testID="ewb-no-invoice">
+          <Text style={{ fontSize: 15, fontWeight: "700", color: colors.onSurface, textAlign: "center" }}>Open an invoice to create its E-Way Bill</Text>
+          <Button label="View E-Way Bills" onPress={() => router.replace("/eway-bills" as any)} testID="ewb-go-list" />
+        </View>
+      </View>
+    );
   return (
     <View style={styles.screen}>
       <ScreenHeader title="E-Way Bill" subtitle={inv ? `Generate e-way bill · ${formatInvNo(inv.number)}` : "Generate e-way bill for this invoice"} />

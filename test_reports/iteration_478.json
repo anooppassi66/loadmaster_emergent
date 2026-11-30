@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only check of the Phase A audit fixes at 390x844 (English). Logged in as admin 6363636363/2288 with localStorage gsm:device_id=e2e-test-device-1; no 2FA prompt, account shows as PRASARA AGGREGATES. All 6 fixes PASS: (1) /eway-bill with no invoiceId shows ewb-no-invoice 'Open an invoice to create its E-Way Bill', and ewb-go-list goes to /eway-bills; (2) admin opening /payments is redirected to /received-payments, which loads with Total ₹78,219.75 and 5 payments; (3) /onboarding goes to /login when logged out and to / when logged in (bootstrap hasUsers=true); (4) the Add Trip ROUTE section shows 'Loading Point', 'Site on Map', then a separate required 'Site Location *' picker; Save with an empty form shows 'Please select or enter a site location' plus the other required-field errors, and nothing is saved; (5) page titles: Driver Daily Bhatta, GST Statement, Trip Advances (/supervisor-advances default and ?mode=driver), Supervisors (/users); the Manage row says 'Supervisors' and opens /users; Invoices FAB says 'New Invoice'; (6) the Invoices strip shows Outstanding ₹4,77,693 and Overdue · 2 ₹4,77,693 in whole rupees. Regression PASS: INV-114 → ⋮ → 'Create E-Way Bill' (inv-menu-ewb) opens /eway-bill?invoiceId=... with the full form (invoice details, From/To, Part B vehicle TS31TA0524, Save Draft / Download JSON). /bills is NOT a subscription page. It is the weighbridge 'My Bills' history (bills.tsx, create-bill flow). For this admin, _layout.tsx:350-351 blocks it (permissions.canCreateBill === false) and redirects to Home (/). No data was created or changed. No deprecated Expo packages were seen in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home overdue banner", "issue": "The Home card '2 invoices overdue' still shows '₹4,77,692.77 past the due date' with paisa. The Invoices strip and the Home GST Outstanding tile now show ₹4,77,693, so the same amount appears with two different roundings.", "testID": "home overdue banner", "priority": "LOW"},
+      {"component": "Users page (admin)", "issue": "The title is now 'Supervisors', but the list header still says 'ALL USERS (1)' and the stat tile says 'MY SUPERS' (abbreviated). Wording is inconsistent.", "testID": "users screen", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "/payments redirect for admin", "issue": "PaymentsScreen still mounts and runs its fetch before <Redirect> fires, so an admin gets a console 403 on GET /api/subscription-payments. Return the Redirect early (before the data hooks run) or skip the load when role !== super_admin.", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "/eway-bill (no invoice)", "issues": ["The ewb-go-list button is 150x40, below the 44px tap-target minimum.", "The empty state is plain text with no icon or subtitle, unlike other empty states."]},
+      {"screen": "/add-trip ROUTE", "issues": ["The Distance hint still says 'Pick Loading Point + Site'. Consider 'Loading Point + Site on Map' to match the renamed label."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_478.json"],
+  "action_items": [
+    "Optional: round the Home overdue banner amount to whole rupees (₹4,77,693) to match the Invoices strip and Home tiles.",
+    "Optional: in payments.tsx, return <Redirect> early, or guard the subscription-payments fetch for non-super-admins, to avoid the 403.",
+    "Optional: rename 'ALL USERS (n)' to 'ALL SUPERVISORS (n)' and 'MY SUPERS' to 'SUPERVISORS' on /users for admins.",
+    "Optional: make ewb-go-list at least 44px tall.",
+    "Info: /bills is the weighbridge 'My Bills' list, not the subscription page. This admin has canCreateBill=false, so the layout guard sends them to Home. Decide whether that is intended."
+  ],
+  "critical_code_review_comments": [
+    "eway-bill.tsx: the !invoiceId early return sits after all hooks, so the Rules of Hooks are respected. The listQuotes() and apiEwbConfig() effects still run without an invoice, which is a small amount of wasted work.",
+    "payments.tsx:233: the Redirect renders next to the full ledger UI, so the effects still run (see the 403 above).",
+    "onboarding.tsx: the bootstrap check runs after the first render, so the form flashes briefly before the redirect. Errors are silently swallowed, which is acceptable for first-run."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% of requested fixes and regressions (6/6 fixes, 4/4 regressions); 4 minor polish items"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin 6363636363/2288 logs in without 2FA when localStorage gsm:device_id=e2e-test-device-1 is set. The tenant is PRASARA AGGREGATES. INV-114 id is mwzv70kw-8jl7g1i (PAID, ₹67,719.75, EWB not generated). A logged-out deep link to a protected route goes to /register-admin on a fresh browser, because isFirstLaunch is true when no local flag is set. /bills redirects this admin to Home (canCreateBill=false)."
+}

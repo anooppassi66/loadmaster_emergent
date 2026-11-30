@@ -1555,7 +1555,7 @@ export default function AddTripScreen() {
 
               <View style={styles.gpsCol}>
                 <Text style={styles.gpsLabel}>
-                  Site Location
+                  Site on Map
                 </Text>
                 <Pressable
                   testID="add-trip-sitelocation"
@@ -1639,7 +1639,7 @@ export default function AddTripScreen() {
             ) : (
               <View style={styles.pendingBadge}>
                 <Text style={styles.pendingBadgeText}>
-                  Pick Loading Point + Site
+                  Pick Loading Point + Site on Map
                 </Text>
               </View>
             )}

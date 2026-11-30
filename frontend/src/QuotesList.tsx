@@ -790,7 +790,7 @@ export function QuotesList({
               style={({ pressed }) => [styles.invSumCell, payFilter === "unpaid" && styles.invSumCellOn, pressed && { opacity: 0.85 }]}
             >
               <Text style={styles.invSumLbl}>Outstanding</Text>
-              <Text style={styles.invSumVal} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(invSummary.out)}</Text>
+              <Text style={styles.invSumVal} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(Math.round(invSummary.out)).replace(/\.00$/, "")}</Text>
             </Pressable>
             <Pressable
               testID="qh-sum-overdue"
@@ -802,7 +802,7 @@ export function QuotesList({
             >
               <Text style={styles.invSumLbl}>Overdue{invSummary.overN ? ` · ${invSummary.overN}` : ""}</Text>
               <Text style={[styles.invSumVal, invSummary.over > 0 && { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit>
-                {formatCurrency(invSummary.over)}
+                {formatCurrency(Math.round(invSummary.over)).replace(/\.00$/, "")}
               </Text>
             </Pressable>
           </View>
@@ -1408,7 +1408,7 @@ export function QuotesList({
         ]}
       >
         {fixedType === "invoice" ? (
-          <PrimaryFab testID="qh-fab-invoice" label="New Bill" inline collapsed={fab.collapsed} onPress={() => setNewOpen(true)} />
+          <PrimaryFab testID="qh-fab-invoice" label="New Invoice" inline collapsed={fab.collapsed} onPress={() => setNewOpen(true)} />
         ) : fixedType !== "quote" ? (
           <FabPressable
             testID="qh-fab-invoice"

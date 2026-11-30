@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { RequiredStar } from "../src/RequiredStar";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Redirect, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useAuth } from "../src/auth";
 import { Modal } from "../src/AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { ScreenHeader } from "../src/ScreenHeader";
@@ -61,6 +62,7 @@ const LINK_STATUS: Record<string, { label: string; fg: string; bg: string }> = {
 
 /** Super Admin → Subscription Payments ledger (online + manual + trial). */
 export default function PaymentsScreen() {
+  const { user } = useAuth();
   const params = useLocalSearchParams<{ status?: string }>();
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -95,8 +97,8 @@ export default function PaymentsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load(filter);
-    }, [load, filter]),
+      if (user?.role === "super_admin") load(filter);
+    }, [load, filter, user?.role]),
   );
 
   const choose = (f: Filter) => {
@@ -228,6 +230,7 @@ export default function PaymentsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      {user && user.role !== "super_admin" ? <Redirect href={"/received-payments" as any} /> : null}
       <ScreenHeader title="Subscription Payments" subtitle="Online, manual & trial — one ledger" />
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
