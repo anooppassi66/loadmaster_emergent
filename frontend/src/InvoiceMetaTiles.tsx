@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
   sep: { borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 8 },
   tile: { flexDirection: "row", alignItems: "center", minWidth: 0 },
   textCol: { flex: 1, minWidth: 0 },
-  label: { fontSize: 10, color: colors.muted, fontWeight: "600" },
+  label: { fontSize: 11, color: colors.muted, fontWeight: "600" },
   value: { fontSize: 12, color: colors.onSurface, fontWeight: "700", marginTop: 1 },
-  mono: { fontFamily: monoFont, fontSize: 11.5, letterSpacing: -0.2 },
+  mono: { fontFamily: monoFont, fontSize: 12.5, letterSpacing: -0.2 },
 });

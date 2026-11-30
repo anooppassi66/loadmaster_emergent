@@ -1013,7 +1013,7 @@ const styles = StyleSheet.create({
   legendDotAmber: { backgroundColor: "#D97706" },
   legendDotRed: { backgroundColor: "#DC2626" },
   legendText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.muted,
     marginRight: 6,
@@ -1033,14 +1033,14 @@ const styles = StyleSheet.create({
   },
   inAppHeaderText: {
     flex: 1,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.5,
     textTransform: "uppercase",
   },
   inAppClearAll: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.brand,
     letterSpacing: 0.3,
@@ -1078,7 +1078,7 @@ const styles = StyleSheet.create({
     opacity: 0.75,
   },
   inAppTitleRead: { fontWeight: "600", color: colors.onSurfaceSecondary },
-  inAppTime: { fontSize: 10.5, color: colors.muted, marginTop: 4 },
+  inAppTime: { fontSize: 11.5, color: colors.muted, marginTop: 4 },
   inAppUnreadDot: {
     width: 10,
     height: 10,
@@ -1155,7 +1155,7 @@ const styles = StyleSheet.create({
   },
   pendingAdminMeta: {
     color: "rgba(255,255,255,0.85)",
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 6,
     fontWeight: "800",
     letterSpacing: 0.4,
@@ -1196,7 +1196,7 @@ const styles = StyleSheet.create({
   },
   pbMeta: {
     color: "rgba(255,255,255,0.85)",
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 6,
     fontWeight: "800",
     letterSpacing: 0.4,
@@ -1238,7 +1238,7 @@ const styles = StyleSheet.create({
   },
   gstMeta: {
     color: "rgba(255,255,255,0.65)",
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 6,
     fontWeight: "700",
     letterSpacing: 0.4,
@@ -1269,7 +1269,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     letterSpacing: 0.4,
     textTransform: "uppercase",
@@ -1288,13 +1288,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   pendingLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.muted,
     letterSpacing: 0.6,
   },
   pendingSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     marginTop: 2,
   },
@@ -1312,7 +1312,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
   },
   sortLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -1340,7 +1340,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   sortBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
   },
@@ -1390,7 +1390,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   relChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     letterSpacing: 0.3,
   },
@@ -1430,7 +1430,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   balanceLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.5,
   },

@@ -770,7 +770,7 @@ const styles = StyleSheet.create({
   },
   metaText: {
     marginTop: spacing.md,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "600",
     textAlign: "center",

@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   typeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, backgroundColor: colors.surfaceTertiary, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
   typeValue: { fontSize: 13.5, fontWeight: "700", color: colors.onSurface, flexShrink: 1, textAlign: "right" },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  pillText: { fontSize: 11, fontWeight: "700" },
+  pillText: { fontSize: 12, fontWeight: "700" },
   datesRow: { flexDirection: "row", gap: spacing.sm },
   dateBox: {
     flex: 1,
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: spacing.md,
   },
-  dateLabel: { fontSize: 10.5, fontWeight: "700", color: colors.muted, letterSpacing: 0.4 },
+  dateLabel: { fontSize: 11.5, fontWeight: "700", color: colors.muted, letterSpacing: 0.4 },
   dateValue: { fontSize: 13.5, fontWeight: "700", color: colors.onSurface, marginTop: 3 },
   warn: {
     flexDirection: "row",

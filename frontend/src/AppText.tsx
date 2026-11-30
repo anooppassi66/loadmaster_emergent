@@ -59,7 +59,18 @@ function withFamily(style: TextProps["style"]) {
 function translateChildren(children: React.ReactNode, lang: Lang): React.ReactNode {
   if (lang === "en") return children;
   if (typeof children === "string") return tr(children, lang);
-  if (Array.isArray(children)) return children.map((c) => (typeof c === "string" || Array.isArray(c) ? translateChildren(c, lang) : c));
+  if (Array.isArray(children))
+    return children.map((c, i) =>
+      // English plural "s" child: translate "payment"+"s" as one word
+      // ("5 పేమెంట్లు") and drop the stray "s".
+      c === "s" && i > 0 && typeof children[i - 1] === "string"
+        ? ""
+        : typeof c === "string" && children[i + 1] === "s"
+          ? tr(c + "s", lang)
+          : typeof c === "string" || Array.isArray(c)
+          ? translateChildren(c, lang)
+          : c,
+    );
   return children;
 }
 

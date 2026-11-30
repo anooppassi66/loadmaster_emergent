@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   segTextOn: { color: colors.onBrandPrimary },
   hint: { fontSize: 12, color: colors.muted, marginTop: 2 },
   row2: { flexDirection: "row", gap: spacing.sm, marginTop: 4 },
-  small: { fontSize: 11.5, fontWeight: "700", color: colors.muted, marginTop: 4 },
+  small: { fontSize: 12.5, fontWeight: "700", color: colors.muted, marginTop: 4 },
   input: {
     minHeight: input.height,
     paddingHorizontal: spacing.md,

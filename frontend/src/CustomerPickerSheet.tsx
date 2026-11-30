@@ -144,7 +144,7 @@ const s = StyleSheet.create({
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
   meta: { fontSize: 13, color: colors.muted, flexShrink: 1 },
   tag: { backgroundColor: colors.brandSecondary, borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 1 },
-  tagText: { fontSize: 10, fontWeight: "800", color: colors.onBrandSecondary, letterSpacing: 0.4 },
+  tagText: { fontSize: 11, fontWeight: "800", color: colors.onBrandSecondary, letterSpacing: 0.4 },
   tagNon: { backgroundColor: colors.surfaceTertiary },
   tagTextNon: { color: colors.onSurfaceTertiary },
   empty: { textAlign: "center", color: colors.muted, fontSize: 13, paddingVertical: spacing.xl },

@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
   },
   summaryCell: { flex: 1, alignItems: "center" },
   summaryLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.8,
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
   cellCenter: { alignItems: "center", justifyContent: "center" },
   gDate: {
     fontFamily: monoFont,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.onSurface,
     textAlign: "center",
@@ -392,13 +392,13 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   gDriver: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.onSurface,
     textAlign: "center",
   },
   gLoad: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "600",
     color: colors.onSurfaceSecondary,
     textAlign: "center",
@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
   },
   gAmount: {
     fontFamily: monoFont,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     color: colors.brandPrimary,
     textAlign: "center",

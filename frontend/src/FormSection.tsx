@@ -51,7 +51,7 @@ export const formSectionStyles = StyleSheet.create({
 const s = StyleSheet.create({
   wrap: { marginBottom: 20 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm, minHeight: 20 },
-  title: { fontSize: 11, fontWeight: "800", letterSpacing: 0.8, color: colors.muted, textTransform: "uppercase" },
+  title: { fontSize: 12, fontWeight: "800", letterSpacing: 0.8, color: colors.muted, textTransform: "uppercase" },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 16,

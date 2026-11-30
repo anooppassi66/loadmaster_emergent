@@ -181,14 +181,14 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: "700", color: colors.onSurface, letterSpacing: -0.2 },
   metaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 4, marginTop: 3 },
   meta: { fontSize: 13, color: colors.muted },
-  lastSeen: { fontSize: 11, color: colors.muted, marginTop: 3 },
+  lastSeen: { fontSize: 12, color: colors.muted, marginTop: 3 },
   gstTag: {
     backgroundColor: colors.brandSecondary,
     borderRadius: radius.sm,
     paddingHorizontal: 6,
     paddingVertical: 1,
   },
-  gstTagText: { fontSize: 10, fontWeight: "800", color: colors.onBrandSecondary, letterSpacing: 0.4 },
+  gstTagText: { fontSize: 11, fontWeight: "800", color: colors.onBrandSecondary, letterSpacing: 0.4 },
   nonGstTag: { backgroundColor: colors.surfaceTertiary },
   nonGstTagText: { color: colors.onSurfaceTertiary },
   pendingPill: {
@@ -199,8 +199,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.warningBg,
   },
-  pendingText: { fontSize: 10, fontWeight: "700", color: colors.warningStrong },
+  pendingText: { fontSize: 11, fontWeight: "700", color: colors.warningStrong },
   right: { alignItems: "flex-end", flexShrink: 0, maxWidth: "38%" },
   amount: { fontSize: 15, fontWeight: "800", fontFamily: monoFont },
-  amountLabel: { fontSize: 11, fontWeight: "600", marginTop: 2, opacity: 0.85 },
+  amountLabel: { fontSize: 12, fontWeight: "600", marginTop: 2, opacity: 0.85 },
 });

@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   scanBoxWarn: { backgroundColor: colors.warningBg, borderColor: colors.warning },
   scanText: { flex: 1, fontSize: 12.5, lineHeight: 17, fontWeight: "600", color: colors.onSurface },
   autoTag: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 7, height: 22, borderRadius: 11, backgroundColor: colors.brandTertiary, marginLeft: 4 },
-  autoTagText: { fontSize: 11, fontWeight: "800", color: colors.brandPrimary },
+  autoTagText: { fontSize: 12, fontWeight: "800", color: colors.brandPrimary },
   chipRow: { flexDirection: "row", gap: 8, marginBottom: spacing.md },
   chip: { flex: 1, minHeight: 44, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   chipOn: { backgroundColor: colors.brandTertiary, borderColor: colors.brandPrimary },

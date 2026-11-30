@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
   },
   miniChip: { flexDirection: "row", alignItems: "baseline", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },
   miniNum: { fontFamily: monoFont, fontSize: 12, fontWeight: "800" },
-  miniLbl: { fontSize: 11, fontWeight: "600" },
+  miniLbl: { fontSize: 12, fontWeight: "600" },
   doneChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   },
   doneChipText: {
     color: colors.success,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.4,
   },
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   },
   dueChipText: {
     color: colors.error,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.4,
   },

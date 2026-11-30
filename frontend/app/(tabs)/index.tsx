@@ -1529,8 +1529,7 @@ function ActionTile({
           compact && narrow ? { fontSize: 12 } : null,
           disabled ? styles.actionLabelDisabled : null,
         ]}
-        numberOfLines={compact || threeCol ? 1 : 2}
-        adjustsFontSizeToFit={compact || threeCol}
+        numberOfLines={2}
         minimumFontScale={0.85}
       >
         {label}
@@ -1608,7 +1607,7 @@ const styles = StyleSheet.create({
   sumTileNum: { fontSize: 22, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
   sumTileLbl: { flex: 1, fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary },
   sumTileAmt: { fontSize: 17, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
-  sumTileSub: { fontSize: 11, fontWeight: "600", color: colors.error, marginTop: 1, flexShrink: 0 },
+  sumTileSub: { fontSize: 12, fontWeight: "600", color: colors.error, marginTop: 1, flexShrink: 0 },
   statLine: { marginTop: spacing.sm, alignItems: "center" },
   statLineText: { fontSize: 12, color: colors.muted, fontWeight: "500" },
   moreRow: {
@@ -1677,7 +1676,7 @@ const styles = StyleSheet.create({
   },
   statCell: { flex: 1, alignItems: "center" },
   statSep: { width: 1, height: 28, backgroundColor: colors.divider },
-  statLbl: { fontSize: 11, color: colors.muted, fontWeight: "500" },
+  statLbl: { fontSize: 12, color: colors.muted, fontWeight: "500" },
   statVal: { fontSize: 13, fontWeight: "700", color: colors.onSurface, marginTop: 2, fontFamily: monoFont },
   // Lists sit flat inside their section card (the card owns the border).
   listCard: {},
@@ -1779,7 +1778,7 @@ const styles = StyleSheet.create({
   },
   tenantPillLabel: {
     color: colors.onSurfaceSecondary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     letterSpacing: 0.3,
     textTransform: "uppercase",
@@ -1982,14 +1981,14 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   supBalRole: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.muted,
     letterSpacing: 0.4,
     textTransform: "uppercase",
   },
   supBalBigLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -2012,7 +2011,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   supBalCellLbl: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
     color: colors.muted,
     letterSpacing: 0.3,
@@ -2271,7 +2270,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   balanceLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -2356,7 +2355,7 @@ const styles = StyleSheet.create({
     fontFamily: monoFont,
   },
   tripMeta: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "600",
     marginTop: 3,
@@ -2416,7 +2415,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   followBalanceLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: colors.muted,
     fontWeight: "700",
     letterSpacing: 0.4,

@@ -213,7 +213,7 @@ const s = StyleSheet.create({
   totalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.sm, marginTop: 4 },
   totalLabel: { fontSize: 15, fontWeight: "900", color: colors.onSurface },
   totalValue: { fontSize: 18, fontWeight: "900", color: colors.brandPrimary },
-  note: { fontSize: 11.5, color: colors.muted, marginTop: 4 },
+  note: { fontSize: 12.5, color: colors.muted, marginTop: 4 },
   warn: { marginTop: spacing.md, backgroundColor: "#FFFBEB", borderColor: "#FCD34D", borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
   warnText: { fontSize: 12.5, color: "#92400E", fontWeight: "700", lineHeight: 18 },
   ghost: { minHeight: 44, alignItems: "center", justifyContent: "center", marginTop: spacing.xs },

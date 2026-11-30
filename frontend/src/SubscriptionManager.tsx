@@ -923,7 +923,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   statusPillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.6,
   },
@@ -936,7 +936,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   remainingLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.8,
@@ -959,7 +959,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   dateLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.6,
@@ -1093,7 +1093,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   permTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.muted,
     letterSpacing: 0.6,
@@ -1123,7 +1123,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandSecondary,
   },
   permChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.onBrandSecondary,
   },
@@ -1251,7 +1251,7 @@ const styles = StyleSheet.create({
   historyTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface, marginBottom: 6 },
   historyRow: { paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border },
   historyMain: { fontSize: 13, fontWeight: "700", color: colors.onSurface },
-  historySub: { fontSize: 11.5, color: colors.muted, marginTop: 2 },
+  historySub: { fontSize: 12.5, color: colors.muted, marginTop: 2 },
   planOptionLabel: {
     fontSize: 14,
     fontWeight: "800",

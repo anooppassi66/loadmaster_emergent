@@ -1493,7 +1493,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   summaryLbl: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.6,
@@ -1588,7 +1588,7 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   role: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -1598,7 +1598,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   bigLbl: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -1635,7 +1635,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   cellVal: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.onSurface,
     fontVariant: ["tabular-nums"],
@@ -1752,8 +1752,8 @@ const modalStyles = StyleSheet.create({
     paddingVertical: 11,
   },
   upiPayText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
-  upiHint: { fontSize: 11.5, color: colors.muted, lineHeight: 16 },
-  upiMissing: { fontSize: 11.5, color: colors.muted, lineHeight: 16 },
+  upiHint: { fontSize: 12.5, color: colors.muted, lineHeight: 16 },
+  upiMissing: { fontSize: 12.5, color: colors.muted, lineHeight: 16 },
   upiCopyBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -1792,7 +1792,7 @@ const modalStyles = StyleSheet.create({
     gap: 6,
   },
   payBannerTitle: { fontSize: 13, fontWeight: "800", color: colors.onSurface },
-  payBannerSub: { fontSize: 11.5, color: colors.muted, lineHeight: 16 },
+  payBannerSub: { fontSize: 12.5, color: colors.muted, lineHeight: 16 },
   payBannerRow: { flexDirection: "row", gap: spacing.sm, marginTop: 4 },
   payBannerBtn: {
     flex: 1,

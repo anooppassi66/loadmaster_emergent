@@ -1309,7 +1309,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   gpsPickerDone: { borderColor: colors.success },
-  gpsPickerSub: { fontSize: 11.5, color: colors.muted, marginTop: 1 },
+  gpsPickerSub: { fontSize: 12.5, color: colors.muted, marginTop: 1 },
   gpsPickerText: {
     flex: 1,
     fontSize: 13,
@@ -1372,14 +1372,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   paymentSourceLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.muted,
     letterSpacing: 0.5,
     textTransform: "uppercase",
   },
   advanceBalPill: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.brandPrimary,
     backgroundColor: colors.brandTertiary,
@@ -1416,7 +1416,7 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   paymentSourceHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.muted,
     lineHeight: 15,
@@ -1520,7 +1520,7 @@ const styles = StyleSheet.create({
   },
   footer: { ...footerBar, },
   footerRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  footerLabel: { fontSize: 11.5, color: colors.muted, fontWeight: "600" },
+  footerLabel: { fontSize: 12.5, color: colors.muted, fontWeight: "600" },
   footerValue: {
     fontSize: 18,
     fontWeight: "800",

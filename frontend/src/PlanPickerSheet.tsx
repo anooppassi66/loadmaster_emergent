@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   featText: { fontSize: 12.5, color: colors.onSurfaceSecondary },
   priceCol: { alignItems: "flex-end", justifyContent: "space-between", minWidth: 92 },
   price: { fontSize: 20, fontWeight: "900", color: colors.onSurface, marginTop: spacing.sm },
-  priceHint: { fontSize: 11.5, color: colors.muted },
+  priceHint: { fontSize: 12.5, color: colors.muted },
   errorBox: { alignItems: "center", paddingVertical: spacing.lg, gap: spacing.sm },
   errorText: { color: colors.error, fontSize: 13, textAlign: "center" },
   retryBtn: {

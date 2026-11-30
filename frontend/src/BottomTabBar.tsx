@@ -53,7 +53,7 @@ const TAB_PERMISSION: Record<string, keyof UserPermissions | undefined> = {
 // taps a bottom-tab their admin hasn't unlocked yet.
 const TAB_DISABLED_REASON: Record<string, string> = {
   trips: "Ask your admin to grant Trips access.",
-  customers: "Ask your admin to grant Customers access.",
+  customers: "Ask your admin to grant Parties access.",
   drivers: "Ask your admin to grant Drivers access.",
   pnl: "Ask your admin to grant Dashboard Analytics access.",
 };
@@ -262,7 +262,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
             </View>
           ) : null}
         </View>
-        <Text style={[styles.label, { color: textColor }]}>
+        <Text style={[styles.label, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {label}
         </Text>
         {/* Active state = rounded pill background only. The small blue
@@ -315,7 +315,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
               })}
               {renderAction({
                 key: "add-customer",
-                label: "Add Customer",
+                label: "Customer",
                 icon: "person-add-outline",
                 allowed: hasAccess(user, "canAddCustomer"),
                 deniedMsg: "Ask your admin to grant the Add Customer permission.",
@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: 4,
     paddingTop: spacing.sm,
     paddingBottom: 4,
   },
@@ -441,7 +441,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 11,
     fontWeight: "700",
-    letterSpacing: 0.2,
+    letterSpacing: 0,
     marginTop: 1,
     // Android adds default font padding around text, which inflated the
     // icon→label gap vs the web preview (client report, Oct 2026).

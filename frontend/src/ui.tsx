@@ -471,7 +471,7 @@ const s = StyleSheet.create({
   },
   chipText: {
     fontFamily: monoFont,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
   },
 });

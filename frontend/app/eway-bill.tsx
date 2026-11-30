@@ -309,7 +309,7 @@ export default function EwayBillScreen() {
   if (inv && !st)
     return (
       <View style={styles.screen}>
-        <ScreenHeader title="E-Way Bill" subtitle={`Generate e-way bill · ${formatInvNo(inv.number)}`} />
+        <ScreenHeader title="E-Way Bill" subtitle={formatInvNo(inv.number)} />
         <Text style={styles.blocked} testID="ewb-not-required">
           E-Way Bill is not required — consignment value is not above {formatCurrency(ewbLimit(inv))}.
         </Text>
@@ -329,7 +329,7 @@ export default function EwayBillScreen() {
     );
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="E-Way Bill" subtitle={inv ? `Generate e-way bill · ${formatInvNo(inv.number)}` : undefined} />
+      <ScreenHeader title="E-Way Bill" subtitle={inv ? formatInvNo(inv.number) : undefined} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <KeyboardAwareScrollView bottomOffset={120} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {inv && st ? (
@@ -650,9 +650,9 @@ const styles = StyleSheet.create({
   trChip: { flexDirection: "row", alignItems: "center", gap: 4, height: 32, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.surface, maxWidth: 180 },
   trChipText: { fontSize: 12, fontWeight: "700", color: colors.brandPrimary, flexShrink: 1 },
   statRow: { flexDirection: "row", gap: 8, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.divider },
-  statLabel: { fontSize: 10.5, color: colors.muted, fontWeight: "700" },
+  statLabel: { fontSize: 11.5, color: colors.muted, fontWeight: "700" },
   statVal: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginTop: 2 },
-  section: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6, marginTop: spacing.lg, marginBottom: spacing.sm },
+  section: { fontSize: 12, fontWeight: "800", color: colors.muted, letterSpacing: 0.6, marginTop: spacing.lg, marginBottom: spacing.sm },
   label: { ...fieldLabelStyle },
   input: { minHeight: input.height, borderRadius: input.radius, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 14, color: colors.onSurface, backgroundColor: colors.surface },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: spacing.sm },

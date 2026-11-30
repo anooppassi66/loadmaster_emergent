@@ -3271,7 +3271,7 @@ const styles = StyleSheet.create({
   ctaWrap: { marginHorizontal: spacing.lg, marginBottom: spacing.sm },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   dcChip: { flexShrink: 0, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.brandTertiary },
-  dcChipText: { fontSize: 11, fontWeight: "700", color: colors.brandPrimary },
+  dcChipText: { fontSize: 12, fontWeight: "700", color: colors.brandPrimary },
   gstSplitRow: {
     marginTop: spacing.md,
     flexDirection: "row",
@@ -3283,7 +3283,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   gstSplitItem: { flex: 1, alignItems: "center", minWidth: 0, paddingHorizontal: 4 },
-  gstSplitLbl: { fontSize: 11, color: colors.onSurfaceSecondary, fontWeight: "500" },
+  gstSplitLbl: { fontSize: 12, color: colors.onSurfaceSecondary, fontWeight: "500" },
   gstSplitVal: { fontSize: 13, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
   netHeroCard: {
     backgroundColor: colors.surfaceSecondary,
@@ -3365,7 +3365,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   netHint: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
   },
   tripCount: {
@@ -3455,7 +3455,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.divider,
   },
   dayDividerLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.5,
     color: colors.muted,
@@ -3533,7 +3533,7 @@ const styles = StyleSheet.create({
   },
   cardMetaRight: {
     fontFamily: monoFont,
-    fontSize: 10,
+    fontSize: 11,
     color: colors.muted,
     fontWeight: "700",
   },
@@ -3557,7 +3557,7 @@ const styles = StyleSheet.create({
   },
   itemsRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" },
   itemsToggle: { flexDirection: "row", alignItems: "center", gap: 2, marginTop: 2, paddingVertical: 4 },
-  itemsToggleText: { fontSize: 11, fontWeight: "700", color: colors.brand },
+  itemsToggleText: { fontSize: 12, fontWeight: "700", color: colors.brand },
   itemsList: {
     ...(Platform.OS === "web" ? ({ cursor: "default" } as object) : null),
     marginTop: spacing.sm,
@@ -3568,7 +3568,7 @@ const styles = StyleSheet.create({
   itemLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 6 },
   itemLineSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   itemName: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
-  itemQty: { fontSize: 11, color: colors.onSurfaceSecondary, marginTop: 1 },
+  itemQty: { fontSize: 12, color: colors.onSurfaceSecondary, marginTop: 1 },
   itemAmt: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
   itemsSummary: {
     marginTop: 2,
@@ -3578,10 +3578,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   itemsSumLine: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm },
-  itemsSumLabel: { flex: 1, fontSize: 11, fontWeight: "600", color: colors.onSurfaceSecondary },
+  itemsSumLabel: { flex: 1, fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary },
   itemsSumValue: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
   cardMeta: {
-    fontSize: 10,
+    fontSize: 11,
     color: colors.muted,
     marginTop: 2,
   },
@@ -3593,7 +3593,7 @@ const styles = StyleSheet.create({
     rowGap: 2,
     marginTop: 2,
   },
-  cardMetaText: { fontSize: 11, color: colors.muted },
+  cardMetaText: { fontSize: 12, color: colors.muted },
   cardMetaSite: { flexDirection: "row", alignItems: "center", gap: 3, maxWidth: "100%" },
   cardAmount: {
     fontFamily: monoFont,
@@ -3609,7 +3609,7 @@ const styles = StyleSheet.create({
   },
   balPillText: {
     fontFamily: monoFont,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "500",
     marginTop: 2,
     color: colors.muted,
@@ -3625,7 +3625,7 @@ const styles = StyleSheet.create({
   },
   emptyText: { color: colors.muted, textAlign: "center" },
   voidBox: { marginTop: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: spacing.md, gap: 6, backgroundColor: colors.surfaceSecondary },
-  voidTitle: { fontSize: 10.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.5 },
+  voidTitle: { fontSize: 11.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.5 },
   voidRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
   voidBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.errorBg },
   voidBadgeText: { fontSize: 10, fontWeight: "900", color: colors.error },
@@ -3639,7 +3639,7 @@ const styles = StyleSheet.create({
   tapHint: {
     paddingTop: spacing.sm,
     textAlign: "center",
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
   },
   footer: { ...footerBar, position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", },
@@ -3677,7 +3677,7 @@ const styles = StyleSheet.create({
   },
   followUpClear: {
     color: "#92400E",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     textDecorationLine: "underline",
     marginLeft: 4,
@@ -3685,7 +3685,7 @@ const styles = StyleSheet.create({
   // Sticky statement header — pins Net Balance + totals strip while
   // filters and rows scroll underneath (reference design, Oct 2026).
   stmtSticky: {},
-  stmtHeroHint: { fontSize: 11, fontWeight: "500", color: colors.muted },
+  stmtHeroHint: { fontSize: 12, fontWeight: "500", color: colors.muted },
   stmtPinStrip: {
     position: "absolute",
     top: 0,
@@ -3784,7 +3784,7 @@ const styles = StyleSheet.create({
   cvTaxBox: { marginTop: 4, paddingTop: 4, borderTopWidth: 1, borderTopColor: colors.border },
   cvRateChip: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.brandTertiary },
   cvRateChipWarn: { backgroundColor: colors.warningBg },
-  cvRateChipText: { fontSize: 11, fontWeight: "700", color: colors.brandPrimary },
+  cvRateChipText: { fontSize: 12, fontWeight: "700", color: colors.brandPrimary },
   cvTotalLabel: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   cvTotalValue: { fontSize: 18, fontWeight: "700", color: colors.onSurface },
   cvBtnRow: { flexDirection: "row", gap: spacing.md, marginTop: spacing.lg },
@@ -3891,7 +3891,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   stmtDateLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -3940,7 +3940,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     minHeight: 48,
   },
-  stmtPeriodLabel: { fontSize: 11, color: colors.muted },
+  stmtPeriodLabel: { fontSize: 12, color: colors.muted },
   stmtPeriodValue: { fontSize: 13, fontWeight: "700", color: colors.onSurface, marginTop: 1 },
   stmtIconBtn: {
     width: 48,
@@ -4035,7 +4035,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   stmtTotalsLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "600",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -4080,7 +4080,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   stmtBalText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "500",
     color: colors.muted,
     marginTop: 3,
@@ -4092,11 +4092,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   stmtEntrySub: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     marginTop: 2,
   },
-  statusText: { fontSize: 11, fontWeight: "700" },
+  statusText: { fontSize: 12, fontWeight: "700" },
   podToggleRow: {
     flexDirection: "row",
     alignItems: "center",

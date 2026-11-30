@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   permDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   labelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   sensTag: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
     color: colors.warningStrong,
     backgroundColor: colors.warningBg,
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   groupTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.6,
     textTransform: "uppercase",
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   permHint: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     marginTop: 2,
   },

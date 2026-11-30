@@ -2454,7 +2454,7 @@ const styles = StyleSheet.create({
   },
   directionBtnText: {
     color: "#FFFFFF",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     letterSpacing: 0.3,
   },
@@ -2558,7 +2558,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   paymentSourceLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.muted,
     letterSpacing: 0.5,
@@ -2592,7 +2592,7 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   paymentSourceHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.muted,
     lineHeight: 15,
@@ -2612,7 +2612,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   advanceBalPill: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.brandPrimary,
     backgroundColor: colors.brandTertiary,

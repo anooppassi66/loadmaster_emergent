@@ -125,5 +125,5 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
   rowSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   edit: { fontSize: 13, fontWeight: "700", color: colors.brandPrimary },
-  note: { fontSize: 11, color: colors.muted, textAlign: "center", marginTop: spacing.xs, marginBottom: spacing.sm },
+  note: { fontSize: 12, color: colors.muted, textAlign: "center", marginTop: spacing.xs, marginBottom: spacing.sm },
 });

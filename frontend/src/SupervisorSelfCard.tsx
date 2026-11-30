@@ -77,7 +77,7 @@ export function SupervisorSelfCard({ me }: { me: User }) {
           ))}
         </View>
       ) : (
-        <Text style={styles.hint}>Your admin hasn't set a monthly salary yet.</Text>
+        <Text style={styles.hint}>Your admin hasn&apos;t set a monthly salary yet.</Text>
       )}
       {last ? (
         <Pressable testID="home-sup-slip" onPress={onSlip} style={({ pressed }) => [styles.slipBtn, pressed && { opacity: 0.8 }]}>
@@ -97,11 +97,11 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
   box: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
   num: { fontFamily: monoFont, fontSize: 20, fontWeight: "700" },
-  lbl: { fontSize: 11, fontWeight: "600", color: colors.muted, marginTop: 2, paddingHorizontal: 2 },
+  lbl: { fontSize: 12, fontWeight: "600", color: colors.muted, marginTop: 2, paddingHorizontal: 2 },
   statRow: { flexDirection: "row", marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.divider },
   col: { flex: 1, paddingHorizontal: spacing.sm },
   colDiv: { borderLeftWidth: 1, borderLeftColor: colors.divider },
-  statLbl: { fontSize: 11, fontWeight: "600", color: colors.muted, textTransform: "uppercase", letterSpacing: 0.4 },
+  statLbl: { fontSize: 12, fontWeight: "600", color: colors.muted, textTransform: "uppercase", letterSpacing: 0.4 },
   statVal: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
   hint: { fontSize: 12, color: colors.muted, marginTop: spacing.md },
   slipBtn: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, marginTop: spacing.sm, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: colors.brandTertiary },

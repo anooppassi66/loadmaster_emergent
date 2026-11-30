@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   right: { alignItems: "flex-end", gap: 4, maxWidth: "42%" },
   cust: { fontSize: 15, fontWeight: "600", color: colors.onSurface, lineHeight: 20 },
   meta: { fontSize: 13, color: colors.muted },
-  status: { fontSize: 11.5, fontWeight: "700", letterSpacing: 0.3, marginTop: 2 },
+  status: { fontSize: 12.5, fontWeight: "700", letterSpacing: 0.3, marginTop: 2 },
   amount: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface, lineHeight: 20 },
   due: { fontSize: 12.5, color: colors.onSurfaceSecondary },
   moreBtn: { width: 36, height: 36, marginTop: -8, alignItems: "center", justifyContent: "center" },

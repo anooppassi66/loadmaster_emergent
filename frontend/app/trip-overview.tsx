@@ -978,7 +978,7 @@ const styles = StyleSheet.create({
   statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   statusText: {
     color: "#FFFFFF",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     letterSpacing: 0.6,
   },
@@ -991,7 +991,7 @@ const styles = StyleSheet.create({
   },
   datePillText: {
     color: "#92400E",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     letterSpacing: 0.6,
   },
@@ -1015,7 +1015,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   dateHeadSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.onSurfaceSecondary,
     marginTop: 2,

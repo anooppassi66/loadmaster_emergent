@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 6 },
-  rowLabel: { fontSize: 10.5, fontWeight: "700", color: colors.muted, letterSpacing: 0.3, textTransform: "uppercase" },
+  rowLabel: { fontSize: 11.5, fontWeight: "700", color: colors.muted, letterSpacing: 0.3, textTransform: "uppercase" },
   rowValue: { fontSize: 13, color: colors.onSurface, fontWeight: "600", marginTop: 1, lineHeight: 18 },
   iconBtn: {
     width: 40,

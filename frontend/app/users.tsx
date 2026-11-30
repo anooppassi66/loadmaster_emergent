@@ -639,8 +639,7 @@ export default function UsersScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={isAdmin ? "Supervisors" : "Manage Users"}
-        subtitle={isAdmin ? undefined : "Each user signs in with their phone number and PIN"}
-      />
+              />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
@@ -1880,7 +1879,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.muted,
     textTransform: "uppercase",
@@ -1889,7 +1888,7 @@ const styles = StyleSheet.create({
   },
   cardSub: { fontSize: 12, color: colors.muted, marginTop: -spacing.sm, marginBottom: spacing.sm },
   formSection: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.6,
     textTransform: "uppercase",
@@ -1980,7 +1979,7 @@ const styles = StyleSheet.create({
   refreshText: {
     color: colors.brandPrimary,
     fontWeight: "800",
-    fontSize: 11,
+    fontSize: 12,
   },
   row: {
     flexDirection: "row",
@@ -2037,7 +2036,7 @@ const styles = StyleSheet.create({
   subChipTextExpired: { color: colors.error },
   subChipTextMuted: { color: colors.muted },
   subLineDays: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.onSurfaceSecondary,
   },
@@ -2053,7 +2052,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   rolePillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.6,
   },
@@ -2112,7 +2111,7 @@ const styles = StyleSheet.create({
   },
   restoreBtnText: {
     color: colors.brandPrimary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.2,
   },
@@ -2172,7 +2171,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   pendingHint: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "600",
     marginBottom: spacing.sm,
@@ -2203,7 +2202,7 @@ const styles = StyleSheet.create({
   },
   manualActivateText: {
     paddingVertical: 8,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.brandPrimary,
     textDecorationLine: "underline",
@@ -2220,7 +2219,7 @@ const styles = StyleSheet.create({
   },
   pendingRejectText: {
     color: colors.error,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.2,
   },
@@ -2234,7 +2233,7 @@ const styles = StyleSheet.create({
   },
   pendingActivateText: {
     color: "#FFFFFF",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.2,
   },
@@ -2248,7 +2247,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   permHeader: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.muted,
     letterSpacing: 0.6,
@@ -2299,7 +2298,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   permMirrorPill: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -2346,7 +2345,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandSecondary,
   },
   permChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.onBrandSecondary,
   },
@@ -2408,7 +2407,7 @@ const styles = StyleSheet.create({
   },
   recoveryHint: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "600",
   },

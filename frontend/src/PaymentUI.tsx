@@ -127,7 +127,7 @@ const s = StyleSheet.create({
   rs: { fontSize: 28, fontWeight: "700", color: colors.onSurface, marginRight: 6 },
   input: { flex: 1, minWidth: 0, fontSize: 28, fontWeight: "700", color: colors.onSurface, paddingVertical: 4 },
   err: { color: colors.error, fontSize: 12, fontWeight: "600", marginTop: 4 },
-  grid: { flexDirection: "row", gap: spacing.sm, paddingRight: spacing.sm },
+  grid: { flexDirection: "row", gap: spacing.sm, paddingRight: spacing.xl },
   chip: {
     height: 44,
     flexDirection: "row",

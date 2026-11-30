@@ -1174,7 +1174,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: "uppercase",
   },
-  cnNote: { color: "rgba(255,255,255,0.75)", fontSize: 11, fontWeight: "500", marginTop: 2 },
+  cnNote: { color: "rgba(255,255,255,0.75)", fontSize: 12, fontWeight: "500", marginTop: 2 },
   heroValueRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" },
   marginChip: {
     marginTop: spacing.xs,
@@ -1183,7 +1183,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  marginChipText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
+  marginChipText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700" },
   segScroll: { flexGrow: 0, marginTop: spacing.md },
   segWrap: {
     flexDirection: "row",
@@ -1290,7 +1290,7 @@ const styles = StyleSheet.create({
   },
   appliedChipText: {
     color: colors.brand,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.2,
   },
@@ -1301,7 +1301,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   resetAllText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.error,
     textDecorationLine: "underline",
@@ -1318,7 +1318,7 @@ const styles = StyleSheet.create({
   },
   filteredPdfText: {
     color: "#FFFFFF",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.2,
   },
@@ -1353,7 +1353,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   appliedNote: {
-    fontSize: 10,
+    fontSize: 11,
     color: colors.muted,
     fontStyle: "italic",
     marginLeft: 4,
@@ -1415,7 +1415,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   dayDate: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
-  dayHint: { fontSize: 11, color: colors.muted, marginTop: 2 },
+  dayHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
   dayNet: {
     fontFamily: monoFont,
     fontSize: 16,
@@ -1428,7 +1428,7 @@ const styles = StyleSheet.create({
   },
   barLabel: {
     width: 68,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "700",
   },
@@ -1544,7 +1544,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.divider,
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: colors.muted,
     fontWeight: "800",
     letterSpacing: 0.4,

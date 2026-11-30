@@ -391,7 +391,6 @@ export default function AddPaymentScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={editing ? "Edit Receipt" : "Receive Payment"}
-        subtitle={editing ? "Change amount, date or method" : undefined}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -702,18 +701,18 @@ const styles = StyleSheet.create({
   planAmtStrong: { flexShrink: 0, fontSize: 13, fontWeight: "700", color: colors.onSurface },
   planCols: { flexDirection: "row", alignItems: "center", gap: 6 },
   planCol: { flex: 1, minWidth: 0 },
-  planColLbl: { fontSize: 11, fontWeight: "500", color: colors.muted },
+  planColLbl: { fontSize: 12, fontWeight: "500", color: colors.muted },
   planColVal: { fontSize: 13, fontWeight: "600", color: colors.onSurface, marginTop: 1 },
   planSummary: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm, marginTop: 2, gap: 4 },
   planSumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   planSumLbl: { fontSize: 12.5, color: colors.onSurfaceSecondary },
   planSumVal: { fontSize: 13, fontWeight: "600", color: colors.onSurface },
   planSumStrong: { fontWeight: "800" },
-  planTag: { fontSize: 11, fontWeight: "700", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
+  planTag: { fontSize: 12, fontWeight: "700", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   planTagPaid: { color: colors.success, backgroundColor: colors.successBg },
   planTagPart: { color: colors.onSurfaceSecondary, backgroundColor: colors.surfaceTertiary },
   invChipTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
-  invChipSub: { fontSize: 11.5, fontWeight: "600", color: colors.muted, marginTop: 2 },
+  invChipSub: { fontSize: 12.5, fontWeight: "600", color: colors.muted, marginTop: 2 },
   methodGrid: {
     flexDirection: "row",
     gap: spacing.sm,

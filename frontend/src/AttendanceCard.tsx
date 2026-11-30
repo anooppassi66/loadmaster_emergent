@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
     textAlign: "right",
     marginBottom: spacing.md,
   },
-  attHint: { fontSize: 11, color: colors.muted, textAlign: "center", marginTop: spacing.sm },
+  attHint: { fontSize: 12, color: colors.muted, textAlign: "center", marginTop: spacing.sm },
   attStatsRow: {
     // One light row, thin dividers between the 4 numbers.
     flexDirection: "row",
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
   },
   attStatDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
   attStatLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.5,
@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
   calWeekday: {
     flex: 1,
     textAlign: "center",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     flex: 1,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: "#B45309",
     lineHeight: 15,
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   legendText: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "700",
   },

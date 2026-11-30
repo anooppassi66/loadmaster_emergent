@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
     borderRightColor: colors.border,
   },
   sumLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     letterSpacing: 0.5,
     color: colors.onSurfaceSecondary,
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   cardName: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
-  cardMeta: { fontSize: 11.5, color: colors.muted, marginTop: 2 },
+  cardMeta: { fontSize: 12.5, color: colors.muted, marginTop: 2 },
   cardTotal: { fontSize: 15, fontWeight: "800", color: colors.brandPrimary },
   empty: {
     textAlign: "center",

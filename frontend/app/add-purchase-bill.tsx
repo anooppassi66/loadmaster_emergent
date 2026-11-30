@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   uploadHint: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
   },
   photoWrap: {

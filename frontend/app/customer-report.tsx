@@ -1434,7 +1434,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   qtyLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.muted,
     textTransform: "uppercase",
@@ -1448,7 +1448,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   qtyUom: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "600",
   },
@@ -1485,7 +1485,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   thText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: "#1E293B",
     textTransform: "uppercase",
@@ -1523,7 +1523,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   scrollHint: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     textAlign: "center",
     paddingVertical: 6,

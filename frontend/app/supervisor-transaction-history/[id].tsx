@@ -797,7 +797,7 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   filterLbl: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -874,7 +874,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   totalLbl: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -963,7 +963,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandTertiary,
   },
   pmChipTxt: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.brandPrimary,
     letterSpacing: 0.3,
@@ -1050,7 +1050,7 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   editLbl: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,

@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
     maxWidth: "48%",
   },
   metaChipTxt: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.muted,
     letterSpacing: 0.2,
@@ -666,7 +666,7 @@ const styles = StyleSheet.create({
     color: colors.success,
   },
   rowWhen: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.muted,
   },

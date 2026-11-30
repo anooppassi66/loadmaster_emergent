@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   summaryLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.onSurfaceSecondary,
     fontWeight: "700",
     letterSpacing: 0.5,
@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
   },
   appliedChipText: {
     color: colors.brand,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.2,
   },
@@ -590,7 +590,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   resetAllText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.error,
     textDecorationLine: "underline",
@@ -646,7 +646,7 @@ const styles = StyleSheet.create({
     borderColor: "#FCA5A5",
   },
   idlePillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.3,
   },
@@ -657,7 +657,7 @@ const styles = StyleSheet.create({
   },
   metric: { flex: 1 },
   metricLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: colors.muted,
     fontWeight: "700",
     textTransform: "uppercase",

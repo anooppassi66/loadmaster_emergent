@@ -169,7 +169,7 @@ const s = StyleSheet.create({
   rail: { alignItems: "center", width: 36 },
   stepIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },
   line: { flex: 1, width: 2, backgroundColor: colors.warning, marginVertical: 4 },
-  stepNo: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
+  stepNo: { fontSize: 12, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
   stepTitle: { fontSize: 15, fontWeight: "800", color: colors.onSurface, marginTop: 2 },
   stepSub: { fontSize: 13, color: colors.onSurfaceSecondary, marginTop: 2 },
   gotIt: { height: 48, borderRadius: radius.md, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center", marginTop: spacing.sm },

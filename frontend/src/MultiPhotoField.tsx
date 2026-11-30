@@ -202,7 +202,7 @@ const s = StyleSheet.create({
   tagFront: { backgroundColor: colors.brandPrimary },
   tagBack: { backgroundColor: colors.success },
   tagOther: { backgroundColor: "rgba(71,85,105,0.9)" },
-  tagText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
+  tagText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
   remove: {
     position: "absolute",
     top: 0,

@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   lineLabel: { fontSize: 14, color: colors.onSurfaceSecondary, fontWeight: "600" },
   lineValue: { fontSize: 14, color: colors.onSurface, fontWeight: "700" },
   status: { fontSize: 12.5, fontWeight: "900", letterSpacing: 0.3, marginTop: 4 },
-  section: { fontSize: 11.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.5, marginTop: spacing.md, marginBottom: 4 },
+  section: { fontSize: 12.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.5, marginTop: spacing.md, marginBottom: 4 },
   payRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   payText: { flex: 1, fontSize: 13, color: colors.onSurfaceSecondary },
   payAmt: { fontSize: 13, fontWeight: "800", color: colors.success },

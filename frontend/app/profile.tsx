@@ -1335,7 +1335,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   bizLogoPlaceholderText: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "700",
   },
@@ -1359,7 +1359,7 @@ const styles = StyleSheet.create({
   },
   bizLogoHint: {
     marginTop: spacing.md,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "600",
     textAlign: "center",
@@ -1448,7 +1448,7 @@ const styles = StyleSheet.create({
   },
   regenBtnText: {
     color: colors.brandPrimary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.3,
   },
@@ -1609,7 +1609,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   revokeBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.error,
     letterSpacing: 0.3,

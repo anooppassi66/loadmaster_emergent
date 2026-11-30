@@ -1690,7 +1690,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   readOnlyHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.muted,
     marginTop: 4,

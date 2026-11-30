@@ -119,7 +119,7 @@ export function PickerModal({
         <View style={styles.grabber} />
         <View style={styles.headerRow}>
           <Text style={styles.title}>{title}</Text>
-          <Pressable onPress={onClose} testID="picker-close" hitSlop={4} style={styles.closeBtn} accessibilityLabel="Close">
+          <Pressable onPress={onClose} testID="picker-close" hitSlop={8} style={styles.closeBtn} accessibilityLabel="Close">
             <Text style={styles.close}>✕</Text>
           </Pressable>
         </View>

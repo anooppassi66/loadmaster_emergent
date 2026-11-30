@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   heroLbl: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.brandPrimary,
     letterSpacing: 0.5,
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   heroSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.brandPrimary,
     opacity: 0.75,
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandTertiary,
   },
   chipTxt: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.brandPrimary,
     letterSpacing: 0.3,

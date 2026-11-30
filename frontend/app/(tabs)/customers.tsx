@@ -839,7 +839,7 @@ const styles = StyleSheet.create({
   },
   appliedChipText: {
     color: colors.brandPrimary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.2,
   },
@@ -848,7 +848,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   resetAllText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: "#DC2626",
     textDecorationLine: "underline",

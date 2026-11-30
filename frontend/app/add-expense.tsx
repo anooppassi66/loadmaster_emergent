@@ -728,7 +728,7 @@ const styles = StyleSheet.create({
   section: {
     color: colors.muted,
     fontWeight: "800",
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.8,
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
@@ -747,7 +747,7 @@ const styles = StyleSheet.create({
   },
 
   rowCat: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
-  rowNote: { fontSize: 11, color: colors.muted, marginTop: 2 },
+  rowNote: { fontSize: 12, color: colors.muted, marginTop: 2 },
   rowAmt: {
     fontFamily: monoFont,
     fontSize: 14,
@@ -761,7 +761,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   paymentSourceLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.muted,
     letterSpacing: 0.5,
@@ -795,7 +795,7 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   paymentSourceHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.muted,
     lineHeight: 15,
@@ -815,7 +815,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   advanceBalPill: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.brandPrimary,
     backgroundColor: colors.brandTertiary,

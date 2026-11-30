@@ -231,7 +231,7 @@ function TruckConnector({ testID }: { testID?: string }) {
 const styles = StyleSheet.create({
   wrapDriver: { alignItems: "flex-start", marginTop: spacing.xs },
   stepDriver: { width: 56, alignItems: "center", gap: 4 },
-  stepLabelDriver: { fontSize: 10.5, textAlign: "center" },
+  stepLabelDriver: { fontSize: 11.5, textAlign: "center" },
   connectorDriver: { marginHorizontal: -14, marginTop: 6 },
   truckTrack: { overflow: "visible", justifyContent: "center" },
   truckFill: {
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandPrimary,
   },
   stepLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "600",
     color: colors.muted,
     letterSpacing: 0.2,

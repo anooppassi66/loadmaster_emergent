@@ -79,7 +79,7 @@ function DayStat({ label, value, color }: { label: string; value: string; color?
 
 const styles = StyleSheet.create({
   label: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.6,
@@ -99,9 +99,9 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: 2,
   },
-  cardLabel: { fontSize: 11, fontWeight: "900", color: "#92400E", letterSpacing: 0.5 },
+  cardLabel: { fontSize: 12, fontWeight: "900", color: "#92400E", letterSpacing: 0.5 },
   cardBig: { fontFamily: monoFont, fontSize: 15, fontWeight: "900", color: colors.onSurface, marginTop: 2 },
-  cardDue: { fontSize: 11, fontWeight: "800", color: "#B45309" },
+  cardDue: { fontSize: 12, fontWeight: "800", color: "#B45309" },
   total: {
     flexDirection: "row",
     alignItems: "center",
@@ -113,8 +113,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.md,
   },
-  totalLabel: { fontSize: 11, fontWeight: "900", color: colors.error, letterSpacing: 0.5 },
-  totalSub: { fontSize: 11, fontWeight: "700", color: colors.muted, marginTop: 2, lineHeight: 15 },
+  totalLabel: { fontSize: 12, fontWeight: "900", color: colors.error, letterSpacing: 0.5 },
+  totalSub: { fontSize: 12, fontWeight: "700", color: colors.muted, marginTop: 2, lineHeight: 15 },
   totalAmt: {
     fontFamily: monoFont,
     fontSize: 20,
@@ -132,6 +132,6 @@ const styles = StyleSheet.create({
   dayTitle: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginBottom: spacing.sm },
   dayStats: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   dayStat: { flexGrow: 1, minWidth: 64 },
-  dayStatLabel: { fontSize: 11, fontWeight: "700", color: colors.muted },
+  dayStatLabel: { fontSize: 12, fontWeight: "700", color: colors.muted },
   dayStatValue: { fontFamily: monoFont, fontSize: 13, fontWeight: "800", color: colors.onSurface, marginTop: 2 },
 });

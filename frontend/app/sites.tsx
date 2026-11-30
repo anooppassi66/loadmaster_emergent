@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, color: colors.muted, marginTop: 2 },
   remChip: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", marginTop: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.brandTertiary, maxWidth: "100%" },
   remChipDue: { backgroundColor: colors.errorBg },
-  remText: { fontSize: 11, fontWeight: "700", color: colors.brand, flexShrink: 1 },
+  remText: { fontSize: 12, fontWeight: "700", color: colors.brand, flexShrink: 1 },
   actions: { flexDirection: "row", gap: 6 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceSecondary, alignItems: "center", justifyContent: "center" },
   empty: { alignItems: "center", paddingVertical: 48, gap: 6 },

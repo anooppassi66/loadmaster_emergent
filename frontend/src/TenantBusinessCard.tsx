@@ -74,7 +74,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
     marginRight: spacing.sm,
   },
-  kicker: { fontSize: 10, fontWeight: "800", color: colors.muted, letterSpacing: 0.4 },
+  kicker: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.4 },
   title: { fontSize: 16, fontWeight: "800", color: colors.onSurface },
   row: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 3 },
   rowText: { flex: 1, fontSize: 13, color: colors.onSurfaceSecondary },

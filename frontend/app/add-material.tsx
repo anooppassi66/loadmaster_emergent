@@ -309,7 +309,7 @@ export default function AddMaterialScreen() {
 const styles = StyleSheet.create({
   subHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.md },
   subLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.divider },
-  subHeadText: { fontSize: 10.5, fontWeight: "800", letterSpacing: 0.8, color: colors.muted },
+  subHeadText: { fontSize: 11.5, fontWeight: "800", letterSpacing: 0.8, color: colors.muted },
   rowMain: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: spacing.md },
   rowEditing: { backgroundColor: colors.brandTertiary },
   rowText: { color: colors.brand, fontSize: 15, fontWeight: "700" },

@@ -893,14 +893,14 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   typeChipHint: {
-    fontSize: 10,
+    fontSize: 11,
     color: colors.muted,
     marginTop: 2,
     fontWeight: "700",
   },
   hintText: {
     color: colors.muted,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     marginTop: -8,
     marginBottom: spacing.md,
@@ -940,14 +940,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   loginHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.muted,
     marginTop: 2,
     lineHeight: 14,
   },
   loginPhoneHint: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "700",
     marginTop: -6,
@@ -960,7 +960,7 @@ const styles = StyleSheet.create({
   },
   inlineErrText: {
     color: colors.error,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     marginTop: -6,
     marginBottom: spacing.sm,

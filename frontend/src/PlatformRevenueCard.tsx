@@ -67,7 +67,7 @@ export function PlatformRevenueCard({ refreshKey }: { refreshKey?: number }) {
         <Text style={[styles.muted, { marginBottom: spacing.sm }]}>Refunds deducted: {rupees(sum.refunded)}</Text>
       ) : null}
       {failed ? (
-        <Text style={styles.muted}>Couldn't load income. Check your internet.</Text>
+        <Text style={styles.muted}>Couldn&apos;t load income. Check your internet.</Text>
       ) : !rows ? (
         <ActivityIndicator color={colors.brandPrimary} style={{ marginVertical: spacing.md }} />
       ) : (

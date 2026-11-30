@@ -1591,7 +1591,7 @@ const styles = StyleSheet.create({
   emptyItemsTitle: { fontSize: 15, fontWeight: "800", color: colors.brandPrimary, marginTop: 4 },
   emptyItemsSub: { fontSize: 12, color: colors.muted },
   lineDesc: { fontSize: 12, color: colors.muted, marginTop: 1 },
-  moreTitle: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.8, marginBottom: spacing.sm },
+  moreTitle: { fontSize: 12, fontWeight: "800", color: colors.muted, letterSpacing: 0.8, marginBottom: spacing.sm },
   secCard: {
     backgroundColor: colors.surface,
     borderRadius: 16,
@@ -1639,7 +1639,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   lineCardOpen: { borderColor: colors.border },
-  secTitle: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.8, marginBottom: spacing.sm, marginTop: spacing.sm },
+  secTitle: { fontSize: 12, fontWeight: "800", color: colors.muted, letterSpacing: 0.8, marginBottom: spacing.sm, marginTop: spacing.sm },
   custMeta: { fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary, marginTop: -8, marginBottom: spacing.lg, fontFamily: monoFont },
   inlineLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44, marginTop: -8, marginBottom: spacing.sm },
   inlineText: { flex: 1, fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },

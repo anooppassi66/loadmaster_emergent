@@ -1856,7 +1856,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   summaryLbl: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.brandPrimary,
     letterSpacing: 0.5,
@@ -1909,7 +1909,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   summaryCellLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
     color: colors.brandPrimary,
     letterSpacing: 0.3,
@@ -1968,7 +1968,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sectionSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.muted,
     marginTop: -2,
@@ -2212,7 +2212,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   advSecDateSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.muted,
     marginTop: 2,
@@ -2258,7 +2258,7 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   advSecRowSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.muted,
     marginTop: 2,
@@ -2343,7 +2343,7 @@ const styles = StyleSheet.create({
   },
   advSecPayPillTxt: {
     color: colors.onBrand,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     letterSpacing: 0.4,
   },
@@ -2360,7 +2360,7 @@ const styles = StyleSheet.create({
   },
   advSecDeletePillTxt: {
     color: colors.danger,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     letterSpacing: 0.4,
   },
@@ -2379,7 +2379,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   editLbl: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,

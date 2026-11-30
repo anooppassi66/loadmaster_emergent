@@ -987,7 +987,7 @@ const st = StyleSheet.create({
     color: colors.onSurface,
   },
   cardNote: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     marginTop: spacing.sm,
     marginBottom: spacing.md,

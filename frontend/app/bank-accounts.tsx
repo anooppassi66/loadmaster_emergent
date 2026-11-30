@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   bank: { fontSize: 15, fontWeight: "700", color: colors.onSurface, flexShrink: 1 },
   primary: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.brandTertiary },
-  primaryText: { fontSize: 11, fontWeight: "700", color: colors.brand },
+  primaryText: { fontSize: 12, fontWeight: "700", color: colors.brand },
   acc: { fontSize: 16, fontWeight: "700", color: colors.onSurface, marginTop: 6, letterSpacing: 0.5 },
   sub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   chequeRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },

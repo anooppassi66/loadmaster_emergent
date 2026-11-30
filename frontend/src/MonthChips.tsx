@@ -55,7 +55,7 @@ export function MonthChips({
 
 const styles = StyleSheet.create({
   scroll: { flexGrow: 0 },
-  row: { gap: 6, paddingBottom: 12 },
+  row: { gap: 6, paddingBottom: 12, paddingRight: 24 },
   chip: {
     height: 36,
     paddingHorizontal: 12,

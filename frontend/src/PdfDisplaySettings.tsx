@@ -128,5 +128,5 @@ const styles = StyleSheet.create({
   },
   optOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
   optLabel: { fontSize: 14, fontWeight: "600", color: colors.onSurface },
-  optHint: { fontSize: 11, color: colors.muted, marginTop: 1 },
+  optHint: { fontSize: 12, color: colors.muted, marginTop: 1 },
 });

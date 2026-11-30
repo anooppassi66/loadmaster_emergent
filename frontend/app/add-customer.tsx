@@ -627,7 +627,7 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   typeHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.muted,
     lineHeight: 15,
@@ -683,7 +683,7 @@ const styles = StyleSheet.create({
   },
   gstHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 },
   gstHeadText: { fontSize: 12, fontWeight: "800" },
-  gstLabel: { fontSize: 11, fontWeight: "700", color: colors.muted },
+  gstLabel: { fontSize: 12, fontWeight: "700", color: colors.muted },
   ledgerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   ledgerVal: { flex: 1, fontSize: 14, fontWeight: "800", color: colors.onSurface },
   editChip: {
@@ -696,8 +696,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandTertiary,
   },
   editText: { fontSize: 12, fontWeight: "800", color: colors.brandPrimary },
-  gstSub: { fontSize: 11, color: colors.muted, fontWeight: "600", marginTop: 2, lineHeight: 15 },
-  nameHint: { fontSize: 11, color: colors.muted, fontWeight: "600", marginTop: -8, marginBottom: spacing.md },
+  gstSub: { fontSize: 12, color: colors.muted, fontWeight: "600", marginTop: 2, lineHeight: 15 },
+  nameHint: { fontSize: 12, color: colors.muted, fontWeight: "600", marginTop: -8, marginBottom: spacing.md },
   contactBtnText: {
     // No longer rendered — kept so any old imports don't break.
     display: "none",

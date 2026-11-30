@@ -120,13 +120,49 @@ export function tr(s: string, lang: Lang = current): string {
   if (lang === "en" || !s) return s;
   const k = s.trim();
   if (!k || k.length > 120) return s;
-  let hit = DICTS[lang][k.toLowerCase()];
-  if (!hit) {
-    // "Customer *" / "Vehicle Number:" / "+ Add New Customer" → translate the bare label.
-    const m = k.match(/^(\+\s*)?(.*?)(\s*[*:])?$/);
-    const base = m && (m[1] || m[3]) ? DICTS[lang][m[2].trim().toLowerCase()] : undefined;
-    if (!base) return s;
-    hit = (m![1] || "") + base + (m![3] || "");
-  }
+  const hit = lookup(lang, k) ?? compose(lang, k);
+  if (hit == null) return s;
   return s === k ? hit : s.replace(k, hit);
+}
+
+function lookup(lang: Exclude<Lang, "en">, k: string): string | undefined {
+  const d = DICTS[lang];
+  const hit = d[k.toLowerCase()];
+  if (hit) return hit;
+  // "Customer *" / "Vehicle Number:" / "+ Add New Customer" / "Record Payment ·" → bare label.
+  const m = k.match(/^(\+\s*)?(.*?)(\s*[*:·•—–]\s*)?$/);
+  if (!m || !(m[1] || m[3])) return undefined;
+  const base = d[m[2].trim().toLowerCase()];
+  return base ? (m[1] || "") + base + (m[3] || "") : undefined;
+}
+
+/** "ITEMS · 17", "5 payments", "Overdue 3 days", "You'll get ₹500" →
+ *  translate the word parts, keep numbers/amounts as they are. */
+function compose(lang: Exclude<Lang, "en">, k: string, depth = 0): string | undefined {
+  if (depth > 2) return undefined;
+  const one = (p: string) => lookup(lang, p) ?? compose(lang, p, depth + 1);
+  if (k.includes(" · ")) {
+    const parts = k.split(" · ");
+    const out = parts.map((p) => one(p.trim()));
+    return out.some((x) => x != null) ? out.map((x, i) => x ?? parts[i]).join(" · ") : undefined;
+  }
+  // "% margin" / "· Received / Credited ₹X" → keep the leading mark.
+  let m = k.match(/^([·•%,—–-]+\s*)(.+)$/);
+  if (m) {
+    const t = one(m[2]);
+    return t != null ? m[1] + t : undefined;
+  }
+  m = k.match(/^([₹\d][\d,.%₹]*(?:L|K|Cr)?)\s+(.+)$/);
+  if (m) {
+    const t = one(m[2]);
+    return t != null ? `${m[1]} ${t}` : undefined;
+  }
+  m = k.match(/^(.+?)\s+([₹\d][\d,.%₹]*(?:L|K|Cr)?)(\s+.+)?$/);
+  if (m) {
+    const head = one(m[1]);
+    const tail = m[3] ? one(m[3].trim()) : "";
+    if (head == null && !tail) return undefined;
+    return `${head ?? m[1]} ${m[2]}${m[3] ? " " + (tail || m[3].trim()) : ""}`;
+  }
+  return undefined;
 }

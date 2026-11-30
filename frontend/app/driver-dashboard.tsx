@@ -1982,7 +1982,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   sectionLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.8,
@@ -2054,7 +2054,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   dutyPillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.onSurfaceSecondary,
   },
@@ -2149,7 +2149,7 @@ const styles = StyleSheet.create({
     fontFamily: monoFont,
   },
   statSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.muted,
     marginTop: 2,
@@ -2341,7 +2341,7 @@ const styles = StyleSheet.create({
   heroLink: { flexDirection: "row", alignItems: "center", alignSelf: "flex-end", gap: 2, minHeight: 36, marginTop: 4 },
   heroLinkText: { fontSize: 13, fontWeight: "700", color: colors.brandPrimary },
   tripsMeta: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
-  actionSub: { fontSize: 11.5, fontWeight: "700", color: colors.onSurfaceSecondary, fontFamily: monoFont, marginTop: -2 },
+  actionSub: { fontSize: 12.5, fontWeight: "700", color: colors.onSurfaceSecondary, fontFamily: monoFont, marginTop: -2 },
   monthSalaryLabel: {
     fontSize: 13,
     fontWeight: "700",
@@ -2399,7 +2399,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   bhattaGroup: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.8,
     marginTop: spacing.sm,
@@ -2427,7 +2427,7 @@ const styles = StyleSheet.create({
   },
   bhattaDayTotal: {
     fontFamily: monoFont,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     marginTop: 1,
@@ -2447,7 +2447,7 @@ const styles = StyleSheet.create({
   },
   bhattaPendingPillText: {
     color: "#92400E",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.5,
   },
@@ -2480,12 +2480,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   bhattaNote: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     marginTop: 2,
   },
   bhattaPaidAt: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     marginTop: 2,
   },
@@ -2499,7 +2499,7 @@ const styles = StyleSheet.create({
   },
   bhattaPaidPillText: {
     color: "#065F46",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.6,
   },
@@ -2553,7 +2553,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   breakdownSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.muted,
   },
@@ -2572,7 +2572,7 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   breakdownHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.onSurfaceSecondary,
     marginTop: 2,
@@ -2808,7 +2808,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FEF3C7",
   },
   tripDatePillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: "#B45309",
     letterSpacing: 0.6,
@@ -2822,7 +2822,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandSecondary,
   },
   tripDcPillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     color: colors.onBrandSecondary,
     letterSpacing: 0.6,
@@ -2835,7 +2835,7 @@ const styles = StyleSheet.create({
   },
   tripStatusPillText: {
     color: "#FFFFFF",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     letterSpacing: 0.6,
   },
@@ -2880,7 +2880,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  reviewChipText: { fontSize: 11.5, fontWeight: "700", color: colors.warningStrong },
+  reviewChipText: { fontSize: 12.5, fontWeight: "700", color: colors.warningStrong },
   qtyStrip: {
     flexDirection: "row",
     backgroundColor: colors.surfaceSecondary,
@@ -2892,7 +2892,7 @@ const styles = StyleSheet.create({
   },
   qtyCell: { flex: 1, alignItems: "center", paddingHorizontal: 4 },
   qtyCellDivider: { borderLeftWidth: 1, borderLeftColor: colors.border },
-  qtyLabel: { fontSize: 11, fontWeight: "600", color: colors.muted },
+  qtyLabel: { fontSize: 12, fontWeight: "600", color: colors.muted },
   qtyValue: { fontSize: 14, fontWeight: "800", color: colors.onSurface, marginTop: 1 },
   tripActionRow: {
     flexDirection: "row",

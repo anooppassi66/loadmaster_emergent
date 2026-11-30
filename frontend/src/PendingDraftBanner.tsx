@@ -108,7 +108,7 @@ const s = StyleSheet.create({
     marginBottom: spacing.md,
   },
   title: { fontSize: 13, fontWeight: "800", color: colors.warningStrong },
-  sub: { fontSize: 11.5, color: colors.warningStrong, marginTop: 1 },
+  sub: { fontSize: 12.5, color: colors.warningStrong, marginTop: 1 },
   btn: {
     minHeight: 36,
     paddingHorizontal: 12,

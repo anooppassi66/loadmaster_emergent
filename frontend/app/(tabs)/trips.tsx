@@ -2071,7 +2071,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   greetSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.muted,
     marginTop: 2,
@@ -2162,7 +2162,7 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     color: colors.brandPrimary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.2,
   },
@@ -2178,7 +2178,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   resetAllText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.error,
     textDecorationLine: "underline",
@@ -2407,7 +2407,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.warningBg,
   },
-  lpChipText: { fontSize: 11, fontWeight: "700", color: colors.warningStrong },
+  lpChipText: { fontSize: 12, fontWeight: "700", color: colors.warningStrong },
   sumStrip: {
     flexDirection: "row",
     alignItems: "center",
@@ -2430,7 +2430,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     flexShrink: 1,
   },
-  vehPillText: { fontSize: 11, fontWeight: "800", color: colors.brand, letterSpacing: 0.3 },
+  vehPillText: { fontSize: 12, fontWeight: "800", color: colors.brand, letterSpacing: 0.3 },
   infoLine: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 },
   lineIcon: { alignSelf: "flex-start", marginTop: 2 },
   routeLine: { flexDirection: "row", alignItems: "center", gap: 3, minHeight: 18 },
@@ -2454,7 +2454,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   draftChipDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.warning },
-  draftChipText: { fontSize: 11.5, fontWeight: "700", color: colors.warningStrong },
+  draftChipText: { fontSize: 12.5, fontWeight: "700", color: colors.warningStrong },
   qtyTotal: { fontSize: 12.5, fontWeight: "800", color: colors.onSurface },
   draftPillRow: {
     marginBottom: 6,
@@ -2468,7 +2468,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   draftPillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     letterSpacing: 0.4,
   },
@@ -2480,7 +2480,7 @@ const styles = StyleSheet.create({
   },
   compactMat: { flex: 1, minWidth: 0, fontSize: 12.5, color: colors.onSurfaceSecondary, fontWeight: "600" },
   compactMatName: { fontWeight: "700", color: colors.onSurface },
-  compactQty: { fontFamily: monoFont, fontSize: 11, fontWeight: "600", color: colors.muted, marginTop: 1 },
+  compactQty: { fontFamily: monoFont, fontSize: 12, fontWeight: "600", color: colors.muted, marginTop: 1 },
   docIcons: { flexDirection: "row", gap: 6 },
   docIcon: {
     width: 28,
@@ -2598,7 +2598,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   routeLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     color: colors.muted,
     letterSpacing: 0.6,
@@ -2642,7 +2642,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontStyle: "italic",
   },
@@ -2668,7 +2668,7 @@ const styles = StyleSheet.create({
   },
   userChipText: {
     color: colors.brand,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.2,
     flexShrink: 1,
@@ -2733,10 +2733,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  meta: { fontSize: 11, color: colors.muted },
+  meta: { fontSize: 12, color: colors.muted },
   metaPill: {
     flexShrink: 0,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
     color: colors.onSurfaceSecondary,
     backgroundColor: colors.surfaceTertiary,
@@ -2792,7 +2792,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   walletLbl: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.brandPrimary,
     letterSpacing: 0.4,
@@ -2806,7 +2806,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   walletSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.brandPrimary,
     opacity: 0.75,

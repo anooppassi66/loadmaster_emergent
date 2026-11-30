@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   muted: { fontSize: 12, color: colors.muted, fontWeight: "600", flexShrink: 1 },
   amount: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
   chip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },
-  chipText: { fontSize: 11, fontWeight: "800" },
+  chipText: { fontSize: 12, fontWeight: "800" },
   ewbLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.divider },
   ewbNo: { fontSize: 13, fontWeight: "800", color: colors.onSurface, letterSpacing: 0.3, flexShrink: 0 },
   cta: { fontSize: 13, fontWeight: "800", color: colors.brandPrimary },

@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
   leftLabelText: {
     color: "#0F172A",
     fontWeight: "900",
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.4,
     lineHeight: 14,
   },
@@ -854,7 +854,7 @@ const styles = StyleSheet.create({
   tagLine: { width: 28, height: 1, backgroundColor: "#0F172A" },
   tagText: {
     color: "#0F172A",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 1.6,
     marginHorizontal: 8,
@@ -949,7 +949,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginLeft: 6,
     color: colors.error,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
   },
   inputFocused: { borderColor: colors.brand, borderWidth: 1.5 },
@@ -986,7 +986,7 @@ const styles = StyleSheet.create({
   },
   materialChip: {
     color: colors.onSurface,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
     letterSpacing: 0.5,
   },
@@ -1080,7 +1080,7 @@ const styles = StyleSheet.create({
   tagline: {
     marginHorizontal: 8,
     color: "#334155",
-    fontSize: 11,
+    fontSize: 12,
     fontStyle: "italic",
     fontWeight: "700",
   },

@@ -1884,7 +1884,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.divider,
     paddingTop: 12,
   },
-  statsCaption: { fontSize: 11, fontWeight: "600", color: colors.muted, marginBottom: 4 },
+  statsCaption: { fontSize: 12, fontWeight: "600", color: colors.muted, marginBottom: 4 },
   metaLine: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
   metaLineText: { fontSize: 13, color: colors.muted, fontWeight: "500", flexShrink: 1 },
   pinBackdrop: {
@@ -1943,7 +1943,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   summaryCell: { flex: 1, alignItems: "center", paddingHorizontal: 4 },
-  summaryLabel: { fontSize: 11, fontWeight: "600", color: colors.muted, textAlign: "center" },
+  summaryLabel: { fontSize: 12, fontWeight: "600", color: colors.muted, textAlign: "center" },
   summaryValue: { fontFamily: monoFont, fontSize: 15, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
   dashedAddBtn: {
     height: 44,
@@ -2010,7 +2010,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   bhattaGroup: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.8,
     marginTop: spacing.sm,
@@ -2038,7 +2038,7 @@ const styles = StyleSheet.create({
   },
   bhattaDayTotal: {
     fontFamily: monoFont,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     marginTop: 1,
@@ -2055,7 +2055,7 @@ const styles = StyleSheet.create({
   },
   bhattaDayClearText: {
     color: "#FFFFFF",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "900",
   },
   bhattaLoad: {
@@ -2073,7 +2073,7 @@ const styles = StyleSheet.create({
   },
   bhattaPendingPillText: {
     color: "#92400E",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.5,
   },
@@ -2104,12 +2104,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   bhattaNote: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     marginTop: 2,
   },
   bhattaPaidAt: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     marginTop: 2,
   },
@@ -2125,7 +2125,7 @@ const styles = StyleSheet.create({
   },
   bhattaPayText: {
     color: "#FFFFFF",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.5,
   },
@@ -2149,7 +2149,7 @@ const styles = StyleSheet.create({
   },
   bhattaPaidPillText: {
     color: "#065F46",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.6,
   },
@@ -2323,7 +2323,7 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   breakdownHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.onSurfaceSecondary,
     marginTop: 2,
@@ -2393,7 +2393,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.divider,
   },
   historyTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.6,
@@ -2480,7 +2480,7 @@ const styles = StyleSheet.create({
   calWeekday: {
     flex: 1,
     textAlign: "center",
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -2524,7 +2524,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   legendText: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "700",
   },

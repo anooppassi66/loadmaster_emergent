@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
   cardMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
   cardGstin: {
     fontFamily: monoFont,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     marginTop: 2,
   },
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
   },
   cardTaxable: {
     fontFamily: monoFont,
-    fontSize: 10,
+    fontSize: 11,
     color: colors.muted,
     marginTop: 2,
   },

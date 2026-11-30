@@ -694,7 +694,7 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   rowSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   rowAmt: { fontFamily: monoFont, fontSize: 14, fontWeight: "800" },
-  rowBal: { fontFamily: monoFont, fontSize: 11, color: colors.muted, marginTop: 2 },
+  rowBal: { fontFamily: monoFont, fontSize: 12, color: colors.muted, marginTop: 2 },
   footer: {
     position: "absolute",
     left: 0,

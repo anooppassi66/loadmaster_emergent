@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   sectionHead: { color: colors.muted, fontWeight: "700", fontSize: 12, letterSpacing: 0.6 },
-  sectionNote: { color: colors.muted, fontWeight: "600", fontSize: 11.5 },
+  sectionNote: { color: colors.muted, fontWeight: "600", fontSize: 12.5 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -471,9 +471,9 @@ const styles = StyleSheet.create({
   linkText: { fontSize: 13, fontWeight: "800", color: colors.brandPrimary },
   logoImg: { width: "100%", height: "100%", resizeMode: "contain" },
   logoPlaceholder: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6 },
-  placeholderText: { fontSize: 11, color: colors.muted, fontWeight: "700" },
+  placeholderText: { fontSize: 12, color: colors.muted, fontWeight: "700" },
   hint: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "600",
     textAlign: "center",

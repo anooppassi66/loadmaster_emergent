@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   previewBox: { height: 200, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, overflow: "hidden", backgroundColor: "#FFFFFF" },
   card: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.sm },
   dim: { opacity: 0.45 },
-  section: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
+  section: { fontSize: 12, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
   seg: { flexDirection: "row", borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
   segBtn: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, backgroundColor: colors.surface },
   segOn: { backgroundColor: colors.brandTertiary },

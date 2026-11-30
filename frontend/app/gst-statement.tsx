@@ -865,13 +865,7 @@ export default function GstStatementScreen() {
                     {formatDate(it.date).replace(/\s\d{4}$/, "")} • {displayInvNo(it.number)}
                   </Text>
                   <View style={styles.invTaxWrap}>
-                    <Text
-                      style={styles.invGstin}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.8}
-                      maxFontSizeMultiplier={1.1}
-                    >
+                    <Text style={styles.invGstin} maxFontSizeMultiplier={1.1}>
                       Taxable {formatCurrency(it.subTotal || 0)}
                     </Text>
                     <Text
@@ -1098,15 +1092,15 @@ const styles = StyleSheet.create({
   lockChipOn: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
   lockChipText: { fontSize: 12.5, fontWeight: "700", color: colors.onSurface },
   lockInput: { minHeight: input.height, borderRadius: input.radius, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 14, color: colors.onSurface, marginBottom: spacing.md },
-  lockHistTitle: { fontSize: 10.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
-  lockHistText: { fontSize: 11.5, fontWeight: "600", color: colors.muted },
+  lockHistTitle: { fontSize: 11.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
+  lockHistText: { fontSize: 12.5, fontWeight: "600", color: colors.muted },
   cnSummary: { backgroundColor: colors.errorBg, borderRadius: 14, padding: spacing.md, marginBottom: spacing.sm, gap: 6 },
   cnSumText: { fontSize: 12, fontWeight: "700", color: colors.error },
   cnNetRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  cnNetLbl: { fontSize: 11, fontWeight: "800", color: colors.onSurface, letterSpacing: 0.4 },
+  cnNetLbl: { fontSize: 12, fontWeight: "800", color: colors.onSurface, letterSpacing: 0.4 },
   cnNetVal: { fontSize: 16, fontWeight: "900", color: colors.onSurface },
   cnTag: { marginLeft: 6, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.errorBg },
-  cnTagText: { fontSize: 10, fontWeight: "900", color: colors.error },
+  cnTagText: { fontSize: 11, fontWeight: "900", color: colors.error },
 
   screen: { flex: 1, backgroundColor: colors.surfaceSecondary },
   headerIconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.12)" },
@@ -1175,9 +1169,9 @@ const styles = StyleSheet.create({
   invDivider: { fontSize: 12, fontWeight: "400", color: colors.border },
   invDate: { flexShrink: 0, fontSize: 12.5, color: colors.muted },
   invCustomer: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: "600", color: colors.onSurface },
-  invGstin: { flexShrink: 1, fontSize: 11.5, color: colors.muted },
-  invTaxWrap: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", flexShrink: 1, minWidth: 0 },
-  invGstAmt: { flexShrink: 0, marginLeft: 4, fontSize: 11.5, fontWeight: "700", color: colors.onSurface },
+  invGstin: { flexShrink: 1, fontSize: 12.5, color: colors.muted },
+  invTaxWrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", flexShrink: 1, minWidth: 0 },
+  invGstAmt: { flexShrink: 0, marginLeft: 4, fontSize: 12.5, fontWeight: "700", color: colors.onSurface },
   invAmountWrap: {
     alignSelf: "stretch",
     flexDirection: "row",
@@ -1206,7 +1200,7 @@ const styles = StyleSheet.create({
   detailHead: { flexDirection: "row", alignItems: "flex-start", marginBottom: spacing.sm },
   detailNo: { fontSize: 17, fontWeight: "900", color: colors.brandPrimary },
   detailMeta: { fontSize: 13, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
-  detailGstin: { fontSize: 11, fontWeight: "700", color: colors.muted, marginTop: 2 },
+  detailGstin: { fontSize: 12, fontWeight: "700", color: colors.muted, marginTop: 2 },
   itemRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -1216,8 +1210,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   itemName: { fontSize: 13, fontWeight: "800", color: colors.onSurface },
-  itemMeta: { fontSize: 11, fontWeight: "700", color: colors.muted, marginTop: 2 },
-  itemTax: { fontSize: 11, fontWeight: "700", color: colors.onSurfaceSecondary, marginTop: 2 },
+  itemMeta: { fontSize: 12, fontWeight: "700", color: colors.muted, marginTop: 2 },
+  itemTax: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary, marginTop: 2 },
   itemTotal: { fontSize: 13, fontWeight: "900", color: colors.onSurface },
   detailTotals: { marginTop: spacing.sm },
   detailTotalRow: {

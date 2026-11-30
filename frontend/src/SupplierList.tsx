@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 16, fontWeight: "800", color: colors.warningStrong },
   name: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   meta: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  lastSeen: { fontSize: 11, color: colors.muted, marginTop: 3 },
+  lastSeen: { fontSize: 12, color: colors.muted, marginTop: 3 },
   amt: { fontFamily: monoFont, fontSize: 15, fontWeight: "800", color: colors.error },
-  amtLbl: { fontSize: 11, color: colors.muted, marginTop: 2 },
+  amtLbl: { fontSize: 12, color: colors.muted, marginTop: 2 },
 });
