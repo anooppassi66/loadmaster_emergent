@@ -528,7 +528,6 @@ export default function ProfileScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="My Profile"
-        subtitle="Update your name, phone & PIN"
         right={
           <Pressable
             testID="profile-logout-btn"

@@ -160,7 +160,7 @@ export default function BankAccountsScreen() {
 
   return (
     <View style={styles.root} testID="bank-accounts-screen">
-      <ScreenHeader title="Bank Accounts" subtitle="Save once · share on WhatsApp" fallbackHref="/(tabs)" />
+      <ScreenHeader title="Bank Accounts" fallbackHref="/(tabs)" />
       <FlatList
         data={rows}
         keyExtractor={(b) => b.id}

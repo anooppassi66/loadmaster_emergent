@@ -114,7 +114,6 @@ export default function AddLoadingPointScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Loading Points"
-        subtitle="Save your quarries & plants with GPS pin"
         fallbackHref="/manage"
       />
       <KeyboardAvoidingView

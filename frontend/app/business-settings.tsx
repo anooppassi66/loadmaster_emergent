@@ -162,7 +162,7 @@ export default function BusinessSettingsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Business Settings" subtitle="Company, GST & bank details for your bills" />
+      <ScreenHeader title="Business Settings" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}

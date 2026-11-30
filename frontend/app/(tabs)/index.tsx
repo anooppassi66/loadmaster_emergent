@@ -798,7 +798,7 @@ export default function HomeScreen() {
                   threeCol
                   iconSet="mdi"
                   iconName="clipboard-plus-outline"
-                  label="Create Trip"
+                  label="New Trip"
                   onPress={() => router.push("/create-new-trip")}
                   iconColor="#2563EB"
                   disabled={!hasAccess(me, "canAccessTrips")}
@@ -809,7 +809,7 @@ export default function HomeScreen() {
                   threeCol
                   iconSet="mdi"
                   iconName="clipboard-list-outline"
-                  label="Assign Trip"
+                  label="Trip Overview"
                   onPress={() => router.push("/trip-overview")}
                   iconColor="#7C3AED"
                   badge={newTripCount}
@@ -910,7 +910,7 @@ export default function HomeScreen() {
                 compact
                 iconSet="mdi"
                 iconName="truck-plus-outline"
-                label="Book Trip"
+                label="New Trip"
                 onPress={() => router.push("/create-new-trip")}
                 iconColor={colors.brand}
               />
@@ -976,7 +976,7 @@ export default function HomeScreen() {
                 compact
                 iconSet="mdi"
                 iconName="clipboard-account-outline"
-                label="Assign Trip"
+                label="Trip Overview"
                 onPress={() => router.push("/trip-overview")}
                 iconColor={colors.brand}
                 badge={newTripCount}
@@ -1225,7 +1225,7 @@ export default function HomeScreen() {
             ? [
                 {
                   key: "add-trip",
-                  label: "Add Trip (manual entry)",
+                  label: "Manual Trip Entry",
                   ionicon: "add-circle-outline",
                   tone: "brand" as const,
                   testID: "home-action-add-trip",

@@ -124,7 +124,6 @@ export default function VehicleRoiScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Vehicle ROI"
-        subtitle="Profit per truck  idle days"
         onBack={() => router.back()}
         right={
           <Pressable

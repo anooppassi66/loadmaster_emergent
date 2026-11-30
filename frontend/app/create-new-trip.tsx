@@ -287,9 +287,7 @@ export default function CreateNewTripScreen() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
-        title="Book Trip"
-        subtitle="Quick booking — loading details later"
-        onBack={() => router.back()}
+        title="New Trip"
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}

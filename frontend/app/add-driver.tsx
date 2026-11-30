@@ -353,7 +353,7 @@ export default function AddDriverScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={editing ? "Edit Driver" : "Add Driver"}
-        subtitle={editing ? "Update driver details" : "Enter driver details"}
+        subtitle={editing ? "Update driver details" : undefined}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

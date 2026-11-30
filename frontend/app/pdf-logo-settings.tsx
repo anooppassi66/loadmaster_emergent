@@ -125,7 +125,6 @@ export default function PdfLogoSettings() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="PDF Logo & Header"
-        subtitle="Applies to all bill PDFs"
         right={
           <Pressable onPress={reset} hitSlop={8} style={styles.resetBtn} testID="pls-reset" accessibilityRole="button">
             <Ionicons name="refresh" size={15} color="#fff" />

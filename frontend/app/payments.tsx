@@ -231,7 +231,7 @@ export default function PaymentsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       {user && user.role !== "super_admin" ? <Redirect href={"/received-payments" as any} /> : null}
-      <ScreenHeader title="Subscription Payments" subtitle="Online, manual & trial — one ledger" />
+      <ScreenHeader title="Subscription Payments" />
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {FILTERS.map((f) => {

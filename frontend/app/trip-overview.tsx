@@ -417,7 +417,6 @@ export default function TripOverviewScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title="Trip Overview"
-        subtitle="Assign drivers to new & pending trips"
       />
       <SegmentTabs
         testIDPrefix="trip-overview-tab"
@@ -449,7 +448,7 @@ export default function TripOverviewScreen() {
             </Text>
             <Text style={styles.emptyHint}>
               {active === "new"
-                ? "Tap Book Trip below to add one."
+                ? "Tap New Trip below to add one."
                 : active === "pending"
                   ? "Trips whose date is in the past and haven't been loaded yet show up here."
                   : "Trips you cancel appear here — Reload re-opens them for Loading, Delete removes them forever."}
@@ -541,7 +540,7 @@ export default function TripOverviewScreen() {
 
       <PrimaryFab
         testID="trip-overview-fab-create"
-        label="Book Trip"
+        label="New Trip"
         collapsed={fab.collapsed}
         onPress={() => router.push("/create-new-trip")}
         bottom={insets.bottom + spacing.lg}

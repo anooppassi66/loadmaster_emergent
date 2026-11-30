@@ -127,7 +127,6 @@ export default function PurchaseBillsScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={supplierId && bills[0] ? `${bills[0].sellerName} · GST Invoices` : "Invoice Tracker"}
-        subtitle="GST filing follow-up & reminders"
       />
       <SegmentTabs
         testIDPrefix="tab"

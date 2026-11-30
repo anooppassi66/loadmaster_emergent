@@ -99,7 +99,7 @@ export default function AddVehicleScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Vehicles" subtitle="Add or edit your truck numbers" />
+      <ScreenHeader title="Vehicles" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}

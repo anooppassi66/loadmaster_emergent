@@ -276,7 +276,7 @@ export default function AddCustomerScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={isSupplier ? (editing ? "Edit Supplier" : "New Supplier") : editing ? "Edit Customer" : "New Customer"}
-        subtitle={isSupplier ? "Quarry, plant or material seller" : editing ? "Update customer details" : "Add a new client"}
+        subtitle={editing ? "Update customer details" : undefined}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

@@ -1353,7 +1353,7 @@ export default function AddTripScreen() {
                 ? "Sale details will be added by Admin"
                 : editing
                   ? "Update delivery details"
-                  : "Log a new delivery"
+                  : undefined
         }
       />
       <KeyboardAvoidingView

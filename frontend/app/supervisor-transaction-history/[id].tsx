@@ -233,7 +233,6 @@ export default function SupervisorTransactionHistoryScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title={supervisor ? supervisor.name : "Transaction History"}
-        subtitle="Complete transaction history"
         onBack={() => router.back()}
       />
       <ScrollView

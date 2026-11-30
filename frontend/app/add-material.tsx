@@ -142,7 +142,7 @@ export default function AddMaterialScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Materials" subtitle="Add or edit materials & rates" />
+      <ScreenHeader title="Materials" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}

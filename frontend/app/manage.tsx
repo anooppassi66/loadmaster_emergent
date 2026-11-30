@@ -100,7 +100,7 @@ export default function ManageScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Manage" subtitle="Vehicles, materials, users & app settings" />
+      <ScreenHeader title="Manage" />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,

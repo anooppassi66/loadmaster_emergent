@@ -750,7 +750,6 @@ export default function SupervisorBalanceDetailScreen() {
       <View style={[styles.root, { paddingTop: insets.top }]}>
         <ScreenHeader
           title={isDriver ? "Driver Balance" : "Supervisor Balance"}
-          subtitle="Advances given & expenses spent"
         />
         <View style={styles.emptyBox}>
           <Text style={styles.emptyTxt}>Loading…</Text>
@@ -763,7 +762,6 @@ export default function SupervisorBalanceDetailScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title={isDriver ? driverName : supervisor?.name || ""}
-        subtitle="Advances given & expenses spent"
       />
       <ScrollView
         contentContainerStyle={{

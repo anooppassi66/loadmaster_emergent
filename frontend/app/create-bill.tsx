@@ -309,7 +309,6 @@ export default function CreateBillScreen() {
     <View style={styles.root}>
       <ScreenHeader
         title={existingId ? "Edit Bill" : "Create Bill"}
-        subtitle="Manual entry  Preview  Print"
         right={
           <Pressable
             testID="cb-open-bills"

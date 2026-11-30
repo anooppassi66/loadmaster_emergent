@@ -132,7 +132,6 @@ export default function DriverAllowancesScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Driver Daily Bhatta"
-        subtitle="Daily bhatta grid — all drivers"
         onBack={() => router.back()}
       />
       <ScrollView

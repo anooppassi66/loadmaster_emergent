@@ -391,7 +391,7 @@ export default function AddPaymentScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={editing ? "Edit Receipt" : "Receive Payment"}
-        subtitle={editing ? "Change amount, date or method" : "Record money received from a customer"}
+        subtitle={editing ? "Change amount, date or method" : undefined}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

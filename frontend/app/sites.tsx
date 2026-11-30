@@ -34,7 +34,7 @@ export default function SitesScreen() {
 
   return (
     <View style={styles.root} testID="sites-screen">
-      <ScreenHeader title="Sites" subtitle="Site & builder details" fallbackHref="/(tabs)" />
+      <ScreenHeader title="Sites" fallbackHref="/(tabs)" />
       <View style={styles.searchWrap}>
         <SearchBar testID="sites-search" placeholder="Search site, builder or location" value={q} onChangeText={setQ} />
       </View>

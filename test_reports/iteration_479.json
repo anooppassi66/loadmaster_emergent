@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend check of Audit Phase B at 390x844. Logged in as admin 6363636363/2288 with gsm:device_id=e2e-test-device-1. PASS: (1) Every New Trip entry point opens /create-new-trip with the header 'New Trip': Home tile home-action-create-new-trip, the Trip Overview FAB trip-overview-fab-create, the Trips FAB trips-add-btn (label 'New Trip'), and the supervisor tile home-sup-create-new-trip (checked with a TEST_ supervisor that was deleted afterwards). The Home tile now reads 'Trip Overview' and goes to /trip-overview. No 'Assign Trip' or 'Add New Trip' text appears on Home. (2) Booking form: Book with an empty form shows the 'Pick a customer.' toast and stays on the page. Customer (6 options), site picker (8) and material (6) all work. Tapping + gives Total loads 2 and the button 'Book 2 Trips'. The trip was NOT saved. (3) More sheet: 'Manual Trip Entry' (home-action-add-trip, hint 'Record a finished trip yourself') opens /add-trip with the header 'Add Trip'. Trips → row → Edit opens /add-trip?editId=… with 'Edit Trip / Update delivery details'. A Trip Overview card opens /add-trip?editId=… with 'Loading / Capture load details — sale added later'. (4) All 21 listed headers show only the title: Manage, Vehicles, Materials, Bank Accounts, Sites, Received Payments, Business Settings, Trip Overview, Drivers, Data Backup, Monthly Expenses Report, GST Statement, Vehicle ROI, New Trip, Add Expense, New Customer, Add Driver, Add Trip, Trip Advances (both modes). Each header is 56px high, and the title's vertical centre (y=28) lines up with the back button, so there is no gap. (5) Telugu: 'కొత్త ట్రిప్' shows on the Home tile, the Trips FAB, the Overview FAB and the create-new-trip header. 'Manual Trip Entry' shows as 'మాన్యువల్ ట్రిప్ ఎంట్రీ'. The language was switched back to English, and the DB shows users.language='en'. Minor leftovers are listed below. No deprecated Expo packages were seen in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trips empty state", "issue": "The empty-state text still says 'Try another month, or tap Add New Trip below.', but the FAB is now labelled 'New Trip'. Reference: /app/frontend/app/(tabs)/trips.tsx:1259", "testID": "trips-add-btn", "priority": "LOW"},
+      {"component": "Home More sheet (Telugu)", "issue": "The hint 'Record a finished trip yourself' under Manual Trip Entry has no Telugu translation (it is missing from i18n.te.ts), so it stays in English in Telugu mode. Reference: /app/frontend/app/(tabs)/index.tsx:1233", "testID": "home-action-add-trip", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home quick-create grid (390px)", "issues": ["The tile label 'Trip Overview' is cut to 'Trip Overv…' in English.", "In Telugu, 'కొత్త ట్రిప్' is cut to 'కొత్తట్…' and 'ట్రిప్ వివరాలు' to 'ట్రిప్ వి…'.", "Consider a 2-line label or a smaller font."]},
+      {"screen": "Supervisor bottom tab bar", "issues": ["The 'Add Customer' label is cut to 'Add Custo…'.", "The 'Add Trip' tab still goes to /add-trip (BottomTabBar.tsx:308-314). This does not match the new single 'New Trip' naming. Confirm whether supervisors should go to /create-new-trip here or keep the manual draft form."]},
+      {"screen": "Static subtitles not covered by this change", "issues": ["/users (Supervisors) still shows 'Salary, attendance, advance & access' (users.tsx:642).", "/add-payment still shows 'Record money received from a customer' when not editing (add-payment.tsx:394).", "The eway-bill.tsx:332 fallback 'Generate e-way bill for this invoice' is static.", "Remove these if the goal is to drop every static subtitle."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/sup_helper.py"],
+  "action_items": [
+    "Change trips.tsx:1259 to 'tap New Trip below'.",
+    "Add a Telugu translation for 'Record a finished trip yourself'.",
+    "Decide whether the supervisor tab-bar 'Add Trip' (BottomTabBar.tsx:308-314) should become 'New Trip' and go to /create-new-trip.",
+    "Optionally remove the leftover static subtitles in users.tsx:642 and add-payment.tsx:394.",
+    "Optionally stop the Home tile labels being cut off ('Trip Overv…', and the Telugu labels).",
+    "create-new-trip.tsx:291 passes an onBack prop that ScreenHeader does not accept. This is a TypeScript type error and has no effect at runtime. Remove it."
+  ],
+  "critical_code_review_comments": [
+    "create-new-trip.tsx:289-292 passes <ScreenHeader onBack=...>, but ScreenHeader has no onBack prop. The back button uses router.back() or fallbackHref instead, so behaviour is correct, but tsc will complain.",
+    "Data observation (not caused by this tester): during this run (04:14 UTC), a concurrent session for admin mvrlsc83-iyunfoj created 2 'new' trips: mx2r7mhk-ir0iaoj and mx2r7mhy-uzeafpm (Murli, Robo Sand, Ameenpur Site). It also soft-deleted mwylhepr-0tc6bla and mx0qw5sc-qm2uwoe and cancelled mx0qw5rz-7uvh8kw. This tester never pressed Book, Cancel or Delete. If these were the main agent's self-test trips, clean them up."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (5/5); 6 minor follow-ups"},
+  "seed_data_creation": "A TEST_Supgreet supervisor (9000099871, id 8d41698b-28c4-4e8c-b097-f257b9dd309a) was created under Ravi via sup_helper.py and then deleted; count is now 0. No trips were saved. The admin's language is back to 'en'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin 6363636363/2288 with gsm:device_id=e2e-test-device-1 (shown as Ravindar / PRASARA AGGREGATES). The language option is under /profile → profile-language → language-sheet (labels 'తెలుగు' and 'English'). A supervisor can be created with: python3 /app/backend/tests/sup_helper.py create|delete <id> (needs EXPO_PUBLIC_BACKEND_URL). A supervisor's first login shows first-lang-prompt; pick first-lang-en. The More sheet items need a JS click after a ~1.5s animation."
+}

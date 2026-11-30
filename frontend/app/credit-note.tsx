@@ -203,7 +203,7 @@ export default function CreateCreditNote() {
   if (!isAdmin)
     return (
       <View style={styles.screen}>
-        <ScreenHeader title="Create Credit Note" subtitle="Reduce amount on an issued invoice" />
+        <ScreenHeader title="Create Credit Note" />
         <Text style={styles.blocked}>Only the business owner can issue credit notes.</Text>
       </View>
     );

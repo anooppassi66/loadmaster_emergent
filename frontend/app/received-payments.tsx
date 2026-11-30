@@ -70,7 +70,7 @@ export default function ReceivedPaymentsScreen() {
 
   return (
     <View style={styles.root}>
-      <ScreenHeader title="Received Payments" subtitle="Payments from customers" testID="received-payments-header" />
+      <ScreenHeader title="Received Payments" testID="received-payments-header" />
       {rows === null ? (
         <ListSkeleton />
       ) : (

@@ -362,7 +362,6 @@ export default function AddPurchaseBillScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={editing ? "Edit Invoice" : "Add GST Invoice"}
-        subtitle="GST filing follow-up & reminder"
         fallbackHref="/purchase-bills"
       />
       <KeyboardAvoidingView

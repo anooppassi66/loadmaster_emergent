@@ -302,7 +302,7 @@ export default function EwayBillScreen() {
   if (inv && !ewbApplies(inv))
     return (
       <View style={styles.screen}>
-        <ScreenHeader title="E-Way Bill" subtitle="Generate e-way bill for this invoice" />
+        <ScreenHeader title="E-Way Bill" />
         <Text style={styles.blocked}>E-Way Bills are only for issued GST tax invoices.</Text>
       </View>
     );
@@ -329,7 +329,7 @@ export default function EwayBillScreen() {
     );
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="E-Way Bill" subtitle={inv ? `Generate e-way bill · ${formatInvNo(inv.number)}` : "Generate e-way bill for this invoice"} />
+      <ScreenHeader title="E-Way Bill" subtitle={inv ? `Generate e-way bill · ${formatInvNo(inv.number)}` : undefined} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <KeyboardAwareScrollView bottomOffset={120} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {inv && st ? (

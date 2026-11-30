@@ -307,11 +307,11 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
               {visibleRoutes.map(renderTab)}
               {renderAction({
                 key: "add-trip",
-                label: "Add Trip",
+                label: "New Trip",
                 icon: "add-circle-outline",
                 allowed: hasAccess(user, "canAccessTrips"),
                 deniedMsg: "Ask your admin to grant Trips access.",
-                href: "/add-trip",
+                href: "/create-new-trip",
               })}
               {renderAction({
                 key: "add-customer",

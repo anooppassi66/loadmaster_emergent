@@ -129,7 +129,6 @@ export default function BackupScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Data Backup"
-        subtitle="Export everything to a JSON file"
       />
       <ScrollView
         contentContainerStyle={{

@@ -77,7 +77,6 @@ export default function SupervisorAdvanceHistoryScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title={supervisor ? supervisor.name : "Advance History"}
-        subtitle="All advance payments received"
         onBack={() => router.back()}
       />
       <ScrollView

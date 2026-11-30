@@ -208,7 +208,6 @@ export default function DriversScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Drivers"
-        subtitle="Your team, attendance & performance"
         fallbackHref="/"
       />
 

@@ -113,7 +113,6 @@ export default function AttendanceListScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Attendance"
-        subtitle="Pick a driver to mark or view"
       />
       <SearchBar
         testID="attendance-search"

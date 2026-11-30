@@ -324,7 +324,7 @@ export default function AddExpenseScreen() {
         subtitle={
           params.tripId
             ? `Linked to load${params.tripLabel ? ` · ${params.tripLabel}` : ""}`
-            : "Track your daily overheads"
+            : undefined
         }
       />
       <KeyboardAvoidingView

@@ -184,13 +184,6 @@ export default function SupervisorAdvancesScreen() {
               ? "Supervisor Advances"
               : "Trip Advances"
         }
-        subtitle={
-          mode === "driver"
-            ? "Given for trips · Spent · To settle"
-            : mode === "supervisor"
-              ? "Supervisor advance balances"
-              : "Supervisor & driver advance balances"
-        }
         onBack={() => router.back()}
       />
       <ScrollView

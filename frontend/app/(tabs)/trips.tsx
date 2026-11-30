@@ -1256,7 +1256,7 @@ export default function TripsScreen() {
                   : "Trips saved as drafts will show up here for approval."
                 : query.trim()
                   ? "No trips match your search."
-                  : "Try another month, or tap Add New Trip below."}
+                  : "Try another month, or tap New Trip below."}
             </Text>
           </View>
           )
@@ -1532,15 +1532,15 @@ export default function TripsScreen() {
         }}
       />
 
-      {/* Floating "Add New Trip" — replaces the old header button. */}
+      {/* Floating "New Trip" — same booking flow as Home & Trip Overview. */}
       <PrimaryFab
         testID="trips-add-btn"
-        label="Add New Trip"
+        label="New Trip"
         onTabs
         collapsed={fab.collapsed}
         onPress={() => {
           if (Date.now() - photoClosedAt.current < 600) return;
-          router.push("/add-trip");
+          router.push("/create-new-trip");
         }}
       />
 
