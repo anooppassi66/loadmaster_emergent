@@ -52,6 +52,7 @@ import {
   listQuotes,
   listUsers,
   listVehicles,
+  formatDcNo,
 } from "../src/store";
 import { apiGetBusinessSettings } from "../src/api";
 import type { Customer, Material, Trip, User, Vehicle } from "../src/types";
@@ -353,7 +354,7 @@ export default function CustomerReportScreen() {
         const veh = t.vehicleId ? vehicles.find((v) => v.id === t.vehicleId) : null;
         return {
           id: t.id,
-          dcNo: t.dcNo || "",
+          dcNo: formatDcNo(t.dcNo),
           invoiceDate: formatDate(t.date),
           customerName: selectedCustomer?.name || t.customerName || "",
           itemName: mat?.name || t.materialName || "—",

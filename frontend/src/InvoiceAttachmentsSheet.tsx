@@ -6,6 +6,7 @@ import { AppText as Text } from "./AppText";
 import { BillPhotoField } from "./BillPhotoField";
 import { BillPhotoPreview, type PreviewPhoto, tripPodItems } from "./BillPhotoPreview";
 import { colors, radius, spacing } from "./theme";
+import { formatDcNo } from "./store";
 import type { QuoteRecord, Trip } from "./types";
 
 /** POD photos of the loads billed on (or reserved by) an invoice. */
@@ -16,7 +17,7 @@ export function invoiceLoadPhotos(rec: Pick<QuoteRecord, "id" | "pendingTripIds"
     if (t.invoicedInInvoiceId !== rec.id && !pending.has(t.id)) continue;
     const pods = tripPodItems(t);
     pods.forEach((p, i) =>
-      out.push({ uri: p.uri, title: `${t.dcNo ? `${t.dcNo} · ` : ""}POD ${p.label}${pods.length > 1 ? ` (${i + 1})` : ""}` }),
+      out.push({ uri: p.uri, title: `${t.dcNo ? `DC ${formatDcNo(t.dcNo)} · ` : ""}POD ${p.label}${pods.length > 1 ? ` (${i + 1})` : ""}` }),
     );
   }
   return out;

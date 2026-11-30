@@ -2681,7 +2681,7 @@ export function formatInvNo(n: string): string {
 export function formatDcNo(dcNo?: string | null): string {
   const s = String(dcNo ?? "").trim();
   if (!s) return "";
-  return /^\d+$/.test(s) ? s.padStart(2, "0") : s;
+  return /^\d+$/.test(s) ? s.padStart(3, "0") : s;
 }
 
 /** Local-calendar day key ("YYYY-MM-DD") for any stored date value.

@@ -32,6 +32,7 @@ import {
   pushSystemNotification,
   restoreTrip,
   updateTrip,
+  formatDcNo,
 } from "../src/store";
 import { PickerModal } from "../src/Picker";
 import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
@@ -656,7 +657,7 @@ function TripCard({
         </View>
       </View>
       {trip.dcNo ? (
-        <Text style={styles.cardSub} numberOfLines={1}>{`DC ${trip.dcNo}`}</Text>
+        <Text style={styles.cardSub} numberOfLines={1}>{`DC ${formatDcNo(trip.dcNo)}`}</Text>
       ) : null}
       <TripStatusTimeline
         status={trip.status}

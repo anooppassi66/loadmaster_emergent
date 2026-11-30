@@ -20,7 +20,8 @@ import { Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 import { useToast } from "../src/Toast";
-import { addTrip, listCustomers, listMaterials, listTrips } from "../src/store";
+import { addTrip, listCustomers, listMaterials, listTrips, updateTrip } from "../src/store";
+import { apiAssignTripDc } from "../src/api";
 import { consumeLastAdded } from "../src/pickerHints";
 import { useAuth } from "../src/auth";
 import { useIsSupplier } from "../src/useIsSupplier";
@@ -248,9 +249,10 @@ export default function CreateNewTripScreen() {
     try {
       // For each material row, create `row.count` separate trip records —
       // same customer/date/site, no DC number yet.
+      const createdIds: string[] = [];
       for (const row of selectedRows) {
         for (let i = 0; i < row.count; i++) {
-          await addTrip({
+          const created = await addTrip({
             customerId,
             materialId: row.materialId,
             siteLandmark: siteLocation.trim(),
@@ -268,8 +270,24 @@ export default function CreateNewTripScreen() {
             // leaving the line missing on quick-created trips).
             createdByUserId: me?.id || null,
           } as any);
+          createdIds.push(created.id);
         }
       }
+      // Central DC sequence: the server numbers each booked load in order.
+      // Fetch the numbers now so they show at once (offline → next sync).
+      (async () => {
+        for (const id of createdIds) {
+          for (let i = 0; i < 3; i++) {
+            try {
+              const dc = await apiAssignTripDc(id);
+              if (dc) await updateTrip(id, { dcNo: dc } as any);
+              break;
+            } catch {
+              await new Promise((r) => setTimeout(r, 1000));
+            }
+          }
+        }
+      })();
       toast.success(
         totalTrips === 1
           ? "Trip created. Notification sent."

@@ -1,0 +1,59 @@
+{
+  "summary": "Central per-business DC sequence tested. Backend: 11/11 pytest pass on fresh TEST_ admins (every status new/draft/loading/published/completed gets the next DC at create, so 1..5 in order; client dcNo is ignored; GST trips get no DC and don't use up a number; PATCH can't change a DC; a trip with no DC gets one on update; assign-dc is idempotent and returns 200, 404 for an unknown id; deleted DCs are not reused; each tenant has its own sequence; 10 parallel creates got unique sequential DCs; next-dc preview is read-only and matches the next create). Edge probes found 1 duplicate-DC path (tombstone resurrection) plus 3 minor issues. Startup backfill verified: Ravi (9366898888) trips have DC 1..6 and no tenant has duplicate DCs apart from the known 3ae13683 test leftovers. Frontend (390x844, admin 6363636363): New Trip booking of 2 Robo Sand loads for Murli created DC 83 and 84 back to back, confirmed in the DB. Add Trip DC field is read-only: a new trip shows the server preview '085' (not the 'Auto' text; 'Auto' only appears if the preview fails) and editing shows '083'. Customer ledger and Trips list show 3-digit 'DC 079'. Trip Overview shows unpadded 'DC 84' / 'DC 83', and Trips search for '079' or 'DC 079' finds nothing. No deprecated Expo packages were checked or found in the files touched by this change.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/trips (tombstone resurrection path, server.py ~4387-4395)", "issue": "When a soft-deleted trip id is POSTed again with a newer createdAt, `fresh = {**payload}` is $set over the stored record, so the client's dcNo replaces the trip's permanent DC. Reproduced: t1 has DC 1 and t2 has DC 2; deleting t2 and re-POSTing it with dcNo='1' stored DC '1', so two live trips share DC 1. This breaks 'never duplicate' and 'permanent'.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/trips/{id}/assign-dc", "issue": "No tenant ownership check. Admin B called it on Admin A's trip and got 200 {dcNo:'1'}. That leaks another tenant's DC, and on a DC-less trip it would use up a number from the other tenant's counter. Add a _tenant_query / adminId match check that returns 404."},
+      {"endpoint": "POST /api/trips (same-id concurrent replay)", "issue": "Several parallel POSTs with the SAME id each call _next_dc_no before the upsert, so the losing requests use up numbers. Reproduced: 5 parallel same-id POSTs left one trip with DC 3, but next-dc moved to 5, so DC 4 is a gap. No duplicates. Fix: assign the DC only after a successful insert (res.upserted_id), or re-check that the id exists right before calling the counter."},
+      {"endpoint": "POST /api/trips (no adminId in body)", "issue": "The server never sets adminId from the session on create. A trip posted without adminId (old builds or other API clients) stores adminId=None, gets no DC, and assign-dc returns ''. The current store.ts always sends adminId, so this only matters for other clients."},
+      {"endpoint": "PATCH /api/trips/{id}", "issue": "Edge case: a trip created with gstTrip=true and later patched to gstTrip=false never gets a DC, because _assign_dc_on_completion returns early when prior.gstTrip is true."},
+      {"endpoint": "server.py docstrings", "issue": "Stale comments: the assign-dc docstring still says it returns '409 when the trip hasn't reached Trip End', the _assign_dc_on_completion docstring still describes the Trip-End/published rule, the update block still describes a 'Manual DC override ... 409', and the frontend api.ts apiAssignTripDc comment still mentions 409."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trip Overview card DC label", "issue": "Shows the raw value 'DC 84' / 'DC 83' instead of 'DC 084'. Reference: /app/frontend/app/trip-overview.tsx:659 uses `DC ${trip.dcNo}` without formatDcNo.", "testID": "n/a", "priority": "MEDIUM"},
+      {"component": "Other unformatted DC displays", "issue": "These also print the raw dcNo: supervisor-advances.tsx:666, src/autoApply.ts:63, src/InvoiceAttachmentsSheet.tsx:19, customer-report.tsx:698 (DC No column), src/pdf.ts:1469 (PDF table cell).", "testID": "n/a", "priority": "LOW"},
+      {"component": "Trips list search", "issue": "Searching the number as it is displayed ('079' or 'DC 079') returns 0 of 23 loads; only '79' matches. Reference: /app/frontend/app/(tabs)/trips.tsx:450 compares the query with the raw dcNo. It should also compare with formatDcNo(dcNo) and strip a 'DC ' prefix.", "testID": "n/a", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "New Trip booking -> assign-dc", "issue": "The first assign-dc call returns 404 because the outbox POST hasn't reached the server yet. The 1 s retry recovers and both DCs (83, 84) arrived. It works, but this is a race that depends on retries; a longer push delay than about 3 s would leave the DC to arrive with the next sync pull.", "affected_testIDs": ["new-trip-create-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "Add Trip", "issues": ["The DC No field is locked (readOnly input) but looks exactly like the editable fields: no lock icon or muted background.", "A new trip shows the server preview (e.g. '085') instead of 'Auto' as described in the request; if another device creates a trip first, the saved trip gets a different DC. Consider a lock icon plus a hint such as 'assigned on save'.", "Stale comment at add-trip.tsx:1380-1385 still says the field 'stays editable'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_482_central_dc_sequence.py",
+    "/app/backend/tests/helper_iter482_dc_edge.py",
+    "/app/test_reports/pytest/pytest_iter482.xml"
+  ],
+  "action_items": [
+    "HIGH: server.py tombstone resurrection in create (~4387): keep existing['dcNo'] (pop dcNo from fresh), and if it is empty run _assign_dc_on_completion, so a resurrected trip can never take a client or duplicate DC.",
+    "assign-dc: check the caller's tenant (404 for another tenant's trip).",
+    "create: call _next_dc_no only after confirming the id is new (or after a successful upsert) so parallel same-id replays don't leave gaps.",
+    "create: if adminId is missing on a trip, set it from the session's tenant (_tenant_query(me)['adminId']) so every trip gets a DC.",
+    "Use formatDcNo in trip-overview.tsx:659, supervisor-advances.tsx:666, autoApply.ts:63, InvoiceAttachmentsSheet.tsx:19, customer-report.tsx:698 and pdf.ts:1469 for a consistent 'DC 001' format.",
+    "trips.tsx:450 search: match the padded DC and a 'DC ' prefix (e.g. compare the query, minus 'DC ' and leading zeros, with the dcNo minus leading zeros).",
+    "Update the stale docstrings and comments about Trip-End-only DC and 409 (server.py assign-dc, _assign_dc_on_completion, update block; api.ts; add-trip.tsx)."
+  ],
+  "critical_code_review_comments": [
+    "_next_dc_no's atomic $inc plus clash check against all trips (deleted included) is correct: concurrency test passed with 10 parallel creates, no duplicates.",
+    "The /trips/next-dc route is registered before make_crud('trips'), so it isn't captured by /trips/{oid}. Good.",
+    "The Old tests test_iteration_137_gst_trip_dc.py and test_iteration_138_dc_peek_sync.py assume DC only at Trip End; they are now obsolete and should be removed or updated.",
+    "server.py is 6196 lines and should be split into modules (trips/dc, payments, subscriptions)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_482_central_dc_sequence.py (new)",
+    "/app/backend/tests/helper_iter482_dc_edge.py (new)"
+  ],
+  "success_rate": {"backend": "100% of core pytest (11/11); 4 edge-case defects from probes (1 HIGH)", "frontend": "~80% (booking, read-only DC field, 3-digit ledger and Trips list work; Trip Overview formatting and DC search fail)"},
+  "seed_data_creation": "TEST_ admins (TEST_DCAdminA/B, TEST_DCEdgeA/B) and their trips, counters and sessions were created and hard-deleted by id. Through the UI on admin 6363636363, 2 booked trips (mx36hedm-1zmh8yr DC 83, mx36heds-7cett73 DC 84, site TEST_DC_Site_482, customer Murli) were created and then soft-deleted via the API. That tenant's DC counter therefore moved from 82 to 84 (next DC = 85; 83 and 84 are permanently used by the deleted test trips, by design). 'TEST_DC_Site_482' may appear as a recent site suggestion for Murli.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the DC tests with `-n 0` (pytest.ini enables xdist and the tests depend on order). Trip create requires customerId and materialId and expects the client to send adminId. Log in on the web at /login (the root shows Register). Booked 'new' trips are listed under Trip Overview, not in the Trips tab 'All' list. Tenant 3ae13683 has known duplicate test DCs (TEST67, 955, 957); ignore them.",
+  "rca_of_issue": "Duplicate DC: in make_crud create, the existing-id branch for a soft-deleted tombstone runs before the trips DC block (line ~4406) and $sets the raw client payload, including dcNo, then returns early, so the 'server is the only issuer' rule is skipped. Repro: create t1 (DC 1) and t2 (DC 2), DELETE t2, then POST t2's id with a createdAt later than the tombstone's updatedAt and dcNo='1'. Result: t2 is live with DC 1. Fix: in that branch set fresh['dcNo'] = existing.get('dcNo') (or run _assign_dc_on_completion(fresh, existing))."
+}

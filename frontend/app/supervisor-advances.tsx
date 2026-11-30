@@ -30,6 +30,7 @@ import {
   listDrivers,
   listSupervisorBalanceCards,
   listPublishedTrips,
+  formatDcNo,
 } from "../src/store";
 import type { DriverAdvanceCard } from "../src/store";
 import { DateTextInput } from "../src/DateField";
@@ -663,7 +664,7 @@ export function AdvanceModal({
           .slice(0, 6)
           .map((t) => ({
             id: t.id,
-            label: `${t.dcNo ? `DC ${t.dcNo} · ` : ""}${new Date(t.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`,
+            label: `${t.dcNo ? `DC ${formatDcNo(t.dcNo)} · ` : ""}${new Date(t.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`,
           })),
       ),
     );

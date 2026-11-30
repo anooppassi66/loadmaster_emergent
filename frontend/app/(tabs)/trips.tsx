@@ -447,7 +447,7 @@ export default function TripsScreen() {
         (mat?.name || t.materialName || "").toLowerCase().includes(q) ||
         (veh?.number || t.vehicleNumber || "").toLowerCase().includes(q) ||
         (drv?.name || t.driverName || "").toLowerCase().includes(q) ||
-        (t.dcNo || "").toLowerCase().includes(q) ||
+        (t.dcNo ? `dc ${formatDcNo(t.dcNo)} ${t.dcNo}` : "").toLowerCase().includes(q) ||
         formatDate(t.date).toLowerCase().includes(q)
       );
     };

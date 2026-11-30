@@ -4389,6 +4389,11 @@ def make_crud(name: str, collection: str, ModelCls):
                     "deleted": False,
                     "updatedAt": now_iso(),
                 }
+                if collection == "trips":
+                    # A DC is permanent: never take the client's value.
+                    fresh["dcNo"] = str(existing.get("dcNo") or "")
+                    if not fresh["dcNo"]:
+                        await _assign_dc_on_completion(fresh)
                 await db[collection].update_one(
                     {"id": payload["id"]},
                     {"$set": fresh, "$unset": {"deletedAt": ""}},
@@ -4404,22 +4409,15 @@ def make_crud(name: str, collection: str, ModelCls):
         # included — a used DC is never recycled). The corrected record
         # flows back to clients on the next /api/sync pull.
         if collection == "trips":
-            dc = (payload.get("dcNo") or "").strip()
-            adm = payload.get("adminId")
-            if dc and adm:
-                clash = await db[collection].find_one(
-                    {"adminId": adm, "dcNo": dc, "id": {"$ne": payload["id"]}}
-                )
-                if clash:
-                    # Next serial from the shared counter — never "max + 1"
-                    # (a hand-typed 9788 must not make the serial jump).
-                    payload["dcNo"] = await _next_dc_no(str(adm))
-        if collection == "trips":
             await _enforce_single_active_trip(None, payload, actor)
-            # DC at Trip End ("completed") — plus rule A (client, Oct
-            # 2026): a direct full-form Add Trip save lands "published",
-            # i.e. already complete, so it earns its DC at create.
-            await _assign_dc_on_completion(payload, None, ("completed", "published"))
+            # The server is the ONLY place a DC is issued: any client-side
+            # value (old builds, offline guesses) is discarded and the next
+            # number of this business's central counter is assigned.
+            payload["dcNo"] = ""
+            if not payload.get("adminId") and actor:
+                ta = _tenant_query(actor).get("adminId")
+                if isinstance(ta, str) and ta and ta != "__none__":
+                    payload["adminId"] = ta
         if collection == "payments" and payload.get("direction") != "out":
             # PAYMENT SERIALS (client request, Jun 2026): every payment
             # carries a REAL, stored serial (#001, #002…) that is unique
@@ -4457,6 +4455,14 @@ def make_crud(name: str, collection: str, ModelCls):
         if res is None or res.upserted_id is None:
             existing = await db[collection].find_one({"id": payload["id"]})
             return strip_mongo_id(existing) if existing else strip_mongo_id(payload)
+        if collection == "trips":
+            # Number taken only once the insert is confirmed new, so
+            # replays of the same trip never burn a serial.
+            await _assign_dc_on_completion(payload)
+            if payload.get("dcNo"):
+                await db.trips.update_one(
+                    {"id": payload["id"]}, {"$set": {"dcNo": payload["dcNo"]}}
+                )
         if collection == "credit_notes":
             await _audit_cn(me or actor, "created", payload, {
                 "total": payload.get("total"), "reason": payload.get("reason"),
@@ -4562,40 +4568,12 @@ def make_crud(name: str, collection: str, ModelCls):
             # duplicates are rejected with 409 instead of being silently
             # reassigned. The manual value then wins over the usual
             # "first DC is kept forever" preservation.
-            manual_dc = "dcNo" in body and str(
-                body.get("dcNo") or ""
-            ).strip() != str(target.get("dcNo") or "").strip()
-            if manual_dc:
-                new_dc = str(body.get("dcNo") or "").strip()
-                if new_dc and not new_dc.isdigit():
-                    raise HTTPException(400, "DC number must be numeric")
-                if new_dc:
-                    # Canonical form: strip leading zeros so a typed "09"
-                    # can never slip past the uniqueness check as a
-                    # duplicate of an existing "9" (two-digit "DC 09" is
-                    # a display-only format on the client).
-                    new_dc = str(int(new_dc))
-                    body["dcNo"] = new_dc
-                    clash = await db.trips.find_one(
-                        {
-                            "adminId": target.get("adminId"),
-                            "dcNo": new_dc,
-                            "id": {"$ne": oid},
-                            "deleted": {"$ne": True},
-                        }
-                    )
-                    if clash:
-                        raise HTTPException(
-                            409,
-                            f"DC {new_dc.zfill(2)} is already used by another trip",
-                        )
-            # DC numbers are born only at Trip End: when this patch flips
-            # the trip to "completed" and it has no DC yet, assign one
-            # atomically. An existing DC is always preserved — except a
-            # manual override, which passes prior=None so the typed value
-            # is kept instead of the stored one.
+            # A DC, once assigned, is permanent — edits can never change
+            # it. A trip still without one (legacy / pre-sync) gets the
+            # next central number now.
+            body.pop("dcNo", None)
             merged = {**target, **body}
-            await _assign_dc_on_completion(merged, None if manual_dc else target)
+            await _assign_dc_on_completion(merged, target)
             if (merged.get("dcNo") or "") != (target.get("dcNo") or ""):
                 body["dcNo"] = merged["dcNo"]
         if collection == "payments" and "receiptNo" in body:
@@ -4837,9 +4815,8 @@ async def _next_dc_no(adm: str) -> str:
             return_document=ReturnDocument.AFTER,
         )
         cand = str(doc["seq"])
-        clash = await db.trips.find_one(
-            {"adminId": adm, "dcNo": cand, "deleted": {"$ne": True}}
-        )
+        # Deleted/cancelled trips keep their number forever → clash too.
+        clash = await db.trips.find_one({"adminId": adm, "dcNo": cand})
         if not clash:
             return cand
 
@@ -4847,7 +4824,7 @@ async def _next_dc_no(adm: str) -> str:
 async def _assign_dc_on_completion(
     doc: Dict[str, Any],
     prior: Optional[Dict[str, Any]] = None,
-    statuses: tuple = ("completed",),
+    statuses: Optional[tuple] = None,
 ) -> None:
     """Mutate `doc` in place: when the trip reaches a DC-worthy status
     and has no DC yet, assign the next atomic number. Any existing DC
@@ -4857,10 +4834,15 @@ async def _assign_dc_on_completion(
     "published" only at CREATE time — a direct full-form Add Trip save
     lands already complete, so it gets its DC immediately. Approval of a
     draft (update → published) deliberately stays DC-less until Trip End."""
-    if (doc.get("status") or "") not in statuses:
+    # Central DC sequence (client, Nov 2026): EVERY trip gets its DC the
+    # moment it exists on the server — New Trip booking, Loading, Manual
+    # Entry, Customer Details, supervisor draft — one per-business serial.
+    if statuses and (doc.get("status") or "") not in statuses:
+        return
+    if doc.get("deleted"):
         return
     # GST customer trips never get a DC (they don't consume the serial).
-    if doc.get("gstTrip") or (prior or {}).get("gstTrip"):
+    if doc.get("gstTrip"):
         return
     kept = str((prior or {}).get("dcNo") or "").strip() or str(
         doc.get("dcNo") or ""
@@ -4889,33 +4871,30 @@ async def _peek_next_dc(
     key = await _ensure_dc_counter(str(adm))
     doc = await db.counters.find_one({"_id": key}) or {}
     cand = int(doc.get("seq") or 0) + 1
-    while await db.trips.find_one(
-        {"adminId": adm, "dcNo": str(cand), "deleted": {"$ne": True}}
-    ):
+    while await db.trips.find_one({"adminId": adm, "dcNo": str(cand)}):
         cand += 1
     return {"dcNo": str(cand)}
 
 
 @api.post("/trips/{oid}/assign-dc", name="assign_trip_dc")
 async def _assign_trip_dc(
-    oid: str, actor: Optional[Dict[str, Any]] = Depends(require_active_user)
+    oid: str,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    me: Optional[Dict[str, Any]] = Depends(session_user),
 ):
     """Immediate, idempotent DC fetch right after Trip End so the
     completing device shows the number without waiting for a sync pull.
     409 when the trip hasn't reached Trip End yet — DCs are never handed
     out early."""
-    t = await db.trips.find_one({"id": oid})
+    who = me or actor
+    t = await db.trips.find_one({"id": oid, **(_tenant_query(who) if who else {})})
     if not t:
         raise HTTPException(404, "trip not found")
     if str(t.get("dcNo") or "").strip():
         return {"dcNo": t["dcNo"]}
-    if t.get("gstTrip"):
+    if t.get("gstTrip") or t.get("deleted") or not t.get("adminId"):
         return {"dcNo": ""}
-    if (t.get("status") or "") not in ("completed", "published"):
-        raise HTTPException(
-            409, "DC number is generated only after the trip is completed"
-        )
-    dc = await _next_dc_no(str(t.get("adminId") or ""))
+    dc = await _next_dc_no(str(t["adminId"]))
     await db.trips.update_one(
         {"id": oid}, {"$set": {"dcNo": dc, "updatedAt": now_iso()}}
     )
@@ -6211,3 +6190,25 @@ async def _migrate_plaintext_pins_to_hash():
         await asyncio.sleep(0)
     if migrated:
         logger.info("PIN hash back-fill: %d hashed.", migrated)
+
+
+@app.on_event("startup")
+async def _backfill_missing_dc_numbers():
+    """One central DC sequence per business: older trips saved before the
+    Nov 2026 rule (bookings, approved drafts) get the next numbers in
+    creation order. Idempotent — only touches trips that have no DC."""
+    try:
+        q = {
+            "adminId": {"$nin": [None, ""]},
+            "deleted": {"$ne": True},
+            "gstTrip": {"$ne": True},
+            "$or": [{"dcNo": {"$exists": False}}, {"dcNo": None}, {"dcNo": ""}],
+        }
+        async for t in db.trips.find(q, {"id": 1, "adminId": 1}).sort("createdAt", 1):
+            dc = await _next_dc_no(str(t["adminId"]))
+            await db.trips.update_one(
+                {"id": t["id"], "$or": q["$or"]},
+                {"$set": {"dcNo": dc, "updatedAt": now_iso()}},
+            )
+    except Exception as e:  # never block startup
+        logging.getLogger(__name__).warning("DC backfill failed: %s", e)

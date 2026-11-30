@@ -949,20 +949,6 @@ export default function AddTripScreen() {
     // Manual DC number (client request, Oct 2026): optional — blank means
     // the backend auto-assigns the next serial at Trip End. When typed it
     // must be numeric and unique across this business's trips.
-    const dcTyped = gstTrip ? "" : dcNo.trim();
-    if (dcTyped) {
-      if (!/^\d+$/.test(dcTyped)) {
-        e.dcNo = "DC number must be numeric";
-      } else {
-        const n = parseInt(dcTyped, 10);
-        const clash = allTripsList.find((t) => {
-          if (t.id === params.editId) return false;
-          const tn = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
-          return !isNaN(tn) && tn === n;
-        });
-        if (clash) e.dcNo = `DC ${formatDcNo(String(n))} already exists — use another number`;
-      }
-    }
     // Vehicle is OPTIONAL (client request, Oct 2026): a trip can be
     // saved without one — hired/unknown vehicles simply stay unlinked.
     if (canDrivers && !driverId) e.driver = "Please select a driver";
@@ -1020,25 +1006,13 @@ export default function AddTripScreen() {
     // the final serial atomically at Trip End, so a draft can never hold
     // a number another trip later collides with. Editing a not-yet-
     // complete trip keeps whatever it already had.
-    const dcWorthy = status === "completed" || status === "published";
-    // Canonical storage is the UNPADDED numeric string — leading zeros
-    // are stripped so a typed "09" can never duplicate an existing "9"
-    // (the two-digit look, DC 09, is display-only via formatDcNo).
-    const dcNorm = (() => {
-      const s = dcNo.trim();
-      return /^\d+$/.test(s) ? String(parseInt(s, 10)) : s;
-    })();
-    // An untouched preview on a NEW trip is sent blank: the server's atomic
-    // counter assigns that same serial (or the next free one if another
-    // device took it meanwhile) — never a jumped number.
-    const untouchedPreview = !editing && !dcTouchedRef.current;
-    const dcToSave = gstTrip || untouchedPreview ? "" : dcWorthy ? dcNorm : editing ? dcNorm : "";
     const payload: any = {
       customerId: customerId!,
       materialId: materialId!,
       vehicleId: vehicleId || null,
       driverId: driverId || null,
-      dcNo: dcToSave,
+      // Central DC sequence: the server issues every DC; edits never send it.
+      ...(editing ? {} : { dcNo: "" }),
       ...(editing ? {} : { gstTrip }),
       ...purchasePhotosPatch(purchasePhotos),
       ...podItemsPatch(podItems),
@@ -1143,7 +1117,8 @@ export default function AddTripScreen() {
         const dayKey = m
           ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
           : iso.slice(0, 10);
-        const loadLabel = `${dcToSave ? `DC ${formatDcNo(dcToSave)}` : "Load"}${custName ? `  ${custName}` : ""}`;
+        const dcLabel = editing ? dcNo : "";
+        const loadLabel = `${dcLabel ? `DC ${formatDcNo(dcLabel)}` : "Load"}${custName ? `  ${custName}` : ""}`;
         await addBhatta({
           driverId,
           date: dayKey,
@@ -1195,7 +1170,7 @@ export default function AddTripScreen() {
         // the number lands, then write it locally for instant display.
         // Offline → retries fail fast and the DC arrives with the next
         // sync pull instead.
-        if (!isSupervisor && !gstTrip) {
+        if (!gstTrip) {
           for (let i = 0; i < 3; i++) {
             try {
               const dc = await apiAssignTripDc(created.id);
@@ -1414,14 +1389,8 @@ export default function AddTripScreen() {
                 label="DC No"
                 height={48}
                 placeholder="Auto"
-                value={dcNo}
-                onChangeText={(v) => {
-                  dcTouchedRef.current = true;
-                  setDcNo(v.replace(/[^\d]/g, "").slice(0, 6));
-                  if (errors.dcNo)
-                    setErrors((e) => ({ ...e, dcNo: undefined }));
-                }}
-                keyboardType="number-pad"
+                value={dcNo ? formatDcNo(dcNo) : ""}
+                locked
                 mono
                 error={errors.dcNo}
               />

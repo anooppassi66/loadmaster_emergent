@@ -7,7 +7,7 @@ const shortDay = (v?: string) => {
   const d = toDate(v);
   return d ? `${String(d.getDate()).padStart(2, "0")} ${MON[d.getMonth()]}` : "";
 };
-import { formatInvNo } from "./store";
+import { formatDcNo, formatInvNo } from "./store";
 import type { Customer, Payment, QuoteRecord, Trip } from "./types";
 
 export type AutoApplyRow = {
@@ -60,7 +60,7 @@ export function previewAutoApply(
         id: t.id,
         date: t.date,
         at: t.createdAt || "",
-        label: `${t.dcNo ? `DC ${t.dcNo}` : "Trip"} · ${shortDay(t.date)}`,
+        label: `${t.dcNo ? `DC ${formatDcNo(t.dcNo)}` : "Trip"} · ${shortDay(t.date)}`,
       })),
     ...invoices.map((q) => ({
       id: q.id,

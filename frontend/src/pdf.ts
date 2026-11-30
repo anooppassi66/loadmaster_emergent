@@ -1466,7 +1466,7 @@ export function buildBusinessReportHTML(input: BusinessReportInput): string {
     .map(
       (t) => `<tr>
         <td class="dt">${shortDate(t.date)}</td>
-        <td>${esc((t as any).dcNo || "")}</td>
+        <td>${esc(formatDcNo((t as any).dcNo))}</td>
         <td><div class="clamp">${esc(custName(t))}</div></td>
         <td class="num">${money(t.amount)}</td>
       </tr>`,
