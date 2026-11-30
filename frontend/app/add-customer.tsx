@@ -43,7 +43,7 @@ import { apiPincode, pinIn, stateLabelFromGstin, stateLabelFromName } from "../s
 
 const STATE_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: s.name }));
 
-type Errors = Partial<Record<"name" | "phone", string>>;
+type Errors = Partial<Record<"name" | "phone" | "email", string>>;
 
 export default function AddCustomerScreen() {
   const router = useRouter();
@@ -54,6 +54,7 @@ export default function AddCustomerScreen() {
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [stateLbl, setStateLbl] = useState("");
@@ -135,13 +136,14 @@ export default function AddCustomerScreen() {
   // (client request, Oct 2026). Create mode only.
   const customerDraft = useFormDraft(
     isSupplier ? "add-supplier" : "add-customer",
-    { name, phone, address, city, stateLbl, pincode, gstin, ledgerName, opening, advance, customerType },
+    { name, phone, email, address, city, stateLbl, pincode, gstin, ledgerName, opening, advance, customerType },
     (d) => {
       if (d.name !== undefined) setName(String(d.name));
       if (d.ledgerName !== undefined) setLedgerName(String(d.ledgerName));
       if (d.phone !== undefined) setPhone(String(d.phone));
       if (d.address !== undefined) setAddress(String(d.address));
       if (d.city !== undefined) setCity(String(d.city));
+      if (d.email !== undefined) setEmail(String(d.email));
       if (d.stateLbl !== undefined) setStateLbl(String(d.stateLbl));
       if (d.pincode !== undefined) setPincode(String(d.pincode));
       if (d.gstin !== undefined) setGstin(String(d.gstin));
@@ -179,6 +181,7 @@ export default function AddCustomerScreen() {
       if (!c) return;
       setName(c.name);
       setPhone(c.phone || "");
+      setEmail(c.email || "");
       setAddress(c.address || "");
       setCity(c.city || "");
       setStateLbl(c.state || "");
@@ -243,6 +246,7 @@ export default function AddCustomerScreen() {
     if (!name.trim()) e.name = isSupplier ? "Supplier name is required" : "Customer name is required";
     if (phone && !/^\d{10}$/.test(phone))
       e.phone = "Phone must be exactly 10 digits";
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Enter a valid email";
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     // Opened from Create Invoice → Add New: a GST invoice needs a GSTIN.
@@ -258,6 +262,7 @@ export default function AddCustomerScreen() {
         name,
         phone,
         address,
+        email: email || (editing ? "" : undefined),
         city: city.trim() || (editing ? "" : undefined),
         state: stateLbl || (editing ? "" : undefined),
         pincode: pincode || (editing ? "" : undefined),
@@ -387,6 +392,19 @@ export default function AddCustomerScreen() {
                 <Ionicons name="person-add-outline" size={15} color={colors.brand} />
               </Pressable>
             }
+          />
+          <Field
+            testID="add-customer-email"
+            label="Email"
+            icon="mail-outline"
+            value={email}
+            onChangeText={(t) => {
+              setEmail(t.trim());
+              if (errors.email) setErrors((p) => ({ ...p, email: undefined }));
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            error={errors.email}
           />
 </FormSection>
           <FormSection title="Billing Address" testID="customer-sec-address">

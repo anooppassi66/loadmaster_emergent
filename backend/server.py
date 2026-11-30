@@ -524,6 +524,7 @@ class Customer(BaseModel):
     partyType: Optional[Literal["customer", "supplier"]] = None
     name: str
     phone: Optional[str] = ""
+    email: Optional[str] = ""
     address: Optional[str] = ""  # billing address line (door no, street, area)
     city: Optional[str] = ""
     state: Optional[str] = ""  # "Telangana (36)" — same label as Place of Supply

@@ -21,6 +21,7 @@ export function ScreenHeader({
   title,
   titleBadge,
   subtitle,
+  onTitlePress,
   right,
   testID,
   fallbackHref = "/(tabs)",
@@ -32,6 +33,8 @@ export function ScreenHeader({
   /** Small badge shown right after the title (e.g. GST status). */
   titleBadge?: React.ReactNode;
   subtitle?: string;
+  /** Makes the title block tappable (e.g. ledger name → Customer Profile). */
+  onTitlePress?: () => void;
   right?: React.ReactNode;
   testID?: string;
   /** Where to go if there's no back stack (e.g. deep link / refresh). */
@@ -70,7 +73,12 @@ export function ScreenHeader({
             <Ionicons name="arrow-back" size={22} color={main ? colors.onSurface : "#FFFFFF"} />
           </Pressable>
         )}
-        <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
+        <Pressable
+          testID="header-title"
+          disabled={!onTitlePress}
+          onPress={onTitlePress}
+          style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }, pressed && { opacity: 0.7 }]}
+        >
           <View style={styles.titleRow}>
             <Text
               style={[styles.title, main && styles.titleMain, { flexShrink: 1 }]}
@@ -78,6 +86,9 @@ export function ScreenHeader({
             >
               {title}
             </Text>
+            {onTitlePress ? (
+              <Ionicons name="chevron-forward" size={16} color={main ? colors.muted : "#FFFFFF"} style={{ marginLeft: 2 }} />
+            ) : null}
             {titleBadge}
           </View>
           {subtitle ? (
@@ -85,7 +96,7 @@ export function ScreenHeader({
               {subtitle}
             </Text>
           ) : null}
-        </View>
+        </Pressable>
         {right ? <View style={{ marginLeft: spacing.sm, flexShrink: 0 }}>{right}</View> : null}
       </View>
     </View>

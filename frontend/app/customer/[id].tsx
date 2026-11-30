@@ -68,7 +68,7 @@ import type {
 } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { HeaderActions } from "../../src/HeaderActions";
-import { CustomerDetailsCard, isGstCustomer } from "../../src/CustomerDetailsCard";
+import { isGstCustomer } from "../../src/CustomerDetailsCard";
 import { computeDebitStatus, type DebitStatus } from "../../src/ledgerStatus";
 import { colors, monoFont, radius, spacing, input, fieldLabelStyle } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
@@ -1376,6 +1376,7 @@ export default function CustomerLedgerScreen() {
       <ScreenHeader
         title={customer?.name || "Customer"}
         subtitle={customer ? [customer.phone, isGstCust ? "GST" : "Non-GST"].filter(Boolean).join(" · ") : "Ledger & statement"}
+        onTitlePress={customer && !isSupervisor ? () => router.push(`/customer-profile?id=${customer.id}` as any) : undefined}
         right={
           <HeaderActions
             phone={customer?.phone}
@@ -1571,12 +1572,6 @@ export default function CustomerLedgerScreen() {
           ) : null}
         </View>
 
-        {customer ? (
-          <CustomerDetailsCard
-            customer={customer}
-            onEdit={!isSupervisor ? () => router.push(`/add-customer?editId=${customer.id}`) : undefined}
-          />
-        ) : null}
         {/* Card timeline — client redesign (Oct 2026): the old wide table
             is replaced with a mobile-first list where every entry is its
             own card. Trips, Payments and (for GST customers) Invoices
@@ -2517,6 +2512,21 @@ export default function CustomerLedgerScreen() {
         title={customer?.name || "Options"}
         subtitle="Customer actions"
         actions={[
+          ...(customer && !isSupervisor
+            ? [
+                {
+                  key: "profile",
+                  label: "View Profile",
+                  ionicon: "person-circle-outline",
+                  tone: "brand" as const,
+                  testID: "menu-view-profile",
+                  onPress: () => {
+                    setMenuOpen(false);
+                    router.push(`/customer-profile?id=${customer.id}` as any);
+                  },
+                },
+              ]
+            : []),
           ...(customer?.phone
             ? [
                 {

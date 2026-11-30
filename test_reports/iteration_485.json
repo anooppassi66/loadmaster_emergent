@@ -1,0 +1,53 @@
+{
+  "summary": "Tested the Customer Profile feature end to end, backend and frontend, as Admin Task (6363636363) at 390x844. Backend: 8/8 pytest pass. Customer.email persists on create, PATCH and clear (''); it defaults to '' when missing; creditDays persists; sites save with customerId; no _id leaks. Frontend: all 8 requested flows pass. (1) Tapping the ledger header title (chevron shown) opens /customer-profile?id=…; every section shows correct data (hero, GST badge, 'Customer since Nov 2026', balance ₹1,500, contact, address, sites (n), GSTIN/legal name/state, credit days 45, opening balance, customer rates expand/collapse, follow-up). Back returns to the ledger. (2) Ledger ⋮ lists 'View Profile' first and it works. The Customers tab card menu (opened by long-press) has 'View Profile' and it works. (3) The 'Customer Details' card is gone and the rest of the ledger is intact. (4) WhatsApp opens https://wa.me/919876500486. Call sets tel: (RN-web uses window.location). Share does not crash. Edit goes to /add-customer?editId=…. (5) An invalid email shows 'Enter a valid email' and blocks saving. A valid email saves to the DB and shows on the profile. Clearing it saves '' and the profile shows '—'. (6) Add Site from the profile opens /site-form?customerId; after saving, the list refreshes to 'Delivery Sites (2)'. Tapping a site row opens /site-form?id=. (7) A TEST_ supervisor going to /customer-profile is redirected to '/'. (8) Telugu: most labels are translated and the layout is fine (no horizontal overflow). A few strings are still English (listed below). Non-GST profile: shows 'Non-GST · Bill of Supply' and credit days default to 30; Call/WhatsApp are hidden when there is no phone. No page errors. No deprecated Expo packages.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH/POST /api/customers", "issue": "The server does not validate email: 'not-an-email' is accepted with 200. Only the frontend validates it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Customer Profile - Share", "issue": "On web, Share.share rejects when navigator.share is missing and the error is swallowed (.catch(() => {})). Tapping Share does nothing: no clipboard fallback and no toast.", "testID": "profile-share", "priority": "low"},
+      {"component": "Customer Profile - not found/loading", "issue": "While loading, or when the id is invalid or deleted, only the header shows above an empty body. There is no spinner and no 'Customer not found' state.", "testID": "customer-profile", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Profile (Telugu)", "issues": [
+        "The section title 'Delivery Sites (2)' stays English because it is a template string `Delivery Sites (${n})`, so tr() misses the 'Delivery Sites' key. Render the count separately.",
+        "The follow-up label 'Flagged' is not translated (no te key).",
+        "The 'View Profile' menu label in CustomerRowMenu and the ledger ⋮ sheet has no te key.",
+        "Copy toasts are built as `${what} copied` and will stay English."
+      ]},
+      {"screen": "Customer Profile", "issues": [
+        "A balance of zero shows 'You'll get ₹0.00' in green. The ledger and list use 'Settled' or a neutral label; consider the same here.",
+        "The profile shows decimals (₹1,500.00) while the ledger hero shows ₹1,500. Minor inconsistency."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_485_customer_email_profile.py",
+    "/app/backend/tests/iter485_profile_helper.py",
+    "/app/test_reports/pytest/pytest_iter485.xml"
+  ],
+  "action_items": [
+    "Optional: add server-side email format validation to Customer create/PATCH.",
+    "Translate the Delivery Sites count title, 'Flagged', 'View Profile' and the copy toasts in Telugu.",
+    "Web fallback for Share: if navigator.share is missing, copy the text to the clipboard and show a toast.",
+    "Add a loading or 'Customer not found' state to customer-profile.tsx when getCustomer returns undefined.",
+    "Add .catch to the Call Linking.openURL (tel:) to avoid an unhandled rejection on devices without a dialer."
+  ],
+  "critical_code_review_comments": [
+    "customer-profile.tsx:105 - Linking.openURL(`tel:`) has no .catch, while the WhatsApp call does.",
+    "customer-profile.tsx:63-69 - no loading or not-found handling.",
+    "customer-profile.tsx:171 - the dynamic title string defeats i18n lookup.",
+    "ScreenHeader.tsx:76 - the title is now a Pressable on every screen (disabled when there is no onTitlePress). Fine, but add accessibilityRole='button' when it is enabled."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_485_customer_email_profile.py", "/app/backend/tests/iter485_profile_helper.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% of requested flows (minor i18n/UX polish items)"},
+  "seed_data_creation": "Created TEST_ProfileUI and TEST_ProfileNG customers, sites TEST_SiteA and TEST_SiteB, and supervisor TEST_Supgreet (9000099871). All were deleted by id afterwards. No trips, invoices or payments were saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The Customers tab card menu opens on long-press (CustomerCard onLongPress=onMore); there is no visible ⋮ on the card. Menu testIDs: customer-view-profile (row menu), menu-view-profile (ledger ⋮ via ledger-menu-btn). Profile testIDs: profile-call/wa/share/edit, profile-open-ledger, profile-sec-add-site. Several header-back-btn elements exist in the DOM because of the stack; click the visible one. Helper: python iter485_profile_helper.py create|sites|cust|delsite|delcust."
+}

@@ -213,6 +213,7 @@ export async function addCustomer(input: {
   phone: string;
   address?: string;
   gstin?: string;
+  email?: string;
   city?: string;
   state?: string;
   pincode?: string;
@@ -244,6 +245,7 @@ export async function addCustomer(input: {
     name: input.name.trim(),
     phone: input.phone.trim(),
     address: input.address?.trim() || undefined,
+    email: input.email?.trim() || undefined,
     city: input.city?.trim() || undefined,
     state: input.state || undefined,
     pincode: input.pincode || undefined,

@@ -9,6 +9,7 @@ export type Customer = {
   partyType?: PartyType | null;
   name: string;
   phone: string;
+  email?: string;
   /** Billing address line (door no, street, area). */
   address?: string;
   city?: string;

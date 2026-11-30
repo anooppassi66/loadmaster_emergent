@@ -44,6 +44,14 @@ export function CustomerRowMenu({
             testID: `${p}-open-ledger`,
             onPress: () => row && router.push(`/customer/${row.customer.id}`),
           },
+          {
+            key: "profile",
+            label: "View Profile",
+            ionicon: "person-circle-outline",
+            tone: "brand",
+            testID: `${p}-view-profile`,
+            onPress: () => row && router.push(`/customer-profile?id=${row.customer.id}` as any),
+          },
           ...(row?.customer.phone
             ? [
                 {
