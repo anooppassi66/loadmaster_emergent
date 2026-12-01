@@ -34,7 +34,7 @@ export function ShippingAddressFields({
     try {
       const r = await apiPincode(pin);
       const st = stateLabelFromName(r.state);
-      onChange({ ...(value.city?.trim() ? {} : { city: r.city }), ...(st ? { state: st } : {}) });
+      onChange({ ...(r.city ? { city: r.city } : {}), ...(st ? { state: st } : {}) });
     } catch {
       /* offline / unknown PIN — user types city & state */
     } finally {

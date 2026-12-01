@@ -470,7 +470,7 @@ export default function AddCustomerScreen() {
                 testID="add-customer-ship-same"
                 value={shipSame}
                 onValueChange={setShipSame}
-                trackColor={{ true: colors.brand }}
+                trackColor={{ true: colors.brand, false: colors.borderStrong }}
               />
             </View>
             {!shipSame ? (

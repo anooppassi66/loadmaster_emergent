@@ -20,6 +20,12 @@ const AVATAR_PALETTE: { bg: string; fg: string }[] = [
   { bg: "#F0FDF4", fg: "#065F46" }, // emerald
 ];
 
+/** "GRR Construction Pvt Ltd" → "GC" (company suffixes skipped). */
+export function initials(name: string) {
+  const w = name.trim().split(/\s+/).filter((x) => x && !/^(pvt|private|ltd|limited|llp|co|&|and)\.?$/i.test(x));
+  return ((w[0]?.[0] || "") + (w.length > 1 ? w[1][0] : "")).toUpperCase() || "?";
+}
+
 export function pickAvatarColor(seed: string): { bg: string; fg: string } {
   if (!seed) return AVATAR_PALETTE[0];
   let hash = 0;
@@ -107,7 +113,7 @@ export function CustomerCard({
         <Image source={{ uri: photo }} style={styles.avatar} />
       ) : (
         <View style={[styles.avatar, { backgroundColor: avatar.bg }]}>
-          <Text style={[styles.avatarText, { color: avatar.fg }]}>{seed.charAt(0).toUpperCase()}</Text>
+          <Text style={[styles.avatarText, { color: avatar.fg }]}>{initials(seed)}</Text>
         </View>
       )}
 
@@ -184,7 +190,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontSize: 17, fontWeight: "800" },
+  avatarText: { fontSize: 15, fontWeight: "800" },
   middle: { flex: 1, minWidth: 0 },
   name: { fontSize: 16, fontWeight: "700", color: colors.onSurface, letterSpacing: -0.2 },
   metaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 4, marginTop: 3 },

@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the redesigned Customer Profile (/customer-profile?id=) at 390x844 as Admin 6363636363. I created a TEST_ customer through the Add Customer UI and deleted it afterwards. All 7 requested features work. The profile shows only the header card plus the Contact, GST Status, Billing Address, Shipping Address and Notes sections. No money info appears (no ₹, outstanding, Record Payment, ledger, transactions, statement or terms). All 6 edit sheets save and update in place, and the backend persists contactPerson/altPhone/notes. Opening every sheet produced no 'uncontrolled to controlled' warning. Telugu labels and error messages are translated. Avatar initials and colours match the Customers tab card (GRR → GC, purple). Found 1 medium logic issue (the 'Couldn't save' toast cannot fire when the server rejects a save) and 3 minor UX issues. No deprecated Expo packages were found in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Contact section (customer with no phone, e.g. GRR Construction)", "issue": "When phone is empty the card shows only '+ Add Email'. There is no '+ Add Mobile' prompt or empty-phone indicator, so the user has to know to tap 'Edit'.", "testID": "profile-sec-contact", "priority": "low"},
+      {"component": "Share text", "issue": "The shared/copied text includes 'Alt. Mobile' but leaves out the Contact Person name, so the alternate number has no owner.", "testID": "profile-share", "priority": "low"}
+    ],
+    "integration_issues": [
+      {"flow": "Edit sheet save failure toast", "issue": "updateCustomer() (src/store.ts:276-295) writes locally and calls pushUpdate() without awaiting it. save() in customer-profile.tsx:75-84 therefore always shows 'Saved' and closes the sheet. With all API writes forced to 500 the UI still showed 'Saved' and the new note. A 500 goes to the outbox, which is acceptable offline-first behaviour. But pushUpdate's semantic errors (400 'already exists', 'is required' etc.), which sync.ts says must propagate, are lost, so the 'Couldn't save. Try again.' toast can only fire on a local storage failure.", "affected_testIDs": ["profile-edit-save"]}
+    ],
+    "design_issues": [
+      {"screen": "Shipping Address sheet", "issues": ["'Same as Billing Address' Switch in the OFF state (web) is nearly invisible: white thumb, very light track. Add a trackColor.false and a thumb border."]},
+      {"screen": "Customer Profile header", "issues": ["profile-edit-basic pencil and the row copy/map icon buttons (iconBtn) are 40x44, slightly under the 44pt width; hitSlop makes up for it. The copy/map buttons in Row have no testIDs."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_customer_profile_fields.py", "/app/test_reports/pytest/pytest_iter488.xml"],
+  "action_items": [
+    "MEDIUM: Show a real save failure toast. In updateCustomer, await pushUpdate (or have it rethrow semantic errors) so profile save() can show 'Couldn't save. Try again.' and roll back the local patch when the server rejects the update.",
+    "LOW: Contact card. When phone is empty, show a '+ Add Mobile' link, in the same way as '+ Add Email'.",
+    "LOW: Add Contact Person to the Share text, e.g. 'Contact: Ravi Kumar · 9123456780'.",
+    "LOW: Make the OFF state of the pe-ship-same Switch visible (trackColor false, thumbColor). Add testIDs to the Row copy/map buttons, e.g. profile-copy-<label> and profile-map-<label>."
+  ],
+  "critical_code_review_comments": [
+    "customer-profile.tsx:75-84. The try/catch around updateCustomer only covers local writes because pushUpdate is fire-and-forget. See integration_issues.",
+    "ProfileEditSheet.tsx:84. When a GSTIN is saved, basic save forces customerType 'gst'. Non-GST is disabled (aria-disabled=true) and tapping it has no effect. Verified.",
+    "ProfileEditSheet.tsx:97-104. Clearing the GSTIN keeps customerType 'gst', so the card shows 'GSTIN not added' with a GST badge until the user switches to Non-GST in the basic sheet. This is acceptable but may confuse users.",
+    "Console: business-settings returns 401 twice right after login, before the token is attached. It is unrelated to the profile but adds noise."
+  ],
+  "updated_files": ["/app/backend/tests/test_customer_profile_fields.py (new regression test)"],
+  "success_rate": {"backend": "100% (2/2 pytest)", "frontend": "95% (all 7 requested features pass; save failure toast does not fire for server rejections)"},
+  "seed_data_creation": "Created customer 'TEST_Profile Rama Traders' (id mx45n3v3-uc24dcu) through the UI and deleted it via DELETE /api/customers/{id}. The pytest creates and deletes its own test-<ts> customer. No trips, invoices or payments were saved. Trip mx0qw5rz-7uvh8kw was not touched. Opened GRR Construction's profile read-only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: on the landing page click 'Login', fill login-phone/login-pin and click login-submit (set localStorage gsm:device_id=e2e-test-device-1 first). Wait about 7s, then goto /customer-profile?id=ID. Profile testIDs: customer-profile, profile-name, customer-avatar (avatar-camera/gallery), profile-call/wa/share, profile-more → profile-open-details / profile-edit-all, profile-edit-basic, profile-sec-{contact,gststatus,billingaddress,shippingaddress,notes}, profile-editlink-{same slugs} (notes link only shows when notes exist), profile-add-add-email / add-address / add-note, profile-sheet-{basic,contact,gst,billing,shipping,notes}, pe-name, pe-type-gst/non_gst, pe-phone, pe-email, pe-contact-person, pe-alt-phone, pe-address, pe-pincode, pe-city, pe-state, pe-ship-same, ship-0-label/address/pincode/city/state, pe-gstin, pe-ledger, pe-notes, profile-edit-save, profile-edit-close. Wait about 1.2s after opening a sheet. A PIN lookup (500001) needs about 3s. Valid GSTIN: 36AABCU9603R1ZO. Telugu: set localStorage lm.lang.mvrlsc83-iyunfoj='te'. Customers PATCH via /api/customers/{id}."
+}

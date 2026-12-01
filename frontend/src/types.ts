@@ -10,6 +10,10 @@ export type Customer = {
   name: string;
   phone: string;
   email?: string;
+  contactPerson?: string;
+  altPhone?: string;
+  /** Short personal note (Customer Profile → Notes). */
+  notes?: string;
   /** Small JPEG data URI (Customer Profile photo). */
   photo?: string;
   /** Billing address line (door no, street, area). */

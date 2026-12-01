@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -13,18 +13,17 @@ import { apiPincode, fullAddress, stateLabelFromGstin, stateLabelFromName, state
 import { isValidGstin } from "./gstin";
 import type { Customer, ShippingAddress } from "./types";
 
-export type ProfileSection = "basic" | "contact" | "billing" | "shipping" | "gst" | "terms";
+export type ProfileSection = "basic" | "contact" | "billing" | "shipping" | "gst" | "notes";
 const TITLES: Record<ProfileSection, string> = {
   basic: "Customer Details",
   contact: "Contact",
   billing: "Billing Address",
   shipping: "Shipping Address",
-  gst: "GST & Business",
-  terms: "Terms",
+  gst: "GST Status",
+  notes: "Notes",
 };
 const STATE_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: s.name }));
 const newShip = (): ShippingAddress => ({ id: Math.random().toString(36).slice(2, 10) });
-const num = (v: string) => (v.trim() === "" ? 0 : Number(v.replace(/[^\d.]/g, "")) || 0);
 
 /** Zoho-style in-place edit: only the tapped section's fields. */
 export function ProfileEditSheet({
@@ -39,34 +38,29 @@ export function ProfileEditSheet({
   onSave: (patch: Partial<Customer>) => Promise<void>;
 }) {
   const insets = useSafeAreaInsets();
-  const [f, setF] = useState<Record<string, any>>({});
+  // Initial values set synchronously (sheet is keyed per section by the
+  // parent) so inputs are controlled from the first render.
+  const [f, setF] = useState<Record<string, any>>(() => ({
+    name: customer.name || "",
+    customerType: customer.customerType ?? (customer.gstin ? "gst" : "non_gst"),
+    phone: customer.phone || "",
+    email: customer.email || "",
+    contactPerson: customer.contactPerson || "",
+    altPhone: customer.altPhone || "",
+    address: customer.address || "",
+    pincode: customer.pincode || "",
+    city: customer.city || "",
+    state: customer.state || "",
+    shipSame: customer.shippingSameAsBilling !== false,
+    ships: customer.shippingAddresses?.length ? customer.shippingAddresses : [newShip()],
+    gstin: customer.gstin || "",
+    ledgerName: customer.ledgerName || "",
+    notes: customer.notes || "",
+  }));
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [pinBusy, setPinBusy] = useState(false);
   const [stateOpen, setStateOpen] = useState(false);
-
-  useEffect(() => {
-    if (!section) return;
-    const c = customer;
-    setErr({});
-    setF({
-      name: c.name || "",
-      customerType: c.customerType ?? (c.gstin ? "gst" : "non_gst"),
-      phone: c.phone || "",
-      email: c.email || "",
-      address: c.address || "",
-      pincode: c.pincode || "",
-      city: c.city || "",
-      state: c.state || "",
-      shipSame: c.shippingSameAsBilling !== false,
-      ships: c.shippingAddresses?.length ? c.shippingAddresses : [newShip()],
-      gstin: c.gstin || "",
-      ledgerName: c.ledgerName || "",
-      creditDays: String(c.creditDays ?? 30),
-      opening: c.openingBalance ? String(c.openingBalance) : "",
-      advance: c.advancePayment ? String(c.advancePayment) : "",
-    });
-  }, [section, customer]);
 
   const set = (p: Record<string, any>) => setF((x) => ({ ...x, ...p }));
   const lookupPin = async (pin: string) => {
@@ -74,7 +68,7 @@ export function ProfileEditSheet({
     try {
       const r = await apiPincode(pin);
       const st = stateLabelFromName(r.state);
-      setF((x) => ({ ...x, city: x.city?.trim() || r.city, ...(st ? { state: st } : {}) }));
+      setF((x) => ({ ...x, ...(r.city ? { city: r.city } : {}), ...(st ? { state: st } : {}) }));
     } catch {
       /* offline / unknown PIN */
     } finally {
@@ -87,11 +81,12 @@ export function ProfileEditSheet({
     let patch: Partial<Customer> = {};
     if (section === "basic") {
       if (!f.name.trim()) e.name = "Customer name is required";
-      patch = { name: f.name.trim(), customerType: f.customerType };
+      patch = { name: f.name.trim(), customerType: (customer.gstin || "").trim() ? "gst" : f.customerType };
     } else if (section === "contact") {
       if (f.phone && !/^\d{10}$/.test(f.phone)) e.phone = "Phone must be exactly 10 digits";
       if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) e.email = "Enter a valid email";
-      patch = { phone: f.phone, email: f.email.trim() };
+      if (f.altPhone && !/^\d{10}$/.test(f.altPhone)) e.altPhone = "Phone must be exactly 10 digits";
+      patch = { phone: f.phone, email: f.email.trim(), contactPerson: f.contactPerson.trim(), altPhone: f.altPhone };
     } else if (section === "billing") {
       patch = { address: f.address.trim(), pincode: f.pincode, city: f.city.trim(), state: f.state };
     } else if (section === "shipping") {
@@ -107,10 +102,8 @@ export function ProfileEditSheet({
         const st = stateLabelFromGstin(g);
         if (st) patch.state = st;
       }
-    } else if (section === "terms") {
-      const cd = parseInt(f.creditDays, 10);
-      if (isNaN(cd) || cd < 0 || cd > 365) e.creditDays = "Enter 0 to 365 days";
-      patch = { creditDays: cd, openingBalance: num(f.opening), advancePayment: num(f.advance) };
+    } else if (section === "notes") {
+      patch = { notes: f.notes.trim() };
     }
     setErr(e);
     if (Object.keys(e).length) return;
@@ -126,7 +119,7 @@ export function ProfileEditSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={s.backdrop} onPress={onClose} />
-      <View style={[s.sheet, { paddingBottom: insets.bottom + spacing.md }]} testID={`profile-edit-${section}`}>
+      <View style={[s.sheet, { paddingBottom: insets.bottom + spacing.md }]} testID={`profile-sheet-${section}`}>
         <View style={s.grab} />
         <View style={s.head}>
           <Text style={s.title}>{TITLES[section]}</Text>
@@ -140,7 +133,14 @@ export function ProfileEditSheet({
               <Field testID="pe-name" label="Customer Name" value={f.name} onChangeText={(v) => set({ name: v })} error={err.name} />
               <View style={s.segRow}>
                 {(["gst", "non_gst"] as const).map((t) => (
-                  <Pressable key={t} testID={`pe-type-${t}`} onPress={() => set({ customerType: t })} style={[s.seg, f.customerType === t && s.segOn]}>
+                  <Pressable
+                    key={t}
+                    testID={`pe-type-${t}`}
+                    // A saved GSTIN means GST — remove it in GST Status first.
+                    disabled={t === "non_gst" && !!(customer.gstin || "").trim()}
+                    onPress={() => set({ customerType: t })}
+                    style={[s.seg, f.customerType === t && s.segOn, t === "non_gst" && !!(customer.gstin || "").trim() && { opacity: 0.4 }]}
+                  >
                     <Text style={[s.segText, f.customerType === t && { color: colors.onBrand }]}>{t === "gst" ? "GST" : "Non-GST"}</Text>
                   </Pressable>
                 ))}
@@ -151,6 +151,8 @@ export function ProfileEditSheet({
             <>
               <Field testID="pe-phone" label="Phone" icon="call-outline" keyboardType="phone-pad" maxLength={10} value={f.phone} onChangeText={(v) => set({ phone: v.replace(/\D/g, "") })} error={err.phone} />
               <Field testID="pe-email" label="Email" icon="mail-outline" keyboardType="email-address" autoCapitalize="none" value={f.email} onChangeText={(v) => set({ email: v.trim() })} error={err.email} />
+              <Field testID="pe-contact-person" label="Contact Person" icon="person-outline" value={f.contactPerson} onChangeText={(v) => set({ contactPerson: v })} />
+              <Field testID="pe-alt-phone" label="Alternate Mobile" icon="call-outline" keyboardType="phone-pad" maxLength={10} value={f.altPhone} onChangeText={(v) => set({ altPhone: v.replace(/\D/g, "") })} error={err.altPhone} />
             </>
           ) : null}
           {section === "billing" ? (
@@ -185,7 +187,7 @@ export function ProfileEditSheet({
             <>
               <View style={s.switchRow}>
                 <Text style={s.switchText}>Same as Billing Address</Text>
-                <Switch testID="pe-ship-same" value={f.shipSame} onValueChange={(v) => set({ shipSame: v })} trackColor={{ true: colors.brand }} />
+                <Switch testID="pe-ship-same" value={f.shipSame} onValueChange={(v) => set({ shipSame: v })} trackColor={{ true: colors.brand, false: colors.borderStrong }} />
               </View>
               {!f.shipSame
                 ? (f.ships as ShippingAddress[]).map((a, i) => (
@@ -212,12 +214,8 @@ export function ProfileEditSheet({
               <Field testID="pe-ledger" label="Legal / Ledger Name" icon="business-outline" value={f.ledgerName} onChangeText={(v) => set({ ledgerName: v })} />
             </>
           ) : null}
-          {section === "terms" ? (
-            <>
-              <Field testID="pe-credit" label="Credit Days" icon="time-outline" keyboardType="number-pad" maxLength={3} value={f.creditDays} onChangeText={(v) => set({ creditDays: v.replace(/\D/g, "") })} error={err.creditDays} />
-              <Field testID="pe-opening" label="Opening Balance" icon="wallet-outline" keyboardType="decimal-pad" value={f.opening} onChangeText={(v) => set({ opening: v })} />
-              <Field testID="pe-advance" label="Advance" icon="cash-outline" keyboardType="decimal-pad" value={f.advance} onChangeText={(v) => set({ advance: v })} />
-            </>
+          {section === "notes" ? (
+            <Field testID="pe-notes" label="Notes" icon="document-text-outline" value={f.notes} onChangeText={(v) => set({ notes: v })} multiline numberOfLines={4} maxLength={500} />
           ) : null}
         </KeyboardAwareScrollView>
         <View style={s.footer}>

@@ -8,25 +8,7 @@ import { ActionSheet } from "./ActionSheet";
 import { ActionPopup } from "./ActionPopup";
 import { withNativePickerSuspension } from "./AppLock";
 import { colors } from "./theme";
-
-/** Soft, stable colour per name (same customer → same colour). */
-const TINTS = [
-  { bg: "#E0E7FF", fg: "#3730A3" },
-  { bg: "#DCFCE7", fg: "#166534" },
-  { bg: "#FEF3C7", fg: "#92400E" },
-  { bg: "#FCE7F3", fg: "#9D174D" },
-  { bg: "#E0F2FE", fg: "#075985" },
-  { bg: "#EDE9FE", fg: "#5B21B6" },
-];
-export function initials(name: string) {
-  const w = name.trim().split(/\s+/).filter(Boolean);
-  return ((w[0]?.[0] || "") + (w.length > 1 ? w[w.length - 1][0] : w[0]?.[1] || "")).toUpperCase();
-}
-function tint(name: string) {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return TINTS[h % TINTS.length];
-}
+import { initials, pickAvatarColor } from "./CustomerCard";
 
 /** Small JPEG data URI (256 px) — same on-device storage as bill photos. */
 async function compress(uri: string) {
@@ -52,7 +34,7 @@ export function CustomerAvatar({
 }) {
   const [menu, setMenu] = useState(false);
   const [blocked, setBlocked] = useState<"" | "camera" | "photos">("");
-  const t = tint(name || "?");
+  const t = pickAvatarColor(name || "?");
 
   const pick = async (from: "camera" | "photos") => {
     setMenu(false);
@@ -86,7 +68,7 @@ export function CustomerAvatar({
           <Image source={{ uri: photo }} style={circle} />
         ) : (
           <View style={[circle, s.center, { backgroundColor: t.bg }]}>
-            <Text style={{ fontSize: size * 0.38, fontWeight: "800", color: t.fg }}>{initials(name) || "?"}</Text>
+            <Text style={{ fontSize: size * 0.38, fontWeight: "800", color: t.fg }}>{initials(name)}</Text>
           </View>
         )}
         {onChange ? (
