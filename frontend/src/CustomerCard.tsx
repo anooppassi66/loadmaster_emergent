@@ -4,6 +4,7 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
+  Image,
 } from "react-native";
 import { AppText as Text } from "./AppText";
 import { colors, listCard, monoFont, radius } from "./theme";
@@ -64,6 +65,7 @@ export function CustomerCard({
   testID,
   hideGstTag,
   lastSeen,
+  photo,
 }: {
   name: string;
   phone?: string;
@@ -80,6 +82,8 @@ export function CustomerCard({
   hideGstTag?: boolean;
   /** ISO date of the last trip / payment / invoice (Khatabook "last seen"). */
   lastSeen?: string;
+  /** Profile photo (data URI) — replaces the initial when set. */
+  photo?: string;
 }) {
   const seed = name || "?";
   const avatar = pickAvatarColor(seed);
@@ -99,9 +103,13 @@ export function CustomerCard({
       delayLongPress={350}
       style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.surfaceSecondary }]}
     >
-      <View style={[styles.avatar, { backgroundColor: avatar.bg }]}>
-        <Text style={[styles.avatarText, { color: avatar.fg }]}>{seed.charAt(0).toUpperCase()}</Text>
-      </View>
+      {photo ? (
+        <Image source={{ uri: photo }} style={styles.avatar} />
+      ) : (
+        <View style={[styles.avatar, { backgroundColor: avatar.bg }]}>
+          <Text style={[styles.avatarText, { color: avatar.fg }]}>{seed.charAt(0).toUpperCase()}</Text>
+        </View>
+      )}
 
       <View style={styles.middle}>
         <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.15}>

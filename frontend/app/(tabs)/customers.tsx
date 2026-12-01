@@ -481,6 +481,7 @@ export default function CustomersScreen() {
           <CustomerCard
             testID={`customer-row-${item.customer.id}`}
             name={item.customer.name}
+            photo={item.customer.photo || undefined}
             phone={item.customer.phone}
             // GST tag follows the customer type (same rule as the tabs).
             gstin={isGstCustomer(item.customer) ? item.customer.gstin || "GST" : undefined}

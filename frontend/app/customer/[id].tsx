@@ -118,8 +118,9 @@ export default function CustomerLedgerScreen() {
   const toast = useToast();
   const isSupervisor = me?.role === "supervisor";
   const isOwner = me?.role === "admin" || me?.role === "super_admin";
-  const { id, openFollowUp, highlight, summary, convert } = useLocalSearchParams<{
+  const { id, openFollowUp, highlight, summary, convert, statement } = useLocalSearchParams<{
     id: string;
+    statement?: string;
     convert?: string;
     openFollowUp?: string;
     highlight?: string;
@@ -1312,6 +1313,14 @@ export default function CustomerLedgerScreen() {
       });
     }
   };
+
+  // Customer Profile → "Statement" opens the statements list once.
+  const stmtOpenedRef = useRef(false);
+  useEffect(() => {
+    if (statement !== "1" || !customer || stmtOpenedRef.current) return;
+    stmtOpenedRef.current = true;
+    setStmtListOpen(true);
+  }, [statement, customer]);
 
   // Auto-open the follow-up modal when the caller passed `?openFollowUp=1`
   // (e.g. from the Customers-tab 3-dot menu). Fires once per navigation.

@@ -525,6 +525,7 @@ class Customer(BaseModel):
     name: str
     phone: Optional[str] = ""
     email: Optional[str] = ""
+    photo: Optional[str] = ""  # small JPEG data URI (profile photo)
     address: Optional[str] = ""  # billing address line (door no, street, area)
     city: Optional[str] = ""
     state: Optional[str] = ""  # "Telangana (36)" — same label as Place of Supply

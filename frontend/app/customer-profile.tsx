@@ -9,8 +9,20 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
-import { formatCurrency, getCustomer, getCustomerBalance, listMaterials, listPaymentsForCustomer } from "../src/store";
-import { fullAddress, shippingList, stateLabelFromGstin, stateName } from "../src/address";
+import {
+  formatCurrency,
+  formatInvNo,
+  getCustomer,
+  getCustomerBalance,
+  listMaterials,
+  listPaymentsForCustomer,
+  listQuotes,
+  updateCustomer,
+} from "../src/store";
+import { CustomerAvatar } from "../src/CustomerAvatar";
+import { ProfileEditSheet, type ProfileSection } from "../src/ProfileEditSheet";
+import { ActionSheet } from "../src/ActionSheet";
+import { fullAddress, shippingList } from "../src/address";
 import { isGstCustomer } from "../src/CustomerDetailsCard";
 import type { Customer, Material } from "../src/types";
 import { tr } from "../src/i18n";
@@ -38,26 +50,44 @@ export default function CustomerProfile() {
   const [lastPay, setLastPay] = useState<{ date: string; amount: number } | null>(null);
   const [mats, setMats] = useState<Material[]>([]);
   const [ratesOpen, setRatesOpen] = useState(false);
+  const [recent, setRecent] = useState<{ id: string; kind: "inv" | "pay"; date: string; title: string; amount: number; href: string }[]>([]);
+  const [editing, setEditing] = useState<ProfileSection | null>(null);
+  const [menu, setMenu] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!id) return;
-      (async () => {
+  const load = useCallback(async () => {
+    if (!id) return;
+    {
+      {
         const cust = await getCustomer(id);
         setC(cust);
         setLoaded(true);
         if (!cust) return;
-        const [bal, pays, m] = await Promise.all([
+        const [bal, pays, m, quotes] = await Promise.all([
           getCustomerBalance(id),
           listPaymentsForCustomer(id),
           listMaterials(),
+          listQuotes(),
         ]);
+        const invs = quotes.filter((q) => q.customerId === id && q.documentType === "invoice" && !q.voided);
+        setRecent(
+          [
+            ...invs.map((q) => ({ id: q.id, kind: "inv" as const, date: q.date, title: formatInvNo(q.number), amount: q.total, href: `/invoice/${q.id}` })),
+            ...pays.map((p) => ({ id: p.id, kind: "pay" as const, date: p.date, title: "Payment Received", amount: Number(p.amount) || 0, href: `/add-payment?editId=${p.id}` })),
+          ]
+            .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+            .slice(0, 5),
+        );
         setNet(bal.net);
         const last = [...pays].sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
         setLastPay(last ? { date: last.date, amount: Number(last.amount) || 0 } : null);
         setMats(m);
-      })();
-    }, [id]),
+      }
+    }
+  }, [id]);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
   );
 
   if (!c) {
@@ -109,11 +139,26 @@ export default function CustomerProfile() {
   const edit = () => router.push(`/add-customer?editId=${c.id}${isSupplier ? "&party=supplier" : ""}` as any);
   const ledgerHref = (isSupplier ? `/supplier/${c.id}` : `/customer/${c.id}`) as any;
 
+  const saveSection = async (patch: Partial<Customer>) => {
+    await updateCustomer(c.id, patch);
+    setEditing(null);
+    toast.show(tr("Saved"), "success");
+    load();
+  };
+  const savePhoto = async (photo: string | null) => {
+    await updateCustomer(c.id, { photo: photo || "" });
+    load();
+  };
+  const ed = (sec: ProfileSection) => (canEdit ? () => setEditing(sec) : undefined);
+  const opening = Number(c.openingBalance) || 0;
+  const adv = Number(c.advancePayment) || 0;
+  const settled = Math.abs(net) < 0.005;
+
   const actions = [
     { key: "call", icon: "call", label: "Call", on: () => Linking.openURL(`tel:${phone}`).catch(() => toast.show(tr("Calling not available"), "error")), show: !!phone },
     { key: "wa", icon: "logo-whatsapp", label: "WhatsApp", on: whatsapp, show: !!phone },
-    { key: "share", icon: "share-social", label: "Share", on: share, show: true },
-    { key: "edit", icon: "create", label: "Edit", on: edit, show: canEdit },
+    { key: "stmt", icon: "document-text", label: "Statement", on: () => router.push(`${isSupplier ? `/supplier/${c.id}` : `/customer/${c.id}`}?statement=1` as any), show: !isSupplier },
+    { key: "more", icon: "ellipsis-horizontal", label: "More", on: () => setMenu(true), show: true },
   ].filter((a) => a.show);
 
   return (
@@ -122,9 +167,7 @@ export default function CustomerProfile() {
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: insets.bottom + spacing.xl, gap: spacing.md }}>
         {/* Hero */}
         <View style={[s.card, s.hero]}>
-          <View style={s.avatar}>
-            <Text style={s.avatarText}>{c.name.trim().charAt(0).toUpperCase()}</Text>
-          </View>
+          <CustomerAvatar name={c.name} photo={c.photo} onChange={canEdit ? savePhoto : undefined} />
           <Text style={s.name} numberOfLines={2} testID="profile-name">{c.name}</Text>
           <View style={s.badgeRow}>
             <View style={[s.badge, isGst ? s.badgeGst : null]}>
@@ -144,120 +187,174 @@ export default function CustomerProfile() {
           </View>
         </View>
 
-        {/* Balance */}
+        {/* Outstanding */}
         <View style={s.card} testID="profile-balance">
-          <Text style={s.balLabel}>
-            {Math.abs(net) < 0.005 ? "All settled" : net > 0 ? (isSupplier ? "You'll pay" : "You'll get") : "Advance"}
-          </Text>
-          <Text style={[s.balValue, { color: Math.abs(net) < 0.005 ? colors.onSurface : net > 0 ? colors.error : colors.success }]}>
-            {formatCurrency(Math.abs(net))}
-          </Text>
+          <Text style={s.balLabel}>{settled ? "All settled" : net > 0 ? (isSupplier ? "You'll pay" : "You'll get") : "Advance"}</Text>
+          <Text style={[s.balValue, { color: settled ? colors.onSurface : net > 0 ? colors.error : colors.success }]}>{fmt(Math.abs(net))}</Text>
           {lastPay ? (
             <Text style={s.muted}>
-              Last received {formatCurrency(lastPay.amount)} · {new Date(lastPay.date).toLocaleDateString("en-IN")}
+              Last received {fmt(lastPay.amount)} · {new Date(lastPay.date).toLocaleDateString("en-IN")}
             </Text>
           ) : null}
-          <Pressable testID="profile-open-ledger" onPress={() => router.push(ledgerHref)} style={({ pressed }) => [s.ledgerBtn, pressed && { opacity: 0.85 }]}>
-            <Ionicons name="reader-outline" size={18} color={colors.brand} />
-            <Text style={s.ledgerText}>View Ledger</Text>
-          </Pressable>
+          <View style={s.balBtns}>
+            {!isSupplier && canEdit ? (
+              <Pressable testID="profile-record-payment" onPress={() => router.push(`/add-payment?customerId=${c.id}` as any)} style={({ pressed }) => [s.btnPrimary, pressed && { opacity: 0.85 }]}>
+                <Ionicons name="cash-outline" size={18} color={colors.onBrand} />
+                <Text style={s.btnPrimaryText}>Record Payment</Text>
+              </Pressable>
+            ) : null}
+            <Pressable testID="profile-open-ledger" onPress={() => router.push(ledgerHref)} style={({ pressed }) => [s.btnGhost, pressed && { opacity: 0.85 }]}>
+              <Ionicons name="reader-outline" size={18} color={colors.brand} />
+              <Text style={s.btnGhostText}>View Ledger</Text>
+            </Pressable>
+          </View>
         </View>
 
-        <Section title="Contact">
-          <Row icon="call-outline" label="Phone" value={phone || "—"} onCopy={phone ? () => copy(phone, "Phone") : undefined} />
-          <Row icon="mail-outline" label="Email" value={c.email || "—"} onCopy={c.email ? () => copy(c.email!, "Email") : undefined} />
+        {!isSupplier ? (
+          <Section title="Recent Transactions">
+            {recent.length ? (
+              <>
+                {recent.map((r, i) => (
+                  <Pressable key={r.id} testID={`profile-txn-${r.id}`} onPress={() => router.push(r.href as any)} style={({ pressed }) => [s.txn, i > 0 && s.divTop, pressed && { opacity: 0.7 }]}>
+                    <View style={[s.txnIcon, { backgroundColor: r.kind === "pay" ? colors.successBg : colors.brandTertiary }]}>
+                      <Ionicons name={r.kind === "pay" ? "arrow-down" : "document-text-outline"} size={16} color={r.kind === "pay" ? colors.success : colors.brand} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={s.txnTitle} numberOfLines={1}>{r.kind === "inv" ? `${tr("Invoice")} ${r.title}` : r.title}</Text>
+                      <Text style={s.txnDate}>{new Date(r.date).toLocaleDateString("en-IN")}</Text>
+                    </View>
+                    <Text style={[s.txnAmt, r.kind === "pay" && { color: colors.success }]}>{fmt(r.amount)}</Text>
+                  </Pressable>
+                ))}
+                <Pressable testID="profile-txn-all" onPress={() => router.push(ledgerHref)} style={[s.seeAll, s.divTop]}>
+                  <Text style={s.seeAllText}>See all</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.brand} />
+                </Pressable>
+              </>
+            ) : (
+              <Text style={s.muted}>No transactions yet</Text>
+            )}
+          </Section>
+        ) : null}
+
+        <Section title="Contact" onEdit={ed("contact")}>
+          {phone ? <Row label="Phone" value={phone} onCopy={() => copy(phone, "Phone")} /> : null}
+          {c.email ? (
+            <Row label="Email" value={c.email} onCopy={() => copy(c.email!, "Email")} divider={!!phone} />
+          ) : canEdit ? (
+            <AddLink label="Add Email" onPress={() => setEditing("contact")} divider={!!phone} />
+          ) : null}
         </Section>
 
-        <Section title="Billing Address">
-          <Row
-            icon="location-outline"
-            label="Address"
-            value={address || "—"}
-            onCopy={address ? () => copy(address, "Address") : undefined}
-            onMap={address ? () => openMap(address) : undefined}
-          />
+        <Section title="Billing Address" onEdit={ed("billing")}>
+          {address ? (
+            <Row label="Address" value={address} onCopy={() => copy(address, "Address")} onMap={() => openMap(address)} />
+          ) : canEdit ? (
+            <AddLink label="Add Address" onPress={() => setEditing("billing")} />
+          ) : (
+            <Text style={s.muted}>No address added</Text>
+          )}
         </Section>
 
-        <Section title="Shipping Address">
+        <Section title="Shipping Address" onEdit={ed("shipping")}>
           {ships.length ? (
             ships.map((a, idx) => {
               const line = fullAddress(a);
               return (
                 <Row
                   key={a.id}
-                  icon="cube-outline"
                   label={a.label?.trim() || (ships.length > 1 ? `${tr("Shipping Address")} ${idx + 1}` : "Address")}
                   value={line}
                   onCopy={() => copy(line, "Address")}
                   onMap={() => openMap(line)}
+                  divider={idx > 0}
                 />
               );
             })
           ) : (
-            <Row icon="cube-outline" label="Address" value={address ? "Same as Billing Address" : "—"} />
+            <Text style={s.plain}>Same as Billing Address</Text>
           )}
         </Section>
 
-        <Section title="GST Details">
-          {isGst || gstin ? (
-            <>
-              <Row icon="document-text-outline" label="GSTIN" value={gstin || "—"} mono onCopy={gstin ? () => copy(gstin, "GSTIN") : undefined} />
-              {c.ledgerName ? <Row icon="business-outline" label="Legal / Ledger Name" value={c.ledgerName} /> : null}
-              <Row icon="map-outline" label="State" value={stateName(stateLabelFromGstin(gstin) || c.state) || "—"} />
-            </>
-          ) : (
-            <Row icon="receipt-outline" label="Type" value="Non-GST · Bill of Supply" />
-          )}
+        <Section title="GST & Business" onEdit={ed("gst")}>
+          {gstin ? <Row label="GSTIN" value={gstin} mono onCopy={() => copy(gstin, "GSTIN")} /> : null}
+          {c.ledgerName && c.ledgerName !== c.name ? <Row label="Legal / Ledger Name" value={c.ledgerName} divider={!!gstin} /> : null}
+          {!gstin ? <Text style={s.plain}>{isGst ? "GSTIN not added" : "Non-GST · Bill of Supply"}</Text> : null}
         </Section>
 
-        <Section title="Business Terms">
-          {!isSupplier ? <Row icon="time-outline" label="Credit Days" value={`${c.creditDays ?? 30} days`} /> : null}
-          <Row icon="wallet-outline" label="Opening Balance" value={formatCurrency(Number(c.openingBalance) || 0)} />
-          <Row icon="cash-outline" label="Advance" value={formatCurrency(Number(c.advancePayment) || 0)} />
+        <Section title="Terms" onEdit={ed("terms")}>
+          {!isSupplier ? <Row label="Credit Days" value={`${c.creditDays ?? 30} ${tr("days")}`} /> : null}
+          {opening ? <Row label="Opening Balance" value={fmt(opening)} divider /> : null}
+          {adv ? <Row label="Advance" value={fmt(adv)} divider /> : null}
           {!isSupplier && rates.length ? (
             <>
               <Row
-                icon="pricetags-outline"
                 label="Customer Rates"
-                value={`${rates.length} material${rates.length === 1 ? "" : "s"}`}
+                value={`${rates.length} ${tr(rates.length === 1 ? "material" : "materials")}`}
                 onPress={() => setRatesOpen((o) => !o)}
                 chevron={ratesOpen ? "chevron-up" : "chevron-down"}
+                divider
               />
               {ratesOpen
                 ? rates.map(([mid, v]) => (
                     <View key={mid} style={s.rateRow}>
                       <Text style={s.rateName} numberOfLines={1}>{mats.find((m) => m.id === mid)?.name || "Material"}</Text>
-                      <Text style={s.rateVal}>{formatCurrency(Number(v))}</Text>
+                      <Text style={s.rateVal}>{fmt(Number(v))}</Text>
                     </View>
                   ))
                 : null}
             </>
           ) : null}
+          {isSupplier && !opening && !adv ? <Text style={s.plain}>No opening balance</Text> : null}
         </Section>
 
         {c.followUp ? (
           <Section title="Follow-up">
-            <Row
-              icon="flag"
-              label={c.followUpAt ? new Date(c.followUpAt).toLocaleDateString("en-IN") : "Flagged"}
-              value={c.followUpNote || "—"}
-            />
+            <Row label={c.followUpAt ? new Date(c.followUpAt).toLocaleDateString("en-IN") : "Flagged"} value={c.followUpNote || "—"} />
           </Section>
         ) : null}
       </ScrollView>
+
+      <ActionSheet
+        visible={menu}
+        onClose={() => setMenu(false)}
+        title={c.name}
+        actions={[
+          { key: "share", label: "Share Details", ionicon: "share-social-outline", testID: "profile-share", onPress: () => { setMenu(false); share(); } },
+          ...(canEdit
+            ? [
+                { key: "basic", label: "Edit Name & Type", ionicon: "person-outline", testID: "profile-edit-basic-open", onPress: () => { setMenu(false); setEditing("basic"); } },
+                { key: "full", label: "Edit All Details", ionicon: "create-outline", testID: "profile-edit", onPress: () => { setMenu(false); edit(); } },
+              ]
+            : []),
+        ]}
+      />
+      <ProfileEditSheet section={editing} customer={c} onClose={() => setEditing(null)} onSave={saveSection} />
     </View>
   );
 }
 
-function Section({ title, action, children }: { title: string; action?: { label: string; onPress: () => void }; children: React.ReactNode }) {
+/** ₹1,500 / ₹1,500.50 — same look as the ledger. */
+const fmt = (n: number) => formatCurrency(n).replace(/\.00$/, "");
+
+function AddLink({ label, onPress, divider }: { label: string; onPress: () => void; divider?: boolean }) {
+  return (
+    <Pressable testID={`profile-add-${label.replace(/\s/g, "-").toLowerCase()}`} onPress={onPress} style={[s.addLink, divider && s.divTop]}>
+      <Ionicons name="add" size={16} color={colors.brand} />
+      <Text style={s.secActionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Section({ title, onEdit, children }: { title: string; onEdit?: () => void; children: React.ReactNode }) {
   return (
     <View>
       <View style={s.secHead}>
         <Text style={s.secTitle}>{title}</Text>
-        {action ? (
-          <Pressable testID={`profile-sec-${action.label.replace(/\s/g, "-").toLowerCase()}`} onPress={action.onPress} hitSlop={6} style={s.secAction}>
-            <Ionicons name="add" size={16} color={colors.brand} />
-            <Text style={s.secActionText}>{action.label}</Text>
+        {onEdit ? (
+          <Pressable testID={`profile-edit-${title.replace(/[^a-z]/gi, "").toLowerCase()}`} onPress={onEdit} hitSlop={6} style={s.secAction} accessibilityLabel={`Edit ${title}`}>
+            <Ionicons name="pencil" size={14} color={colors.brand} />
+            <Text style={s.secActionText}>Edit</Text>
           </Pressable>
         ) : null}
       </View>
@@ -267,7 +364,6 @@ function Section({ title, action, children }: { title: string; action?: { label:
 }
 
 function Row({
-  icon,
   label,
   value,
   mono,
@@ -275,8 +371,8 @@ function Row({
   onMap,
   onPress,
   chevron,
+  divider,
 }: {
-  icon: string;
   label: string;
   value: string;
   mono?: boolean;
@@ -284,10 +380,10 @@ function Row({
   onMap?: () => void;
   onPress?: () => void;
   chevron?: string;
+  divider?: boolean;
 }) {
   return (
-    <Pressable disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}>
-      <Ionicons name={icon as any} size={18} color={colors.muted} style={{ marginTop: 2 }} />
+    <Pressable disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.row, divider && s.divTop, pressed && { opacity: 0.7 }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={s.rowLabel}>{label}</Text>
         <Text style={[s.rowValue, mono && { letterSpacing: 0.5 }]} selectable>{value}</Text>
@@ -326,17 +422,32 @@ const s = StyleSheet.create({
   balLabel: { fontSize: 13, fontWeight: "700", color: colors.muted },
   balValue: { fontSize: 26, fontWeight: "800", marginTop: 2 },
   muted: { fontSize: 13, color: colors.muted, marginTop: 4 },
+  balBtns: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  btnPrimary: { flex: 1, minHeight: 44, borderRadius: radius.md, backgroundColor: colors.brand, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  btnPrimaryText: { fontSize: 14, fontWeight: "800", color: colors.onBrand },
+  btnGhost: { flex: 1, minHeight: 44, borderRadius: radius.md, borderWidth: 1, borderColor: colors.brandSecondary, backgroundColor: colors.brandTertiary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  btnGhostText: { fontSize: 14, fontWeight: "800", color: colors.brand },
+  divTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
+  plain: { fontSize: 15, fontWeight: "600", color: colors.onSurface, paddingVertical: 6 },
+  addLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44 },
+  txn: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 52 },
+  txnIcon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  txnTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  txnDate: { fontSize: 12, color: colors.muted, marginTop: 1 },
+  txnAmt: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  seeAll: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, minHeight: 44 },
+  seeAllText: { fontSize: 14, fontWeight: "800", color: colors.brand },
   ledgerBtn: { marginTop: spacing.md, minHeight: 44, borderRadius: radius.md, borderWidth: 1, borderColor: colors.brandSecondary, backgroundColor: colors.brandTertiary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   ledgerText: { fontSize: 14, fontWeight: "800", color: colors.brand },
   secHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6, minHeight: 32 },
   secTitle: { fontSize: 13, fontWeight: "800", color: colors.muted, textTransform: "uppercase", letterSpacing: 0.4 },
   secAction: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 44, paddingHorizontal: 4 },
   secActionText: { fontSize: 13, fontWeight: "800", color: colors.brand },
-  row: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, paddingVertical: 8, minHeight: 48 },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 8, minHeight: 52 },
   rowLabel: { fontSize: 12, color: colors.muted },
   rowValue: { fontSize: 15, fontWeight: "600", color: colors.onSurface, marginTop: 1 },
   iconBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  rateRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, paddingLeft: 26 },
+  rateRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, paddingLeft: spacing.sm },
   rateName: { flex: 1, fontSize: 14, color: colors.onSurface },
   rateVal: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
 });
