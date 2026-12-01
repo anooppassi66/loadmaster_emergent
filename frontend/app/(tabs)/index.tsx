@@ -96,13 +96,14 @@ export default function HomeScreen() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [vehCount, setVehCount] = useState(0);
   const winWidth = useWindowDimensions().width;
-  // White Home header → dark status-bar icons while Home is focused.
+  // Navy Home header → light status-bar icons while Home is focused.
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle("dark");
-      return () => setStatusBarStyle("light");
+      setStatusBarStyle("light");
     }, []),
   );
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
   const [refreshing, setRefreshing] = useState(false);
   // Never a factory default like "LoadMaster" (client request, Oct
   // 2026): starts empty, a skeleton shows until the tenant's real
@@ -424,6 +425,22 @@ export default function HomeScreen() {
     [allCustomers],
   );
 
+  // Ledger-based summary (client spec, Jun 2026): every customer's
+  // final ledger balance lands in exactly ONE bucket by customer
+  // type, so GST Outstanding + BOS Outstanding = To Collect.
+  const owed = (gst: boolean) =>
+    allCustomers
+      .filter((c) => isGstCustomer(c.customer) === gst)
+      .reduce((a, c) => a + (c.net > 0 ? c.net : 0), 0);
+  const summaryCustIds = new Set(allCustomers.map((cb) => cb.customer.id));
+  const summary = {
+    gstOut: owed(true),
+    bosOut: owed(false),
+    toCollect: owed(true) + owed(false),
+    received: allPayments
+      .filter((p) => summaryCustIds.has(p.customerId))
+      .reduce((a, p) => a + (Number(p.amount) || 0), 0),
+  };
   // Overdue receivables (credit-note aware).
   return (
     <View style={styles.root}>
@@ -437,10 +454,14 @@ export default function HomeScreen() {
         // Solid brand top that flows straight into the hero's vertical
         // gradient below — one continuous navy surface, no two-tone
         // seam between header and hero on any screen size.
-        colors={[colors.surface, colors.surface]}
+        colors={[colors.brand, colors.brand]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
-        style={[styles.fixedHeader, { paddingTop: insets.top + spacing.md }]}
+        style={[
+          styles.fixedHeader,
+          { paddingTop: insets.top + spacing.md },
+          me?.role === "supervisor" && styles.fixedHeaderRounded,
+        ]}
       >
         <View style={styles.heroBrandRow}>
           <Pressable
@@ -467,6 +488,11 @@ export default function HomeScreen() {
             )}
           </Pressable>
           <View style={{ flex: 1 }}>
+            {me?.role !== "supervisor" ? (
+              <Text style={styles.heroGreet} numberOfLines={1} testID="home-greeting">
+                {greeting}
+              </Text>
+            ) : null}
             {!bizLoaded && !businessName ? (
               /* Skeleton bar while the tenant's brand loads — never a
                  default "LoadMaster" label (client request, Oct 2026). */
@@ -474,7 +500,7 @@ export default function HomeScreen() {
                 style={{
                   width: 150,
                   height: 18,
-                  backgroundColor: colors.surfaceTertiary,
+                  backgroundColor: "rgba(255,255,255,0.18)",
                 }}
               />
             ) : businessName ? (
@@ -499,11 +525,11 @@ export default function HomeScreen() {
                 </Text>
               </Pressable>
             )}
-            <Text style={styles.heroSub} numberOfLines={1}>
-              {me?.role === "supervisor"
-                ? `👷 ${me?.name || "Supervisor"}`
-                : fmtDate(new Date())}
-            </Text>
+            {me?.role === "supervisor" ? (
+              <Text style={styles.heroSub} numberOfLines={1}>
+                {`👷 ${me?.name || "Supervisor"} · ${fmtDate(new Date())}`}
+              </Text>
+            ) : null}
           </View>
           <Pressable
             testID="home-followups-bell"
@@ -511,7 +537,7 @@ export default function HomeScreen() {
             hitSlop={8}
             style={styles.bellBtn}
           >
-            <Ionicons name="notifications-outline" size={22} color={colors.onSurface} />
+            <Ionicons name="notifications-outline" size={22} color={colors.onBrand} />
             {(() => {
               const followUps = allCustomers.filter(
                 (cb) => cb.customer.followUp,
@@ -565,24 +591,21 @@ export default function HomeScreen() {
             brand row lives in the fixed header above so it never scrolls
             away. Supervisors skip this block entirely so no empty dark
             strip appears under the pinned header. */}
-        {me?.role === "admin" ? (
-          <GettingStartedCard
-            businessDone={!me.needsBusinessSetup}
-            customers={allCustomers.length}
-            vehicles={vehCount}
-            trips={totals.tripCount}
-            showVehicles={me.permissions?.canAccessVehicles !== false}
-          />
-        ) : null}
+        {/* Connected hero — the navy header flows into this block (same
+            colour, rounded bottom) so header + money summary read as ONE
+            surface. GST / BOS sit on a white strip overlapping its edge. */}
         {me?.role !== "supervisor" ? (
-        <View style={styles.hero}>
+        <View>
+        <View style={[styles.heroBlock, saDashboard && { paddingBottom: spacing.lg }]}>
+          {/* Navy backdrop above the hero so iOS pull-down bounce never shows a grey gap. */}
+          <View pointerEvents="none" style={styles.heroBounce} />
           {isSuperAdmin ? (
             <Pressable
               testID="home-tenant-switcher"
               onPress={() => setShowTenantPicker(true)}
               style={styles.tenantPill}
             >
-              <Ionicons name="swap-horizontal" size={14} color={colors.brand} />
+              <Ionicons name="swap-horizontal" size={14} color={colors.onBrand} />
               <Text style={styles.tenantPillLabel}>Managing:</Text>
               <Text style={styles.tenantPillValue} numberOfLines={1}>
                 {saDashboard
@@ -592,103 +615,95 @@ export default function HomeScreen() {
                       "Unknown admin"
                     : "All Tenants"}
               </Text>
-              <Ionicons name="chevron-down" size={14} color={colors.brand} />
+              <Ionicons name="chevron-down" size={14} color={colors.onBrand} />
             </Pressable>
           ) : null}
-
           {saDashboard ? null : !firstLoadDone ? (
             /* Skeleton while the first sync+load is in flight — never
                flash ₹0 before the backend has answered. */
-            <View style={styles.sumGrid}>
-              <View style={[styles.sumMain, { padding: spacing.lg }]}>
-                <Bone style={{ width: 100, height: 10 }} />
-                <Bone style={{ width: 130, height: 22, marginTop: 10 }} />
-                <Bone style={{ width: 90, height: 10, marginTop: 24 }} />
-                <Bone style={{ width: 80, height: 18, marginTop: 10 }} />
-              </View>
-              <View style={styles.sumSide}>
-                <View style={[styles.sumTile, { backgroundColor: colors.surfaceTertiary }]} />
-                <View style={[styles.sumTile, { backgroundColor: colors.surfaceTertiary }]} />
-              </View>
+            <View>
+              <Bone style={{ width: 120, height: 10, backgroundColor: "rgba(255,255,255,0.18)" }} />
+              <Bone style={{ width: 180, height: 30, marginTop: 10, backgroundColor: "rgba(255,255,255,0.18)" }} />
+              <Bone style={{ width: 140, height: 12, marginTop: 12, backgroundColor: "rgba(255,255,255,0.18)" }} />
             </View>
           ) : (
-            (() => {
-              // Ledger-based summary (client spec, Jun 2026): every customer's
-              // final ledger balance lands in exactly ONE bucket by customer
-              // type, so GST Outstanding + BOS Outstanding = To Collect.
-              const owed = (gst: boolean) =>
-                allCustomers
-                  .filter((c) => isGstCustomer(c.customer) === gst)
-                  .reduce((a, c) => a + (c.net > 0 ? c.net : 0), 0);
-              const gstOut = owed(true);
-              const bosOut = owed(false);
-              const toCollect = gstOut + bosOut;
-              const custIds = new Set(allCustomers.map((cb) => cb.customer.id));
-              const received = allPayments
-                .filter((p) => custIds.has(p.customerId))
-                .reduce((a, p) => a + (Number(p.amount) || 0), 0);
-              // Small phones (<360px): shrink amounts so they never get cut.
-              const sm = winWidth <= 380;
-              // Long amounts (lakhs/crores) step down so they never cut off.
-              const tileFs = (v: number) => { const n = homeAmt(v).length; return n > 13 ? 12 : n > 10 ? (sm ? 12 : 14) : sm ? 14 : 17; };
-              return (
-                <View style={styles.sumGrid}>
-                  <View style={styles.sumMain}>
-                    <Pressable
-                      testID="home-receivables"
-                      onPress={() => router.push(`/(tabs)/customers?tab=all&t=${Date.now()}`)}
-                      style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
-                    >
-                      <Text style={styles.sumLbl}>To Collect</Text>
-                      <Text style={[styles.sumAmt, sm && { fontSize: 17 }, toCollect <= 0 && styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-net-balance">
-                        {homeAmt(toCollect)}
-                      </Text>
-                    </Pressable>
-                    <View style={styles.sumDivider} />
-                    <Pressable
-                      testID="home-total-credit"
-                      onPress={() => router.push("/received-payments")}
-                      style={({ pressed }) => [styles.sumBlock, pressed && { opacity: 0.7 }]}
-                    >
-                      <Text style={styles.sumLbl}>Received</Text>
-                      <Text style={[styles.sumAmt, styles.sumAmtSm, sm && { fontSize: 15 }, received > 0 ? { color: colors.success } : styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit>
-                        {/* Same rows as the Received Payments list it opens. */}
-                        {homeAmt(received)}
-                      </Text>
-                    </Pressable>
-                  </View>
-                  <View style={styles.sumSide}>
-                    <Pressable
-                      testID="home-total-debit"
-                      onPress={() => router.push(`/(tabs)/customers?tab=gst&t=${Date.now()}`)}
-                      style={({ pressed }) => [styles.sumTile, styles.sumTileRed, pressed && { opacity: 0.8 }]}
-                    >
-                      <View style={styles.sumTileTop}>
-                        <Text style={styles.sumTileLbl} numberOfLines={2}>GST Outstanding</Text>
-                        <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
-                      </View>
-                      <Text style={[styles.sumTileAmt, { fontSize: tileFs(gstOut) }, gstOut > 0 ? { color: colors.brandPrimary } : styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-gst-outstanding">
-                        {homeAmt(gstOut)}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      testID="home-bos-sales"
-                      onPress={() => router.push(`/(tabs)/customers?tab=non_gst&t=${Date.now()}`)}
-                      style={({ pressed }) => [styles.sumTile, styles.sumTileAmber, pressed && { opacity: 0.8 }]}
-                    >
-                      <View style={styles.sumTileTop}>
-                        <Text style={styles.sumTileLbl} numberOfLines={2}>BOS Outstanding</Text>
-                        <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
-                      </View>
-                      <Text style={[styles.sumTileAmt, { fontSize: tileFs(bosOut) }, bosOut > 0 ? { color: colors.warningStrong } : styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-bos-outstanding">
-                        {homeAmt(bosOut)}
-                      </Text>
-                    </Pressable>
-                  </View>
+            <View>
+              <Pressable
+                testID="home-receivables"
+                onPress={() => router.push(`/(tabs)/customers?tab=all&t=${Date.now()}`)}
+                style={({ pressed }) => [pressed && { opacity: 0.8 }]}
+              >
+                <View style={styles.heroLblRow}>
+                  <Text style={styles.heroLbl}>TO COLLECT</Text>
+                  <Text style={styles.heroDate}>{fmtDate(new Date())}</Text>
                 </View>
-              );
-            })()
+                <Text
+                  style={[styles.heroAmt, winWidth <= 380 && { fontSize: 28 }, summary.toCollect <= 0 && { color: "rgba(255,255,255,0.75)" }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  testID="home-net-balance"
+                >
+                  {homeAmt(summary.toCollect)}
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="home-total-credit"
+                onPress={() => router.push("/received-payments")}
+                hitSlop={8}
+                style={({ pressed }) => [styles.heroRecv, pressed && { opacity: 0.8 }]}
+              >
+                <Ionicons name="checkmark-circle" size={15} color="#86EFAC" />
+                <Text style={styles.heroRecvText}>Received</Text>
+                {/* Same rows as the Received Payments list it opens. */}
+                <Text style={styles.heroRecvAmt} numberOfLines={1}>{homeAmt(summary.received)}</Text>
+                <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.6)" />
+              </Pressable>
+            </View>
           )}
+        </View>
+        {saDashboard ? null : (
+          <View style={styles.splitStrip}>
+            {firstLoadDone ? (
+              <>
+                <Pressable
+                  testID="home-total-debit"
+                  onPress={() => router.push(`/(tabs)/customers?tab=gst&t=${Date.now()}`)}
+                  style={({ pressed }) => [styles.splitCell, pressed && { opacity: 0.7 }]}
+                >
+                  <View style={styles.splitLblRow}>
+                    <View style={[styles.splitDot, { backgroundColor: colors.brandPrimary }]} />
+                    <Text style={styles.splitLbl} numberOfLines={1}>{winWidth <= 340 ? "GST" : "GST Outstanding"}</Text>
+                    <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+                  </View>
+                  <Text style={[styles.splitAmt, summary.gstOut <= 0 && styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-gst-outstanding">
+                    {homeAmt(summary.gstOut)}
+                  </Text>
+                </Pressable>
+                <View style={styles.splitDivider} />
+                <Pressable
+                  testID="home-bos-sales"
+                  onPress={() => router.push(`/(tabs)/customers?tab=non_gst&t=${Date.now()}`)}
+                  style={({ pressed }) => [styles.splitCell, pressed && { opacity: 0.7 }]}
+                >
+                  <View style={styles.splitLblRow}>
+                    <View style={[styles.splitDot, { backgroundColor: colors.warningStrong }]} />
+                    <Text style={styles.splitLbl} numberOfLines={1}>{winWidth <= 340 ? "BOS" : "BOS Outstanding"}</Text>
+                    <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+                  </View>
+                  <Text style={[styles.splitAmt, summary.bosOut <= 0 && styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-bos-outstanding">
+                    {homeAmt(summary.bosOut)}
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
+              <View style={[styles.splitCell, { gap: 8 }]}>
+                <Bone style={{ width: 90, height: 10 }} />
+                <Bone style={{ width: 120, height: 16 }} />
+              </View>
+            )}
+          </View>
+        )}
+        <View style={styles.hero}>
           {!saDashboard && firstLoadDone && payables.suppliers > 0 ? (
             <Pressable
               testID="home-payables"
@@ -715,6 +730,16 @@ export default function HomeScreen() {
               <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
             </Pressable>
           ) : null}
+          {me?.role === "admin" ? (
+            <GettingStartedCard
+              businessDone={!me.needsBusinessSetup}
+              customers={allCustomers.length}
+              vehicles={vehCount}
+              trips={totals.tripCount}
+              showVehicles={me.permissions?.canAccessVehicles !== false}
+            />
+          ) : null}
+        </View>
         </View>
         ) : null}
 
@@ -1569,41 +1594,61 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
   },
+  fixedHeaderRounded: {
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    paddingBottom: spacing.lg,
+  },
   hero: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
   },
-  sumGrid: { flexDirection: "row", gap: spacing.sm },
-  sumMain: {
-    flex: 1.35,
+  heroBlock: {
+    backgroundColor: colors.brand,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: 52,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  heroBounce: { position: "absolute", left: 0, right: 0, top: -1000, height: 1000, backgroundColor: colors.brand },
+  heroGreet: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: "500", marginBottom: 1 },
+  heroLblRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  heroLbl: { color: "rgba(255,255,255,0.7)", fontSize: 11.5, fontWeight: "700", letterSpacing: 1 },
+  heroDate: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: "500" },
+  heroAmt: {
+    color: colors.onBrand,
+    fontFamily: monoFont,
+    fontSize: 33,
+    fontWeight: "800",
+    marginTop: 4,
+    fontVariant: ["tabular-nums"],
+  },
+  heroRecv: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginTop: 6, minHeight: 28 },
+  heroRecvText: { color: "rgba(255,255,255,0.8)", fontSize: 13, fontWeight: "500" },
+  heroRecvAmt: { color: "#86EFAC", fontSize: 13.5, fontWeight: "700", fontFamily: monoFont },
+  splitStrip: {
+    flexDirection: "row",
+    marginTop: -36,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
     backgroundColor: colors.surface,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.brand,
-    borderRadius: 16,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
   },
-  sumBlock: { paddingVertical: spacing.sm, justifyContent: "center", flex: 1 },
-  sumDivider: { height: 1, backgroundColor: colors.divider },
+  splitCell: { flex: 1, minHeight: 72, paddingHorizontal: spacing.md, paddingVertical: spacing.md, justifyContent: "center" },
+  splitDivider: { width: 1, marginVertical: spacing.md, backgroundColor: colors.divider },
+  splitLblRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  splitDot: { width: 7, height: 7, borderRadius: 4 },
+  splitLbl: { flex: 1, fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary },
+  splitAmt: { marginTop: 4, fontSize: 17, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
   sumZero: { color: colors.muted },
   sumLbl: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
-  sumAmt: { fontFamily: monoFont, fontSize: 20, fontWeight: "700", color: colors.onSurface, marginTop: 4 },
-  sumAmtSm: { fontSize: 17 },
-  sumSide: { flex: 1, gap: spacing.sm },
-  sumTile: {
-    flex: 1,
-    minHeight: 84,
-    borderRadius: 16,
-    paddingVertical: spacing.md,
-    paddingHorizontal: 10,
-    justifyContent: "space-between",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderLeftWidth: 4,
-  },
   payStrip: {
     flexDirection: "row",
     alignItems: "center",
@@ -1622,13 +1667,6 @@ const styles = StyleSheet.create({
   payStripIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.warningBg, alignItems: "center", justifyContent: "center" },
   payStripSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   payStripAmt: { fontFamily: monoFont, fontSize: 17, fontWeight: "700", color: colors.error },
-  sumTileRed: { borderLeftColor: colors.brandPrimary },
-  sumTileAmber: { borderLeftColor: colors.warningStrong },
-  sumTileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  sumTileNum: { fontSize: 22, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
-  sumTileLbl: { flex: 1, fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary },
-  sumTileAmt: { fontSize: 17, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
-  sumTileSub: { fontSize: 12, fontWeight: "600", color: colors.error, marginTop: 1, flexShrink: 0 },
   statLine: { marginTop: spacing.sm, alignItems: "center" },
   statLineText: { fontSize: 12, color: colors.muted, fontWeight: "500" },
   moreRow: {
@@ -1728,21 +1766,17 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   heroLogo: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#FFFFFF",
   },
   logoWrap: {
     position: "relative",
   },
-  logoInitial: { fontSize: 20, fontWeight: "800", color: colors.brand },
+  logoInitial: { fontSize: 19, fontWeight: "800", color: colors.onBrand },
   logoPlaceholder: {
-    backgroundColor: colors.brandTertiary,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
+    backgroundColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1760,28 +1794,28 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   heroBrand: {
-    color: colors.onSurface,
-    fontSize: 16,
-    fontWeight: "600",
-    letterSpacing: 0.3,
+    color: colors.onBrand,
+    fontSize: 17,
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
   heroBrandPlaceholder: {
-    color: colors.muted,
+    color: "rgba(255,255,255,0.7)",
     fontStyle: "italic",
     fontWeight: "600",
   },
   heroSub: {
-    color: colors.muted,
+    color: "rgba(255,255,255,0.7)",
     fontSize: 12,
     marginTop: 2,
   },
   bellBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surfaceSecondary,
+    backgroundColor: "rgba(255,255,255,0.12)",
     position: "relative",
   },
   tenantPill: {
@@ -1789,23 +1823,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     alignSelf: "flex-start",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: colors.brandTertiary,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    backgroundColor: "rgba(255,255,255,0.12)",
     borderRadius: 999,
     marginTop: 0,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
     maxWidth: "100%",
   },
   tenantPillLabel: {
-    color: colors.onSurfaceSecondary,
+    color: "rgba(255,255,255,0.7)",
     fontSize: 12,
     fontWeight: "600",
     letterSpacing: 0.3,
     textTransform: "uppercase",
   },
   tenantPillValue: {
-    color: colors.brand,
+    color: colors.onBrand,
     fontSize: 13,
     fontWeight: "700",
     flexShrink: 1,

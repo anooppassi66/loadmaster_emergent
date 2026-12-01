@@ -4960,3 +4960,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## My Profile compact redesign (Dec 2026, iteration 489)
 - /profile: identity header with inline Basic Details edit, compact Plan card (Plan · Valid till · Days Left, "Plan Details" expands type/dates/upgrade), SETTINGS accordion (Security w/ App Lock + Change PIN, Business Profile, PDF Display, Language, Trusted Devices for Super Admin), Sign Out row + version at bottom.
 - New: src/SettingsSection.tsx. PdfDisplaySettings gained `framed`/`onModeChange` props; UpgradeBusinessCard `bare` prop.
+
+## Home connected navy hero (Dec 2026, iteration 490)
+- Home header now navy (colors.brand) with greeting + business name + bell; flows into navy hero (TO COLLECT · date, big amount, Received line), white GST/BOS strip overlaps its edge. GettingStartedCard is a compact one-line expandable card below. Calculations unchanged.
