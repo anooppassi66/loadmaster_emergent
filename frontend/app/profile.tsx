@@ -33,7 +33,10 @@ import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { SubscriptionDetailsCard } from "../src/SubscriptionDetailsCard";
 import { UpgradeBusinessCard } from "../src/UpgradeBusinessCard";
-import { PdfDisplaySettings } from "../src/PdfDisplaySettings";
+import { PDF_MODE_OPTIONS, PdfDisplaySettings } from "../src/PdfDisplaySettings";
+import type { PdfBrandMode } from "../src/pdfBrand";
+import { SettingsSection } from "../src/SettingsSection";
+import Constants from "expo-constants";
 import { confirmDestructive } from "../src/confirm";
 import { colors, radius, spacing } from "../src/theme";
 import { LanguageSheet } from "../src/LanguageSheet";
@@ -63,9 +66,15 @@ export default function ProfileScreen() {
   const [name, setName] = useState("");
   const [langOpen, setLangOpen] = useState(false);
   const lang = useLang();
-  // Which section-info popup is open — shown only when the user taps
-  // the ⓘ icon next to a card title.
-  const [infoSheet, setInfoSheet] = useState<"pin" | null>(null);
+  // Compact layout: Basic Details edit in the header, one settings
+  // section expanded at a time, PIN fields only after "Change PIN".
+  const [editBasic, setEditBasic] = useState(false);
+  const [open, setOpen] = useState<"security" | "business" | "pdf" | "devices" | null>(null);
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pdfMode, setPdfMode] = useState<PdfBrandMode>("name");
+  const toggle = (k: "security" | "business" | "pdf" | "devices") =>
+    setOpen((cur) => (cur === k ? null : k));
+  const appVersion = Constants.expoConfig?.version;
   const [phone, setPhone] = useState("");
   const [gmail, setGmail] = useState("");
   const [businessName, setBusinessName] = useState("");
@@ -175,6 +184,8 @@ export default function ProfileScreen() {
         if (cancelled) return;
         setTagline(s.tagline || "");
         setOriginalTagline(s.tagline || "");
+        const pm = (s as any).pdfBrandMode;
+        setPdfMode(pm === "logo" || pm === "both" ? pm : "name");
         const lg = s.logo || "";
         setLogo(lg || undefined);
         setOriginalLogo(lg);
@@ -280,7 +291,16 @@ export default function ProfileScreen() {
         errs.currentPin = "Current PIN is incorrect";
     }
     setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) {
+      // Re-open whichever collapsed section holds the error.
+      if (errs.name || errs.phone || errs.gmail || (errs.currentPin && phoneChanged)) setEditBasic(true);
+      if (errs.newPin || errs.confirmPin || (errs.currentPin && !phoneChanged)) {
+        setOpen("security");
+        setPinOpen(true);
+      }
+      if (errs.businessName) setOpen("business");
+      return;
+    }
 
     setBusy(true);
     try {
@@ -295,9 +315,9 @@ export default function ProfileScreen() {
       // header, and PDF letterheads all show the same name/tagline/logo.
       // Silent fail (offline) is fine — the local user record already
       // reflects it.
-      const isBrandOwner = me.role === "admin" || me.role === "super_admin";
+      const isOwner = me.role === "admin" || me.role === "super_admin";
       if (
-        isBrandOwner &&
+        isOwner &&
         (businessNameChanged || taglineChanged || logoChanged)
       ) {
         const bsPatch: Record<string, any> = {};
@@ -319,7 +339,8 @@ export default function ProfileScreen() {
         }
       }
       await refresh();
-      toast.show("Profile updated");
+      toast.success("Profile updated");
+      setEditBasic(false);
       // Wipe transient PIN inputs so they're not visible after save.
       setCurrentPin("");
       setNewPin("");
@@ -509,6 +530,23 @@ export default function ProfileScreen() {
     );
   };
 
+  const cancelBasic = () => {
+    setName(originalName);
+    setPhone(originalPhone);
+    setGmail(originalGmail);
+    setCurrentPin("");
+    setErrors((e) => ({ ...e, name: undefined, phone: undefined, gmail: undefined, currentPin: undefined }));
+    setEditBasic(false);
+  };
+  const cancelPin = () => {
+    setNewPin("");
+    setConfirmPin("");
+    setCurrentPin("");
+    setErrors((e) => ({ ...e, newPin: undefined, confirmPin: undefined, currentPin: undefined }));
+    setPinOpen(false);
+  };
+  const isBrandOwner = me?.role === "admin" || me?.role === "super_admin";
+
   const roleLabel = useMemo(() => {
     if (!me) return "";
     if (me.role === "super_admin") return "Super Admin";
@@ -524,33 +562,35 @@ export default function ProfileScreen() {
     );
   }
 
+  // Current-PIN gate — only rendered next to the phone or PIN field the
+  // user is changing.
+  const gateCard = (
+    <View style={styles.gateCard} testID="profile-gate">
+      <View style={styles.gateHeaderRow}>
+        <Ionicons name="lock-closed" size={14} color={colors.brandPrimary} />
+        <Text style={styles.gateTitle}>Confirm with current PIN</Text>
+      </View>
+      <Field
+        testID="profile-current-pin"
+        icon="key-outline"
+        label="Current PIN"
+        value={currentPin}
+        onChangeText={(t) => {
+          setCurrentPin(t.replace(/[^\d]/g, "").slice(0, 4));
+          setErrors((e) => ({ ...e, currentPin: undefined }));
+        }}
+        keyboardType="number-pad"
+        secureTextEntry
+        maxLength={4}
+        mono
+        error={errors.currentPin}
+      />
+    </View>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader
-        title="My Profile"
-        right={
-          <Pressable
-            testID="profile-logout-btn"
-            accessibilityLabel="Sign out"
-            onPress={() =>
-              confirmDestructive(
-                "Sign out?",
-                "You will need your phone number and PIN to sign in again.",
-                async () => {
-                  await signOut();
-                  await refresh();
-                  router.replace("/login");
-                },
-                { confirmLabel: "Sign Out" },
-              )
-            }
-            hitSlop={6}
-            style={({ pressed }) => [styles.headerLogout, pressed && { opacity: 0.75 }]}
-          >
-            <Ionicons name="log-out-outline" size={22} color="#FFFFFF" />
-          </Pressable>
-        }
-      />
+      <ScreenHeader title="My Profile" />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
@@ -566,7 +606,8 @@ export default function ProfileScreen() {
           }}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Identity card */}
+          {/* Profile header — identity + contact, with one Edit that
+              expands the Basic Details fields in place. */}
           <View style={styles.card} testID="profile-identity-card">
             <View style={styles.identityRow}>
               <View style={styles.avatar}>
@@ -574,8 +615,8 @@ export default function ProfileScreen() {
                   {(me.name || "?").charAt(0).toUpperCase()}
                 </Text>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.identityName}>{me.name}</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.identityName} numberOfLines={1}>{me.name}</Text>
                 <View style={styles.rolePill}>
                   <Ionicons
                     name={
@@ -590,473 +631,379 @@ export default function ProfileScreen() {
                   />
                   <Text style={styles.rolePillText}>{roleLabel}</Text>
                 </View>
-                {me.gmail ? (
-                  <Text style={styles.identityMeta} numberOfLines={1}>
-                    {me.gmail}
+                {me.businessName ? (
+                  <Text style={styles.identityBiz} numberOfLines={1}>
+                    {originalBusinessName || me.businessName}
                   </Text>
                 ) : null}
               </View>
-            </View>
-          </View>
-
-          <Text style={styles.sectionLabel} testID="profile-section-language">LANGUAGE</Text>
-          <Pressable
-            testID="profile-language"
-            onPress={() => setLangOpen(true)}
-            style={({ pressed }) => [styles.card, styles.langRow, pressed && { opacity: 0.85 }]}
-            accessibilityRole="button"
-          >
-            <Ionicons name="language-outline" size={20} color={colors.brand} />
-            <Text style={styles.langLabel}>Language</Text>
-            <Text style={styles.langValue}>{LANGS.find((l) => l.id === lang)?.label}</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-          </Pressable>
-          <LanguageSheet visible={langOpen} onClose={() => setLangOpen(false)} />
-
-          <Text style={styles.sectionLabel} testID="profile-section-account">ACCOUNT</Text>
-          {/* Basic details */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Basic Details</Text>
-            <Field
-              testID="profile-name"
-              icon="person-outline"
-              label="Name"
-              value={name}
-              onChangeText={(t) => {
-                setName(t);
-                setErrors((e) => ({ ...e, name: undefined }));
-              }}
-              autoCapitalize="words"
-              error={errors.name}
-            />
-            <Field
-              testID="profile-phone"
-              icon="call-outline"
-              label="Phone Number"
-              value={phone}
-              onChangeText={(t) => {
-                setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
-                setErrors((e) => ({ ...e, phone: undefined }));
-              }}
-              keyboardType="number-pad"
-              maxLength={10}
-              mono
-              error={errors.phone}
-            />
-            <Field
-              testID="profile-gmail"
-              icon="mail-outline"
-              label={
-                me.role === "super_admin"
-                  ? "Gmail (for new-admin alerts)"
-                  : "Gmail"
-              }
-              placeholder="you@gmail.com"
-              value={gmail}
-              onChangeText={(t) => {
-                setGmail(t);
-                setErrors((e) => ({ ...e, gmail: undefined }));
-              }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              error={errors.gmail}
-            />
-          </View>
-
-          <Text style={styles.sectionLabel} testID="profile-section-security">SECURITY</Text>
-          {/* PIN section */}
-          <View style={styles.card}>
-            <View style={styles.pinHeaderRow}>
-              <View style={styles.titleWithInfo}>
-                <Text style={[styles.cardTitle, { marginBottom: 0 }]}>Login PIN</Text>
-                <Pressable
-                  testID="profile-pin-info"
-                  onPress={() => setInfoSheet("pin")}
-                  hitSlop={14}
-                >
-                  <Ionicons
-                    name="information-circle-outline"
-                    size={16}
-                    color={colors.muted}
-                  />
-                </Pressable>
-              </View>
               <Pressable
-                testID="profile-regenerate-pin"
-                onPress={regeneratePin}
-                style={({ pressed }) => [
-                  styles.regenBtn,
-                  pressed && { opacity: 0.85 },
-                ]}
-                hitSlop={8}
+                testID="profile-edit-basic"
+                accessibilityRole="button"
+                accessibilityLabel="Edit Basic Details"
+                onPress={() => (editBasic ? cancelBasic() : setEditBasic(true))}
+                style={({ pressed }) => [styles.editBtn, editBasic && styles.editBtnOn, pressed && { opacity: 0.8 }]}
               >
-                <Ionicons name="sync" size={12} color={colors.brandPrimary} />
-                <Text style={styles.regenBtnText}>Regenerate</Text>
+                <Ionicons name={editBasic ? "close" : "create-outline"} size={18} color={colors.brandPrimary} />
               </Pressable>
             </View>
-            <Field
-              testID="profile-new-pin"
-              icon="lock-closed-outline"
-              label="New 4-digit PIN"
-              value={newPin}
-              onChangeText={(t) => {
-                setNewPin(t.replace(/[^\d]/g, "").slice(0, 4));
-                setErrors((e) => ({ ...e, newPin: undefined }));
-              }}
-              keyboardType="number-pad"
-              secureTextEntry={!showNewPin}
-              maxLength={4}
-              mono
-              error={errors.newPin}
-              right={
-                <Pressable
-                  testID="profile-toggle-show-pin"
-                  onPress={() => setShowNewPin((v) => !v)}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel={showNewPin ? "Hide PIN" : "Show PIN"}
-                  style={styles.eyeBtn}
-                >
-                  <Ionicons name={showNewPin ? "eye-outline" : "eye-off-outline"} size={20} color={colors.onSurfaceSecondary} />
-                </Pressable>
-              }
-            />
-            <Field
-              testID="profile-confirm-pin"
-              icon="lock-closed-outline"
-              label="Confirm PIN"
-              value={confirmPin}
-              onChangeText={(t) => {
-                setConfirmPin(t.replace(/[^\d]/g, "").slice(0, 4));
-                setErrors((e) => ({ ...e, confirmPin: undefined }));
-              }}
-              keyboardType="number-pad"
-              secureTextEntry={!showConfirmPin}
-              maxLength={4}
-              mono
-              error={errors.confirmPin}
-              right={
-                <Pressable
-                  testID="profile-toggle-show-confirm-pin"
-                  onPress={() => setShowConfirmPin((v) => !v)}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel={showConfirmPin ? "Hide PIN" : "Show PIN"}
-                  style={styles.eyeBtn}
-                >
-                  <Ionicons name={showConfirmPin ? "eye-outline" : "eye-off-outline"} size={20} color={colors.onSurfaceSecondary} />
-                </Pressable>
-              }
-            />
+
+            {editBasic ? (
+              <View style={styles.editBody} testID="profile-basic-form">
+                <Field
+                  testID="profile-name"
+                  icon="person-outline"
+                  label="Name"
+                  value={name}
+                  onChangeText={(t) => {
+                    setName(t);
+                    setErrors((e) => ({ ...e, name: undefined }));
+                  }}
+                  autoCapitalize="words"
+                  error={errors.name}
+                />
+                <Field
+                  testID="profile-phone"
+                  icon="call-outline"
+                  label="Phone Number"
+                  value={phone}
+                  onChangeText={(t) => {
+                    setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
+                    setErrors((e) => ({ ...e, phone: undefined }));
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={10}
+                  mono
+                  error={errors.phone}
+                />
+                <Field
+                  testID="profile-gmail"
+                  icon="mail-outline"
+                  label={me.role === "super_admin" ? "Gmail (for new-admin alerts)" : "Gmail"}
+                  placeholder="you@gmail.com"
+                  value={gmail}
+                  onChangeText={(t) => {
+                    setGmail(t);
+                    setErrors((e) => ({ ...e, gmail: undefined }));
+                  }}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  error={errors.gmail}
+                />
+                {phoneChanged ? gateCard : null}
+              </View>
+            ) : (
+              <View style={styles.contactList}>
+                <View style={styles.contactRow}>
+                  <Ionicons name="call-outline" size={15} color={colors.muted} />
+                  <Text style={styles.contactText} testID="profile-phone-view">{me.phone || "—"}</Text>
+                </View>
+                <View style={styles.contactRow}>
+                  <Ionicons name="mail-outline" size={15} color={colors.muted} />
+                  {me.gmail ? (
+                    <Text style={styles.contactText} numberOfLines={1}>{me.gmail}</Text>
+                  ) : (
+                    <Text style={[styles.contactText, { color: colors.muted }]}>No Gmail added</Text>
+                  )}
+                </View>
+              </View>
+            )}
           </View>
 
-          {/* Current PIN gate — only visible when the user is trying to change
-              phone or PIN. Non-sensitive fields (name, Gmail, business
-              profile) don't force a re-auth so the screen stays lightweight
-              in the common case. */}
-          {requiresCurrentPin ? (
-            <View style={[styles.card, styles.gateCard]} testID="profile-gate">
-              <View style={styles.gateHeaderRow}>
-                <Ionicons
-                  name="lock-closed"
-                  size={14}
-                  color={colors.brandPrimary}
-                />
-                <Text style={styles.gateTitle}>Confirm with current PIN</Text>
-              </View>
-              <Text style={styles.cardHint}>
-                For your security, enter your current PIN to save changes to
-                phone number or PIN.
-              </Text>
-              <Field
-                testID="profile-current-pin"
-                icon="key-outline"
-                label="Current PIN"
-                value={currentPin}
-                onChangeText={(t) => {
-                  setCurrentPin(t.replace(/[^\d]/g, "").slice(0, 4));
-                  setErrors((e) => ({ ...e, currentPin: undefined }));
-                }}
-                keyboardType="number-pad"
-                secureTextEntry
-                maxLength={4}
-                mono
-                error={errors.currentPin}
-              />
-            </View>
+          {/* Plan — Plan, Validity, Days Left; the rest expands. */}
+          {me.role === "admin" ? (
+            <SubscriptionDetailsCard user={me}>
+              <UpgradeBusinessCard bare />
+            </SubscriptionDetailsCard>
           ) : null}
 
-          {/* App Lock toggle — available to every role. Stored per-user
-              in AsyncStorage so the choice doesn't leak between accounts
-              sharing a device. */}
-          <View style={styles.trustedCard}>
-            <View style={styles.trustedHeader}>
-              <View style={styles.trustedIconWrap}>
-                <Ionicons
-                  name={
-                    appLockEnabled
-                      ? "lock-closed-outline"
-                      : "lock-open-outline"
-                  }
-                  size={16}
-                  color={colors.brandPrimary}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.trustedTitle}>App Lock (PIN)</Text>
-                <Text style={styles.trustedHint}>
-                  {appLockEnabled
-                    ? "You'll be asked for your 4-digit PIN each time the app opens."
-                    : "PIN prompt is off — the app opens straight to your dashboard."}
-                </Text>
-              </View>
-              <Pressable
-                testID="profile-applock-toggle"
-                onPress={onToggleAppLock}
-                disabled={appLockBusy}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  styles.appLockSwitch,
-                  appLockEnabled
-                    ? styles.appLockSwitchOn
-                    : styles.appLockSwitchOff,
-                  appLockBusy && { opacity: 0.5 },
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.appLockKnob,
-                    appLockEnabled
-                      ? styles.appLockKnobOn
-                      : styles.appLockKnobOff,
-                  ]}
-                />
-              </Pressable>
-            </View>
-            {appLockEnabled && bioLabel ? (
-              <View style={[styles.trustedHeader, styles.bioRow]}>
-                <View style={styles.trustedIconWrap}>
-                  <Ionicons
-                    name={bioLabel === "Fingerprint" ? "finger-print-outline" : "scan-outline"}
-                    size={16}
-                    color={colors.brandPrimary}
-                  />
-                </View>
+          <Text style={styles.sectionLabel} testID="profile-section-settings">SETTINGS</Text>
+          <View style={styles.groupCard}>
+            <SettingsSection
+              first
+              testID="profile-sec-security"
+              icon="lock-closed-outline"
+              title="Security"
+              summary={[
+                "App Lock",
+                " · ",
+                appLockEnabled ? "On" : "Off",
+                ...(appLockEnabled && bioOn && bioLabel ? [" · ", bioLabel] : []),
+              ]}
+              open={open === "security"}
+              onToggle={() => toggle("security")}
+            >
+              <View style={styles.switchRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.trustedTitle}>Unlock with {bioLabel}</Text>
-                  <Text style={styles.trustedHint}>
-                    {bioOn
-                      ? `Use your ${bioLabel.toLowerCase()} instead of typing the PIN. PIN still works.`
-                      : "Off — the app asks for your 4-digit PIN."}
-                  </Text>
+                  <Text style={styles.switchTitle}>App Lock (PIN)</Text>
+                  <Text style={styles.switchHint}>Asks PIN when app opens</Text>
                 </View>
                 <Pressable
-                  testID="profile-biometric-toggle"
-                  onPress={onToggleBiometric}
-                  hitSlop={8}
+                  testID="profile-applock-toggle"
+                  onPress={onToggleAppLock}
+                  disabled={appLockBusy}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: appLockEnabled }}
+                  hitSlop={10}
                   style={({ pressed }) => [
                     styles.appLockSwitch,
-                    bioOn ? styles.appLockSwitchOn : styles.appLockSwitchOff,
+                    appLockEnabled ? styles.appLockSwitchOn : styles.appLockSwitchOff,
+                    appLockBusy && { opacity: 0.5 },
                     pressed && { opacity: 0.85 },
                   ]}
                 >
-                  <View style={[styles.appLockKnob, bioOn ? styles.appLockKnobOn : styles.appLockKnobOff]} />
+                  <View style={[styles.appLockKnob, appLockEnabled ? styles.appLockKnobOn : styles.appLockKnobOff]} />
                 </Pressable>
               </View>
-            ) : null}
-          </View>
-
-          {me.role === "admin" || me.role === "super_admin" ? (
-            <Text style={styles.sectionLabel} testID="profile-section-business">BUSINESS</Text>
-          ) : null}
-          {/* Edit Business Profile — logo + name + tagline. Only the
-              brand owner (Admin / Super Admin) edits these; the values
-              surface on the login screen, home header, and PDFs. GST and
-              bank details stay on the full Business Settings screen. */}
-          {me.role === "admin" || me.role === "super_admin" ? (
-            <View style={styles.card} testID="profile-business-profile">
-              <Text style={styles.cardTitle}>Edit Business Profile</Text>
-              <Text style={styles.cardHint}>
-                Your logo, business name and tagline appear on the login
-                screen, home header, and printed PDF statements.
-              </Text>
-              <View style={styles.bizLogoCard}>
-                <View style={styles.bizLogoWrap}>
-                  {logo ? (
-                    <Image source={{ uri: logo }} style={styles.bizLogoImg} />
-                  ) : (
-                    <View style={styles.bizLogoPlaceholder}>
-                      <Ionicons
-                        name="image-outline"
-                        size={30}
-                        color={colors.muted}
-                      />
-                      <Text style={styles.bizLogoPlaceholderText}>
-                        No logo yet
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <View style={styles.bizLogoActions}>
+              {appLockEnabled && bioLabel ? (
+                <View style={styles.switchRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.switchTitle}>Unlock with {bioLabel}</Text>
+                    <Text style={styles.switchHint}>PIN still works</Text>
+                  </View>
                   <Pressable
-                    testID="profile-logo-change"
-                    onPress={() => pickLogo(false)}
-                    disabled={logoBusy}
+                    testID="profile-biometric-toggle"
+                    onPress={onToggleBiometric}
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: bioOn }}
+                    hitSlop={10}
                     style={({ pressed }) => [
-                      styles.bizLogoBtn,
-                      { backgroundColor: colors.brandTertiary },
+                      styles.appLockSwitch,
+                      bioOn ? styles.appLockSwitchOn : styles.appLockSwitchOff,
                       pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <Ionicons
-                      name="images-outline"
-                      size={16}
-                      color={colors.brandPrimary}
-                    />
-                    <Text
-                      style={[
-                        styles.bizLogoBtnText,
-                        { color: colors.brandPrimary },
-                      ]}
-                    >
-                      {logo ? "Change" : "Upload"}
-                    </Text>
+                    <View style={[styles.appLockKnob, bioOn ? styles.appLockKnobOn : styles.appLockKnobOff]} />
                   </Pressable>
-                  {Platform.OS !== "web" ? (
+                </View>
+              ) : null}
+
+              {pinOpen ? (
+                <View style={styles.pinBox} testID="profile-pin-form">
+                  <View style={styles.pinHeaderRow}>
+                    <Text style={styles.switchTitle}>Change Login PIN</Text>
                     <Pressable
-                      testID="profile-logo-camera"
-                      onPress={() => pickLogo(true)}
-                      disabled={logoBusy}
-                      style={({ pressed }) => [
-                        styles.bizLogoBtn,
-                        { backgroundColor: colors.brandTertiary },
-                        pressed && { opacity: 0.85 },
-                      ]}
+                      testID="profile-regenerate-pin"
+                      onPress={regeneratePin}
+                      style={({ pressed }) => [styles.regenBtn, pressed && { opacity: 0.85 }]}
                     >
-                      <Ionicons
-                        name="camera-outline"
-                        size={16}
-                        color={colors.brandPrimary}
-                      />
-                      <Text
-                        style={[
-                          styles.bizLogoBtnText,
-                          { color: colors.brandPrimary },
-                        ]}
-                      >
-                        Camera
-                      </Text>
+                      <Ionicons name="sync" size={12} color={colors.brandPrimary} />
+                      <Text style={styles.regenBtnText}>Regenerate</Text>
                     </Pressable>
-                  ) : null}
-                  {logo ? (
-                    <Pressable
-                      testID="profile-logo-remove"
-                      onPress={() => setLogo(undefined)}
-                      disabled={logoBusy}
-                      style={({ pressed }) => [
-                        styles.bizLogoBtn,
-                        { backgroundColor: colors.errorBg },
-                        pressed && { opacity: 0.85 },
-                      ]}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={16}
-                        color={colors.error}
-                      />
-                      <Text
-                        style={[styles.bizLogoBtnText, { color: colors.error }]}
+                  </View>
+                  <Field
+                    testID="profile-new-pin"
+                    icon="lock-closed-outline"
+                    label="New 4-digit PIN"
+                    value={newPin}
+                    onChangeText={(t) => {
+                      setNewPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                      setErrors((e) => ({ ...e, newPin: undefined }));
+                    }}
+                    keyboardType="number-pad"
+                    secureTextEntry={!showNewPin}
+                    maxLength={4}
+                    mono
+                    error={errors.newPin}
+                    right={
+                      <Pressable
+                        testID="profile-toggle-show-pin"
+                        onPress={() => setShowNewPin((v) => !v)}
+                        hitSlop={10}
+                        accessibilityRole="button"
+                        accessibilityLabel={showNewPin ? "Hide PIN" : "Show PIN"}
+                        style={styles.eyeBtn}
                       >
-                        Remove
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-                <Text style={styles.bizLogoHint}>
-                  Square PNG, 256×256 or larger.
-                </Text>
-              </View>
-              <Field
-                testID="profile-business-name"
-                icon="business-outline"
-                label="Business Name"
-                placeholder="Enter Business Name"
-                value={businessName}
-                onChangeText={(t) => {
-                  setBusinessName(t);
-                  setErrors((e) => ({ ...e, businessName: undefined }));
-                }}
-                autoCapitalize="words"
-                error={errors.businessName}
-              />
-              <Field
-                testID="profile-business-tagline"
-                icon="pricetag-outline"
-                label="Tagline"
-                placeholder="Enter Tagline"
-                value={tagline}
-                onChangeText={setTagline}
-              />
-            </View>
-          ) : null}
-
-          {me.role === "admin" || me.role === "super_admin" ? <PdfDisplaySettings /> : null}
-
-          {me.role === "admin" ? (
-            <Text style={styles.sectionLabel} testID="profile-section-plan">PLAN</Text>
-          ) : null}
-          {/* Subscription Details (moved here from Home). Admins only. */}
-          {me.role === "admin" ? <SubscriptionDetailsCard user={me} /> : null}
-          {me.role === "admin" ? <UpgradeBusinessCard /> : null}
-
-          {me.role === "super_admin" ? (
-            <View style={styles.trustedCard}>
-              <View style={styles.trustedHeader}>
-                <View style={styles.trustedIconWrap}>
-                  <Ionicons
-                    name="shield-checkmark-outline"
-                    size={16}
-                    color={colors.brandPrimary}
+                        <Ionicons name={showNewPin ? "eye-outline" : "eye-off-outline"} size={20} color={colors.onSurfaceSecondary} />
+                      </Pressable>
+                    }
                   />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.trustedTitle}>Trusted Devices</Text>
-                  <Text style={styles.trustedHint}>
-                    Devices that skip the email 2FA code. Remove any you
-                    no longer recognise.
-                  </Text>
-                </View>
-                <Pressable
-                  testID="profile-trusted-refresh"
-                  onPress={loadTrustedDevices}
-                  hitSlop={8}
-                  disabled={trustedLoading}
-                >
-                  <Ionicons
-                    name="refresh"
-                    size={18}
-                    color={trustedLoading ? colors.muted : colors.brandPrimary}
+                  <Field
+                    testID="profile-confirm-pin"
+                    icon="lock-closed-outline"
+                    label="Confirm PIN"
+                    value={confirmPin}
+                    onChangeText={(t) => {
+                      setConfirmPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                      setErrors((e) => ({ ...e, confirmPin: undefined }));
+                    }}
+                    keyboardType="number-pad"
+                    secureTextEntry={!showConfirmPin}
+                    maxLength={4}
+                    mono
+                    error={errors.confirmPin}
+                    right={
+                      <Pressable
+                        testID="profile-toggle-show-confirm-pin"
+                        onPress={() => setShowConfirmPin((v) => !v)}
+                        hitSlop={10}
+                        accessibilityRole="button"
+                        accessibilityLabel={showConfirmPin ? "Hide PIN" : "Show PIN"}
+                        style={styles.eyeBtn}
+                      >
+                        <Ionicons name={showConfirmPin ? "eye-outline" : "eye-off-outline"} size={20} color={colors.onSurfaceSecondary} />
+                      </Pressable>
+                    }
                   />
-                </Pressable>
-              </View>
-              {trustedDevices.length === 0 ? (
-                <Text style={styles.trustedEmpty}>
-                  {trustedLoading
-                    ? "Loading trusted devices…"
-                    : "No trusted devices yet. The next device you sign in from will appear here after verifying its 2FA code."}
-                </Text>
+                  {pinChanged && !phoneChanged ? gateCard : null}
+                  <Pressable
+                    testID="profile-pin-cancel"
+                    onPress={cancelPin}
+                    style={({ pressed }) => [styles.linkBtn, pressed && { opacity: 0.8 }]}
+                  >
+                    <Text style={styles.linkBtnText}>Cancel</Text>
+                  </Pressable>
+                </View>
               ) : (
-                <View style={{ marginTop: spacing.sm }}>
-                  {trustedDevices.map((d) => {
+                <Pressable
+                  testID="profile-change-pin"
+                  onPress={() => setPinOpen(true)}
+                  style={({ pressed }) => [styles.outlineBtn, pressed && { opacity: 0.85 }]}
+                >
+                  <Ionicons name="key-outline" size={16} color={colors.brandPrimary} />
+                  <Text style={styles.outlineBtnText}>Change PIN</Text>
+                </Pressable>
+              )}
+            </SettingsSection>
+
+            {isBrandOwner ? (
+              <SettingsSection
+                testID="profile-sec-business"
+                icon="business-outline"
+                leading={
+                  originalLogo ? (
+                    <Image source={{ uri: originalLogo }} style={styles.rowLogo} />
+                  ) : undefined
+                }
+                title="Business Profile"
+                summary={originalTagline || originalBusinessName || "Logo, Name, Tagline"}
+                open={open === "business"}
+                onToggle={() => toggle("business")}
+              >
+                <Text style={styles.cardHint}>Shown on Login, Home and PDFs</Text>
+                <View style={styles.bizLogoCard} testID="profile-business-profile">
+                  <View style={styles.bizLogoWrap}>
+                    {logo ? (
+                      <Image source={{ uri: logo }} style={styles.bizLogoImg} />
+                    ) : (
+                      <View style={styles.bizLogoPlaceholder}>
+                        <Ionicons name="image-outline" size={24} color={colors.muted} />
+                      </View>
+                    )}
+                  </View>
+                  <View style={{ flex: 1, gap: 8 }}>
+                    <View style={styles.bizLogoActions}>
+                      <Pressable
+                        testID="profile-logo-change"
+                        onPress={() => pickLogo(false)}
+                        disabled={logoBusy}
+                        style={({ pressed }) => [styles.bizLogoBtn, { backgroundColor: colors.brandTertiary }, pressed && { opacity: 0.85 }]}
+                      >
+                        <Ionicons name="images-outline" size={16} color={colors.brandPrimary} />
+                        <Text style={[styles.bizLogoBtnText, { color: colors.brandPrimary }]}>{logo ? "Change" : "Upload"}</Text>
+                      </Pressable>
+                      {Platform.OS !== "web" ? (
+                        <Pressable
+                          testID="profile-logo-camera"
+                          onPress={() => pickLogo(true)}
+                          disabled={logoBusy}
+                          accessibilityLabel="Camera"
+                          style={({ pressed }) => [styles.bizLogoBtn, { backgroundColor: colors.brandTertiary }, pressed && { opacity: 0.85 }]}
+                        >
+                          <Ionicons name="camera-outline" size={16} color={colors.brandPrimary} />
+                        </Pressable>
+                      ) : null}
+                      {logo ? (
+                        <Pressable
+                          testID="profile-logo-remove"
+                          onPress={() => setLogo(undefined)}
+                          disabled={logoBusy}
+                          accessibilityLabel="Remove"
+                          style={({ pressed }) => [styles.bizLogoBtn, { backgroundColor: colors.errorBg }, pressed && { opacity: 0.85 }]}
+                        >
+                          <Ionicons name="trash-outline" size={16} color={colors.error} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                    <Text style={styles.bizLogoHint}>Square PNG, 256×256+</Text>
+                  </View>
+                </View>
+                <Field
+                  testID="profile-business-name"
+                  icon="business-outline"
+                  label="Business Name"
+                  placeholder="Enter Business Name"
+                  value={businessName}
+                  onChangeText={(t) => {
+                    setBusinessName(t);
+                    setErrors((e) => ({ ...e, businessName: undefined }));
+                  }}
+                  autoCapitalize="words"
+                  error={errors.businessName}
+                />
+                <Field
+                  testID="profile-business-tagline"
+                  icon="pricetag-outline"
+                  label="Tagline"
+                  placeholder="Enter Tagline"
+                  value={tagline}
+                  onChangeText={setTagline}
+                />
+              </SettingsSection>
+            ) : null}
+
+            {isBrandOwner ? (
+              <SettingsSection
+                testID="profile-sec-pdf"
+                icon="document-text-outline"
+                title="PDF Display"
+                summary={PDF_MODE_OPTIONS.find((o) => o.key === pdfMode)?.label}
+                open={open === "pdf"}
+                onToggle={() => toggle("pdf")}
+              >
+                <PdfDisplaySettings onModeChange={setPdfMode} />
+              </SettingsSection>
+            ) : null}
+
+            <SettingsSection
+              testID="profile-language"
+              icon="language-outline"
+              title="Language"
+              summary={LANGS.find((l) => l.id === lang)?.label}
+              onPress={() => setLangOpen(true)}
+            />
+
+            {me.role === "super_admin" ? (
+              <SettingsSection
+                testID="profile-sec-devices"
+                icon="shield-checkmark-outline"
+                title="Trusted Devices"
+                summary={trustedLoading ? "Loading…" : [String(trustedDevices.length), " ", "devices"]}
+                open={open === "devices"}
+                onToggle={() => toggle("devices")}
+              >
+                <View style={styles.pinHeaderRow}>
+                  <Text style={styles.switchHint}>Skip email 2FA code on these</Text>
+                  <Pressable
+                    testID="profile-trusted-refresh"
+                    onPress={loadTrustedDevices}
+                    disabled={trustedLoading}
+                    accessibilityLabel="Refresh"
+                    style={styles.eyeBtn}
+                  >
+                    <Ionicons name="refresh" size={18} color={trustedLoading ? colors.muted : colors.brandPrimary} />
+                  </Pressable>
+                </View>
+                {trustedDevices.length === 0 ? (
+                  <Text style={styles.trustedEmpty}>
+                    {trustedLoading ? "Loading trusted devices…" : "No trusted devices yet."}
+                  </Text>
+                ) : (
+                  trustedDevices.map((d) => {
                     const isCurrent = d.id === currentDeviceId;
                     const seen = d.lastSeenAt || d.firstSeenAt;
                     return (
-                      <View
-                        key={d.id}
-                        testID={`trusted-device-${d.id}`}
-                        style={styles.trustedRow}
-                      >
+                      <View key={d.id} testID={`trusted-device-${d.id}`} style={styles.trustedRow}>
                         <View style={styles.trustedRowIcon}>
                           <Ionicons
                             name={
@@ -1073,61 +1020,59 @@ export default function ProfileScreen() {
                           />
                         </View>
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <View
-                            style={{
-                              flexDirection: "row",
-                              alignItems: "center",
-                              gap: 6,
-                              flexWrap: "wrap",
-                            }}
-                          >
-                            <Text
-                              style={styles.trustedRowTitle}
-                              numberOfLines={1}
-                            >
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <Text style={styles.trustedRowTitle} numberOfLines={1}>
                               {d.label || "Unknown device"}
                             </Text>
                             {isCurrent ? (
                               <View style={styles.currentBadge}>
-                                <Text style={styles.currentBadgeText}>
-                                  This device
-                                </Text>
+                                <Text style={styles.currentBadgeText}>This device</Text>
                               </View>
                             ) : null}
                           </View>
                           <Text style={styles.trustedRowSub} numberOfLines={1}>
-                            {seen
-                              ? `Last used ${formatDateTime(seen)}`
-                              : "First seen unknown"}
+                            {seen ? `Last used ${formatDateTime(seen)}` : "First seen unknown"}
                           </Text>
                         </View>
                         <Pressable
                           testID={`revoke-device-${d.id}`}
                           onPress={() => onRevokeDevice(d)}
                           disabled={revokingId === d.id}
-                          hitSlop={8}
-                          style={({ pressed }) => [
-                            styles.revokeBtn,
-                            revokingId === d.id && { opacity: 0.5 },
-                            pressed && { opacity: 0.85 },
-                          ]}
+                          style={({ pressed }) => [styles.revokeBtn, revokingId === d.id && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}
                         >
-                          <Ionicons
-                            name="trash-outline"
-                            size={14}
-                            color={colors.error}
-                          />
-                          <Text style={styles.revokeBtnText}>
-                            {revokingId === d.id ? "…" : "Remove"}
-                          </Text>
+                          <Ionicons name="trash-outline" size={14} color={colors.error} />
+                          <Text style={styles.revokeBtnText}>{revokingId === d.id ? "…" : "Remove"}</Text>
                         </Pressable>
                       </View>
                     );
-                  })}
-                </View>
-              )}
-            </View>
-          ) : null}
+                  })
+                )}
+              </SettingsSection>
+            ) : null}
+          </View>
+          <LanguageSheet visible={langOpen} onClose={() => setLangOpen(false)} />
+
+          <Pressable
+            testID="profile-logout-btn"
+            accessibilityRole="button"
+            onPress={() =>
+              confirmDestructive(
+                "Sign out?",
+                "You will need your phone number and PIN to sign in again.",
+                async () => {
+                  await signOut();
+                  await refresh();
+                  router.replace("/login");
+                },
+                { confirmLabel: "Sign Out" },
+              )
+            }
+            style={({ pressed }) => [styles.logoutRow, pressed && { opacity: 0.8 }]}
+          >
+            <Ionicons name="log-out-outline" size={20} color={colors.error} />
+            <Text style={styles.logoutText}>Sign Out</Text>
+          </Pressable>
+          {appVersion ? <Text style={styles.versionText}>LoadMaster v{appVersion}</Text> : null}
         </KeyboardAwareScrollView>
         {/* Sticky Save bar — appears only when something changed, so the
             action is always one thumb-reach away (no scrolling to find it). */}
@@ -1164,8 +1109,7 @@ export default function ProfileScreen() {
               <Text style={styles.gateTitle}>Your new PIN</Text>
             </View>
             <Text style={styles.cardHint}>
-              We generated a fresh 4-digit code for you. Note it down or copy
-              it now — it&apos;s already filled in the form below.
+              Note it down or copy it. Already filled in below.
             </Text>
             <View style={styles.pinBigWrap}>
               <Text style={styles.pinBig}>
@@ -1207,70 +1151,90 @@ export default function ProfileScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-      {/* Section-info popup — the descriptive help text for the Login PIN
-          card lives here, shown only on demand via the ⓘ icon so the page
-          stays clean. */}
-      <Modal
-        statusBarTranslucent
-        navigationBarTranslucent
-        transparent
-        visible={infoSheet !== null}
-        animationType="fade"
-        onRequestClose={() => setInfoSheet(null)}
-      >
-        <Pressable
-          style={styles.otpBackdrop}
-          onPress={() => setInfoSheet(null)}
-        >
-          <Pressable style={styles.otpCard} onPress={() => {}}>
-            <View style={styles.gateHeaderRow}>
-              <Ionicons
-                name="information-circle"
-                size={16}
-                color={colors.brandPrimary}
-              />
-              <Text style={styles.gateTitle}>Login PIN</Text>
-            </View>
-            <Text style={styles.cardHint}>
-              Change your 4-digit login PIN, or tap Regenerate to get a fresh
-              random code. Leave blank to keep your current PIN.
-            </Text>
-            <Pressable
-              testID="profile-info-ok"
-              onPress={() => setInfoSheet(null)}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                { marginTop: spacing.sm },
-                pressed && { opacity: 0.9 },
-              ]}
-            >
-              <Text style={styles.primaryBtnText}>OK</Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  langRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
-  langLabel: { flex: 1, fontSize: 15, fontWeight: "700", color: colors.onSurface },
-  langValue: { fontSize: 14, fontWeight: "700", color: colors.brand },
-  bioRow: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
+  groupCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.md,
   },
-  headerLogout: {
+  editBtn: {
     width: 44,
     height: 44,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.14)",
+    backgroundColor: colors.brandTertiary,
   },
+  editBtnOn: { borderWidth: 1, borderColor: colors.brandPrimary },
+  editBody: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  identityBiz: { marginTop: 4, fontSize: 12.5, color: colors.onSurfaceSecondary, fontWeight: "600" },
+  contactList: {
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    gap: 6,
+  },
+  contactRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 24 },
+  contactText: { flex: 1, fontSize: 13.5, color: colors.onSurface, fontWeight: "500" },
+  switchRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52 },
+  switchTitle: { fontSize: 14, fontWeight: "600", color: colors.onSurface },
+  switchHint: { marginTop: 2, fontSize: 12, color: colors.muted },
+  pinBox: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  outlineBtn: {
+    marginTop: spacing.sm,
+    minHeight: 44,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.brandPrimary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  outlineBtnText: { color: colors.brandPrimary, fontSize: 13.5, fontWeight: "700" },
+  linkBtn: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  linkBtnText: { color: colors.muted, fontSize: 13, fontWeight: "700" },
+  rowLogo: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    resizeMode: "contain",
+    backgroundColor: colors.surface,
+  },
+  logoutRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 52,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginTop: spacing.sm,
+  },
+  logoutText: { color: colors.error, fontSize: 14.5, fontWeight: "700" },
+  versionText: { textAlign: "center", marginTop: spacing.md, fontSize: 11.5, color: colors.muted },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -1308,24 +1272,19 @@ const styles = StyleSheet.create({
   // Edit Business Profile — nested white logo card (matches the Business
   // Settings logo card) plus Change / Camera / Remove pills.
   bizLogoCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
+    flexDirection: "row",
     alignItems: "center",
+    gap: spacing.md,
+    marginBottom: spacing.md,
   },
   bizLogoWrap: {
-    width: 128,
-    height: 128,
+    width: 72,
+    height: 72,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceSecondary,
     overflow: "hidden",
-    marginBottom: spacing.md,
   },
   bizLogoImg: { width: "100%", height: "100%", resizeMode: "contain" },
   bizLogoPlaceholder: {
@@ -1334,23 +1293,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
   },
-  bizLogoPlaceholderText: {
-    fontSize: 12,
-    color: colors.muted,
-    fontWeight: "700",
-  },
   bizLogoActions: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
-    justifyContent: "center",
   },
   bizLogoBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    minWidth: 44,
+    minHeight: 44,
+    paddingHorizontal: 12,
     borderRadius: radius.pill,
   },
   bizLogoBtnText: {
@@ -1358,12 +1313,9 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   bizLogoHint: {
-    marginTop: spacing.md,
-    fontSize: 12,
+    fontSize: 11.5,
     color: colors.muted,
-    fontWeight: "600",
-    textAlign: "center",
-    paddingHorizontal: spacing.sm,
+    fontWeight: "500",
   },
   identityRow: {
     flexDirection: "row",
@@ -1371,9 +1323,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: colors.brandTertiary,
     alignItems: "center",
     justifyContent: "center",
@@ -1410,22 +1362,11 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     textTransform: "uppercase",
   },
-  identityMeta: {
-    marginTop: 4,
-    fontSize: 11.5,
-    color: colors.muted,
-    fontWeight: "600",
-  },
   pinHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: spacing.sm,
-  },
-  titleWithInfo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
   },
   // Eye toggle inside the PIN inputs — same 44×44 target in both fields.
   eyeBtn: {
@@ -1439,8 +1380,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    minHeight: 44,
+    paddingHorizontal: 12,
     borderRadius: radius.sm,
     borderWidth: 1.5,
     borderColor: colors.brandPrimary,
@@ -1452,13 +1393,12 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 0.3,
   },
-  toggleLink: {
-    color: colors.brandPrimary,
-    fontSize: 12,
-    fontWeight: "800",
-    marginTop: 2,
-  },
   gateCard: {
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
     borderColor: colors.brandPrimary,
     backgroundColor: colors.brandTertiary,
   },
@@ -1473,25 +1413,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.onSurface,
     letterSpacing: 0.2,
-  },
-  purgeCard: {
-    marginTop: spacing.xl,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.errorBg,
-    backgroundColor: "#FEF2F2",
-  },
-  // Trusted device manager (Super Admin only) — sits above the Purge
-  // card in the profile scroll. Soft brand-tinted card so it's clearly
-  // a security section without competing with the destructive Purge.
-  trustedCard: {
-    marginBottom: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
   },
   // Custom pill switch for the App Lock toggle — matches iOS style but
   // works identically on Android/web via a manual Pressable + knob.
@@ -1524,32 +1445,6 @@ const styles = StyleSheet.create({
   },
   appLockKnobOff: {
     alignSelf: "flex-start",
-  },
-  trustedHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-  },
-  trustedIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#EFF6FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 2,
-  },
-  trustedTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.onSurface,
-    letterSpacing: 0.2,
-  },
-  trustedHint: {
-    marginTop: 3,
-    fontSize: 11.5,
-    color: colors.onSurfaceSecondary,
-    lineHeight: 15,
   },
   trustedEmpty: {
     marginTop: spacing.sm,
@@ -1601,8 +1496,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    minHeight: 44,
+    paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.error,
@@ -1612,34 +1507,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "900",
     color: colors.error,
-    letterSpacing: 0.3,
-  },
-  purgeTitle: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: colors.error,
-    letterSpacing: 0.2,
-  },
-  purgeHint: {
-    marginTop: 6,
-    marginBottom: spacing.sm,
-    fontSize: 12,
-    color: colors.onSurface,
-    fontWeight: "600",
-    lineHeight: 17,
-  },
-  purgeBtn: {
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: "center",
-    borderWidth: 1.5,
-    borderColor: colors.error,
-    backgroundColor: colors.surface,
-  },
-  purgeBtnText: {
-    color: colors.error,
-    fontSize: 13,
-    fontWeight: "900",
     letterSpacing: 0.3,
   },
   // PIN suggestion dialog

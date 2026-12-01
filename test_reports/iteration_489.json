@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend-only test of the compact My Profile redesign (/profile) at 390x844, run as Admin Ravi (9666505054) and Super Admin Sandeep (9666888937, device e2e-test-device-1). All 11 requested flows passed. (1) The first screen shows the identity header (avatar R, Ravindar, ADMIN pill, Prasara Aggregates, phone, gmail) with a 44x44 edit button, then the Plan card (6 Months, Valid till 26 Apr 2027, 146 Days Left), then the SETTINGS group (Security 'App Lock · Off', Business Profile 'King', PDF Display 'Logo + Business Name', Language 'English'), then Sign Out and 'LoadMaster v1.0.0'. Everything fits on one screen with no scrolling and no PIN fields are visible. (2) The Plan Details toggle shows Business Type, Start Date and Valid Till and hides them again. (3) The accordion works: only one section is open at a time and tapping the open row closes it. (4) Edit basic: tapping the edit button shows the Name/Phone/Gmail fields. Changing the name shows the save bar and saving gives the 'Profile updated' toast (PATCH 200); the name was put back to 'Ravindar'. The X cancels and restores the old values. Changing the phone shows the current-PIN gate inside the header card; no phone change was saved. (5) Security: turning App Lock on shows the PIN lock screen right away (this is intended, see AppLock.tsx:214). Turning it off asks for confirmation. Change PIN shows the PIN fields. Regenerate opens a dialog and fills both fields. A new PIN shows the current-PIN gate. Cancel hides and clears the fields. The PIN was not changed. (6) Business Profile: logo row with Upload, Business Name and Tagline fields. Editing the tagline shows the save bar, saving updates the row summary, and 'King' was put back. (7) PDF Display: Logo Only, Business Name Only, Logo + Business Name and Logo Size & Position. Choosing an option updates the row summary and shows a toast; 'Logo + Business Name' was put back and is still set after a reload. (8) Language: switching to Telugu translates the labels (భద్రత, ప్లాన్ వివరాలు, సెట్టింగ్స్, సైన్ అవుట్, …) and switching back to English works. (9) Sign Out shows a confirm dialog and Cancel keeps the user on the page. (10) Regression check: the Invoice PDF Settings sheet on /quote?type=invoice still shows the framed 'PDF Display Settings' card with its title. (11) Super Admin has no Plan card and sees a Trusted Devices row ('6 devices') that opens the device list (THIS DEVICE badge, Remove buttons, refresh). Data restored: the backend shows name=Ravindar, tagline=King, pdfBrandMode=both. Only minor issues were found. No deprecated Expo packages (expo-av, expo-barcode-scanner, expo-background-fetch) were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Basic Details edit", "issue": "After a name/gmail change is saved, the edit form stays open (fields still showing, X still showing). onSave never calls setEditBasic(false); only cancelBasic does (profile.tsx:538). For a compact header the form should close after a successful save.", "testID": "profile-edit-basic", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "My Profile", "issues": [
+        "Several touch targets are under 44px tall on web: profile-regenerate-pin is 108x29 with no hitSlop, revoke-device-* is 89x29 with no hitSlop, and profile-applock-toggle is 44x26 (hitSlop helps on native only). profile-logo-change and profile-logo-remove are 40px tall.",
+        "The Sign Out confirm dialog shows a red trash-can icon, because it uses confirmDestructive's delete style. That icon does not fit a sign-out action; use a log-out icon instead.",
+        "The 'Profile updated' toast uses toast.show (info 'i' icon, profile.tsx:342), while the PDF option toast uses toast.success (check icon). This is inconsistent.",
+        "Telugu: the role pill (ADMIN / SUPER ADMIN) and the plan name ('6 Months') stay in English. In Telugu, 'చెల్లుబాటు వరకు 26 Apr 2027' wraps onto 2 lines next to the long days-left pill, which makes the Plan card taller."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/p1_initial.png", ".screenshots/p3_phonegate.png", ".screenshots/p8_pdf.png", ".screenshots/p10_te.png", ".screenshots/p11_invsheet.png", ".screenshots/p13_sa_devices.png"],
+  "action_items": [
+    "Optional: call setEditBasic(false) after a successful basic-details save in onSave (profile.tsx).",
+    "Optional: add hitSlop or a minHeight of 44 to the Regenerate (profile-regenerate-pin) and Remove device (revoke-device-*) buttons.",
+    "Optional: use a log-out icon in the Sign Out confirm dialog instead of the trash icon.",
+    "Optional: use toast.success for 'Profile updated'.",
+    "Code health: profile.tsx is 1576 lines (over 700). Consider moving the Security, Business Profile and Trusted Devices section bodies into their own components."
+  ],
+  "critical_code_review_comments": [
+    "app/profile.tsx is 1576 lines and should be split into section components.",
+    "SettingsSection passes summary arrays (e.g. ['App Lock',' · ','Off']) as Text children so that each part is translated. This works, but it is fragile.",
+    "Ravi's businessType is null, so the Plan card shows 'BUSINESS TYPE —' and UpgradeBusinessCard (bare) does not appear. The upgrade-card path was not exercised."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (11/11 requested flows)"},
+  "seed_data_creation": "None. The temporary name 'Ravindar TEST' and tagline 'King TEST' were reverted, and pdfBrandMode was put back to 'both' (checked via the API). App Lock was turned on and off again (stored only in browser localStorage). No PIN or phone change was saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: on the landing page click 'Login', set localStorage gsm:device_id=e2e-test-device-1, fill login-phone/login-pin, click login-submit, wait about 7s, then goto /profile. Profile testIDs: profile-identity-card, profile-edit-basic, profile-name/phone/gmail, profile-phone-view, profile-current-pin (inside profile-gate), profile-save, profile-subscription-card, profile-sub-toggle, profile-sub-biztype, profile-section-settings, profile-sec-security/business/pdf/devices, profile-language (opens a picker with picker-option-en/te), profile-applock-toggle (turning it on immediately shows applock-screen; unlock with applock-key-<digit>), profile-change-pin, profile-regenerate-pin, profile-close-pin-dialog, profile-pin-cancel, profile-business-name/tagline, pdf-brand-logo/name/both, profile-logout-btn. Invoice sheet: /quote?type=invoice → quote-pdf-settings → inv-pdf-settings-sheet. Ravi's admin id is 3ae13683-0cc5-44f7-bd6e-45fb36e642ac."
+}

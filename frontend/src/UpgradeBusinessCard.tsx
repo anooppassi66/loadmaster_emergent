@@ -31,7 +31,7 @@ const fmtDate = (iso?: string | null) => {
  * → both. Shows the new features and the pro-rata charge from the server;
  * new modules switch on only after Razorpay confirms the payment.
  */
-export function UpgradeBusinessCard() {
+export function UpgradeBusinessCard({ bare }: { bare?: boolean } = {}) {
   const router = useRouter();
   const toast = useToast();
   const { refresh } = useAuth();
@@ -89,7 +89,7 @@ export function UpgradeBusinessCard() {
   const from = q.fromType || "";
 
   return (
-    <View style={s.card} testID="profile-upgrade-card">
+    <View style={bare ? s.bare : s.card} testID="profile-upgrade-card">
       <View style={s.head}>
         <Ionicons name="trending-up" size={18} color={colors.brandPrimary} />
         <Text style={s.title}>Upgrade Your Business</Text>
@@ -194,6 +194,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 const s = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.md, marginBottom: spacing.md },
+  bare: { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.divider },
   head: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: spacing.sm },
   title: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   sub: { fontSize: 13, color: colors.onSurfaceSecondary, marginBottom: spacing.sm },

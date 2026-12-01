@@ -51,7 +51,7 @@ export function InvoicePdfSettingsSheet({
           </Pressable>
         </View>
         <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
-          <PdfDisplaySettings />
+          <PdfDisplaySettings framed />
 
           <Pressable onPress={openBusiness} style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]} testID="inv-pdf-business">
             <Ionicons name="business-outline" size={20} color={colors.onSurfaceSecondary} />
