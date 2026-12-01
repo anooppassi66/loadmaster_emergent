@@ -98,6 +98,29 @@ type Row =
   | ({ kind: "payment" } & Payment)
   | ({ kind: "invoice" } & QuoteRecord);
 
+const rowDayKey = (iso: string): string => {
+  const d = new Date(iso && iso.length === 10 ? iso + "T00:00:00" : iso || "");
+  if (isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const rowDcNum = (r: Row): number => {
+  if (r.kind !== "trip") return -1;
+  const n = parseInt(String(r.dcNo || "").replace(/[^\d]/g, ""), 10);
+  return isNaN(n) ? -1 : n;
+};
+/** Ledger order (client spec): latest transaction day first; inside a day
+ *  the most recently SAVED entry first; then higher DC number. Shared by
+ *  the ledger rows and the display-only draft merge. */
+function compareRows(a: Row, b: Row): number {
+  const da = rowDayKey(a.date);
+  const db = rowDayKey(b.date);
+  if (da !== db) return da > db ? -1 : 1;
+  const ac = a.createdAt || a.date || "";
+  const bc = b.createdAt || b.date || "";
+  if (ac !== bc) return ac > bc ? -1 : 1;
+  return rowDcNum(b) - rowDcNum(a);
+}
+
 const POD_PDF_KEY = "lm.statementPdf.showPod";
 // Zoho Books status colours (fixed — same in light & dark).
 const STATUS_COLORS = {
@@ -529,42 +552,7 @@ export default function CustomerLedgerScreen() {
       ...filteredPayments.map((p) => ({ kind: "payment" as const, ...p })),
       ...filteredInvoices.map((q) => ({ kind: "invoice" as const, ...q })),
     ];
-    // Latest-added-first display (client request, Oct 2026): the merged
-    // timeline is ordered by each row's REAL saved timestamp
-    // (`createdAt`), newest on top — a payment saved at 7:52 AM sits
-    // above a trip saved at 7:46 AM on the same day. See the sort below.
-    const dayKey = (iso: string): string => {
-      const d = new Date(
-        iso && iso.length === 10 ? iso + "T00:00:00" : iso || "",
-      );
-      if (isNaN(d.getTime())) return "";
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    };
-    const dcNum = (r: Row): number => {
-      if (r.kind !== "trip") return -1;
-      const n = parseInt(String(r.dcNo || "").replace(/[^\d]/g, ""), 10);
-      return isNaN(n) ? -1 : n;
-    };
-    return combined.sort((a, b) => {
-      // LATEST-ADDED FIRST (client request, Oct 2026): sort purely by the
-      // row's REAL creation timestamp — whichever was saved last, trip or
-      // payment, floats to the top. `createdAt` is stamped once at save
-      // time and never rewritten, so no dummy/current timestamps are
-      // involved. Legacy rows without createdAt fall back to their
-      // transaction date (a real value, not the current time).
-      // DATE-WISE (client request, Jun 2026): group by the transaction's
-      // own date (DC date / payment date, local day) — latest day first;
-      // inside a day the most recently SAVED entry comes first.
-      const da = dayKey(a.date);
-      const db = dayKey(b.date);
-      if (da !== db) return da > db ? -1 : 1;
-      const ac = a.createdAt || a.date || "";
-      const bc = b.createdAt || b.date || "";
-      if (ac !== bc) return ac > bc ? -1 : 1;
-      const na = dcNum(a);
-      const nb = dcNum(b);
-      return nb - na;
-    });
+    return combined.sort(compareRows);
   }, [ledgerTrips, filteredPayments, filteredInvoices]);
 
   const totals = useMemo(() => {
@@ -967,11 +955,11 @@ export default function CustomerLedgerScreen() {
   // Running balances still come from the full `rows` list. GST customers
   // split Invoices / BOS; a non-GST customer's BOS option lists every
   // billed document. "Void" shows only the voided-invoices box below.
-  const showDocs = txnFilter === "all" || txnFilter === "invoices" || txnFilter === "bos";
-  const displayRows =
+  const showDocs = txnFilter === "all" || txnFilter === "invoices" || txnFilter === "bos" || txnFilter === "drafts";
+  const baseRows: Row[] =
     txnFilter === "all"
       ? rows
-      : txnFilter === "void"
+      : txnFilter === "void" || txnFilter === "drafts"
         ? []
         : rows.filter((r) =>
             txnFilter === "trips"
@@ -981,6 +969,25 @@ export default function CustomerLedgerScreen() {
                 : r.kind === "invoice" &&
                   (!isGstCust || !!r.billOfSupply === (txnFilter === "bos")),
           );
+  // Drafts sit in the SAME list (display only): never part of `rows`,
+  // so running balances and totals are untouched.
+  const draftSet = new Set(draftInvoices.map((d) => d.id));
+  const visibleDrafts: Row[] = !showDocs
+    ? []
+    : draftInvoices
+        .filter((d) =>
+          inWindow(d.date) &&
+          (txnFilter === "all" || txnFilter === "drafts" || !isGstCust || !!d.billOfSupply === (txnFilter === "bos")),
+        )
+        .map((d) => ({ kind: "invoice" as const, ...d }));
+  const tsOf = (r: Row) => {
+    const t = new Date((r as { createdAt?: string }).createdAt || (r.date ? r.date + "T00:00:00" : "")).getTime();
+    return isNaN(t) ? 0 : t;
+  };
+  // Same order rule as `rows` (stable sort keeps the ledger order intact).
+  const displayRows: Row[] = visibleDrafts.length
+    ? [...baseRows, ...visibleDrafts].sort(compareRows)
+    : baseRows;
 
   /** Open the convert modal — preselects every uninvoiced trip (or just `onlyId`). */
   const openConvertModal = (onlyId?: string) => {
@@ -1588,29 +1595,7 @@ export default function CustomerLedgerScreen() {
             Running balance under each amount; day dividers between
             different dates; opening + advance stay as top summary pills. */}
         <View style={styles.timelineWrap}>
-          {showDocs && draftInvoices.length ? (
-            <View style={[styles.voidBox, styles.draftBox]} testID="ledger-drafts">
-              <Text style={styles.voidTitle}>DRAFT INVOICES · not sent, not in balance</Text>
-              {draftInvoices.map((v) => (
-                <Pressable
-                  key={v.id}
-                  testID={`ledger-draft-${v.id}`}
-                  onPress={() => router.push(`/quote?editId=${v.id}&customerId=${id}` as any)}
-                  style={styles.voidRow}
-                >
-                  <View style={styles.draftBadge}>
-                    <Text style={styles.draftBadgeText}>DRAFT</Text>
-                  </View>
-                  <Text style={styles.draftNo} numberOfLines={1}>
-                    {formatInvNo(v.number)}{v.date ? ` · ${formatDate(v.date + "T00:00:00")}` : ""}
-                  </Text>
-                  <Text style={styles.draftAmt}>{formatCurrency(v.total)}</Text>
-                  <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-          {rows.length === 0 && !totals.opening && !totals.advance ? (
+          {rows.length === 0 && !visibleDrafts.length && !totals.opening && !totals.advance ? (
             <View style={{ marginTop: spacing.sm }}>
               <EmptyScene testID="ledger-empty-scene" title="No transactions yet" hint="Add a trip or payment to begin" />
             </View>
@@ -1632,6 +1617,9 @@ export default function CustomerLedgerScreen() {
                 const next = displayRows[idx + 1];
                 const isLastOfDay = !next || rowDay(next) !== rowDay(row);
                 const bal = balanceByRow.get(`${row.kind}:${row.id}`) ?? 0;
+                const isDraft = row.kind === "invoice" && draftSet.has(row.id);
+                // eslint-disable-next-line react-hooks/purity
+                const draftAgeDays = isDraft ? Math.floor((Date.now() - tsOf(row)) / 86400000) : 0;
                 const createdAt = (row as { createdAt?: string }).createdAt || "";
                 // 12-hour clock from the REAL saved time, e.g. "03:27 PM"
                 // (client request, Jun 2026). Built by hand so Android /
@@ -1662,6 +1650,12 @@ export default function CustomerLedgerScreen() {
                   typeIcon = (row.number || "").toUpperCase().startsWith("BOS")
                     ? "document-text-outline"
                     : "receipt-outline";
+                  if (isDraft) {
+                    // Not sent → not in balance: no "+", muted amount.
+                    typeTone = colors.muted;
+                    amount = formatCurrency(row.total);
+                    amtColor = colors.onSurfaceSecondary;
+                  }
                 }
 
                 return (
@@ -1690,9 +1684,11 @@ export default function CustomerLedgerScreen() {
                       contentRef={contentRef}
                     >
                     <Pressable
-                      testID={`ledger-row-${row.id}`}
+                      testID={isDraft ? `ledger-draft-${row.id}` : `ledger-row-${row.id}`}
                       onPress={() =>
-                        row.kind === "payment" && (row as any).isCreditNote
+                        isDraft
+                          ? router.push(`/quote?editId=${row.id}&customerId=${id}` as any)
+                          : row.kind === "payment" && (row as any).isCreditNote
                           ? setCnInvoice(invoices.find((q) => q.id === (row as Payment).invoiceId) || null)
                           : setRowSheet({ open: true, row })
                       }
@@ -1756,7 +1752,8 @@ export default function CustomerLedgerScreen() {
                             </>
                           ) : (
                             <>
-                              <Text style={styles.cardTitle} numberOfLines={1}>
+                              <View style={styles.titleRow}>
+                              <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1}>
                                 {(() => {
                                   // Zoho-style "INV-111" — stored value is "INV-000111".
                                   const num = row.number || "";
@@ -1765,6 +1762,8 @@ export default function CustomerLedgerScreen() {
                                   return num || "Tax Invoice";
                                 })()}
                               </Text>
+                              {isDraft ? <Ionicons name="create-outline" size={14} color={colors.muted} /> : null}
+                              </View>
                               {(() => {
                                 // Invoice No → "Total 3 Items" → time (client layout, Nov 2026).
                                 const n = (row.items || []).filter((i) => (i.name || "").trim() || Number(i.qty) || Number(i.rate)).length;
@@ -1801,12 +1800,20 @@ export default function CustomerLedgerScreen() {
                           <Text style={[styles.cardAmount, { color: amtColor }]} numberOfLines={1}>
                             {amount}
                           </Text>
+                          {isDraft ? (
+                            <View style={[styles.statusPill, { backgroundColor: colors.surfaceTertiary, marginTop: 4, flexShrink: 0 }]} testID={`invoice-status-${row.id}`}>
+                              <Text style={[styles.statusText, { color: colors.onSurfaceSecondary }]} numberOfLines={1}>
+                                {draftAgeDays > 7 ? ["Draft", ` · ${draftAgeDays}d`] : "Draft"}
+                              </Text>
+                            </View>
+                          ) : (
                           <Text style={styles.balPillText} numberOfLines={1}>
                             Bal {fmtBalPill(bal)}
                           </Text>
+                          )}
                           {(() => {
                             // Status pill sits under Bal, right-aligned on every row.
-                            const st = row.kind !== "payment" ? tripStatus.get(row.id) : undefined;
+                            const st = row.kind !== "payment" && !isDraft ? tripStatus.get(row.id) : undefined;
                             if (!st) return null;
                             const c = STATUS_COLORS[st.tone];
                             return (
@@ -3650,11 +3657,6 @@ const styles = StyleSheet.create({
   voidBadgeText: { fontSize: 10, fontWeight: "900", color: colors.error },
   voidNo: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.muted },
   voidAmt: { fontSize: 13, fontWeight: "800", color: colors.muted, textDecorationLine: "line-through" },
-  draftBox: { marginTop: 0, marginBottom: spacing.md, borderStyle: "dashed", borderColor: colors.borderStrong },
-  draftBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderStyle: "dashed", borderColor: colors.borderStrong, backgroundColor: colors.surface },
-  draftBadgeText: { fontSize: 10, fontWeight: "900", color: colors.onSurfaceSecondary },
-  draftNo: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
-  draftAmt: { fontSize: 13, fontWeight: "800", color: colors.onSurfaceSecondary },
   tapHint: {
     paddingTop: spacing.sm,
     textAlign: "center",

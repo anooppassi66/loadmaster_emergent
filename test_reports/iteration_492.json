@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only retest of the Customer Details draft-ordering fix at 390x844, logged in as Task (6363636363). I seeded a TEST_ GST customer with seed_draft_ledger_test.py and PATCHed adminId to Task on the customer and its quotes. Seed: sent invoice dated 29 Nov; draft A dated 01 Dec; draft B dated 26 Nov but created 30 Nov; BOS draft C dated 21 Nov, 10 days old. FIXED: the day headers now run strictly in descending order (01 DEC 2026 → 29 NOV 2026 → 26 NOV 2026 → 21 NOV 2026), and each draft sits under the header of its own invoice date. Draft B is now under 26 NOV, not between 01 DEC and 29 NOV. Draft cards: ledger-draft-<id>, pencil icon, no '+', no 'Bal'. Pills: invoice-status-<id> shows 'Draft' (A, B) and 'Draft · 10d' (C). The sent invoice still shows '+ ₹1,050 / Bal ₹1,050 / Due in 5 days', and Net is ₹1,050. Filters: Drafts shows A, B, C; Invoices shows A, the sent invoice and B (in date order); BOS shows only C; Payments, Trips and Void show the empty state; All shows all 4. Statement date window (View Statements, with the main list checked underneath): Today and Month to Date show only draft A; Previous Month shows the sent invoice, B and C. All is restored after closing the statement, and the statement rows never include drafts. All test data was cleaned up. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/seed_draft_ledger_test.py",
+    "/app/backend/tests/iter492_patch_admin.py",
+    "/app/backend/tests/ui_draft_rows.py"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "compareRows (customer/[id].tsx:114) is now used by both `rows` and the merged displayRows, so the earlier ordering bug is gone.",
+    "The `tsOf` helper (line 983) is now only used for draftAgeDays, and its comment 'Same order rule as rows' sits next to displayRows. Fine, but the file is still about 4,220 lines, over the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/iter492_patch_admin.py (new test helper only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (ordering, card shape, pills, Net/Bal, 7 filters, 4 statement windows)"},
+  "seed_data_creation": "Created TEST_cust_491_23656 plus quotes TEST_sent_23656, TEST_drfA_23656, TEST_drfB_23656 and TEST_drfC_23656 under Task. All were deleted by id with the script's cleanup (all returned 200). No real data or trip mx0qw5rz-7uvh8kw was touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Seed: EXPO_PUBLIC_BACKEND_URL=<url> python3 /app/backend/tests/seed_draft_ledger_test.py seed, then python3 iter492_patch_admin.py (PATCHes adminId=Task), then ... cleanup. Login: open /login directly (the root '/' shows the welcome screen). Day headers have no testID; read their order with a DOM TreeWalker. Statement window testIDs: ledger-view-pdf-btn, stmt-range-dropdown, stmt-filter-{today|yesterday|mtd|prev_month|all|custom}, stmt-list-close.",
+  "rca_of_issue": "Verified fixed: drafts are now merged with the shared compareRows (day desc → createdAt desc → DC number), the same order used by the ledger rows and by the date-based day headers."
+}

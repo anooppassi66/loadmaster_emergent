@@ -1,0 +1,45 @@
+{
+  "summary": "Frontend-only test of draft invoices shown inside the normal Customer Details ledger list, at 390x844. Neither Task (6363636363) nor Ravi (9666505054) has any LIVE drafts: all 132 of Ravi's quotes, including the Raky/Twins/TEST_GST 429 drafts, are soft-deleted tombstones. So I seeded a TEST_ GST customer under Task with 1 sent invoice and 3 drafts: a GST draft dated today, a GST draft created 1 day ago but dated 5 days ago, and a BOS draft 10 days old. All were deleted afterwards. PASS: the 'ledger-drafts' card is gone (0 elements). Draft rows use ledger-draft-<id> with the normal card design: number, pencil icon, 'Total 1 Item', time, muted amount with no '+', no 'Bal' text, and a grey pill invoice-status-<id> showing 'Draft' or 'Draft · 10d' (when older than 7 days). Drafts are left out of running balances and totals: the sent invoice shows Bal ₹1,050 and Net is ₹1,050 with 3 drafts present. Filters: Drafts shows only the 3 drafts. Invoices shows the sent invoice plus the 2 GST drafts. BOS shows only the BOS draft. Payments, Trips and Void show no drafts and the 'No entries of this type' empty state. Tapping a draft opens /quote?editId=<id>&customerId=<id> ('Edit Invoice TEST-DRFA-…' with Save Draft / Save Invoice). Tapping Save Invoice on the draft turns it into a normal ledger-row-<id>: '+ ₹1,050', Bal ₹2,100, 'Due in 7 days', no duplicate row, Net goes to ₹2,100, and the other drafts stay drafts. For a non-GST customer the menu is All/BOS/Drafts/Payments/Trips, BOS lists all documents including drafts, Drafts shows only drafts, and the page has no errors. BUG: a draft whose invoice date is not the day it was created is placed by createdAt only. The main `rows` list is sorted by invoice date first, then createdAt. So day headers come out of order: 01 DEC → 26 NOV (draft) → 29 NOV → 21 NOV. With injected tombstone data the same thing produced an '08 DEC 2026' header between 27 NOV and 26 NOV. No deprecated Expo packages (expo-av, expo-barcode-scanner, expo-background-fetch) were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Customer ledger: draft insertion order (displayRows)",
+        "issue": "Drafts are put into displayRows with tsOf(createdAt) only (findIndex for the first row with tsOf(r) < tsOf(d)). But `rows` is sorted by dayKey(r.date) DESC, then createdAt DESC (lines 548-567), and day headers come from formatDate(row.date). When a draft's invoice date differs from its creation day (a backdated or future-dated draft), it lands in the wrong place, and day headers come out of order or repeat. Reproduced: a draft dated 26 Nov, created 30 Nov, showed between the 01 DEC and 29 NOV groups (headers 01 DEC → 26 NOV → 29 NOV → 21 NOV). Reference: /app/frontend/app/customer/[id].tsx:994-1006",
+        "testID": "ledger-draft-<id>",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/seed_draft_ledger_test.py",
+    "/app/backend/tests/ui_draft_rows.py",
+    "/app/backend/tests/find_drafts.py",
+    "/app/backend/tests/ui_helpers_note.md"
+  ],
+  "action_items": [
+    "Fix the draft placement in displayRows (customer/[id].tsx:998-1006). Merge the drafts using the SAME comparator as `rows` (dayKey(date) DESC, then createdAt DESC), e.g. [...baseRows, ...visibleDrafts].sort(sameComparator), or insert at the first row where the (dayKey, createdAt) tuple is smaller. Running balances are unaffected because balanceByRow comes from `rows`.",
+    "Minor: visibleDrafts ignores the statement date window (filterWindow / inWindow) that filters trips, payments and invoices. When a custom or last-month window is active, drafts outside it still show. Apply inWindow(d.date) to drafts for consistency."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx is 4,236 lines, far above the 700-line guideline. The ledger row renderer (lines 1625-1856) should be moved into its own component.",
+    "draftAgeDays uses createdAt (tsOf), not the invoice date. That is fine for a 'how long unsent' meaning, but it should be documented.",
+    "draftSet / visibleDrafts / displayRows are rebuilt on every render without useMemo. Not a problem at the current data size."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "N/A (frontend only)",
+    "frontend": "93% (13/14 checks; draft day-header ordering fails for drafts whose date differs from their creation day)"
+  },
+  "seed_data_creation": "Under Task (adminId mvrlsc83-iyunfoj) I created customer TEST_cust_491_23350 and quotes TEST_sent_23350, TEST_drfA_23350 (sent through the UI during the test), TEST_drfB_23350 and TEST_drfC_23350. All were deleted by id with DELETE /api/quotes/{id} and /api/customers/{id}; the customer is now a tombstone. The customer was briefly PATCHed to non_gst for the non-GST check. No user data was changed. Trip mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "There are NO live draft invoices for Task or Ravi. Every Ravi quote (132) is soft-deleted, so Ravi's gsm:quotes is correctly '[]' on web. Seed test drafts with `python3 /app/backend/tests/seed_draft_ledger_test.py seed`, then PATCH adminId=mvrlsc83-iyunfoj on the customer and quotes, because POST leaves adminId null and the rows do not sync to Task. Clean up with `... cleanup`. Filter option testIDs: ledger-txn-filter, ledger-txn-filter-{all|invoices|bos|drafts|payments|trips|void}, ledger-txn-filter-empty. Draft rows: ledger-draft-<id>; pill: invoice-status-<id>; sent rows: ledger-row-<id>; net: ledger-net. Edit screen: quote-doc-number, quote-save-draft, quote-save-invoice-pdf.",
+  "rca_of_issue": "Draft placement compares only createdAt timestamps, while the base list is ordered by invoice date first and day headers are built from row.date. Repro: create a draft whose date is a few days earlier than its creation day, with a sent invoice dated in between. The draft shows above that invoice under its own older-date header, so the headers are out of order. Mitigation: sort the merged list with the same comparator as `rows`."
+}

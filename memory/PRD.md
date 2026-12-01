@@ -4963,3 +4963,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Home connected navy hero (Dec 2026, iteration 490)
 - Home header now navy (colors.brand) with greeting + business name + bell; flows into navy hero (TO COLLECT · date, big amount, Received line), white GST/BOS strip overlaps its edge. GettingStartedCard is a compact one-line expandable card below. Calculations unchanged.
+
+## Customer Details — drafts merged into ledger list (Dec 2026, iterations 491–492)
+- Separate "DRAFT INVOICES" card removed. Drafts render in the same timeline (display-only; never in `rows`, so balances/totals unchanged) with grey "Draft"/"Draft · Nd" pill, pencil icon, no "+", no "Bal". Tap → /quote?editId.
+- New "Drafts" option in TxnFilterSelect. Shared `compareRows` comparator orders ledger + drafts; drafts respect the date window.
