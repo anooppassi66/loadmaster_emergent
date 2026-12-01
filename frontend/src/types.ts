@@ -16,6 +16,9 @@ export type Customer = {
   /** State label, same as Place of Supply: "Telangana (36)". */
   state?: string;
   pincode?: string;
+  /** Shipping: true/undefined = same as billing; else shippingAddresses. */
+  shippingSameAsBilling?: boolean;
+  shippingAddresses?: ShippingAddress[];
   /** Customer's GST number — auto-fills the Bill To GSTIN on quotes/invoices. */
   gstin?: string;
   /** Business / Ledger Name — auto-filled from the GST Legal Name on Fetch.
@@ -793,6 +796,8 @@ export type QuoteRecord = {
   billToLegalName?: string;
   billToGstin?: string;
   billToAddress?: string;
+  /** Only when the customer ships somewhere other than billing. */
+  shipToAddress?: string;
   placeOfSupply?: string;
   items: QuoteItemDTO[];
   subTotal: number;
@@ -967,8 +972,6 @@ export type Site = {
   builderPhone?: string;
   location?: string;
   pincode?: string;
-  /** Set when this is a customer's delivery site. */
-  customerId?: string | null;
   lat?: number | null;
   lng?: number | null;
   notes?: string;
@@ -998,4 +1001,14 @@ export type BankAccount = {
   isPrimary?: boolean;
   createdAt: string;
   updatedAt?: string;
+};
+
+/** A customer shipping address — part of the customer record only. */
+export type ShippingAddress = {
+  id: string;
+  label?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
 };

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../src/AppText";
@@ -8,9 +8,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { footerBar, footerPadBottom } from "../src/footerBar";
 import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel } from "../src/geo";
-import { deleteSite, getCustomer, listSites, saveSite } from "../src/store";
-import { fullAddress } from "../src/address";
-import type { Customer } from "../src/types";
+import { deleteSite, listSites, saveSite } from "../src/store";
 import { colors, radius, spacing } from "../src/theme";
 import { FormSection } from "../src/FormSection";
 import { useToast } from "../src/Toast";
@@ -26,12 +24,9 @@ const startOfToday = () => {
 
 /** Add / edit a Site (Notes → Sites). */
 export default function SiteForm() {
-  const params = useLocalSearchParams<{ id?: string; customerId?: string }>();
-  const id = params.id;
-  const [customerId, setCustomerId] = useState<string | null>(params.customerId || null);
-  const [cust, setCust] = useState<Customer | undefined>();
+  // Sites are a stand-alone field-visit diary — never linked to customers.
+  const { id } = useLocalSearchParams<{ id?: string }>();
   const [pincode, setPincode] = useState("");
-  const [sameAsBilling, setSameAsBilling] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
@@ -62,7 +57,6 @@ export default function SiteForm() {
       setBuilderPhone(s.builderPhone || "");
       setLocation(s.location || "");
       setPincode(s.pincode || "");
-      setCustomerId(s.customerId || null);
       setCoords(s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null);
       setNotes(s.notes || "");
       if (s.reminderAt) {
@@ -74,18 +68,6 @@ export default function SiteForm() {
       }
     });
   }, [id]);
-
-  useEffect(() => {
-    if (customerId) getCustomer(customerId).then(setCust);
-  }, [customerId]);
-
-  const toggleBilling = (on: boolean) => {
-    setSameAsBilling(on);
-    if (on && cust) {
-      setLocation(fullAddress(cust));
-      setPincode(cust.pincode || "");
-    }
-  };
 
   const useCurrentLocation = async () => {
     setLocBusy(true);
@@ -144,7 +126,6 @@ export default function SiteForm() {
         builderPhone: digits.slice(-10),
         location: location.trim(),
         pincode,
-        customerId: customerId || null,
         lat: coords?.lat ?? null,
         lng: coords?.lng ?? null,
         notes: notes.trim(),
@@ -180,7 +161,6 @@ export default function SiteForm() {
     <View style={styles.root} testID="site-form">
       <ScreenHeader
         title={id ? "Edit Site" : "Add Site"}
-        subtitle={cust ? cust.name : undefined}
         fallbackHref="/sites"
         right={
           id ? (
@@ -218,13 +198,7 @@ export default function SiteForm() {
         />
         </FormSection>
         <FormSection title="Location" testID="site-sec-location">
-        {cust ? (
-          <View style={styles.sameRow}>
-            <Text style={styles.sameText}>Use billing address</Text>
-            <Switch testID="site-same-billing" value={sameAsBilling} onValueChange={toggleBilling} trackColor={{ true: colors.brand }} />
-          </View>
-        ) : null}
-        <Field testID="site-location" label="Site Location" icon="location-outline" placeholder="Address or landmark" value={location} onChangeText={(v) => { setLocation(v); setSameAsBilling(false); }} multiline />
+        <Field testID="site-location" label="Site Location" icon="location-outline" placeholder="Address or landmark" value={location} onChangeText={setLocation} multiline />
         <Field testID="site-pincode" label="PIN Code" icon="mail-outline" mono keyboardType="number-pad" maxLength={6} value={pincode} onChangeText={(v) => setPincode(v.replace(/\D/g, "").slice(0, 6))} />
         <Pressable testID="site-use-location" onPress={useCurrentLocation} disabled={locBusy} style={({ pressed }) => [styles.locBtn, coords && styles.locBtnOk, pressed && { opacity: 0.85 }]}>
           <Ionicons name={coords ? "checkmark-circle" : "locate-outline"} size={18} color={coords ? colors.success : colors.brand} />
@@ -271,8 +245,6 @@ export default function SiteForm() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   body: { padding: spacing.lg, paddingBottom: spacing.xl },
-  sameRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, marginBottom: spacing.sm },
-  sameText: { fontSize: 14, fontWeight: "600", color: colors.onSurface },
   remBox: { borderWidth: 1, borderColor: colors.brandSecondary, backgroundColor: colors.brandTertiary, borderRadius: 14, padding: spacing.md, paddingTop: 4, paddingBottom: 0 },
   remHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   remTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },

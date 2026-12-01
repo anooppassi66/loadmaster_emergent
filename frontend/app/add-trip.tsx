@@ -43,8 +43,8 @@ import {
   updateCustomer,
   isWalletOnlyExpense,
 } from "../src/store";
-import type { Customer, Driver, LoadingPoint, Material, Site, Trip, Vehicle } from "../src/types";
-import { listSites } from "../src/store";
+import type { Customer, Driver, LoadingPoint, Material, Trip, Vehicle } from "../src/types";
+import { fullAddress, shippingList } from "../src/address";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing, input, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
@@ -177,15 +177,11 @@ export default function AddTripScreen() {
   const [hiddenSites, setHiddenSites] = useState<Set<string>>(new Set());
   const [showSitePicker, setShowSitePicker] = useState(false);
   const [siteTyped, setSiteTyped] = useState(false);
-  // The picked customer's saved Delivery Sites → one-tap chips.
-  const [custSites, setCustSites] = useState<Site[]>([]);
-  useEffect(() => {
-    if (!customerId) {
-      setCustSites([]);
-      return;
-    }
-    listSites().then((all) => setCustSites(all.filter((x) => x.customerId === customerId)));
-  }, [customerId]);
+  // The picked customer's own Shipping Addresses → one-tap chips.
+  const custShips = useMemo(
+    () => shippingList(customers.find((c) => c.id === customerId)),
+    [customers, customerId],
+  );
   // Loading Point + delivery coords (offline Haversine distance calc)
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [loadingPointId, setLoadingPointId] = useState<string | null>(null);
@@ -1632,10 +1628,10 @@ export default function AddTripScreen() {
               writes into siteLandmark; the GPS pin above still auto-fills
               it when empty. */}
           <View ref={anchorRef("site")} collapsable={false} />
-          {custSites.length && !isLoadingStep ? (
+          {custShips.length && !isLoadingStep ? (
             <View style={styles.siteChips} testID="add-trip-site-chips">
-              {custSites.map((st) => {
-                const label = st.location?.trim() || st.name;
+              {custShips.map((st, i) => {
+                const label = fullAddress(st);
                 const on = siteLandmark.trim() === label;
                 return (
                   <Pressable
@@ -1647,9 +1643,9 @@ export default function AddTripScreen() {
                     }}
                     style={[styles.siteChip, on && styles.siteChipOn]}
                   >
-                    <Ionicons name="flag-outline" size={14} color={on ? colors.onBrand : colors.brand} />
+                    <Ionicons name="cube-outline" size={14} color={on ? colors.onBrand : colors.brand} />
                     <Text style={[styles.siteChipText, on && { color: colors.onBrand }]} numberOfLines={1}>
-                      {st.name}
+                      {st.label?.trim() || st.city?.trim() || `Ship To ${i + 1}`}
                     </Text>
                   </Pressable>
                 );
@@ -2082,6 +2078,9 @@ export default function AddTripScreen() {
         title="Select Customer"
         options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c) }))}
         onSelect={(id) => {
+          // Drop a Site Location that came from the previous customer's
+          // shipping-address chip.
+          if (custShips.some((a) => fullAddress(a) === siteLandmark.trim())) setSiteLandmark("");
           setCustomerId(id);
           setErrors((e) => ({ ...e, customer: undefined }));
         }}

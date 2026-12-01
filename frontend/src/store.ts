@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, CreditNote, CreditNoteRefund, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, SupervisorSalary, SupplierPurchase, Site, BankAccount, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, CreditNote, CreditNoteRefund, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, SupervisorSalary, SupplierPurchase, Site, BankAccount, Trip, User, UserPermissions, UserRole, Vehicle, ShippingAddress } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { emitSync, purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
@@ -217,6 +217,8 @@ export async function addCustomer(input: {
   city?: string;
   state?: string;
   pincode?: string;
+  shippingSameAsBilling?: boolean;
+  shippingAddresses?: ShippingAddress[];
   ledgerName?: string;
   customerType?: "gst" | "non_gst";
   openingBalance?: number;
@@ -249,6 +251,8 @@ export async function addCustomer(input: {
     city: input.city?.trim() || undefined,
     state: input.state || undefined,
     pincode: input.pincode || undefined,
+    shippingSameAsBilling: input.shippingSameAsBilling,
+    shippingAddresses: input.shippingAddresses,
     gstin: input.gstin?.trim().toUpperCase() || undefined,
     ledgerName: input.ledgerName?.trim() || undefined,
     customerType: input.customerType ?? "non_gst",

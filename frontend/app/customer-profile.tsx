@@ -9,10 +9,10 @@ import { useSafeAreaInsets } from "../src/safeArea";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
-import { formatCurrency, getCustomer, getCustomerBalance, listMaterials, listPaymentsForCustomer, listSites } from "../src/store";
-import { fullAddress, stateLabelFromGstin, stateName } from "../src/address";
+import { formatCurrency, getCustomer, getCustomerBalance, listMaterials, listPaymentsForCustomer } from "../src/store";
+import { fullAddress, shippingList, stateLabelFromGstin, stateName } from "../src/address";
 import { isGstCustomer } from "../src/CustomerDetailsCard";
-import type { Customer, Material, Site } from "../src/types";
+import type { Customer, Material } from "../src/types";
 import { tr } from "../src/i18n";
 
 const monthYear = (iso?: string) =>
@@ -36,7 +36,6 @@ export default function CustomerProfile() {
   const [loaded, setLoaded] = useState(false);
   const [net, setNet] = useState(0);
   const [lastPay, setLastPay] = useState<{ date: string; amount: number } | null>(null);
-  const [sites, setSites] = useState<Site[]>([]);
   const [mats, setMats] = useState<Material[]>([]);
   const [ratesOpen, setRatesOpen] = useState(false);
 
@@ -48,16 +47,14 @@ export default function CustomerProfile() {
         setC(cust);
         setLoaded(true);
         if (!cust) return;
-        const [bal, pays, allSites, m] = await Promise.all([
+        const [bal, pays, m] = await Promise.all([
           getCustomerBalance(id),
           listPaymentsForCustomer(id),
-          listSites(),
           listMaterials(),
         ]);
         setNet(bal.net);
         const last = [...pays].sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
         setLastPay(last ? { date: last.date, amount: Number(last.amount) || 0 } : null);
-        setSites(allSites.filter((s) => s.customerId === id));
         setMats(m);
       })();
     }, [id]),
@@ -77,6 +74,7 @@ export default function CustomerProfile() {
   const phone = (c.phone || "").trim();
   const digits = phone.replace(/\D/g, "");
   const address = fullAddress(c);
+  const ships = shippingList(c);
   const gstin = (c.gstin || "").trim();
   const canEdit = me?.role !== "supervisor" && me?.role !== "driver";
   const rates = Object.entries(c.materialRates || {}).filter(([, v]) => Number(v) > 0);
@@ -98,7 +96,7 @@ export default function CustomerProfile() {
       c.email ? `Email: ${c.email}` : "",
       gstin ? `GSTIN: ${gstin}` : "",
       address ? `Address: ${address}` : "",
-      ...sites.map((x) => `Site: ${x.name}${x.location ? ` - ${x.location}` : ""}`),
+      ...ships.map((x) => `Ship To${x.label ? ` (${x.label})` : ""}: ${fullAddress(x)}`),
     ].filter(Boolean);
     const text = lines.join("\n");
     // Web without a share sheet → copy instead of silently doing nothing.
@@ -180,33 +178,25 @@ export default function CustomerProfile() {
           />
         </Section>
 
-        {!isSupplier ? (
-          <Section
-            title={`${tr("Delivery Sites")}${sites.length ? ` (${sites.length})` : ""}`}
-            action={canEdit ? { label: "Add Site", onPress: () => router.push({ pathname: "/site-form", params: { customerId: c.id } } as any) } : undefined}
-          >
-            {sites.length ? (
-              sites.map((st) => (
+        <Section title="Shipping Address">
+          {ships.length ? (
+            ships.map((a, idx) => {
+              const line = fullAddress(a);
+              return (
                 <Row
-                  key={st.id}
-                  icon="flag-outline"
-                  label={st.name}
-                  value={[st.location, st.pincode].filter(Boolean).join(" - ") || "—"}
-                  onPress={() => router.push({ pathname: "/site-form", params: { id: st.id } } as any)}
-                  onMap={
-                    st.lat != null && st.lng != null
-                      ? () => openMap(`${st.lat},${st.lng}`)
-                      : st.location
-                        ? () => openMap(st.location!)
-                        : undefined
-                  }
+                  key={a.id}
+                  icon="cube-outline"
+                  label={a.label?.trim() || (ships.length > 1 ? `${tr("Shipping Address")} ${idx + 1}` : "Address")}
+                  value={line}
+                  onCopy={() => copy(line, "Address")}
+                  onMap={() => openMap(line)}
                 />
-              ))
-            ) : (
-              <Text style={s.muted}>No delivery sites yet</Text>
-            )}
-          </Section>
-        ) : null}
+              );
+            })
+          ) : (
+            <Row icon="cube-outline" label="Address" value={address ? "Same as Billing Address" : "—"} />
+          )}
+        </Section>
 
         <Section title="GST Details">
           {isGst || gstin ? (

@@ -1,5 +1,5 @@
 import { footerBar, footerPadBottom } from "../src/footerBar";
-import { fullAddress, stateLabelFromGstin } from "../src/address";
+import { fullAddress, primaryShipTo, stateLabelFromGstin } from "../src/address";
 import { isGstCustomer } from "../src/CustomerDetailsCard";
 import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -744,6 +744,7 @@ export default function QuoteScreen() {
       billToAddress: (
         fullAddress(customers.find((c) => c.id === customerId))
       ).trim(),
+      shipToAddress: primaryShipTo(customers.find((c) => c.id === customerId)),
       placeOfSupply,
       // A trip whose line was removed is released (back to a normal trip
       // card) — only trips that still have a line stay reserved/billed.
@@ -809,6 +810,7 @@ export default function QuoteScreen() {
         address:
           (fullAddress(customers.find((c) => c.id === customerId))).trim() ||
           undefined,
+        shipTo: primaryShipTo(customers.find((c) => c.id === customerId)) || undefined,
       },
       placeOfSupply,
       items,
@@ -1570,6 +1572,12 @@ function AddressDetails({ cust }: { cust?: Customer }) {
           <Text style={styles.addrName}>{cust.ledgerName || cust.name}</Text>
           {fullAddress(cust) ? <Text style={styles.addrLine}>{fullAddress(cust)}</Text> : <Text style={styles.addrMuted}>No address added</Text>}
           {cust.phone ? <Text style={styles.addrLine}>Phone {cust.phone}</Text> : null}
+          {primaryShipTo(cust) ? (
+            <>
+              <Text style={[styles.addrName, { marginTop: spacing.sm }]}>Ship To</Text>
+              <Text style={styles.addrLine}>{primaryShipTo(cust)}</Text>
+            </>
+          ) : null}
         </View>
       ) : null}
     </View>

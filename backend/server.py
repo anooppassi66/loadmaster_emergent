@@ -529,6 +529,9 @@ class Customer(BaseModel):
     city: Optional[str] = ""
     state: Optional[str] = ""  # "Telangana (36)" — same label as Place of Supply
     pincode: Optional[str] = ""
+    # Shipping address(es) — part of the customer record (never Sites).
+    shippingSameAsBilling: Optional[bool] = True
+    shippingAddresses: Optional[List[Dict[str, Any]]] = None
     gstin: Optional[str] = ""  # customer GST number — auto-fills invoice Bill To
     ledgerName: Optional[str] = ""  # GST Legal / Business name (separate from display `name`)
     customerType: Optional[str] = None  # "gst" | "non_gst" — trips inherit this as their Bill Type
@@ -802,8 +805,6 @@ class Site(BaseModel):
     builderPhone: Optional[str] = ""
     location: Optional[str] = ""
     pincode: Optional[str] = ""
-    # Delivery site of a customer (Customer Details → Delivery Sites).
-    customerId: Optional[str] = None
     lat: Optional[float] = None
     lng: Optional[float] = None
     notes: Optional[str] = ""
@@ -959,6 +960,7 @@ class Quote(BaseModel):
     billToLegalName: Optional[str] = ""  # customer's GST Legal Name — printed on the PDF Bill To
     billToGstin: Optional[str] = ""
     billToAddress: Optional[str] = ""
+    shipToAddress: Optional[str] = ""
     placeOfSupply: Optional[str] = ""
     items: List[Dict[str, Any]] = []  # [{name, description, hsn, qty, rate, cgstPct, sgstPct, igstPct?}]
     subTotal: float = 0
@@ -4598,6 +4600,8 @@ def make_crud(name: str, collection: str, ModelCls):
                 not await _actor_has_module(actor, "canAccessDrivers"):
             body.pop("driverId", None)
         body.pop("createdAt", None)
+        if collection == "sites":
+            body.pop("customerId", None)  # Sites never link to customers
         body["updatedAt"] = now_iso()
         if collection == "trips":
             await _enforce_single_active_trip(oid, body, actor, target)
@@ -6251,3 +6255,13 @@ async def _backfill_missing_dc_numbers():
             )
     except Exception as e:  # never block startup
         logging.getLogger(__name__).warning("DC backfill failed: %s", e)
+
+
+@app.on_event("startup")
+async def _unlink_sites_from_customers():
+    """Sites are a stand-alone visit diary (Nov 2026): drop the short-lived
+    customer link. Sites themselves are kept untouched."""
+    try:
+        await db.sites.update_many({"customerId": {"$exists": True}}, {"$unset": {"customerId": ""}})
+    except Exception as e:
+        logging.getLogger(__name__).warning("site unlink failed: %s", e)

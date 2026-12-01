@@ -1811,6 +1811,8 @@ export type QuoteInput = {
     name: string;
     gstin?: string;
     address?: string;
+    /** Printed as "Ship To" only when it differs from the billing address. */
+    shipTo?: string;
   };
   placeOfSupply?: string;
   items: QuoteItem[];
@@ -2071,6 +2073,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
         <div class="bill-to-name">${esc(billTo.name.toUpperCase())}</div>
         ${billTo.gstin ? `<div class="bill-to-gstin">GSTIN ${esc(billTo.gstin)}</div>` : ""}
         ${billTo.address ? `<div class="bill-to-addr">${esc(billTo.address)}</div>` : ""}
+        ${billTo.shipTo && billTo.shipTo !== billTo.address ? `<div class="bill-to-label" style="margin-top:10px">Ship To</div><div class="bill-to-addr">${esc(billTo.shipTo)}</div>` : ""}
       </div>
       <table class="meta-table">
         <tr><td class="k">${cn ? "Credit Note" : isInvoice ? "Invoice" : "Quote"} Date :</td><td class="v">${esc(dateFmt)}</td></tr>

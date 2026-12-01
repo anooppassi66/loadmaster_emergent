@@ -989,4 +989,9 @@ export const TE: Record<string, string> = {
   "Calling not available": "కాల్ చేయడం అందుబాటులో లేదు",
   "Customer not found": "కస్టమర్ కనబడలేదు",
   "GSTIN": "GSTIN",
+  "Shipping Address": "షిప్పింగ్ చిరునామా",
+  "Same as Billing Address": "బిల్లింగ్ చిరునామా లాగే",
+  "Add another shipping address": "మరో షిప్పింగ్ చిరునామా జోడించు",
+  "Label": "లేబుల్",
+  "Ship To": "షిప్ టు",
 };

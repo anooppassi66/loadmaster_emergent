@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Platform,
   Pressable,
+  Switch,
   StyleSheet,
   View,
 } from "react-native";
@@ -29,7 +30,7 @@ import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
 import { useAuth } from "../src/auth";
-import type { Material, User } from "../src/types";
+import type { Material, ShippingAddress, User } from "../src/types";
 import {
   openAppSettings,
   PermissionSettingsError,
@@ -39,7 +40,10 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { apiGstLookup, type GstLookup } from "../src/api";
 import { isValidGstin } from "../src/gstin";
 import { GST_STATES, gstStateLabel } from "../src/gstStates";
-import { apiPincode, pinIn, stateLabelFromGstin, stateLabelFromName } from "../src/address";
+import { apiPincode, fullAddress, pinIn, stateLabelFromGstin, stateLabelFromName } from "../src/address";
+import { ShippingAddressFields } from "../src/ShippingAddressFields";
+
+const newShip = (): ShippingAddress => ({ id: Math.random().toString(36).slice(2, 10) });
 
 const STATE_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: s.name }));
 
@@ -60,6 +64,8 @@ export default function AddCustomerScreen() {
   const [stateLbl, setStateLbl] = useState("");
   const [pincode, setPincode] = useState("");
   const [pinBusy, setPinBusy] = useState(false);
+  const [shipSame, setShipSame] = useState(true);
+  const [shipList, setShipList] = useState<ShippingAddress[]>([newShip()]);
   const [showState, setShowState] = useState(false);
   const [gstin, setGstin] = useState("");
   const [ledgerName, setLedgerName] = useState("");
@@ -136,7 +142,7 @@ export default function AddCustomerScreen() {
   // (client request, Oct 2026). Create mode only.
   const customerDraft = useFormDraft(
     isSupplier ? "add-supplier" : "add-customer",
-    { name, phone, email, address, city, stateLbl, pincode, gstin, ledgerName, opening, advance, customerType },
+    { name, phone, email, address, city, stateLbl, pincode, shipSame, shipList, gstin, ledgerName, opening, advance, customerType },
     (d) => {
       if (d.name !== undefined) setName(String(d.name));
       if (d.ledgerName !== undefined) setLedgerName(String(d.ledgerName));
@@ -144,6 +150,8 @@ export default function AddCustomerScreen() {
       if (d.address !== undefined) setAddress(String(d.address));
       if (d.city !== undefined) setCity(String(d.city));
       if (d.email !== undefined) setEmail(String(d.email));
+      if (typeof d.shipSame === "boolean") setShipSame(d.shipSame);
+      if (Array.isArray(d.shipList) && d.shipList.length) setShipList(d.shipList as ShippingAddress[]);
       if (d.stateLbl !== undefined) setStateLbl(String(d.stateLbl));
       if (d.pincode !== undefined) setPincode(String(d.pincode));
       if (d.gstin !== undefined) setGstin(String(d.gstin));
@@ -186,6 +194,8 @@ export default function AddCustomerScreen() {
       setCity(c.city || "");
       setStateLbl(c.state || "");
       setPincode(c.pincode || "");
+      setShipSame(c.shippingSameAsBilling !== false);
+      setShipList(c.shippingAddresses?.length ? c.shippingAddresses : [newShip()]);
       setGstin(c.gstin || "");
       setLedgerName(c.ledgerName || "");
       setOpening(c.openingBalance != null ? String(c.openingBalance) : "");
@@ -266,6 +276,9 @@ export default function AddCustomerScreen() {
         city: city.trim() || (editing ? "" : undefined),
         state: stateLbl || (editing ? "" : undefined),
         pincode: pincode || (editing ? "" : undefined),
+        shippingSameAsBilling: shipSame,
+        // Kept even when "Same as Billing" is ON, so switching back restores them.
+        shippingAddresses: shipList.filter((a) => fullAddress(a)),
         // When editing, a cleared value must reach the server ("" / 0),
         // otherwise the old GSTIN / balances stay saved.
         gstin: gstin.trim().toUpperCase() || (editing ? "" : undefined),
@@ -449,6 +462,38 @@ export default function AddCustomerScreen() {
               />
             </View>
           </View>
+          </FormSection>
+          <FormSection title="Shipping Address" testID="customer-sec-shipping">
+            <View style={styles.sameRow}>
+              <Text style={styles.sameText}>Same as Billing Address</Text>
+              <Switch
+                testID="add-customer-ship-same"
+                value={shipSame}
+                onValueChange={setShipSame}
+                trackColor={{ true: colors.brand }}
+              />
+            </View>
+            {!shipSame ? (
+              <>
+                {shipList.map((a, i) => (
+                  <ShippingAddressFields
+                    key={a.id}
+                    index={i}
+                    value={a}
+                    onChange={(patch) => setShipList((l) => l.map((x) => (x.id === a.id ? { ...x, ...patch } : x)))}
+                    onRemove={shipList.length > 1 ? () => setShipList((l) => l.filter((x) => x.id !== a.id)) : undefined}
+                  />
+                ))}
+                <Pressable
+                  testID="add-customer-ship-add"
+                  onPress={() => setShipList((l) => [...l, newShip()])}
+                  style={({ pressed }) => [styles.shipAdd, pressed && { opacity: 0.7 }]}
+                >
+                  <Ionicons name="add" size={18} color={colors.brand} />
+                  <Text style={styles.shipAddText}>Add another shipping address</Text>
+                </Pressable>
+              </>
+            ) : null}
           </FormSection>
           {!isSupplier ? (
           <FormSection title="Customer Type" testID="customer-sec-type">
@@ -700,6 +745,10 @@ export default function AddCustomerScreen() {
 
 const styles = StyleSheet.create({
   cityRow: { flexDirection: "row", gap: spacing.sm },
+  sameRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
+  sameText: { fontSize: 15, fontWeight: "600", color: colors.onSurface },
+  shipAdd: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, marginTop: spacing.sm },
+  shipAddText: { fontSize: 14, fontWeight: "800", color: colors.brand },
   typeWrap: {
     marginBottom: spacing.md,
     gap: 8,

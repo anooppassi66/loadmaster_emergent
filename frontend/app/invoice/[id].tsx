@@ -146,7 +146,7 @@ export default function InvoiceDetails() {
         }),
       voided: !!rec.voided,
       business: biz || { name: "", address: "", gstin: "", phone: "", email: "" },
-      billTo: { name: rec.billToLegalName || rec.billToName, gstin: rec.billToGstin || undefined, address: rec.billToAddress || undefined },
+      billTo: { name: rec.billToLegalName || rec.billToName, gstin: rec.billToGstin || undefined, address: rec.billToAddress || undefined, shipTo: rec.shipToAddress || undefined },
       placeOfSupply: rec.placeOfSupply,
       items: rec.items.map((it) => ({ name: it.name, description: it.description, hsn: it.hsn, qty: it.qty, rate: it.rate, cgstPct: it.cgstPct, sgstPct: it.sgstPct, igstPct: it.igstPct })),
       notes: rec.notes,
@@ -366,6 +366,12 @@ export default function InvoiceDetails() {
           <Text style={s.addrName}>{rec.billToLegalName || rec.billToName}</Text>
           {rec.billToAddress ? <Text style={s.addrText}>{rec.billToAddress}</Text> : <Text style={s.addrMuted}>No address added</Text>}
           {rec.billToGstin ? <Row l="GSTIN" v={rec.billToGstin} mono /> : null}
+          {rec.shipToAddress && rec.shipToAddress !== rec.billToAddress ? (
+            <>
+              <Text style={[s.addrName, { marginTop: spacing.sm }]}>Ship To</Text>
+              <Text style={s.addrText}>{rec.shipToAddress}</Text>
+            </>
+          ) : null}
         </Accordion>
         <Accordion testID="inv-acc-more" title="More Information" style={{ marginTop: spacing.sm }}>
           <Row l="Invoice Type" v={bos ? "Bill of Supply · No GST" : `Tax Invoice · ${sums.ig > 0 ? "IGST" : "CGST + SGST"}`} />

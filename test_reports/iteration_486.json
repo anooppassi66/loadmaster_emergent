@@ -1,0 +1,47 @@
+{
+  "summary": "Iter 486: Sites decoupled from customers + Customer Shipping Addresses. Backend 5/7 pass: customer POST/PATCH persists shippingSameAsBilling (default true) & shippingAddresses; Quote stores shipToAddress; POST /sites drops customerId; /pincode/500014 works. FAIL: PATCH /api/sites/{id} still stores an arbitrary customerId (generic make_crud PATCH writes raw body keys), so a site can get customerId again after the startup $unset. Frontend (390x844) all requested flows PASS: Add Customer Shipping card defaults ON; OFF shows block; PIN 500014 auto-fills City=Hyderabad/State=Telangana; Add another / trash remove works (no trash with 1 address); save + Edit reload persisted values. Customer Profile shows SHIPPING ADDRESS with 'Kompally Site' row; same-as-billing customer shows 'Same as Billing Address'; no Delivery Sites / profile-sec-add-site. /site-form has no billing switch/customer text, TEST_ site saved with PIN, old sites (Team4/Holi/Raji x2) still listed. Add Trip: chip 'Kompally Site' appears, tap fills Site Location with full address; same-as-billing customer shows no chips (no trip saved). Quote View PDF prints 'Ship To' block under Bill To; Invoice Details Billing Address accordion shows 'Ship To' (API-created TEST draft invoice, deleted). Telugu labels OK. All TEST_ data deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/sites/{id}", "issue": "Body {customerId:'abc'} returns 200 and customerId is stored on the site (GET /api/sites then shows it). POST drops it because Pydantic ignores unknown fields, but the generic make_crud _update writes raw body keys. The startup $unset only runs once, so the 'sites never store customerId' rule can break again."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "add-trip customer picker", "issue": "Changing the customer does not clear Site Location. If you tap customer A's shipping chip and then pick customer B (same-as-billing, no chips), A's shipping address stays in Site Location. Reference: /app/frontend/app/add-trip.tsx:2080 (onSelect only calls setCustomerId).", "testID": "add-trip-customer", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice (/quote?type=invoice)", "issues": ["The Address Details accordion shows only the billing address ('No address added'). It does not show the Ship To that will be saved/printed, so the user can't see it before saving."]},
+      {"screen": "Add/Edit Customer (Telugu)", "issues": ["Footer button 'Update Customer' and header subtitle 'Update customer details' are not translated (out of scope, cosmetic)."]},
+      {"screen": "PDF Ship To", "issues": ["The Ship To line prints only the address. The shipping label (e.g. 'Kompally Site') is not included. Optional: prefix the label."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_486_shipping_sites.py",
+    "/app/backend/tests/iter486_helper.py",
+    "/app/test_reports/pytest/pytest_iter486.xml"
+  ],
+  "action_items": [
+    "Backend: in make_crud _update for collection 'sites', drop customerId from the body (or filter body keys to ModelCls.model_fields) so PATCH can't re-add customerId.",
+    "Add Trip: when the customer changes, clear siteLandmark if it equals one of the previous customer's shipping chip addresses.",
+    "Optional: show the primary Ship To in the Create Invoice Address Details accordion, and include the shipping label in the PDF Ship To line."
+  ],
+  "critical_code_review_comments": [
+    "add-customer.tsx:280 saves shippingAddresses=[] whenever 'Same as Billing' is ON. Turning the switch ON on edit and saving permanently deletes the customer's saved shipping addresses (could be intended).",
+    "ShippingAddressFields.tsx:36 calls onChange({...value, ...}) after the async PIN lookup with the stale `value`. Anything typed in Label/Address while the lookup runs is overwritten.",
+    "eway-bill.tsx:118-124 takes toPin/toPlace from the customer's CURRENT first shipping address even when the invoice's saved shipToAddress is different (e.g. the customer was edited after invoicing).",
+    "tsc reports type errors at app/add-trip.tsx:2282 (RouteEnd) and app/eway-bill.tsx:298. They may be pre-existing; worth a look.",
+    "server.py is 6265 lines and add-customer.tsx is 855 lines (>700-line guideline)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_486_shipping_sites.py",
+    "/app/backend/tests/iter486_helper.py"
+  ],
+  "success_rate": {"backend": "71% (5/7; both failures share one root cause: PATCH /sites customerId)", "frontend": "100% of requested flows (7/7)"},
+  "seed_data_creation": "Created and deleted by id: customers TEST_ShipUI (mx40qo7u-4sn6yk4) and TEST_ShipSame, site TEST_SiteUI486 (mx40sdzw-tq17jit), draft invoice TEST-INV486 (API, deleted), plus pytest TEST_ customers/site/quote deleted in teardown. No trips saved. Trip mx0qw5rz-7uvh8kw not touched. Telugu was set only via localStorage lm.lang.<uid> in the test browser (no server language push).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: on the landing page click text 'Login', then login-phone/login-pin/login-submit with localStorage gsm:device_id=e2e-test-device-1. Routes: /add-customer?editId=ID, /customer-profile?id=ID, /quote?customerId=ID (quote has quote-view-pdf; invoice mode /quote?type=invoice has no preview button), /invoice/ID, /sites, /site-form, /add-trip. Shipping testIDs: add-customer-ship-same (switch), ship-{i}, ship-{i}-label/-address/-pincode/-city/-state/-remove, add-customer-ship-add, add-trip-site-chips, add-trip-site-chip-{shipId}, inv-acc-address. Items: quote-add-first -> item-sheet-mat/qty/rate/save. Telugu without touching server: set localStorage 'lm.lang.mvrlsc83-iyunfoj'='te' before login. There is no GET-by-id for CRUD collections (use list); update is PATCH. E-Way Bill only opens for issued GST invoices (prefill not UI-tested)."
+}
