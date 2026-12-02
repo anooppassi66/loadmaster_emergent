@@ -4,7 +4,7 @@ import { customerBadge } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { ActionPopup, appAlert } from "../src/ActionPopup";
 import { markConvertTrip, markNewTrip } from "../src/newTripFlash";
-import { MultiPhotoField } from "../src/MultiPhotoField";
+import { SaleSection } from "../src/SaleSection";
 import { podItemsPatch, purchasePhotosPatch, tripPodItems, tripPurchasePhotos, type PodItem } from "../src/BillPhotoPreview";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1866,54 +1866,28 @@ export default function AddTripScreen() {
 
           {/* Sale section — hidden for supervisors and on Edit Draft */}
           {hideSale || isDraftEdit ? null : (
-          <View style={styles.groupCard}>
-            <View style={styles.saleBadgeRow}>
-              <Text style={[styles.cardTitle, { marginBottom: 0 }]}>SALE</Text>
-            </View>
-            <View ref={anchorRef("quantity")} collapsable={false} />
-            <View style={styles.row}>
-              <View style={{ flex: 1 }}>
-                <Field
-                  testID="add-trip-qty"
-                  icon="scale-outline"
-                  label="Quantity *"
-                  height={48}
-                  placeholder="0"
-                  value={qty}
-                  onChangeText={(v) => {
-                    setQty(v);
-                    // User is manually editing sale qty — break the auto-link
-                    setSaleQtyManual(true);
-                    if (errors.quantity)
-                      setErrors((e) => ({ ...e, quantity: undefined }));
-                  }}
-                  keyboardType="decimal-pad"
-                  mono
-                  error={errors.quantity}
-                />
-              </View>
-              <View style={{ width: spacing.md }} />
-              <View style={{ flex: 1 }}>
-                <Field
-                  testID="add-trip-rate"
-                  icon="pricetag-outline"
-                  label="Rate (₹) *"
-                  height={48}
-                  placeholder="0"
-                  value={rate}
-                  onChangeText={(v) => {
-                    setRate(v);
-                    saleAutoRef.current = false;
-                    setRateSrc(null);
-                    if (errors.rate)
-                      setErrors((e) => ({ ...e, rate: undefined }));
-                  }}
-                  keyboardType="decimal-pad"
-                  mono
-                  error={errors.rate}
-                />
-              </View>
-            </View>
+          <SaleSection
+            anchor={<View ref={anchorRef("quantity")} collapsable={false} />}
+            qty={qty}
+            rate={rate}
+            onChangeQty={(v) => {
+              setQty(v);
+              // User is manually editing sale qty — break the auto-link
+              setSaleQtyManual(true);
+              if (errors.quantity) setErrors((e) => ({ ...e, quantity: undefined }));
+            }}
+            onChangeRate={(v) => {
+              setRate(v);
+              saleAutoRef.current = false;
+              setRateSrc(null);
+              if (errors.rate) setErrors((e) => ({ ...e, rate: undefined }));
+            }}
+            qtyError={errors.quantity}
+            rateError={errors.rate}
+            amount={saleAmount}
+            podItems={podItems}
+            onChangePod={setPodItems}
+          >
             {rateSrc ? (
               <Text style={styles.rateHint} testID="add-trip-rate-source">
                 {rateSrc === "customer" ? "Rate from this customer's saved rate" : "Rate from material's saved rate"}
@@ -1943,14 +1917,6 @@ export default function AddTripScreen() {
                 </Pressable>
               </View>
             ) : null}
-            <View style={[styles.totalPill, { backgroundColor: colors.surfaceTertiary, borderColor: colors.border }]}>
-              <Text style={[styles.totalPillLabel, { color: colors.onSurfaceSecondary }]}>
-                Total Amount
-              </Text>
-              <Text testID="add-trip-amount" style={[styles.totalPillValue, { color: colors.brand }]}>
-                {formatCurrency(saleAmount).replace(/\.00$/, "")}
-              </Text>
-            </View>
             {/* Net Profit = Sale Amount − Purchase Cost − Trip Expenses. Live:
                 recomputed from the same memos as the two pills above. */}
             {(() => {
@@ -1983,19 +1949,7 @@ export default function AddTripScreen() {
                 </View>
               );
             })()}
-            {/* Optional POD (proof-of-delivery) photo on the sale card
-                (client request, Oct 2026) — same podPhoto field the End
-                Trip sheet writes; whichever is set last wins. */}
-            <View style={{ marginTop: spacing.md }}>
-              <MultiPhotoField
-                testID="add-trip-pod-photo"
-                label="POD Photos"
-                titlePrefix="POD"
-                items={podItems}
-                onChange={setPodItems}
-              />
-            </View>
-          </View>
+          </SaleSection>
           )}
 
           {/* Driver + bhatta — hidden when the Drivers module is toggled

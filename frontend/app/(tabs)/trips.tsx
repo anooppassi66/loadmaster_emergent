@@ -48,6 +48,7 @@ import { tripRouteKm } from "../../src/TripDistanceRow";
 import { useAuth } from "../../src/auth";
 import { useIsSupplier } from "../../src/useIsSupplier";
 import { QuickSaleSheet } from "../../src/QuickSaleSheet";
+import { podItemsPatch } from "../../src/BillPhotoPreview";
 import { markNewTrip } from "../../src/newTripFlash";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
@@ -1571,7 +1572,7 @@ export default function TripsScreen() {
           setSaleTrip(null);
           if (t) router.push(`/add-trip?editId=${t.id}`);
         }}
-        onSave={async (qty, rate, approve) => {
+        onSave={async (qty, rate, approve, pod) => {
           const t = saleTrip;
           if (!t) return;
           // Approve needs the same required fields as the full form;
@@ -1602,6 +1603,7 @@ export default function TripsScreen() {
               rate,
               amount: +(qty * rate).toFixed(2),
               billType,
+              ...podItemsPatch(pod),
               ...(approve
                 ? { status: "published", approvedByUserId: me?.id || null, approvedAt: new Date().toISOString() }
                 : {}),

@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend test of the shared SaleSection, used by both the Draft Quick Sale sheet and the full Add/Approve Trip form. Logged in as Task (6363636363), viewports 390x844 and 320x700, with TEST_ draft trips seeded through the API (purchase 10×500, no sale). QUICK SHEET: the summary is right (Murli · Robo Sand · date / Purchase 10 × ₹500 = ₹5,000.00). The SALE card matches the full form: Quantity and Rate fields with scale/pricetag icons, the Total Amount pill, and POD Photos 0/10 with Add Photos. The old 'Amount ₹0.00' row is gone. Qty is prefilled with 10. Empty fields show 'Enter sale quantity' / 'Enter sale rate', which clear as you type. The margin line sits under Total Amount: Loss −₹500.00 in red, Margin +₹1,500.00 in green. POD in sheet: Camera/Gallery chooser → web file picker (multi-select) works. 1/10 and 2/10 counts, Front/Back tags, tag cycling and remove all work. Save Sale stored qty 10, rate 600, amount 6000, podPhoto/podPhotos[1]/podPhotoLabels ['Front'], and the trip stayed a draft. Opening it again via the row 'Approve' goes to /add-trip?editId (Approve Trip) with qty 10, rate 600, ₹6,000, Net Profit ₹1,000 and POD 1/10 with thumbnail. Save & Approve in the sheet (12.5×640 plus a POD tagged Back) published the trip with amount 8000, approvedByUserId set and POD saved, then went to /customer/<id> with a New badge. FULL FORM REGRESSION: on edit, qty/rate changes update the Total Amount live (12×700=₹8,400). Net Profit updates (₹3,400), turns into Loss at rate 300 (−₹1,400) and hides when rate is empty. The saved-rate warning ('Saved rate ₹800') and 'Save ₹700 for Murli' render. Approve & Publish saved 12×700=8400 and kept the POD. New Add Trip auto-filled rate 800 with the hint 'Rate from this customer's saved rate'. Required-field validation shows the driver and site errors. A POD upload plus Save Trip showed 'Trip Added Successfully!', and the backend has amount 6400 and 1 POD. No page errors. No overflow at 320px. Buttons are 48px tall and the full-details link is 44px. All TEST_ trips were deleted; Murli's published sum is back to ₹85,511.20. Cancelled trip mx0qw5rz-7uvh8kw was not touched. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Quick Sale sheet", "issues": [
+        "Formatting is inconsistent: Total Amount drops .00 (₹6,500) but the margin line keeps it (Margin +₹1,500.00). The full form's Net Profit pill drops it too.",
+        "The sheet leaves Sale Rate empty, but the full form auto-fills the customer's saved rate (Murli ₹800 → 'Rate from this customer's saved rate'). The rate source hint and 'Save rate for customer' don't appear in the sheet. If it should behave the same as the full form, consider prefilling the saved rate."
+      ]},
+      {"screen": "Add Trip (new)", "issues": [
+        "When sale qty is empty but rate is auto-filled, a green 'Net Profit ₹0' pill shows. Consider hiding it until qty > 0 as well."
+      ]},
+      {"screen": "Add/Approve Trip POD", "issues": ["The POD tile remove (x) button is 24x24, below the 44pt minimum touch target. This is the existing MultiPhotoField, not new."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter505_quick_sale_helper.py", "/app/test_reports/iteration_506.json"],
+  "action_items": [
+    "Optional: drop .00 in the quick-sale margin line so it matches Total Amount and Net Profit.",
+    "Optional: prefill the customer/material saved sale rate in the Quick Sale sheet, as the full form does.",
+    "Optional: hide the Net Profit pill when sale qty is 0 on the full form."
+  ],
+  "critical_code_review_comments": [
+    "SaleSection.tsx is clean and reused correctly. testIDs are unchanged for add-trip-* and new for quick-sale-*. The children slot keeps the rate hints and profit in the full form.",
+    "QuickSaleSheet sends podItemsPatch(pod) on every Save, which correctly mirrors the full form (it starts from tripPodItems). Large base64 photos go in the PATCH body, the same as the full form.",
+    "add-trip.tsx is 2628 lines, well over the 700-line guideline. Not new, but it should be split."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "4 TEST_ trips were created: 3 drafts through the helper and 1 new trip through the UI. All were deleted by id afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "To add a POD on web: click <prefix>-pod-photo-add-camera, then click <prefix>-pod-photo-add-choose-gallery inside page.expect_file_chooser (multi-select is supported). Picker options use [data-testid=picker-option-label-<id>]. For a new trip's Site Location, pick a recent site by its text; the 'Type new location…' option uses a unicode ellipsis. A new trip needs customer, material, driver and site. Murli (mwyf1tlp-q9lch97) has a saved sale rate of ₹800. Robo Sand id is mwqslrwd-g7s93pi."
+}
