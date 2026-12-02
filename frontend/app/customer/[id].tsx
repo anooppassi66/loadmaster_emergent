@@ -135,7 +135,9 @@ const GST_RATE_KEY = "gsm:convert_gst_pct";
 
 export default function CustomerLedgerScreen() {
   const insets = useSafeAreaInsets();
-  const { height: winH } = useWindowDimensions();
+  const { height: winH, width: winWLedger } = useWindowDimensions();
+  // Small phones (<360px): DC is left to trip details so material + Qty keep room.
+  const narrowLedger = winWLedger < 360;
   const router = useRouter();
   const { user: me } = useAuth();
   const toast = useToast();
@@ -1707,28 +1709,25 @@ export default function CustomerLedgerScreen() {
                         <View style={styles.cardBodyLeft}>
                           {row.kind === "trip" ? (
                             <>
-                              {/* Line 1: full material name (DC moved to line 2); wraps to 2 lines on narrow phones. */}
-                              <Text style={styles.cardTitle} numberOfLines={2}>
-                                {materialName(row.materialId, row.materialName)}
-                              </Text>
+                              {/* Line 1: material name · DC (small, like "Received · #052"). */}
+                              <View style={styles.titleRow}>
+                                <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                                  {materialName(row.materialId, row.materialName)}
+                                </Text>
+                                {row.dcNo && !narrowLedger ? (
+                                  <Text style={styles.dcInline} numberOfLines={1} maxFontSizeMultiplier={1.15} testID={`dc-chip-${row.id}`}>
+                                    {`·  DC ${formatDcNo(row.dcNo)}`}
+                                  </Text>
+                                ) : null}
+                              </View>
                               {(() => {
-                                // Line 2: DC chip · Qty × Rate.
+                                // Line 2: Qty × Rate — one line, never cut.
                                 const q = Number(row.quantity) || 0;
-                                if (!q && !row.dcNo) return null;
-                                return (
-                                  <View style={styles.subRow}>
-                                    {row.dcNo ? (
-                                      <View style={styles.dcChip} testID={`dc-chip-${row.id}`}>
-                                        <Text style={styles.dcChipText} numberOfLines={1}>{`DC ${formatDcNo(row.dcNo)}`}</Text>
-                                      </View>
-                                    ) : null}
-                                    {q ? (
-                                      <Text style={[styles.cardSub, { marginTop: 0, flexShrink: 1 }]} numberOfLines={2} testID={`trip-qty-${row.id}`}>
-                                        {`${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}`}
-                                      </Text>
-                                    ) : null}
-                                  </View>
-                                );
+                                return q ? (
+                                  <Text style={styles.cardSub} numberOfLines={1} maxFontSizeMultiplier={1.15} testID={`trip-qty-${row.id}`}>
+                                    {`${narrowLedger ? "" : "Qty: "}${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}`}
+                                  </Text>
+                                ) : null;
                               })()}
                             </>
                           ) : row.kind === "payment" ? (
@@ -1744,7 +1743,7 @@ export default function CustomerLedgerScreen() {
                                 return (
                                   <>
                                     {det ? (
-                                      <Text style={styles.cardSub} numberOfLines={2} testID={`payment-detail-${row.id}`}>{det}</Text>
+                                      <Text style={styles.cardSub} numberOfLines={1} maxFontSizeMultiplier={1.15} testID={`payment-detail-${row.id}`}>{det}</Text>
                                     ) : null}
                                     {time ? (
                                       <Text style={[styles.cardMetaText, { marginTop: 2 }]} numberOfLines={1} testID={`payment-time-${row.id}`}>{time}</Text>
@@ -1796,10 +1795,10 @@ export default function CustomerLedgerScreen() {
                               <View style={styles.metaLine} testID={`trip-site-${row.id}`}>
                                 {site ? <Ionicons name="location-outline" size={12} color={colors.muted} /> : null}
                                 {site ? (
-                                  <Text style={[styles.cardMetaText, { flexShrink: 1 }]} numberOfLines={1}>{site}</Text>
+                                  <Text style={[styles.cardMetaText, { flexShrink: 1 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{site}</Text>
                                 ) : null}
                                 {time ? (
-                                  <Text style={[styles.cardMetaText, { flexShrink: 0 }]} numberOfLines={1}>
+                                  <Text style={[styles.cardMetaText, { flexShrink: 0 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
                                     {site ? ` · ${time}` : time}
                                   </Text>
                                 ) : null}
@@ -1808,7 +1807,7 @@ export default function CustomerLedgerScreen() {
                           })()}
                         </View>
                         <View style={styles.cardBodyRight}>
-                          <Text style={[styles.cardAmount, { color: amtColor }]} numberOfLines={1}>
+                          <Text style={[styles.cardAmount, { color: amtColor }, narrowLedger && { fontSize: 14 }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
                             {amount}
                           </Text>
                           {isDraft ? (
@@ -1818,7 +1817,7 @@ export default function CustomerLedgerScreen() {
                               </Text>
                             </View>
                           ) : (
-                          <Text style={[styles.balPillText, fmtBalPill(bal).length > 12 && { fontSize: 11.5 }]} numberOfLines={1}>
+                          <Text style={[styles.balPillText, (fmtBalPill(bal).length > 12 || narrowLedger) && { fontSize: 11 }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
                             Bal {fmtBalPill(bal)}
                           </Text>
                           )}
@@ -3533,16 +3532,15 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    paddingVertical: 13,
-    minHeight: 68,
+    paddingVertical: 12,
+    minHeight: 64,
   },
-  subRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 3 },
-  metaLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 3, marginTop: 3 },
+  metaLine: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 2 },
   rowFirst: { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
   rowDot: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  dcInline: { fontSize: 12, fontWeight: "600", color: colors.muted },
+  dcInline: { fontSize: 12.5, fontWeight: "600", color: colors.muted, flexShrink: 0 },
   statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, alignSelf: "flex-end" },
   cardHeader: {
     flexDirection: "row",
@@ -3581,8 +3579,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
-  cardBodyLeft: { flex: 1, minWidth: 0 },
-  cardBodyRight: { alignItems: "flex-end", flexShrink: 0, minWidth: 104 },
+  cardBodyLeft: { flex: 1, minWidth: 0, overflow: "hidden" },
+  cardBodyRight: { alignItems: "flex-end", flexShrink: 0, minWidth: 88 },
   cardTitle: {
     fontSize: 15,
     lineHeight: 20,
