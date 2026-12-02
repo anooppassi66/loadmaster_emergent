@@ -99,7 +99,7 @@ export default function HomeScreen() {
   // Navy Home header → light status-bar icons while Home is focused.
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle("light");
+      setStatusBarStyle(headerCompact.current ? "dark" : "light");
     }, []),
   );
   const [refreshing, setRefreshing] = useState(false);
@@ -115,14 +115,34 @@ export default function HomeScreen() {
   // Notes FAB shrinks to a circle while scrolling down, grows back on scroll up.
   const [fabCollapsed, setFabCollapsed] = useState(false);
   const lastY = useRef(0);
+  // Collapsing header: 0 → 1 over the first 90px of scroll drives a
+  // smooth navy → white compact transition (JS-driven: colours + height).
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const hc = scrollY.interpolate({ inputRange: [0, 90], outputRange: [0, 1], extrapolate: "clamp" });
+  // Colours switch later and faster (50→100px): while the navy hero
+  // slides under the still-navy header there's no muddy half-grey state.
+  const hcc = scrollY.interpolate({ inputRange: [50, 100], outputRange: [0, 1], extrapolate: "clamp" });
+  const titleColor = hcc.interpolate({ inputRange: [0, 1], outputRange: [colors.onBrand, colors.onSurface] });
+  const logoSize = hc.interpolate({ inputRange: [0, 1], outputRange: [44, 34] });
+  const headerCompact = useRef(false);
   const onHomeScroll = (e: any) => {
     const y = e.nativeEvent.contentOffset.y;
+    // Status-bar icons follow the header colour.
+    const compact = y > 75;
+    if (compact !== headerCompact.current) {
+      headerCompact.current = compact;
+      setStatusBarStyle(compact ? "dark" : "light");
+    }
     const dy = y - lastY.current;
     lastY.current = y;
     if (y < 40) setFabCollapsed(false);
     else if (dy > 6) setFabCollapsed(true);
     else if (dy < -6) setFabCollapsed(false);
   };
+  const onScrollAnimated = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+    useNativeDriver: false,
+    listener: onHomeScroll,
+  });
   const isSupplier = useIsSupplier();
   const isSuperAdmin = me?.role === "super_admin";
   const toast = useToast();
@@ -448,19 +468,23 @@ export default function HomeScreen() {
           white strip shows at the top of the phone. For supervisors the
           sub-line shows their own name instead of the generic
           "Business Ledger". */}
-      <LinearGradient
-        // Solid brand top that flows straight into the hero's vertical
-        // gradient below — one continuous navy surface, no two-tone
-        // seam between header and hero on any screen size.
-        colors={[colors.brandHero, colors.brandHero]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
+      <Animated.View
         style={[
           styles.fixedHeader,
-          { paddingTop: insets.top + spacing.md },
+          {
+            backgroundColor: hcc.interpolate({ inputRange: [0, 1], outputRange: [colors.brandHero, colors.surface] }),
+            paddingTop: hc.interpolate({ inputRange: [0, 1], outputRange: [insets.top + spacing.md, insets.top + 6] }),
+            paddingBottom: hc.interpolate({ inputRange: [0, 1], outputRange: [spacing.sm, 6] }),
+          },
           me?.role === "supervisor" && styles.fixedHeaderRounded,
+          me?.role === "supervisor" && {
+            borderBottomLeftRadius: hc.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }),
+            borderBottomRightRadius: hc.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }),
+          },
         ]}
       >
+        {/* Hairline that fades in with the compact white state. */}
+        <Animated.View pointerEvents="none" style={[styles.headerHairline, { opacity: hcc }]} />
         <View style={styles.heroBrandRow}>
           <Pressable
             testID="home-logo-edit"
@@ -468,22 +492,34 @@ export default function HomeScreen() {
             hitSlop={6}
             style={styles.logoWrap}
           >
+            <Animated.View style={{ width: logoSize, height: logoSize, borderRadius: 22, overflow: "hidden" }}>
             {logo && !logoFailed ? (
               <Image
                 source={{ uri: logo }}
-                style={styles.heroLogo}
+                style={[styles.heroLogo, styles.heroLogoFill]}
                 resizeMode="contain"
                 onError={() => setLogoFailed(true)}
               />
             ) : (
-              <View style={[styles.heroLogo, styles.logoPlaceholder]} testID="home-logo-initial">
+              <Animated.View
+                style={[
+                  styles.heroLogo,
+                  styles.heroLogoFill,
+                  styles.logoPlaceholder,
+                  { backgroundColor: hcc.interpolate({ inputRange: [0, 1], outputRange: ["rgba(255,255,255,0.15)", colors.brandTertiary] }) },
+                ]}
+                testID="home-logo-initial"
+              >
                 {businessName ? (
-                  <Text style={styles.logoInitial}>{businessName.trim().charAt(0).toUpperCase()}</Text>
+                  <Animated.Text style={[styles.logoInitial, { color: titleColor }]}>
+                    {businessName.trim().charAt(0).toUpperCase()}
+                  </Animated.Text>
                 ) : (
                   <Ionicons name="image-outline" size={20} color={colors.muted} />
                 )}
-              </View>
+              </Animated.View>
             )}
+            </Animated.View>
           </Pressable>
           <View style={{ flex: 1 }}>
             {!bizLoaded && !businessName ? (
@@ -497,9 +533,13 @@ export default function HomeScreen() {
                 }}
               />
             ) : businessName ? (
-              <Text style={styles.heroBrand} numberOfLines={1} testID="home-business-name">
+              <Animated.Text
+                style={[styles.heroBrand, { color: titleColor, fontSize: hc.interpolate({ inputRange: [0, 1], outputRange: [17, 16] }) }]}
+                numberOfLines={1}
+                testID="home-business-name"
+              >
                 {businessName}
-              </Text>
+              </Animated.Text>
             ) : (
               <Pressable
                 testID="home-name-edit"
@@ -510,14 +550,25 @@ export default function HomeScreen() {
                 }
                 disabled={!hasAccess(me, "canEditBranding")}
               >
-                <Text
-                  style={[styles.heroBrand, styles.heroBrandPlaceholder]}
+                <Animated.Text
+                  style={[
+                    styles.heroBrand,
+                    styles.heroBrandPlaceholder,
+                    { color: hcc.interpolate({ inputRange: [0, 1], outputRange: ["rgba(255,255,255,0.7)", colors.muted] }) },
+                  ]}
                   numberOfLines={1}
                 >
                   Your Business Name
-                </Text>
+                </Animated.Text>
               </Pressable>
             )}
+            <Animated.View
+              style={{
+                opacity: hc.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 0, 0] }),
+                maxHeight: hc.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }),
+                overflow: "hidden",
+              }}
+            >
             {me?.role === "supervisor" ? (
               <Text style={styles.heroSub} numberOfLines={1}>
                 {`👷 ${me?.name || "Supervisor"} · ${fmtDate(new Date())}`}
@@ -527,14 +578,29 @@ export default function HomeScreen() {
                 {[["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()], ", ", fmtDate(new Date())]}
               </Text>
             )}
+            </Animated.View>
           </View>
           <Pressable
             testID="home-followups-bell"
             onPress={() => router.push("/notifications")}
             hitSlop={8}
-            style={styles.bellBtn}
           >
-            <Ionicons name="notifications-outline" size={22} color={colors.onBrand} />
+            <Animated.View
+              style={[
+                styles.bellBtn,
+                {
+                  backgroundColor: hcc.interpolate({ inputRange: [0, 1], outputRange: ["rgba(255,255,255,0.12)", colors.surfaceSecondary] }),
+                  transform: [{ scale: hc.interpolate({ inputRange: [0, 1], outputRange: [1, 0.9] }) }],
+                },
+              ]}
+            >
+            {/* Icon cross-fades white → dark with the header. */}
+            <Animated.View style={{ opacity: hcc.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
+              <Ionicons name="notifications-outline" size={22} color={colors.onBrand} />
+            </Animated.View>
+            <Animated.View style={[StyleSheet.absoluteFill, styles.bellIconCenter, { opacity: hcc }]}>
+              <Ionicons name="notifications-outline" size={22} color={colors.onSurface} />
+            </Animated.View>
             {(() => {
               const followUps = allCustomers.filter(
                 (cb) => cb.customer.followUp,
@@ -574,12 +640,13 @@ export default function HomeScreen() {
                 </View>
               );
             })()}
+            </Animated.View>
           </Pressable>
         </View>
-      </LinearGradient>
+      </Animated.View>
 
       <ScrollView
-        onScroll={onHomeScroll}
+        onScroll={onScrollAnimated}
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: spacing.xl + 80 /* room for Notes FAB */ }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
@@ -1742,7 +1809,10 @@ const styles = StyleSheet.create({
   logoWrap: {
     position: "relative",
   },
-  logoInitial: { fontSize: 19, fontWeight: "800", color: colors.onBrand },
+  heroLogoFill: { width: "100%", height: "100%" },
+  headerHairline: { position: "absolute", left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  bellIconCenter: { alignItems: "center", justifyContent: "center" },
+  logoInitial: { fontSize: 19, fontWeight: "800", fontFamily: "Inter-Bold", color: colors.onBrand },
   logoPlaceholder: {
     backgroundColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
@@ -1765,12 +1835,14 @@ const styles = StyleSheet.create({
     color: colors.onBrand,
     fontSize: 17,
     fontWeight: "700",
+    fontFamily: "Inter-Bold", // Animated.Text bypasses AppText's font mapping
     letterSpacing: 0.2,
   },
   heroBrandPlaceholder: {
     color: "rgba(255,255,255,0.7)",
     fontStyle: "italic",
     fontWeight: "600",
+    fontFamily: "Inter-SemiBold",
   },
   heroSub: {
     color: "rgba(255,255,255,0.7)",
