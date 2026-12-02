@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only test of the redesigned Parties page (Task admin 6363636363, 5 customers / 3 suppliers) at 390x844 and 320x700. Customers: the 'You'll Get ₹20.7L · 3 due' line matches the sum of positive balances (15,85,661 + 5,180 + 4,77,693 = 20,68,534). Tapping it turns the To Collect filter on and off, adds and removes chip-balance, and sets badge 1. Every chip in the Sort & Filter sheet works: sort-recent, highest, least, name and oldest; customers-tab-all, gst and non_gst (labels GST (1) and Non-GST (4)); filter-balance-owes (3), advance (0), settled (2) and all; filter-activity-active (3) and inactive (2); filter-followup-flagged (0); filter-gst-pending (0, hidden on Non-GST). In every case the 'Show N results' count equals the visible rows. Show results, the close button and a backdrop tap all close the sheet. Each applied chip removes its own filter and the badge count goes down each time (4→3→2→1→0). Clear all (shown only when more than 1 chip is applied), the sheet Reset button and the empty-state 'Clear search & filters' button (which also clears the search) all work. Search works by name and by phone. Home deep links: home-total-debit opens the GST chip with GRR only, home-bos-sales opens the Non-GST chip with 4 rows, home-payables opens the Suppliers tab. Cards: only GRR has a GST tag, there are no Non-GST tags, settled rows show only a grey 'Settled' with no ₹0, and the GST tag is hidden while a type filter is applied. Suppliers: 'You'll Pay ₹2L · 1 due' matches Home's ₹2,01,480. The suppliers sheet sorts and filters by To Pay (1) and Settled (2), counts match, applied chips and the badge work, and the 'No matching suppliers' empty state shows. Layout: no horizontal overflow at 320 or 390, and the sheet's buttons stay visible at 320x700. Supervisor: supervisors are redirected away from /(tabs)/customers in the root layout, so the Parties page can't be opened. I created a TEST_ supervisor, checked this, and deleted the account. One functional issue: a Home deep link adds its type filter on top of the filters already applied. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Home GST/BOS deep link → Parties", "issue": "The deep link adds its type filter on top of filters that are already applied. Repro: apply Balance=Settled, go to Home, tap the GST box (₹4,77,693). Parties opens with GST + Settled chips and shows 'No customers match'. The useEffect in customers.tsx:75-81 only calls setTab(tabParam) and never resets the balance, activity, follow-up, GST and sort filters.", "affected_testIDs": ["home-total-debit", "home-bos-sales", "chip-type", "chip-balance"]}
+    ],
+    "design_issues": [
+      {"screen": "Parties applied chips", "issues": ["The close (x) on each applied chip (chip-type, chip-balance, etc.) is a 14x15px icon with hitSlop 8, about 30x31px effective, which is below the 44pt minimum. Chip height is 28 and Clear all is 63x28."]},
+      {"screen": "Sort & Filter sheet", "issues": ["Option chips have minHeight 40, below the 44pt minimum.", "Reset closes the sheet because ActionSheet calls onClose before every action. Users usually expect Reset to clear choices and keep the sheet open."]},
+      {"screen": "Suppliers empty state", "issues": ["When search or a filter matches nothing there is no 'Clear search & filters' button (the Customers tab has one), so the two tabs are not structured the same way."]},
+      {"screen": "Customer card @320px", "issues": ["'GRR Construction Pvt Ltd' shrinks to 'GRR Con…' when the GST tag and amount are both shown. The ellipsis is acceptable but the name is hard to recognise."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/parties_login_snippet.py", "/app/tests/supervisor_fixture.py"],
+  "action_items": [
+    "customers.tsx:75-81: when the tab param comes from a Home deep link, call resetFilters() (or at least clear balance, activity, follow-up, GST and sort) before setTab(tabParam), so the Home GST/BOS amount always matches the opened list.",
+    "Raise touch targets to 44pt: the applied-chip close icon in PartyFilterSheet.tsx AppliedChips (bigger hitSlop or a padded Pressable around the whole chip) and the sheet option chips (minHeight 40 → 44).",
+    "Optional: keep the sheet open on Reset (for example a 'keepOpen' flag on ActionSheet actions).",
+    "Optional: add a 'Clear search & filters' button to the SupplierList empty state so it matches the Customers tab.",
+    "Optional: make the rounding the same everywhere. Customers 'settled' filter uses net === 0 (customers.tsx:125) and the due count uses net > 0, but the card shows 'Settled' when |net| rounds to 0. Suppliers 'to_pay' uses toPay > 0 but 'settled' uses Math.round(toPay) === 0, so a 0.3 balance counts as both."
+  ],
+  "critical_code_review_comments": [
+    "SupplierList has no 'Advance' balance option. A supplier with negative toPay shows a green Advance card but is excluded from both To Pay and Settled.",
+    "The summary 'due' count (r.net > 0) can count a row whose card shows 'Settled' (net 0.3).",
+    "customers-clear-all calls resetFilters() and then setTab('all'), which is redundant because resetFilters already resets the tab. Harmless.",
+    "isSupervisor branches in customers.tsx are effectively dead code, because the root layout redirects supervisors away from /(tabs)/customers."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "96% (24/25 checks passed; 1 deep-link filter-stacking issue)"},
+  "seed_data_creation": "Created TEST_ supervisor 'TEST_Sup Parties' (9000077711, id a9f67c11-b079-44a4-a9c4-f7c453f7a09c) under the Task admin and deleted it afterwards (DELETE returned 200). No financial data was created or changed. Cancelled trip mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: localStorage.clear(), set gsm:device_id=e2e-test-device-1 and lm.lang.mvrlsc83-iyunfoj=en, reload, poll for login-phone (tap 'Login' if it is missing), then submit 6363636363 / 2288 and wait about 8s. Task data: customers Murli 15,85,661, Rkkr 5,180, GRR (GST) 4,77,693, RMC Plant 0, Candeur 0; suppliers Ravi 2,01,480, Jgvb 0, Jbbh 0. The supplier sheet testID is suppliers-sort-sheet. Clicking sheet-backdrop with force=True lands on the sheet, so tap with page.mouse.click(195,60) instead. A supervisor can't reach Parties (root-layout redirect)."
+}

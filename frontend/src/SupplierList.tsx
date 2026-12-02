@@ -1,9 +1,7 @@
 import { SearchBar } from "./SearchBar";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
-import Ionicons from "@react-native-vector-icons/ionicons";
-import { AppText as Text } from "./AppText";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { getSupplierLedger, listSuppliers } from "./store";
 import type { Customer } from "./types";
 import { colors, spacing } from "./theme";
@@ -12,13 +10,14 @@ import { useSyncedLoader } from "./sync";
 import { EmptyScene } from "./HomeToday";
 import { CustomerCard } from "./CustomerCard";
 import { PartySummaryStrip } from "./PartySummaryStrip";
-import { ActionSheet } from "./ActionSheet";
+import { AppliedChips, FilterButton, PartyFilterSheet } from "./PartyFilterSheet";
 import { shortRs } from "./shortRs";
 
 type Row = { s: Customer; toPay: number; lastSeen?: string };
 type Chip = "all" | "to_pay" | "settled";
 type Sort = "recent" | "highest" | "name";
 const SORT_LABEL: Record<Sort, string> = { recent: "Most Recent", highest: "Highest Amount", name: "By Name (A-Z)" };
+const CHIP_LABEL: Record<Chip, string> = { all: "All", to_pay: "To Pay", settled: "Settled" };
 
 /** Parties → Suppliers: same structure as the Customers list (summary
  *  strip, chips, search + sort, shared party card). */
@@ -57,7 +56,7 @@ export function SupplierList() {
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
     let list = t ? rows.filter((r) => r.s.name.toLowerCase().includes(t) || (r.s.phone || "").includes(t)) : rows.slice();
-    if (chip === "to_pay") list = list.filter((r) => r.toPay > 0);
+    if (chip === "to_pay") list = list.filter((r) => Math.round(r.toPay) > 0);
     else if (chip === "settled") list = list.filter((r) => Math.round(r.toPay) === 0);
     const ts = (r: Row) => new Date(r.lastSeen || r.s.createdAt || 0).getTime() || 0;
     list.sort((a, b) =>
@@ -71,9 +70,13 @@ export function SupplierList() {
   }, [rows, q, chip, sortBy]);
   const total = rows.reduce((s, r) => s + Math.max(0, r.toPay), 0);
   const counts = {
-    to_pay: rows.filter((r) => r.toPay > 0).length,
+    to_pay: rows.filter((r) => Math.round(r.toPay) > 0).length,
     settled: rows.filter((r) => Math.round(r.toPay) === 0).length,
   };
+  const applied = [
+    chip !== "all" ? { key: "bal", label: CHIP_LABEL[chip], onClear: () => setChip("all"), testID: "suppliers-chip-balance" } : null,
+    sortBy !== "recent" ? { key: "sort", label: SORT_LABEL[sortBy], onClear: () => setSortBy("recent"), testID: "suppliers-clear-sort" } : null,
+  ].filter((c): c is NonNullable<typeof c> => !!c);
 
   return (
     <>
@@ -95,28 +98,6 @@ export function SupplierList() {
             active={chip === "to_pay"}
             onPress={() => setChip((c) => (c === "to_pay" ? "all" : "to_pay"))}
           />
-          <View style={styles.chipsRow} accessibilityRole="tablist">
-            {([["all", "All"], ["to_pay", "To Pay"], ["settled", "Settled"]] as const).map(([k, label]) => {
-              const on = chip === k;
-              return (
-                <Pressable
-                  key={k}
-                  testID={`suppliers-tab-${k}`}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setChip(k)}
-                  style={[styles.chip, on && styles.chipOn]}
-                >
-                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
-                  {k !== "all" ? (
-                    <View style={[styles.badge, on && styles.badgeOn]}>
-                      <Text style={[styles.badgeText, on && styles.badgeTextOn]}>{counts[k]}</Text>
-                    </View>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
           <View style={styles.searchRow}>
             <SearchBar
               testID="suppliers-search"
@@ -126,15 +107,9 @@ export function SupplierList() {
               maxFontSizeMultiplier={1.2}
               style={{ flex: 1, minWidth: 0 }}
             />
-            <Pressable
-              testID="suppliers-sort-btn"
-              onPress={() => setSortOpen(true)}
-              accessibilityLabel="Sort"
-              style={({ pressed }) => [styles.iconBtn, sortBy !== "recent" && styles.iconBtnOn, pressed && { opacity: 0.85 }]}
-            >
-              <Ionicons name="swap-vertical" size={18} color={sortBy !== "recent" ? colors.brandPrimary : colors.onSurfaceSecondary} />
-            </Pressable>
+            <FilterButton testID="suppliers-filter-btn" active={applied.length} onPress={() => setSortOpen(true)} />
           </View>
+          <AppliedChips chips={applied} onReset={() => { setChip("all"); setSortBy("recent"); }} />
         </View>
       }
       ListEmptyComponent={
@@ -158,54 +133,35 @@ export function SupplierList() {
         />
       )}
     />
-    <ActionSheet
+    <PartyFilterSheet
       testID="suppliers-sort-sheet"
       visible={sortOpen}
       onClose={() => setSortOpen(false)}
-      title="Sort by"
-      subtitle={`Current: ${SORT_LABEL[sortBy]}`}
-      actions={(Object.keys(SORT_LABEL) as Sort[]).map((k) => ({
-        key: k,
-        label: sortBy === k ? `${SORT_LABEL[k]} ✓` : SORT_LABEL[k],
-        tone: (sortBy === k ? "brand" : "default") as "brand" | "default",
-        testID: `suppliers-sort-${k}`,
-        onPress: () => setSortBy(k),
-      }))}
+      resultCount={shown.length}
+      onReset={() => { setChip("all"); setSortBy("recent"); }}
+      groups={[
+        {
+          title: "Sort by",
+          options: (Object.keys(SORT_LABEL) as Sort[]).map((k) => ({
+            key: k, label: SORT_LABEL[k], on: sortBy === k, onPress: () => setSortBy(k), testID: `suppliers-sort-${k}`,
+          })),
+        },
+        {
+          title: "Balance",
+          options: (Object.keys(CHIP_LABEL) as Chip[]).map((k) => ({
+            key: k,
+            label: k === "all" ? CHIP_LABEL[k] : `${CHIP_LABEL[k]} (${counts[k]})`,
+            on: chip === k,
+            onPress: () => setChip(k),
+            testID: `suppliers-tab-${k}`,
+          })),
+        },
+      ]}
     />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.sm },
-  chip: {
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  chipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
-  chipText: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
-  chipTextOn: { color: colors.brandPrimary, fontWeight: "700" },
-  badge: { minWidth: 20, paddingHorizontal: 6, height: 20, borderRadius: 10, backgroundColor: colors.surfaceTertiary, alignItems: "center", justifyContent: "center" },
-  badgeOn: { backgroundColor: colors.brandPrimary },
-  badgeText: { fontSize: 11, fontWeight: "800", color: colors.onSurfaceSecondary },
-  badgeTextOn: { color: colors.onBrand },
   searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  iconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconBtnOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
 });

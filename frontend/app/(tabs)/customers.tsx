@@ -22,7 +22,8 @@ import {
 import { isGstCustomer } from "../../src/CustomerDetailsCard";
 import type { CustomerBalance } from "../../src/store";
 import { colors, radius, spacing } from "../../src/theme";
-import { ActionSheet } from "../../src/ActionSheet";
+import { AppliedChips, FilterButton, PartyFilterSheet } from "../../src/PartyFilterSheet";
+import type { FilterGroup } from "../../src/PartyFilterSheet";
 import { PartySummaryStrip } from "../../src/PartySummaryStrip";
 import { CustomerCard } from "../../src/CustomerCard";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
@@ -52,7 +53,6 @@ export default function CustomersScreen() {
   // Sort + Filter UI state — bottom sheets, one open at a time.
   type SortKey = "recent" | "oldest" | "name" | "highest" | "least";
   const [sortBy, setSortBy] = useState<SortKey>("recent");
-  const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   // Filter dimensions — each is independent. `null`/"all" mean off.
   const [filterBalance, setFilterBalance] = useState<
@@ -74,6 +74,13 @@ export default function CustomersScreen() {
   const { tab: tabParam, t: tabNonce, party: partyParam } = useLocalSearchParams<{ tab?: string; t?: string; party?: string }>();
   useEffect(() => {
     if (tabParam === "all" || tabParam === "gst" || tabParam === "non_gst") {
+      // Fresh view: a Home tap shows exactly that type, not stacked on
+      // whatever filters were left applied earlier.
+      setFilterBalance("all");
+      setFilterFollowUp("all");
+      setFilterActivity("all");
+      setFilterGst("all");
+      setSortBy("recent");
       setTab(tabParam);
       setParty("customers");
     }
@@ -120,9 +127,11 @@ export default function CustomersScreen() {
     // ── Filter by ──────────────────────────────────────────────────
     if (filterBalance !== "all") {
       list = list.filter((r) => {
-        if (filterBalance === "owes") return r.net > 0;
-        if (filterBalance === "advance") return r.net < 0;
-        return r.net === 0;
+        // Same rounding as the card's "Settled" label.
+        const n = Math.round(r.net);
+        if (filterBalance === "owes") return n > 0;
+        if (filterBalance === "advance") return n < 0;
+        return n === 0;
       });
     }
     if (filterFollowUp === "flagged") {
@@ -192,17 +201,13 @@ export default function CustomersScreen() {
     least: "Least Amount",
   };
 
-  const activeFilterCount =
-    (filterBalance !== "all" ? 1 : 0) +
-    (filterFollowUp !== "all" ? 1 : 0) +
-    (filterActivity !== "all" ? 1 : 0) +
-    (filterGst !== "all" ? 1 : 0);
-
   const resetFilters = useCallback(() => {
     setFilterBalance("all");
     setFilterFollowUp("all");
     setFilterActivity("all");
     setFilterGst("all");
+    setTab("all");
+    setSortBy("recent");
   }, []);
 
   // Per-tab customer count + dues (sum of positive balances — same rule
@@ -221,6 +226,73 @@ export default function CustomersScreen() {
     return { all: stat("all"), gst: stat("gst"), non_gst: stat("non_gst") };
   }, [rows]);
   const cur = tabStats[tab];
+
+  const pickTab = (k: "all" | "gst" | "non_gst") => {
+    setTab(k);
+    if (k === "non_gst") setFilterGst("all");
+    // Drop the follow-up filter when the new type has none (empty list).
+    if (tabStats[k].followUps === 0) setFilterFollowUp("all");
+  };
+  const TYPE_LABEL = { all: "All", gst: "GST", non_gst: "Non-GST" } as const;
+  const BAL_LABEL = { all: "All", owes: "To Collect", advance: "Advance", settled: "Settled" } as const;
+  const ACT_LABEL = { all: "All", active: "Has trips", inactive: "No trips yet" } as const;
+
+  // Everything applied (type, sort and filters) → removable chips.
+  const appliedChips = [
+    tab !== "all" ? { key: "type", label: TYPE_LABEL[tab], onClear: () => setTab("all"), testID: "chip-type" } : null,
+    filterBalance !== "all" ? { key: "bal", label: BAL_LABEL[filterBalance], onClear: () => setFilterBalance("all"), testID: "chip-balance" } : null,
+    filterActivity !== "all" ? { key: "act", label: ACT_LABEL[filterActivity], onClear: () => setFilterActivity("all"), testID: "chip-activity" } : null,
+    filterFollowUp === "flagged" ? { key: "fu", label: "Follow-up", onClear: () => setFilterFollowUp("all"), testID: "chip-followup" } : null,
+    filterGst !== "all" ? { key: "gst", label: "Pending GST", onClear: () => setFilterGst("all"), testID: "chip-gst" } : null,
+    sortBy !== "recent" ? { key: "sort", label: sortLabel[sortBy], onClear: () => setSortBy("recent"), testID: "customers-clear-sort" } : null,
+  ].filter((c): c is NonNullable<typeof c> => !!c);
+  const activeFilterCount = appliedChips.length;
+
+  const filterGroups: FilterGroup[] = [
+    {
+      title: "Sort by",
+      options: (["recent", "highest", "least", "name", "oldest"] as SortKey[]).map((k) => ({
+        key: k, label: sortLabel[k], on: sortBy === k, onPress: () => setSortBy(k), testID: `sort-${k}`,
+      })),
+    },
+    {
+      title: "Customer type",
+      options: (["all", "gst", "non_gst"] as const).map((k) => ({
+        key: k,
+        label: k === "all" ? "All" : `${TYPE_LABEL[k]} (${tabStats[k].count})`,
+        on: tab === k,
+        onPress: () => pickTab(k),
+        testID: `customers-tab-${k}`,
+      })),
+    },
+    {
+      title: "Balance",
+      options: (["all", "owes", "advance", "settled"] as const).map((k) => ({
+        key: k, label: BAL_LABEL[k], on: filterBalance === k, onPress: () => setFilterBalance(k), testID: `filter-balance-${k}`,
+      })),
+    },
+    {
+      title: "Activity",
+      options: (["all", "active", "inactive"] as const).map((k) => ({
+        key: k, label: ACT_LABEL[k], on: filterActivity === k, onPress: () => setFilterActivity(k), testID: `filter-activity-${k}`,
+      })),
+    },
+    {
+      title: "Show only",
+      options: [
+        {
+          key: "fu", label: "Follow-up flagged", on: filterFollowUp === "flagged", testID: "filter-followup-flagged",
+          onPress: () => setFilterFollowUp(filterFollowUp === "flagged" ? "all" : "flagged"),
+        },
+        ...(tab !== "non_gst"
+          ? [{
+              key: "gst", label: `Pending GST${cur.pending ? ` (${cur.pending})` : ""}`, on: filterGst === "gst_pending", testID: "filter-gst-pending",
+              onPress: () => setFilterGst(filterGst === "gst_pending" ? "all" : "gst_pending"),
+            }]
+          : []),
+      ],
+    },
+  ];
 
   return (
     <View style={styles.root}>
@@ -253,50 +325,12 @@ export default function CustomersScreen() {
             testID="parties-summary"
             label="You'll Get"
             amount={shortRs(rows.reduce((a, r) => a + Math.max(0, r.net), 0))}
-            due={rows.filter((r) => r.net > 0).length}
+            due={rows.filter((r) => Math.round(r.net) > 0).length}
             tone={colors.error}
             active={filterBalance === "owes"}
             onPress={() => setFilterBalance((v) => (v === "owes" ? "all" : "owes"))}
           />
         ) : null}
-        <View style={styles.tabsRow} accessibilityRole="tablist">
-          {([
-            ["all", "All"],
-            ["gst", "GST"],
-            ["non_gst", "Non-GST"],
-          ] as const).map(([k, label]) => {
-            const on = tab === k;
-            return (
-              <Pressable
-                key={k}
-                testID={`customers-tab-${k}`}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => {
-                  setTab(k);
-                  if (k === "non_gst") setFilterGst("all");
-                  // Drop the follow-up filter when the new tab has none
-                  // (its chip would be hidden, leaving an empty list).
-                  if (tabStats[k].followUps === 0) setFilterFollowUp("all");
-                }}
-                style={[styles.tabBtn, on && styles.tabBtnOn]}
-              >
-                <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>
-                  {label}
-                </Text>
-                {/* "All" repeats the Customers tab count → no badge. The
-                    GST-pending dot lives only on the filter icon. */}
-                {k !== "all" ? (
-                  <View style={[styles.tabBadge, on && styles.tabBadgeOn]}>
-                    <Text style={[styles.tabBadgeText, on && styles.tabBadgeTextOn]} testID={`customers-tab-${k}-count`}>
-                      {tabStats[k].count}
-                    </Text>
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
         <View style={styles.searchRow}>
           <SearchBar
             testID="customers-search"
@@ -308,130 +342,14 @@ export default function CustomersScreen() {
             maxFontSizeMultiplier={1.2}
             style={{ flex: 1, minWidth: 0 }}
           />
-          <Pressable
-            testID="customers-sort-btn"
-            onPress={() => setSortOpen(true)}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.iconBtn,
-              sortBy !== "recent" && styles.iconBtnActive,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons
-              name="swap-vertical"
-              size={18}
-              color={
-                sortBy !== "recent"
-                  ? colors.brandPrimary
-                  : colors.onSurfaceSecondary
-              }
-            />
-          </Pressable>
-          <Pressable
+          <FilterButton
             testID="customers-filter-btn"
+            active={activeFilterCount}
+            dot={tab !== "non_gst" && cur.pending > 0}
             onPress={() => setFilterOpen(true)}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.iconBtn,
-              activeFilterCount > 0 && styles.iconBtnActive,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons
-              name="options-outline"
-              size={18}
-              color={
-                activeFilterCount > 0
-                  ? colors.brandPrimary
-                  : colors.onSurfaceSecondary
-              }
-            />
-            {activeFilterCount === 0 && tab !== "non_gst" && cur.pending > 0 ? (
-              <View style={[styles.pendingDot, styles.filterDot]} testID="customers-filter-pending-dot" accessible accessibilityLabel="Pending GST available in filter" />
-            ) : null}
-            {activeFilterCount > 0 ? (
-              <View style={styles.iconBtnBadge}>
-                <Text style={styles.iconBtnBadgeText}>
-                  {activeFilterCount}
-                </Text>
-              </View>
-            ) : null}
-          </Pressable>
+          />
         </View>
-        {sortBy !== "recent" || activeFilterCount > 0 ? (
-          <View style={styles.appliedRow}>
-            {sortBy !== "recent" ? (
-              <View style={styles.appliedChip}>
-                <Ionicons
-                  name="swap-vertical"
-                  size={11}
-                  color={colors.brandPrimary}
-                />
-                <Text style={styles.appliedChipText}>
-                  Sort: {sortLabel[sortBy]}
-                </Text>
-                <Pressable
-                  testID="customers-clear-sort"
-                  onPress={() => setSortBy("recent")}
-                  hitSlop={8}
-                >
-                  <Ionicons
-                    name="close"
-                    size={11}
-                    color={colors.brandPrimary}
-                  />
-                </Pressable>
-              </View>
-            ) : null}
-            {filterBalance !== "all" ? (
-              <AppliedChip
-                label={`Balance: ${
-                  filterBalance === "owes"
-                    ? "Owes me"
-                    : filterBalance === "advance"
-                      ? "In advance"
-                      : "Settled"
-                }`}
-                onClear={() => setFilterBalance("all")}
-                testID="chip-balance"
-              />
-            ) : null}
-            {filterFollowUp === "flagged" ? (
-              <AppliedChip
-                label="Follow-up: Flagged"
-                onClear={() => setFilterFollowUp("all")}
-                testID="chip-followup"
-              />
-            ) : null}
-            {filterActivity !== "all" ? (
-              <AppliedChip
-                label={`Activity: ${filterActivity === "active" ? "Active" : "No trips"}`}
-                onClear={() => setFilterActivity("all")}
-                testID="chip-activity"
-              />
-            ) : null}
-            {filterGst !== "all" ? (
-              <AppliedChip
-                label="Pending GST"
-                onClear={() => setFilterGst("all")}
-                testID="chip-gst"
-              />
-            ) : null}
-            {activeFilterCount > 0 ? (
-              <Pressable
-                testID="customers-reset-all"
-                onPress={resetFilters}
-                style={({ pressed }) => [
-                  styles.resetAllBtn,
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Text style={styles.resetAllText}>Reset filters</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
+        <AppliedChips onReset={resetFilters} chips={appliedChips} />
       </View>
       );
       return (
@@ -522,179 +440,14 @@ export default function CustomersScreen() {
         isSupervisor={isSupervisor}
       />
 
-      {/* Sort By — single-select radio-style sheet */}
-      <ActionSheet
-        testID="customers-sort-sheet"
-        visible={sortOpen}
-        onClose={() => setSortOpen(false)}
-        title="Sort by"
-        subtitle={`Current: ${sortLabel[sortBy]}`}
-        actions={(
-          [
-            ["recent", "Most Recent", "🕒"],
-            ["highest", "Highest Amount", "💰"],
-            ["name", "By Name (A-Z)", "🔤"],
-            ["oldest", "Oldest", "📜"],
-            ["least", "Least Amount", "🪙"],
-          ] as [SortKey, string, string][]
-        ).map(([key, label, icon]) => ({
-          key,
-          label: sortBy === key ? `${label} ✓` : label,
-          icon,
-          tone: (sortBy === key ? "brand" : "default") as
-            | "brand"
-            | "default",
-          testID: `sort-${key}`,
-          onPress: () => setSortBy(key),
-        }))}
-      />
-
-      {/* Filter By — 4 dimensions, each independent. */}
-      <ActionSheet
+      <PartyFilterSheet
         testID="customers-filter-sheet"
         visible={filterOpen}
         onClose={() => setFilterOpen(false)}
-        title="Filter by"
-        subtitle={
-          activeFilterCount > 0
-            ? `${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} applied`
-            : "Narrow the list by category"
-        }
-        actions={[
-          {
-            key: "bal-all",
-            label:
-              filterBalance === "all"
-                ? "Balance: All ✓"
-                : "Balance: All",
-            icon: "⚖️",
-            tone: filterBalance === "all" ? "brand" : "default",
-            testID: "filter-balance-all",
-            onPress: () => setFilterBalance("all"),
-          },
-          {
-            key: "bal-owes",
-            label:
-              filterBalance === "owes"
-                ? "Balance: Owes me ✓"
-                : "Balance: Owes me",
-            icon: "🟥",
-            tone: filterBalance === "owes" ? "brand" : "default",
-            testID: "filter-balance-owes",
-            onPress: () => setFilterBalance("owes"),
-          },
-          {
-            key: "bal-adv",
-            label:
-              filterBalance === "advance"
-                ? "Balance: In advance ✓"
-                : "Balance: In advance",
-            icon: "🟩",
-            tone: filterBalance === "advance" ? "brand" : "default",
-            testID: "filter-balance-advance",
-            onPress: () => setFilterBalance("advance"),
-          },
-          {
-            key: "bal-settled",
-            label:
-              filterBalance === "settled"
-                ? "Balance: Settled ✓"
-                : "Balance: Settled",
-            icon: "⚪️",
-            tone: filterBalance === "settled" ? "brand" : "default",
-            testID: "filter-balance-settled",
-            onPress: () => setFilterBalance("settled"),
-          },
-          {
-            key: "fu-flag",
-            label:
-              filterFollowUp === "flagged"
-                ? "Follow-up: Flagged ✓"
-                : "Follow-up: Flagged only",
-            icon: "⭐",
-            tone: filterFollowUp === "flagged" ? "brand" : "default",
-            testID: "filter-followup-flagged",
-            onPress: () =>
-              setFilterFollowUp(
-                filterFollowUp === "flagged" ? "all" : "flagged",
-              ),
-          },
-          {
-            key: "act-active",
-            label:
-              filterActivity === "active"
-                ? "Activity: Active (has trips) ✓"
-                : "Activity: Active (has trips)",
-            icon: "🚚",
-            tone: filterActivity === "active" ? "brand" : "default",
-            testID: "filter-activity-active",
-            onPress: () =>
-              setFilterActivity(
-                filterActivity === "active" ? "all" : "active",
-              ),
-          },
-          {
-            key: "act-inactive",
-            label:
-              filterActivity === "inactive"
-                ? "Activity: No trips yet ✓"
-                : "Activity: No trips yet",
-            icon: "🆕",
-            tone: filterActivity === "inactive" ? "brand" : "default",
-            testID: "filter-activity-inactive",
-            onPress: () =>
-              setFilterActivity(
-                filterActivity === "inactive" ? "all" : "inactive",
-              ),
-          },
-          ...(tab !== "non_gst" ? [{
-            key: "gst-pending",
-            label:
-              filterGst === "gst_pending"
-                ? "GST: Pending GST ✓"
-                : "GST: Pending GST",
-            icon: "⚠️",
-            tone: filterGst === "gst_pending" ? "brand" : "default",
-            testID: "filter-gst-pending",
-            onPress: () =>
-              setFilterGst(filterGst === "gst_pending" ? "all" : "gst_pending"),
-          }] : []),
-          ...(activeFilterCount > 0
-            ? [
-                {
-                  key: "reset",
-                  label: "Reset all filters",
-                  icon: "♻️",
-                  tone: "danger" as const,
-                  testID: "filter-reset-all",
-                  onPress: resetFilters,
-                },
-              ]
-            : []),
-        ]}
+        groups={filterGroups}
+        resultCount={filtered.length}
+        onReset={resetFilters}
       />
-    </View>
-  );
-}
-
-/** Removable chip used in the applied-filter row above the list. */
-function AppliedChip({
-  label,
-  onClear,
-  testID,
-}: {
-  label: string;
-  onClear: () => void;
-  testID?: string;
-}) {
-  return (
-    <View style={styles.appliedChip}>
-      <Text style={styles.appliedChipText} numberOfLines={1}>
-        {label}
-      </Text>
-      <Pressable testID={testID} onPress={onClear} hitSlop={8}>
-        <Ionicons name="close" size={11} color={colors.brandPrimary} />
-      </Pressable>
     </View>
   );
 }
@@ -731,45 +484,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
   },
-  // All / GST / Non-GST segmented tabs above the search bar.
-  // Filter chips (app standard: 36px pills) — GST / Non-GST filter.
-  tabsRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  tabBtn: {
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  tabBtnOn: {
-    backgroundColor: colors.brandTertiary,
-    borderColor: colors.brand,
-  },
-  tabText: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
-  tabTextOn: { color: colors.brand, fontWeight: "600" },
-  tabBadge: {
-    minWidth: 20,
-    height: 18,
-    paddingHorizontal: 6,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.border,
-  },
-  tabBadgeOn: { backgroundColor: colors.brand },
-  tabBadgeText: { fontSize: 11, fontWeight: "600", color: colors.onSurfaceSecondary },
-  tabBadgeTextOn: { color: colors.onBrand },
-  pendingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#F59E0B", marginLeft: -2 },
-  filterDot: { position: "absolute", top: 6, right: 6, marginLeft: 0 },
   search: {
     flex: 1,
     // minWidth: 0 — lets the input shrink below its placeholder's
@@ -790,72 +504,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-  },
-  iconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconBtnActive: {
-    borderColor: colors.brandPrimary,
-    backgroundColor: colors.brandTertiary,
-  },
-  iconBtnBadge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: colors.brandPrimary,
-    paddingHorizontal: 4,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconBtnBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "800",
-  },
-  appliedRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 6,
-    marginTop: spacing.sm,
-  },
-  appliedChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: colors.brandTertiary,
-    borderColor: colors.brandPrimary,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    maxWidth: 260,
-  },
-  appliedChipText: {
-    color: colors.brandPrimary,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.2,
-  },
-  resetAllBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  resetAllText: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#DC2626",
-    textDecorationLine: "underline",
   },
   empty: { padding: spacing.lg, alignItems: "center" },
   emptyTitle: { fontSize: 16, fontWeight: "700", color: colors.onSurface },

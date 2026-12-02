@@ -128,14 +128,11 @@ export function CustomerCard({
           <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.15}>
             {name}
           </Text>
-          {!hideGstTag && !sup ? (
-            <View
-              style={[styles.gstTag, !gstin && styles.nonGstTag]}
-              testID={testID ? `${testID}-${gstin ? "gst" : "nongst"}-tag` : undefined}
-            >
-              <Text style={[styles.gstTagText, !gstin && styles.nonGstTagText]} maxFontSizeMultiplier={1}>
-                {gstin ? "GST" : "Non-GST"}
-              </Text>
+          {/* Exception-only tag: GST customers get "GST"; Non-GST is the
+              default and carries no tag. */}
+          {!hideGstTag && !sup && gstin ? (
+            <View style={styles.gstTag} testID={testID ? `${testID}-gst-tag` : undefined}>
+              <Text style={styles.gstTagText} maxFontSizeMultiplier={1}>GST</Text>
             </View>
           ) : null}
         </View>
@@ -158,14 +155,17 @@ export function CustomerCard({
       </View>
 
       <View style={styles.right} testID={testID ? `${testID}-balance` : undefined}>
-        <Text
-          style={[styles.amount, { color: balanceFg }, zero && styles.amountZero, narrow && { fontSize: 14 }]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.1}
-        >
-          {amtText}
-        </Text>
-        <Text style={[styles.amountLabel, { color: balanceFg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1}>
+        {/* Settled → just a quiet "Settled" (no ₹0). */}
+        {zero ? null : (
+          <Text
+            style={[styles.amount, { color: balanceFg }, narrow && { fontSize: 14 }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.1}
+          >
+            {amtText}
+          </Text>
+        )}
+        <Text style={[styles.amountLabel, { color: balanceFg }, zero && styles.settledLabel]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1}>
           {balanceLabel}
         </Text>
       </View>
@@ -201,8 +201,6 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   gstTagText: { fontSize: 11, fontWeight: "800", color: colors.onBrandSecondary, letterSpacing: 0.4 },
-  nonGstTag: { backgroundColor: colors.surfaceTertiary },
-  nonGstTagText: { color: colors.onSurfaceTertiary },
   pendingPill: {
     alignSelf: "flex-start",
     marginTop: 5,
@@ -214,6 +212,6 @@ const styles = StyleSheet.create({
   pendingText: { fontSize: 11, fontWeight: "700", color: colors.warningStrong },
   right: { alignItems: "flex-end", flexShrink: 0, maxWidth: "34%" },
   amount: { fontSize: 15, fontWeight: "800", fontFamily: monoFont },
-  amountZero: { fontSize: 13.5, fontWeight: "600" },
+  settledLabel: { fontSize: 13, marginTop: 0, opacity: 1 },
   amountLabel: { fontSize: 12, fontWeight: "600", marginTop: 2, opacity: 0.85 },
 });
