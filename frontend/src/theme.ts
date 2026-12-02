@@ -19,6 +19,8 @@ export const colors = {
   brandNavyTintPressed: "#D3DEEB",
   /** Softer brand navy for the Home header + hero block. */
   brandHero: "#1F3D66",
+  /** Cool, very light page background for Home (soft-card style). */
+  surfaceHome: "#F3F5F9",
   onBrandTertiary: "#1D4ED8",
   success: "#16A34A",
   successBg: "#DCFCE7",
@@ -155,4 +157,14 @@ export const fieldLabelStyle = {
   color: colors.onSurface,
   marginBottom: 6,
   letterSpacing: 0,
+} as const;
+
+/** Borderless white card with a very soft shadow (Home soft-card style). */
+export const softCard = {
+  borderWidth: 0,
+  shadowColor: "#0F172A",
+  shadowOpacity: 0.05,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 1,
 } as const;

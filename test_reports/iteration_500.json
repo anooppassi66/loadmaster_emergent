@@ -1,0 +1,39 @@
+{
+  "summary": "Frontend-only visual check of the Home soft-card restyle in (tabs)/index.tsx, theme.ts, HomeSmartBanner and GettingStartedCard. Tested by logging in through the UI as Task, Ravi, Super Admin and supervisor Rajendar at 390x844 and 320x700. PASS items: (1) Page background is #F3F5F9 (surfaceHome). Navy hero rgb(31,61,102) with bottom radius 0. The content sheet has marginTop -16 and top radius 24; it starts at y=188 and the GST/BOS panel ends at y=170, so nothing is overlapped. Pixel sampling shows no seam between the fixed header and the hero, and the sheet's rounded corners sit on navy. (2) The GST|BOS panel is rgba(255,255,255,0.08) with radius 14 and is readable. Task: GST ₹4,77,693 + BOS ₹15,90,841 = ₹20,68,534. Ravi: ₹0 + ₹3,54,068 = ₹3,54,068. (3) The Received/You'll Pay cash row is a white soft card (border 0, shadow rgba(15,23,42,0.05) 0 3px 14px). Ravi has no suppliers, so Received fills the full width. (4) Quick Create, Today, Recent payments and Top dues all have border 0 and the softCard shadow. HomeSmartBanner keeps its 4px left accent: red for overdue, blue for Setup. (5) No horizontal overflow at 320 (scrollWidth = viewport width). (6) Every tap works at 320: home-receivables, home-total-debit, home-bos-sales, home-total-credit, home-payables, home-gstr1-reminder, smart-banner-overdue-cta, all 7 home-action-* routes, and home-action-more, which opens home-more-sheet. (7) Super Admin Dashboard mode: hero has a 24px rounded bottom, no sheet and no amounts. All Tenants and the Task tenant show the sheet with the -16 overlap and radius 24; All Tenants totals ₹26,59,769 = ₹5,52,049 + ₹21,07,720. (8) Supervisor Rajendar's Home renders fine at both sizes. (9) Scroll behaves at each step: the sheet slides under the fixed navy header with no white seam. Minor issues: the Gstr1Reminder card was not moved to the soft-card style; there is a 28px gap between Gstr1Reminder and the smart banner; banner text is cut off with an ellipsis at 320; the Super Admin panels and supervisor cards still use 1px borders.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "HomeSmartBanner / Gstr1Reminder at 320px", "issue": "Text is cut off with an ellipsis at 320x700: 'File GSTR-1 for Nov 20…', '2 invoices ov…', '₹4,77,693 past t…'. The request says nothing should be cut off at 320. Allow 2 lines (numberOfLines={2}) or shrink the CTA and padding when width ≤ 340.", "testID": "home-gstr1-reminder, smart-banner-overdue", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (Task / Ravi / SA-tenant)", "issues": [
+        "Gstr1Reminder (src/Gstr1Reminder.tsx:92-93) still has borderWidth 1 / borderColor warningBg and no softCard shadow, while the other Home cards are borderless with a soft shadow.",
+        "The gap between Gstr1Reminder and HomeSmartBanner is 28px: Gstr1Reminder marginBottom spacing.md (12) plus the HomeSmartBanner wrap's marginTop spacing.lg (16). Other gaps are 8px (cash row to GSTR) and 16px (between sections), so this breaks the consistent-spacing goal. Measured: gstr1 ends at y=327 and the smart banner starts at y=355.",
+        "HomeSmartBanner wrap has overflow:'hidden' (src/HomeSmartBanner.tsx:262) and the card fills the wrap, so the softCard shadow is clipped and the banner looks flat next to the other cards. On Android, elevation is clipped the same way.",
+        "At 390x844 the Notes FAB covers the 'More' and 'Trip Overview' labels in Quick Create on first load. This was already the case before this change; the labels are visible after scrolling."
+      ]},
+      {"screen": "Super Admin (Dashboard / All Tenants)", "issues": ["The SUPER ADMIN stat tiles, Quick Sections tiles and Subscriptions cards (src/SuperAdminCenter.tsx / SuperAdminInsights.tsx) still have 1px borders. In All Tenants mode they sit inside the new soft-card sheet, so the styles look mixed. Optional, since the request covered Home only."]},
+      {"screen": "Supervisor Home", "issues": ["The MY WALLET card (walletCard, index.tsx:2143) and the attendance card still use 1px borders. They render fine; this is only a style inconsistency."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/root/.emergent/automation_output/task_390_top.jpeg", "/root/.emergent/automation_output/task_320_top.jpeg", "/root/.emergent/automation_output/sa_390_dash.jpeg", "/root/.emergent/automation_output/sa_390_task.jpeg", "/root/.emergent/automation_output/raj_390_top.jpeg"],
+  "action_items": [
+    "LOW: Apply ...softCard to Gstr1Reminder (remove borderWidth/borderColor) to match the other Home cards.",
+    "LOW: Normalise the spacing between Gstr1Reminder and HomeSmartBanner. Drop the wrap's marginTop or Gstr1Reminder's marginBottom so the gap is 8 or 16px, not 28px.",
+    "LOW: The HomeSmartBanner wrap's overflow:hidden clips the soft shadow. Add a small vertical padding inside the wrap, or move overflow onto an inner pager, so the shadow shows.",
+    "LOW: At 320px, let banner titles and subtitles wrap to 2 lines instead of being cut off with an ellipsis.",
+    "OPTIONAL: Super Admin panels and supervisor cards still use 1px borders (outside the Home-only scope)."
+  ],
+  "critical_code_review_comments": [
+    "index.tsx is 2464 lines, well over 700. It should be split (hero, quick create, recent payments, top dues, supervisor home).",
+    "The console shows the RN-web warning '\"shadow*\" style props are deprecated. Use \"boxShadow\"' from softCard. Harmless on native; for web you could use Platform.select to emit boxShadow."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "95% - all layout and tap checks passed; 4 low-priority visual consistency items"},
+  "seed_data_creation": "None. No data modified. Tenant switching by the Super Admin only changes local state; it was returned to Dashboard mode afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: open the root page, run localStorage.clear(), set gsm:device_id=e2e-test-device-1 and lm.lang.<tenantId>=en, reload, tap 'Login', then fill login-phone, login-pin and login-submit. Wait about 7s. Measure with getBoundingClientRect: the parent of home-total-credit is cashRow, its parent is the sheet, and the sheet's previousElementSibling is heroBlock. Super Admin tenant switch: home-tenant-switcher, then tenant-option-__all__, tenant-option-__sa_dashboard__ or tenant-option-<adminId>. Save screenshots as .jpeg to /root/.emergent/automation_output/ to view them."
+}

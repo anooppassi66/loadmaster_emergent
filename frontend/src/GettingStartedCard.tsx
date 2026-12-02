@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
-import { colors, radius, spacing } from "./theme";
+import { colors, radius, softCard, spacing } from "./theme";
 
 type Step = { key: string; label: string; done: boolean; route: string };
 
@@ -83,7 +83,7 @@ export function GettingStartedCard({
 }
 
 const s = StyleSheet.create({
-  card: { marginBottom: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  card: { marginBottom: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...softCard },
   head: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48 },
   icon: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.brandNavyTint, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 14, fontWeight: "700", color: colors.onSurface },

@@ -51,7 +51,7 @@ import {
 import type { CustomerBalance } from "../../src/store";
 import { SupervisorSelfCard } from "../../src/SupervisorSelfCard";
 import type { CreditNote, Payment, Trip, User } from "../../src/types";
-import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { colors, monoFont, radius, softCard, spacing } from "../../src/theme";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
 import { HomeSmartBanner } from "../../src/HomeSmartBanner";
@@ -593,7 +593,7 @@ export default function HomeScreen() {
             surface. GST / BOS sit in a quiet 2-column row inside it. */}
         {me?.role !== "supervisor" ? (
         <View>
-        <View style={[styles.heroBlock, saDashboard && { paddingBottom: spacing.lg }]}>
+        <View style={[styles.heroBlock, saDashboard && { paddingBottom: spacing.lg, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }]}>
           {/* Navy backdrop above the hero so iOS pull-down bounce never shows a grey gap. */}
           <View pointerEvents="none" style={styles.heroBounce} />
           {isSuperAdmin ? (
@@ -669,7 +669,7 @@ export default function HomeScreen() {
             </View>
           )}
         </View>
-        <View style={styles.hero}>
+        <View style={[styles.hero, !saDashboard && styles.heroSheet]}>
           {/* Cash flow row: Received | You'll Pay (suppliers, only if any). */}
           {!saDashboard && firstLoadDone ? (
             <View style={styles.cashRow}>
@@ -1573,7 +1573,7 @@ function ActionTile({
 
 const styles = StyleSheet.create({
   // One continuous white surface: header → summary → quick create (Zoho-style).
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   fixedHeader: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
@@ -1587,13 +1587,19 @@ const styles = StyleSheet.create({
   hero: {
     paddingHorizontal: spacing.lg,
   },
+  // Content sheet that rises over the navy hero (rounded top corners).
+  heroSheet: {
+    marginTop: -16,
+    paddingTop: 4,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    backgroundColor: colors.surfaceHome,
+  },
   heroBlock: {
     backgroundColor: colors.brandHero,
     paddingHorizontal: spacing.lg,
     paddingTop: 6,
-    paddingBottom: 18,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    paddingBottom: 34,
   },
   heroBounce: { position: "absolute", left: 0, right: 0, top: -1000, height: 1000, backgroundColor: colors.brandHero },
   heroLbl: { color: "rgba(255,255,255,0.72)", fontSize: 13, fontWeight: "600" },
@@ -1609,9 +1615,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginTop: spacing.sm,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.08)",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.08)",
   },
   splitItem: { flex: 1, flexDirection: "row", alignItems: "center", gap: 5, minHeight: 30 },
   splitDivider: { width: 1, height: 18, marginHorizontal: spacing.md, backgroundColor: "rgba(255,255,255,0.08)" },
@@ -1624,8 +1631,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.divider,
+    ...softCard
   },
   cashCell: { flex: 1, minHeight: 52, paddingHorizontal: spacing.md, paddingVertical: 8, justifyContent: "center" },
   cashDivider: { width: 1, marginVertical: 12, backgroundColor: colors.divider },
@@ -1643,8 +1649,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     backgroundColor: colors.surface,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...softCard
   },
   moreRowText: { flex: 1, fontSize: 14, fontWeight: "500", color: colors.onSurface },
   moreBadge: {
@@ -1659,9 +1664,8 @@ const styles = StyleSheet.create({
   recvCard: {
     backgroundColor: colors.surface,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.lg,
+    ...softCard
   },
   recvTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   recvLabel: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
@@ -1710,9 +1714,8 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     backgroundColor: colors.surface,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
     overflow: "hidden",
+    ...softCard
   },
   listRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
   listDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
@@ -1960,9 +1963,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     gap: 8,
+    ...softCard
   },
   supBalCardHealthy: {
     borderColor: colors.brandTertiary,
@@ -2180,11 +2182,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
     borderRadius: radius.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
+    ...softCard
   },
   supAdvanceIcon: {
     width: 40,
@@ -2226,11 +2227,10 @@ const styles = StyleSheet.create({
   },
   customerCard: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
     borderRadius: radius.md,
     padding: spacing.lg,
     marginBottom: spacing.sm,
+    ...softCard
   },
   customerCardTop: {
     flexDirection: "row",
@@ -2328,11 +2328,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
     borderRadius: radius.md,
     padding: spacing.md,
     marginBottom: spacing.sm,
+    ...softCard
   },
   manageIcon: {
     width: 36,

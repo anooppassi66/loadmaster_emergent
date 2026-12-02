@@ -6,7 +6,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { formatMonthYear } from "./dateFormat";
 import { getGstLock } from "./store";
-import { colors, radius, spacing } from "./theme";
+import { colors, radius, softCard, spacing } from "./theme";
 
 const KEY = "gstr1:reminder:dismissed:";
 
@@ -56,7 +56,7 @@ export function Gstr1Reminder() {
         <Ionicons name="document-text-outline" size={18} color={colors.warningStrong} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={styles.title} numberOfLines={2}>
           File GSTR-1 for {label}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
@@ -85,13 +85,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
     paddingLeft: 12,
     paddingVertical: 10,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.warningBg,
     backgroundColor: colors.surface,
+    ...softCard,
   },
   icon: {
     width: 36,

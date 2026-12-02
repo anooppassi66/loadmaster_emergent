@@ -10,7 +10,7 @@ import { creditNotesAsPayments, formatCurrency, isDraftInvoice, listCreditNotes,
 import { apiGetBusinessSettings } from "./api";
 import { ewbStatus } from "./ewayBill";
 import { summarizeSubscription } from "./SubscriptionManager";
-import { colors, radius, spacing } from "./theme";
+import { colors, radius, softCard, spacing } from "./theme";
 import type { Trip, User } from "./types";
 
 type Banner = {
@@ -224,8 +224,8 @@ export function HomeSmartBanner({ trips, me, hideSetup }: { trips: Trip[]; me: U
               <Ionicons name={b.icon as any} size={20} color={b.tint} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.title} numberOfLines={1}>{b.title}</Text>
-              <Text style={s.sub} numberOfLines={1}>{b.sub}</Text>
+              <Text style={s.title} numberOfLines={2}>{b.title}</Text>
+              <Text style={s.sub} numberOfLines={2}>{b.sub}</Text>
             </View>
             <Pressable
               testID={`smart-banner-${b.key}-cta`}
@@ -259,7 +259,8 @@ export function HomeSmartBanner({ trips, me, hideSetup }: { trips: Trip[]; me: U
 }
 
 const s = StyleSheet.create({
-  wrap: { marginHorizontal: spacing.lg, marginTop: spacing.lg, borderRadius: radius.lg, overflow: "hidden" },
+  // No overflow clip here (it hid the soft shadow); the pager ScrollView clips its pages.
+  wrap: { marginHorizontal: spacing.lg, marginTop: spacing.sm, borderRadius: radius.lg },
   card: {
     flexDirection: "row",
     alignItems: "center",
@@ -269,8 +270,7 @@ const s = StyleSheet.create({
     paddingRight: spacing.xs,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...softCard,
     borderLeftWidth: 4,
   },
   iconWrap: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
