@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { GettingStartedCard } from "../../src/GettingStartedCard";
 import { SiteSkyline } from "../../src/SiteSkyline";
-import { HeroSkylineArt } from "../../src/HeroSkylineArt";
+import { HeroChartArt } from "../../src/HeroChartArt";
 import { fmtDate } from "../../src/dateFormat";
 import { paymentMetaLine } from "../../src/paymentMeta";
 import { EmptyScene, HomeToday } from "../../src/HomeToday";
@@ -668,7 +668,7 @@ export default function HomeScreen() {
         <View style={[styles.heroBlock, saDashboard && { paddingBottom: spacing.lg, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }]}>
           {/* Navy backdrop above the hero so iOS pull-down bounce never shows a grey gap. */}
           <View pointerEvents="none" style={styles.heroBounce} />
-          {/* Faint construction line-art, right side only; fades with the
+          {/* Faint growth-chart line-art, right side only; fades with the
               money summary on scroll. Hidden on very narrow phones. */}
           {!saDashboard && winWidth > 330 ? (
             <Animated.View
@@ -678,7 +678,7 @@ export default function HomeScreen() {
                 { opacity: scrollY.interpolate({ inputRange: [0, 20, 140], outputRange: [1, 1, 0], extrapolate: "clamp" }) },
               ]}
             >
-              <HeroSkylineArt width={Math.min(200, winWidth * 0.5)} height={74} />
+              <HeroChartArt width={Math.min(200, winWidth * 0.5)} height={74} />
             </Animated.View>
           ) : null}
           {isSuperAdmin ? (
