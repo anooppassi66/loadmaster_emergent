@@ -11,6 +11,7 @@ import { EmptyScene } from "./HomeToday";
 import { CustomerCard } from "./CustomerCard";
 import { PartySummaryStrip } from "./PartySummaryStrip";
 import { AppliedChips, FilterButton, PartyFilterSheet } from "./PartyFilterSheet";
+import { SiteSkyline } from "./SiteSkyline";
 import { shortRs } from "./shortRs";
 
 type Row = { s: Customer; toPay: number; lastSeen?: string };
@@ -83,7 +84,8 @@ export function SupplierList() {
     <FlatList
       data={shown}
       keyExtractor={(r) => r.s.id}
-      contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: insets.bottom + 140 }}
+      contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: insets.bottom + 40 }}
+      ListFooterComponent={shown.length ? <SiteSkyline animated={false} height={110} style={{ marginHorizontal: -spacing.lg, marginTop: spacing.lg }} /> : null}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />
       }

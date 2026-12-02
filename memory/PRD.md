@@ -4991,3 +4991,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoices page (QuotesList): 'N drafts not sent yet' strip removed; draft card tap → same compact draft-invoice-sheet: Mark & Send / Edit Draft / Preview / Delete Draft (confirm).
 - Home collapsing header (Dec 2026): Animated scrollY; 0–90px shrinks header padding, logo 44→34, title 17→16, date fades/collapses; 50–100px navy→white bg, dark title/bell, hairline; status bar dark when compact (>75px). Scroll back restores.
 - Home To Collect parallax (Dec 2026): hero money summary translateY 0→64 over 160px scroll, fade 20→140px, scale 1→0.96; heroSheet zIndex 1 glides over it.
+- SiteSkyline (src/SiteSkyline.tsx): decorative SVG construction footer (buildings 5%, crane 4%, road, 2 slow tippers 10%, reduce-motion aware). Used: Login card bottom, Home end, Driver Dashboard end (animated); Parties customers/suppliers list footer (static). Not on forms/ledger/PDF.

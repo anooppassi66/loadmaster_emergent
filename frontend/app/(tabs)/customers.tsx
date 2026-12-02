@@ -25,6 +25,7 @@ import { colors, radius, spacing } from "../../src/theme";
 import { AppliedChips, FilterButton, PartyFilterSheet } from "../../src/PartyFilterSheet";
 import type { FilterGroup } from "../../src/PartyFilterSheet";
 import { PartySummaryStrip } from "../../src/PartySummaryStrip";
+import { SiteSkyline } from "../../src/SiteSkyline";
 import { CustomerCard } from "../../src/CustomerCard";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
 import { useAuth } from "../../src/auth";
@@ -357,6 +358,8 @@ export default function CustomersScreen() {
         data={filtered}
         keyExtractor={(item) => item.customer.id}
         ListHeaderComponent={listHeader}
+        // Static (no moving trucks) skyline after the last card.
+        ListFooterComponent={filtered.length ? <SiteSkyline animated={false} height={110} style={{ marginHorizontal: -spacing.lg, marginTop: spacing.lg }} /> : null}
         onScroll={fab.onScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"

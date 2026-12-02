@@ -65,6 +65,7 @@ import { TripPaidBadge } from "../src/TripPaidBadge";
 import { tripRouteKm } from "../src/TripDistanceRow";
 import { Field } from "../src/ui";
 import { appAlert } from "../src/ActionPopup";
+import { SiteSkyline } from "../src/SiteSkyline";
 import { ActionSheet } from "../src/ActionSheet";
 import { BhattaDueSummary } from "../src/BhattaDueSummary";
 import { DateField } from "../src/DateField";
@@ -1726,7 +1727,8 @@ export default function DriverDashboardScreen() {
           </View>
         </DashSheet>
 
-
+        {/* Decorative site skyline at the end of the dashboard. */}
+        <SiteSkyline style={{ marginTop: spacing.lg }} />
       </KeyboardAwareScrollView>
 
       {/* Loading → Start Trip / End Trip bottom sheets — the exact

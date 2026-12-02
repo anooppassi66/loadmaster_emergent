@@ -32,6 +32,7 @@ import { useAuth } from "../src/auth";
 import { colors, radius, spacing, input, fieldLabelStyle } from "../src/theme";
 import { useToast } from "../src/Toast";
 import type { User } from "../src/types";
+import { SiteSkyline } from "../src/SiteSkyline";
 
 // Login screen no longer renders a wordmark or tagline — the
 // LoadMaster hero image is the sole branding element at the top.
@@ -425,6 +426,8 @@ export default function LoginScreen() {
             },
           ]}
         >
+          {/* Decorative site skyline behind the bottom of the card. */}
+          <SiteSkyline height={120} style={styles.skyline} />
           <Text style={[styles.welcome, { fontSize: layout.titleSize }]}>
             Welcome back
           </Text>
@@ -953,6 +956,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   inputFocused: { borderColor: colors.brand, borderWidth: 1.5 },
+  skyline: { position: "absolute", left: 0, right: 0, bottom: 0 },
   staffHint: { marginTop: 12, textAlign: "center", color: colors.onSurfaceSecondary, fontSize: 13, fontWeight: "600" },
   loginBtn: {
     borderRadius: 14,

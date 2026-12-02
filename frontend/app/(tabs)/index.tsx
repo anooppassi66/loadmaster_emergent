@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { GettingStartedCard } from "../../src/GettingStartedCard";
+import { SiteSkyline } from "../../src/SiteSkyline";
 import { fmtDate } from "../../src/dateFormat";
 import { paymentMetaLine } from "../../src/paymentMeta";
 import { EmptyScene, HomeToday } from "../../src/HomeToday";
@@ -1270,6 +1271,8 @@ export default function HomeScreen() {
         ) : null}
         </>
         ) : null}
+        {/* Decorative site skyline — calm end of the page. */}
+        <SiteSkyline style={{ marginTop: spacing.xl }} />
       </ScrollView>
       {isSuperAdmin ? (
         <TenantSwitchSheet
