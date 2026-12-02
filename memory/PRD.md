@@ -4990,3 +4990,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Customer Details draft invoice tap → compact ActionSheet (draft-invoice-sheet): Mark & Send (readiness check + confirm → status sent) / Edit Draft.
 - Invoices page (QuotesList): 'N drafts not sent yet' strip removed; draft card tap → same compact draft-invoice-sheet: Mark & Send / Edit Draft / Preview / Delete Draft (confirm).
 - Home collapsing header (Dec 2026): Animated scrollY; 0–90px shrinks header padding, logo 44→34, title 17→16, date fades/collapses; 50–100px navy→white bg, dark title/bell, hairline; status bar dark when compact (>75px). Scroll back restores.
+- Home To Collect parallax (Dec 2026): hero money summary translateY 0→64 over 160px scroll, fade 20→140px, scale 1→0.96; heroSheet zIndex 1 glides over it.

@@ -691,7 +691,18 @@ export default function HomeScreen() {
               <Bone style={{ width: 200, height: 12, marginTop: 12, backgroundColor: "rgba(255,255,255,0.18)" }} />
             </View>
           ) : (
-            <View>
+            // Scroll-following parallax: the money summary drifts up at
+            // ~60% of scroll speed and softly fades/shrinks, so the white
+            // sheet glides over it instead of it vanishing at once.
+            <Animated.View
+              style={{
+                opacity: scrollY.interpolate({ inputRange: [0, 20, 140], outputRange: [1, 1, 0], extrapolate: "clamp" }),
+                transform: [
+                  { translateY: scrollY.interpolate({ inputRange: [-100, 0, 160], outputRange: [0, 0, 64], extrapolate: "clamp" }) },
+                  { scale: scrollY.interpolate({ inputRange: [0, 160], outputRange: [1, 0.96], extrapolate: "clamp" }) },
+                ],
+              }}
+            >
               <Pressable
                 testID="home-receivables"
                 onPress={() => router.push(`/(tabs)/customers?tab=all&t=${Date.now()}`)}
@@ -733,7 +744,7 @@ export default function HomeScreen() {
                   {winWidth > 340 ? <Ionicons name="chevron-forward" size={12} color="rgba(255,255,255,0.35)" /> : null}
                 </Pressable>
               </View>
-            </View>
+            </Animated.View>
           )}
         </View>
         <View style={[styles.hero, !saDashboard && styles.heroSheet]}>
@@ -1661,6 +1672,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     backgroundColor: colors.surfaceHome,
+    zIndex: 1, // glides OVER the parallax money summary
   },
   heroBlock: {
     backgroundColor: colors.brandHero,
