@@ -4,13 +4,14 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors, radius, spacing } from "./theme";
 
-export type TxnFilter = "all" | "invoices" | "bos" | "drafts" | "payments" | "trips" | "void";
+export type TxnFilter = "all" | "invoices" | "bos" | "drafts" | "purchases" | "payments" | "trips" | "void";
 
 const OPTS: Record<TxnFilter, { label: string; icon: string }> = {
   all: { label: "All", icon: "layers-outline" },
   invoices: { label: "Invoices", icon: "document-text-outline" },
   bos: { label: "Bill of Supply (BOS)", icon: "cube-outline" },
   drafts: { label: "Drafts", icon: "create-outline" },
+  purchases: { label: "Purchases", icon: "cart-outline" },
   payments: { label: "Payments", icon: "cash-outline" },
   trips: { label: "Trips", icon: "bus-outline" },
   void: { label: "Void", icon: "close-circle-outline" },
@@ -25,12 +26,12 @@ export function txnFilterOptions(isGst: boolean): TxnFilter[] {
 }
 
 /** The closed select box (sits beside "View Statements"). */
-export function TxnFilterButton({
+export function TxnFilterButton<K extends TxnFilter>({
   value,
   open,
   onToggle,
 }: {
-  value: TxnFilter;
+  value: K;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -49,14 +50,14 @@ export function TxnFilterButton({
 }
 
 /** The option list, rendered in-flow right under the button row. */
-export function TxnFilterMenu({
+export function TxnFilterMenu<K extends TxnFilter>({
   options,
   value,
   onSelect,
 }: {
-  options: TxnFilter[];
-  value: TxnFilter;
-  onSelect: (v: TxnFilter) => void;
+  options: K[];
+  value: K;
+  onSelect: (v: K) => void;
 }) {
   return (
     <View style={styles.menu} testID="ledger-txn-filter-menu">

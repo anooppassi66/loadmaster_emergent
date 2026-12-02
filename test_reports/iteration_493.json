@@ -1,0 +1,72 @@
+{
+  "summary": "Frontend-only test of the unified Parties page (Customers + Suppliers) and the Supplier ledger filter dropdown. Logged in as admin Ravi (9666505054) at 390x844, plus 320px in EN and TE. CUSTOMERS, all PASS: 'Parties' title with no parties-header-sub. khata-customers shows 4 and khata-suppliers shows its count. The parties-summary strip reads \"You'll Get ₹3.5L · 2 due\"; the sum of positive balances (1,32,701 + 2,21,367 = 3,54,068) equals Home home-net-balance ₹3,54,068. Tapping the strip shows only the 2 owing customers and adds a chip-balance chip; tapping again shows all 4 and removes the chip. Cards are 66px with 2 lines and labels To Collect (red) and Settled (muted). No 'Will give' text anywhere. GST/Non-GST chips filter correctly (2/2). Search works by name and phone. Sort sheet works (name, highest, recent), as do the filter sheet (settled), customers-reset-all, the long-press customer-row-sheet and tap → /customer/<id>. FAB 'Add Customer' opens /add-customer. SUPPLIERS, all PASS: FAB 'Add Supplier' opens /add-customer?party=supplier. A TEST_ supplier created through the UI shows up in the list, and khata-suppliers updated to 3. Two more TEST_ suppliers and a ₹5,000 purchase were seeded through the API. suppliers-summary reads \"You'll Pay ₹5,000 · 1 due\" and changes to ₹3,000 after a ₹2,000 payment made in the UI. Chip counts are correct (To Pay 1, Settled 2) and the chips filter correctly. Tapping the strip toggles the to_pay filter. Search works by name and phone, and the 'No matching suppliers' empty state shows. Sort recent/highest/name orders correctly. Cards show 'To Pay' in amber rgb(180,83,9) or 'Settled' in muted rgb(100,116,139). Tapping a card opens /supplier/<id>. SUPPLIER LEDGER, PASS: the old tabs are gone. ledger-txn-filter opens ledger-txn-filter-menu with All, Purchases and Payments. Each option filters the list (purchase-only / payment-only / both), closes the menu and updates the button label. Tapping the button again closes the menu. The empty state reads 'No payments yet'. TELUGU: the strip, chips, card labels, FAB, search placeholder and ledger menu are translated. Two layout problems at 320px in Telugu: the Suppliers chip row overflows, and customer names shrink to 1 character. The sort sheets have some English left over. CUSTOMER LEDGER REGRESSION, PASS (Avanthika, Non-GST): the menu shows All, BOS, Drafts, Payments and Trips. Each option filters the list, closes the menu and updates the label.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "SupplierList chips row (Telugu, 320px)",
+        "issue": "chipsRow has no flexWrap or horizontal scroll. In Telugu at 320px the 'Settled' chip runs past the screen edge (x 214→347 on a 320px screen) and its count badge is cut off. English at 320px fits. Reference: /app/frontend/src/SupplierList.tsx:180",
+        "testID": "suppliers-tab-settled",
+        "priority": "MEDIUM"
+      },
+      {
+        "component": "CustomerCard (Telugu, 320px)",
+        "issue": "The right column (maxWidth 38%) with the long Telugu label 'వసూలు చేయాల్సింది', plus the 'GST లేని' tag, squeezes the name down to 1 character ('A…' for Avanthika, 'T…' for Twins), so you can't tell parties apart. Consider letting the label wrap or shrink, a smaller maxWidth for the label, or a shorter Telugu string. Reference: /app/frontend/src/CustomerCard.tsx:215",
+        "testID": "customer-row-<id>",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Sort sheets (Customers + Suppliers) in Telugu",
+        "issues": [
+          "The subtitle `Current: ${label}` and the selected row `${label} ✓` are built as strings, so they don't match any translation key and stay English ('Current: Most Recent', 'Most Recent ✓'). 'Oldest' and 'Least Amount' have no Telugu entry. Reference: /app/frontend/src/SupplierList.tsx:166-169, /app/frontend/app/(tabs)/customers.tsx:531-547"
+        ]
+      },
+      {
+        "screen": "Supplier ledger (Telugu)",
+        "issues": [
+          "Some text is still English: 'Payment made' and 'Last paid ₹2,000 ఆన్ 02 Dec 2026' (only partly translated). This was there before this change."
+        ]
+      },
+      {
+        "screen": "Supplier ledger header",
+        "issues": [
+          "The 'You'll Pay' total on the supplier detail page is red (₹3,000), but the list card and strip use amber for To Pay. This is minor."
+        ]
+      }
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/helper_iter493_parties.py"
+  ],
+  "action_items": [
+    "SupplierList.tsx chipsRow: add flexWrap:'wrap' or make it a horizontal ScrollView so the Settled chip and badge fit at 320px in Telugu.",
+    "CustomerCard.tsx: keep the name readable at 320px with long Telugu labels. For example, cap the right column at about 30%, allow the label to use numberOfLines={2}/adjustsFontSizeToFit, or shorten the Telugu 'To Collect' string.",
+    "Sort sheets: translate the 'Current:' prefix and the label separately from '✓'. Add Telugu for 'Oldest' and 'Least Amount'.",
+    "(Optional) Supplier ledger: make the 'You'll Pay' colour match amber; translate 'Payment made' and 'Last paid … on …'."
+  ],
+  "critical_code_review_comments": [
+    "SupplierList counts: suppliers with a negative balance (advance paid to the supplier) are in neither 'To Pay' (toPay > 0) nor 'Settled' (round == 0). They only show under All, so To Pay + Settled won't add up to the total.",
+    "SupplierList load() calls getSupplierLedger once per supplier (N+1), and each call itself loads trips, loading points and payments. This will be slow with many suppliers. Consider computing balances in one pass.",
+    "Customer filter 'Settled' uses r.net === 0, while the card and suppliers use Math.round(...) === 0. A balance like 0.4 shows 'Settled' on the card but doesn't match the Settled filter.",
+    "customers.tsx is 875 lines (over the 700 guideline); consider splitting it."
+  ],
+  "updated_files": [
+    "/app/backend/tests/helper_iter493_parties.py (new test helper only; no app code changed)"
+  ],
+  "success_rate": {
+    "backend": "N/A (frontend only)",
+    "frontend": "96% (all functional checks pass; 2 layout issues in Telugu at 320px)"
+  },
+  "seed_data_creation": "Created for Ravi: TEST_Zeta Quarry (TEST_sup_a210d4f0) with purchase TEST_sp_71cd6fa8 (₹5,000), TEST_Alpha Plant (TEST_sup_d82bd517), TEST_UI Supplier493 (mx5h6hu2-698sd3s, made through the UI) and payment mx5h885w-p7pd1kl (₹2,000, made through the UI). All deleted by id (200), and a follow-up check found no suppliers left for Ravi. 'TEST_GST Cust 429' was left in Ravi's customer list by an earlier iteration; I did not create it and left it alone. Telugu was set only in browser localStorage (lm.lang.<uid>); the server-side language was not changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1 before /login. To test Telugu without changing server data, set localStorage 'lm.lang.3ae13683-0cc5-44f7-bd6e-45fb36e642ac'='te' (Ravi's uid) before login. Supplier payments are stored in /api/payments with customerId=<supplierId>; delete them by id. /customers?party=suppliers opens the Suppliers tab. The Pay sheet slides up, so wait about 1.5s before tapping supplier-pay-save.",
+  "rca_of_issue": ""
+}

@@ -2,24 +2,34 @@ import { SearchBar } from "./SearchBar";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { getSupplierLedger, listSuppliers } from "./store";
 import type { Customer } from "./types";
-import { colors, listCard, monoFont, spacing } from "./theme";
+import { colors, spacing } from "./theme";
 import { useSafeAreaInsets } from "./safeArea";
 import { useSyncedLoader } from "./sync";
 import { EmptyScene } from "./HomeToday";
-import { relativeTime } from "./CustomerCard";
+import { CustomerCard } from "./CustomerCard";
+import { PartySummaryStrip } from "./PartySummaryStrip";
+import { ActionSheet } from "./ActionSheet";
+import { shortRs } from "./shortRs";
 
 type Row = { s: Customer; toPay: number; lastSeen?: string };
-const rs = (n: number) => `₹${Math.round(Math.abs(n)).toLocaleString("en-IN")}`;
+type Chip = "all" | "to_pay" | "settled";
+type Sort = "recent" | "highest" | "name";
+const SORT_LABEL: Record<Sort, string> = { recent: "Most Recent", highest: "Highest Amount", name: "By Name (A-Z)" };
 
-/** Khata Book → Suppliers: who we have to pay (mirror of the Customers list). */
+/** Parties → Suppliers: same structure as the Customers list (summary
+ *  strip, chips, search + sort, shared party card). */
 export function SupplierList() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [rows, setRows] = useState<Row[]>([]);
   const [q, setQ] = useState("");
+  const [chip, setChip] = useState<Chip>("all");
+  const [sortBy, setSortBy] = useState<Sort>("recent");
+  const [sortOpen, setSortOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -38,7 +48,7 @@ export function SupplierList() {
         return { s, toPay: l.toPay, lastSeen };
       }),
     );
-    setRows(withBal.sort((a, b) => b.toPay - a.toPay));
+    setRows(withBal);
     setLoaded(true);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -46,95 +56,156 @@ export function SupplierList() {
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? rows.filter((r) => r.s.name.toLowerCase().includes(t) || (r.s.phone || "").includes(t)) : rows;
-  }, [rows, q]);
+    let list = t ? rows.filter((r) => r.s.name.toLowerCase().includes(t) || (r.s.phone || "").includes(t)) : rows.slice();
+    if (chip === "to_pay") list = list.filter((r) => r.toPay > 0);
+    else if (chip === "settled") list = list.filter((r) => Math.round(r.toPay) === 0);
+    const ts = (r: Row) => new Date(r.lastSeen || r.s.createdAt || 0).getTime() || 0;
+    list.sort((a, b) =>
+      sortBy === "name"
+        ? a.s.name.localeCompare(b.s.name)
+        : sortBy === "highest"
+          ? b.toPay - a.toPay
+          : ts(b) - ts(a),
+    );
+    return list;
+  }, [rows, q, chip, sortBy]);
   const total = rows.reduce((s, r) => s + Math.max(0, r.toPay), 0);
+  const counts = {
+    to_pay: rows.filter((r) => r.toPay > 0).length,
+    settled: rows.filter((r) => Math.round(r.toPay) === 0).length,
+  };
 
   return (
+    <>
     <FlatList
       data={shown}
       keyExtractor={(r) => r.s.id}
-      contentContainerStyle={{ padding: spacing.lg, paddingBottom: insets.bottom + 140 }}
+      contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: insets.bottom + 140 }}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />
       }
       ListHeaderComponent={
-        <View>
-          <View style={styles.summary} testID="suppliers-summary">
-            <Text style={styles.sumLbl}>{"You'll Pay"}</Text>
-            <Text style={styles.sumAmt} testID="suppliers-total-to-pay">{rs(total)}</Text>
-            <Text style={styles.sumSub}>{rows.length} {rows.length === 1 ? "supplier" : "suppliers"}</Text>
+        <View style={{ paddingBottom: spacing.md }}>
+          <PartySummaryStrip
+            testID="suppliers-summary"
+            label="You'll Pay"
+            amount={shortRs(total)}
+            due={counts.to_pay}
+            tone={colors.warningStrong}
+            active={chip === "to_pay"}
+            onPress={() => setChip((c) => (c === "to_pay" ? "all" : "to_pay"))}
+          />
+          <View style={styles.chipsRow} accessibilityRole="tablist">
+            {([["all", "All"], ["to_pay", "To Pay"], ["settled", "Settled"]] as const).map(([k, label]) => {
+              const on = chip === k;
+              return (
+                <Pressable
+                  key={k}
+                  testID={`suppliers-tab-${k}`}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setChip(k)}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+                  {k !== "all" ? (
+                    <View style={[styles.badge, on && styles.badgeOn]}>
+                      <Text style={[styles.badgeText, on && styles.badgeTextOn]}>{counts[k]}</Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
           </View>
-          <View style={styles.search}>
+          <View style={styles.searchRow}>
             <SearchBar
               testID="suppliers-search"
               value={q}
               onChangeText={setQ}
               placeholder="Search suppliers"
+              maxFontSizeMultiplier={1.2}
+              style={{ flex: 1, minWidth: 0 }}
             />
+            <Pressable
+              testID="suppliers-sort-btn"
+              onPress={() => setSortOpen(true)}
+              accessibilityLabel="Sort"
+              style={({ pressed }) => [styles.iconBtn, sortBy !== "recent" && styles.iconBtnOn, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="swap-vertical" size={18} color={sortBy !== "recent" ? colors.brandPrimary : colors.onSurfaceSecondary} />
+            </Pressable>
           </View>
         </View>
       }
       ListEmptyComponent={
         loaded ? (
           <EmptyScene
-            title={q ? "No matching suppliers" : "No suppliers yet"}
-            hint={q ? "Try another name or phone" : "Add the quarries / plants you buy material from"}
+            title={q || chip !== "all" ? "No matching suppliers" : "No suppliers yet"}
+            hint={q || chip !== "all" ? "Try another name, phone or filter" : "Add the quarries / plants you buy material from"}
           />
         ) : null
       }
       renderItem={({ item }) => (
-        <Pressable
+        <CustomerCard
           testID={`supplier-row-${item.s.id}`}
+          variant="supplier"
+          name={item.s.name}
+          phone={item.s.phone}
+          photo={item.s.photo || undefined}
+          net={item.toPay}
+          lastSeen={item.lastSeen}
           onPress={() => router.push(`/supplier/${item.s.id}`)}
-          style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}
-        >
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{(item.s.name || "?").charAt(0).toUpperCase()}</Text>
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.name} numberOfLines={1}>{item.s.name}</Text>
-            <Text style={styles.meta} numberOfLines={1}>{item.s.phone || "No phone"}</Text>
-            <Text style={styles.lastSeen} numberOfLines={1} testID={`supplier-row-${item.s.id}-last-seen`}>
-              {(item.lastSeen && relativeTime(item.lastSeen)) || "No transactions yet"}
-            </Text>
-          </View>
-          <View style={{ alignItems: "flex-end" }}>
-            <Text style={[styles.amt, item.toPay <= 0 && { color: colors.success }]}>{rs(item.toPay)}</Text>
-            <Text style={styles.amtLbl}>{item.toPay > 0 ? "To pay" : item.toPay < 0 ? "Advance" : "Settled"}</Text>
-          </View>
-        </Pressable>
+        />
       )}
     />
+    <ActionSheet
+      testID="suppliers-sort-sheet"
+      visible={sortOpen}
+      onClose={() => setSortOpen(false)}
+      title="Sort by"
+      subtitle={`Current: ${SORT_LABEL[sortBy]}`}
+      actions={(Object.keys(SORT_LABEL) as Sort[]).map((k) => ({
+        key: k,
+        label: sortBy === k ? `${SORT_LABEL[k]} ✓` : SORT_LABEL[k],
+        tone: (sortBy === k ? "brand" : "default") as "brand" | "default",
+        testID: `suppliers-sort-${k}`,
+        onPress: () => setSortBy(k),
+      }))}
+    />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: {
-    backgroundColor: colors.surface,
+  chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.sm },
+  chip: {
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.border,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.warningStrong,
-    borderRadius: 16,
-    padding: spacing.lg,
-  },
-  sumLbl: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
-  sumAmt: { fontFamily: monoFont, fontSize: 24, fontWeight: "800", color: colors.onSurface, marginTop: 4 },
-  sumSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  search: { marginTop: spacing.md, marginBottom: spacing.md },
-  searchInput: { flex: 1, minWidth: 0, fontSize: 15, color: colors.onSurface },
-  card: {
-    ...listCard,
+    backgroundColor: colors.surface,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 6,
   },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.warningBg, alignItems: "center", justifyContent: "center" },
-  avatarText: { fontSize: 16, fontWeight: "800", color: colors.warningStrong },
-  name: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
-  meta: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  lastSeen: { fontSize: 12, color: colors.muted, marginTop: 3 },
-  amt: { fontFamily: monoFont, fontSize: 15, fontWeight: "800", color: colors.error },
-  amtLbl: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  chipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
+  chipText: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
+  chipTextOn: { color: colors.brandPrimary, fontWeight: "700" },
+  badge: { minWidth: 20, paddingHorizontal: 6, height: 20, borderRadius: 10, backgroundColor: colors.surfaceTertiary, alignItems: "center", justifyContent: "center" },
+  badgeOn: { backgroundColor: colors.brandPrimary },
+  badgeText: { fontSize: 11, fontWeight: "800", color: colors.onSurfaceSecondary },
+  badgeTextOn: { color: colors.onBrand },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconBtnOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
 });

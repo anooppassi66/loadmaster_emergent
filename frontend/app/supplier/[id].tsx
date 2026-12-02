@@ -34,7 +34,7 @@ import { Modal } from "../../src/AppModal";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
 import { EmptyScene } from "../../src/HomeToday";
-import { SegmentTabs } from "../../src/SegmentTabs";
+import { TxnFilterButton, TxnFilterMenu } from "../../src/TxnFilterSelect";
 import { DateField } from "../../src/DateField";
 import { ConfirmPopup } from "../../src/ActionPopup";
 import { buildSupplierStatement } from "../../src/supplierStatement";
@@ -70,6 +70,7 @@ export default function SupplierDetailScreen() {
   const [sup, setSup] = useState<Customer | undefined>();
   const [led, setLed] = useState<Awaited<ReturnType<typeof getSupplierLedger>> | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [filterOpen, setFilterOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [delOpen, setDelOpen] = useState(false);
   // Pay sheet (new or editing an existing payment).
@@ -339,17 +340,21 @@ export default function SupplierDetailScreen() {
           </Pressable>
         </View>
 
+        {/* Same filter dropdown as the Customer ledger. */}
         <View style={styles.tabsWrap}>
-          <SegmentTabs<Filter>
-            testIDPrefix="supplier-tab"
-            value={filter}
-            onChange={setFilter}
-            tabs={[
-              { key: "all", label: "All" },
-              { key: "purchases", label: "Purchases" },
-              { key: "payments", label: "Payments" },
-            ]}
-          />
+          <View style={{ flexDirection: "row" }}>
+            <TxnFilterButton value={filter} open={filterOpen} onToggle={() => setFilterOpen((v) => !v)} />
+          </View>
+          {filterOpen ? (
+            <TxnFilterMenu<Filter>
+              options={["all", "purchases", "payments"]}
+              value={filter}
+              onSelect={(v) => {
+                setFilter(v);
+                setFilterOpen(false);
+              }}
+            />
+          ) : null}
         </View>
 
         {led && shown.length === 0 ? (
@@ -678,14 +683,14 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   sumLbl: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
-  sumAmt: { fontFamily: monoFont, fontSize: 26, fontWeight: "800", color: colors.error, marginTop: 4 },
+  sumAmt: { fontFamily: monoFont, fontSize: 26, fontWeight: "800", color: colors.warningStrong, marginTop: 4 },
   sumRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
   sumCell: { flex: 1, padding: 10, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
   cellLbl: { fontSize: 12, color: colors.muted },
   cellVal: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
   lastPaid: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.md },
   lastPaidText: { fontSize: 12, color: colors.muted },
-  tabsWrap: { marginTop: spacing.lg, marginBottom: spacing.xs, borderRadius: radius.md, overflow: "hidden" },
+  tabsWrap: { marginTop: spacing.lg, marginBottom: spacing.xs },
   groupHdr: { fontSize: 12, fontWeight: "700", color: colors.muted, marginTop: spacing.md, marginBottom: 6, textTransform: "uppercase" },
   list: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: spacing.md, paddingVertical: 12, minHeight: 56 },

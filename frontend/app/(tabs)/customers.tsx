@@ -18,12 +18,12 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   getAllCustomerBalances,
   listSuppliers,
-  getSupplierLedger,
 } from "../../src/store";
 import { isGstCustomer } from "../../src/CustomerDetailsCard";
 import type { CustomerBalance } from "../../src/store";
 import { colors, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
+import { PartySummaryStrip } from "../../src/PartySummaryStrip";
 import { CustomerCard } from "../../src/CustomerCard";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
 import { useAuth } from "../../src/auth";
@@ -32,14 +32,12 @@ import { ListSkeleton } from "../../src/ListSkeleton";
 
 export default function CustomersScreen() {
   const [party, setParty] = useState<"customers" | "suppliers">("customers");
-  const [payable, setPayable] = useState(0);
+  const [supCount, setSupCount] = useState(0);
   // Refresh on tab switch AND on screen focus (e.g. back from a deleted supplier).
   useFocusEffect(
     useCallback(() => {
-      listSuppliers().then(async (l) => {
-        const bals = await Promise.all(l.map(async (s) => (await getSupplierLedger(s.id)).toPay));
-        setPayable(bals.reduce((a, b) => a + Math.max(0, b), 0));
-      }).catch(() => {});
+      listSuppliers().then((l) => setSupCount(l.length)).catch(() => {});
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [party]),
   );
   const insets = useSafeAreaInsets();
@@ -231,11 +229,6 @@ export default function CustomersScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
         <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }}>
           <Text style={styles.title}>Parties</Text>
-          {!isSupervisor ? (
-            <Text style={styles.headerSub} numberOfLines={1} testID="parties-header-sub">
-              {`You'll get ${shortRs(rows.reduce((a, r) => a + Math.max(0, r.net), 0))} · You'll pay ${shortRs(payable)}`}
-            </Text>
-          ) : null}
         </View>
       </View>
       {/* Parties: Customers (we get) | Suppliers (we pay) — primary tabs. */}
@@ -245,8 +238,8 @@ export default function CustomersScreen() {
           value={party}
           onChange={setParty}
           tabs={[
-            { key: "customers", label: "Customers" },
-            { key: "suppliers", label: "Suppliers" },
+            { key: "customers", label: "Customers", count: rows.length },
+            { key: "suppliers", label: "Suppliers", count: supCount },
           ]}
         />
 
@@ -255,6 +248,17 @@ export default function CustomersScreen() {
           header + bottom tabs stay fixed) — more room for customer cards. */}
       {party === "suppliers" ? <SupplierList /> : (() => { const listHeader = (
       <View style={styles.searchWrap}>
+        {!isSupervisor ? (
+          <PartySummaryStrip
+            testID="parties-summary"
+            label="You'll Get"
+            amount={shortRs(rows.reduce((a, r) => a + Math.max(0, r.net), 0))}
+            due={rows.filter((r) => r.net > 0).length}
+            tone={colors.error}
+            active={filterBalance === "owes"}
+            onPress={() => setFilterBalance((v) => (v === "owes" ? "all" : "owes"))}
+          />
+        ) : null}
         <View style={styles.tabsRow} accessibilityRole="tablist">
           {([
             ["all", "All"],
@@ -472,7 +476,7 @@ export default function CustomersScreen() {
             <Text style={styles.emptyTitle}>No customers yet</Text>
             {/* Single action = the "Add New Customer" button below. */}
             <Text style={[styles.emptyText, { marginBottom: 0 }]} testID="customers-empty">
-              Tap Add New Customer below to get started.
+              Tap Add Customer below to get started.
             </Text>
           </View>
           )
@@ -502,7 +506,7 @@ export default function CustomersScreen() {
       {!isSupervisor ? (
         <PrimaryFab
           testID={party === "suppliers" ? "suppliers-add-btn" : "customers-add-btn"}
-          label={party === "suppliers" ? "Add Supplier" : "Add New Customer"}
+          label={party === "suppliers" ? "Add Supplier" : "Add Customer"}
           collapsed={fab.collapsed}
           onTabs
           onPress={() =>
@@ -708,7 +712,6 @@ const styles = StyleSheet.create({
   },
 
   title: { fontSize: 22, fontWeight: "800", color: colors.onSurface, letterSpacing: -0.3 },
-  headerSub: { fontSize: 12, fontWeight: "500", color: colors.muted, marginTop: 1 },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
