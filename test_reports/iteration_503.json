@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend retest (mobile 390x844, Expo web). Supplier Rohiy: in Add Trip (Mark Delivered → /add-trip?editId) the Purchase card shows 'Quantity *' and 'Rate (₹) *' with no 'Optional' tag. Save as Delivered with both fields empty is blocked: toast 'Enter purchase quantity', both inline errors and red borders show, and the screen scrolls to the Purchase card. With qty only, the toast reads 'Enter purchase rate' with an inline rate error. Rate 0 is also blocked. Qty 10 / rate 550 with vehicle 'ts09ab1234' saves: status new→draft, Mongo has vehicleNumber TS09AB1234 and purchase 10/550. Vehicle No. clearing bug from iteration 502 is FIXED: after Edit Draft → clear → Save Draft, Mongo vehicleNumber is null, it did not come back after a reload/sync, the reopened field is '' and the card no longer shows the number. Supplier All Trips (Nov 3 published + Dec draft, all without a loading point) shows no 'No loading point' chip and no 'missing loading point' summary. Trip Overview Pending empty text reads '...haven't been delivered yet...'. Owner Task (vehicle_owner): the Purchase card shows the 'Optional' tag and Quantity/Rate without '*'. Save Draft with purchase empty works with no purchase errors. The 'No loading point' chip and the 'N missing loading point' summary are still shown. All requested features PASS.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add Trip (owner, Edit Draft) purchase clear", "issue": "Clearing an already-saved purchase Quantity/Rate and saving does not persist. The old values (12 × ₹400) stay on the card and in Mongo, because the payload sends purchaseQuantity/purchaseRate as undefined when empty (add-trip.tsx:1052-1057), so the patch never unsets them. This is the same class of bug as the Vehicle No. one. It does not affect suppliers, since empty is now blocked for them.", "testID": "add-trip-purchase-qty", "priority": "LOW"},
+      {"component": "Add Trip header (supplier)", "issue": "The header still reads 'Loading' for Material Supply in Mark Delivered mode (subtitle: 'Enter delivery details — sale added at approval'). This was flagged in iteration 502 and has not changed.", "testID": "", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/iter503/seed.py", "/app/tests/iter503/seed_owner.py", "/app/tests/iter503/check.py", "/app/tests/iter503/list.py", "/app/tests/iter503/cleanup.py"],
+  "action_items": [
+    "(Low) In add-trip.tsx onSave, send purchaseQuantity/purchaseRate as null (not undefined) when the user empties them on an edit, so Material Owners can clear the optional purchase side.",
+    "(Low) Use supplier wording for the Add Trip header in Mark Delivered mode (e.g. 'Delivery' instead of 'Loading')."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx is 2670 lines and store.ts is 4883 lines. Both are far over the 700-line guideline.",
+    "Supplier purchase validation (add-trip.tsx:957-962) runs in every mode, including Approve. That is consistent with the requirement.",
+    "Purchase rate is auto-prefilled (580) from material defaults for suppliers, so only qty is empty by default."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested checks"},
+  "seed_data_creation": "Inserted 2 trips directly into Mongo: TEST-t503-sup1 (Rohiy, status new, site TEST_Site503) and TEST-t503-own1 (Task, draft, site TEST_OwnerSite503). Both were soft-deleted by id afterwards. Side effect: the central DC sequence gave them DC 18 (Rohiy) and DC 90 (Task) on save, so each business's next DC serial moved forward by one. Cancelled trip mx0qw5rz-7uvh8kw was not touched (updatedAt is still 2026-12-01).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login (login-phone, login-pin, login-submit). Seeding a TEST trip straight into Mongo with status 'new' works: it appears in Trip Overview with trip-loading-<id> ('Mark Delivered' for the supplier). Edit Draft: /trips > trips-tab-draft > trip-row-<id> > trip-edit. Any update to a DC-less seeded trip uses up a real DC serial (central DC sequence). Rohiy's new trips mx5rsoui/mx5rsour/mx5sodv6 are real data."
+}

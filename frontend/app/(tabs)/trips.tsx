@@ -45,6 +45,7 @@ import { DateField } from "../../src/DateField";
 import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/BillPhotoPreview";
 import { tripRouteKm } from "../../src/TripDistanceRow";
 import { useAuth } from "../../src/auth";
+import { useIsSupplier } from "../../src/useIsSupplier";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { fullResync, pendingEntityIds, usePoll, useSyncedLoader } from "../../src/sync";
@@ -101,6 +102,8 @@ export default function TripsScreen() {
   // Deep link from Home "Needs Attention" → /trips?tab=draft.
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const isSupervisor = me?.role === "supervisor";
+  // Material Supply has no loading points → no "missing loading point" flags.
+  const isSupplier = useIsSupplier();
   const toast = useToast();
 
   // 5-second delta sync: draft trips must sync near-instantly between
@@ -1201,7 +1204,7 @@ export default function TripsScreen() {
             <Text style={styles.sumSep}>{"  |  "}</Text>
             <Text style={styles.sumAmt}>{money(tiles[tripTab].amount)}</Text>
           </Text>
-          {missingLp > 0 ? (
+          {missingLp > 0 && !isSupplier ? (
             <Text style={styles.sumWarn} numberOfLines={1} testID="trips-missing-lp">
               {missingLp} missing loading point
             </Text>
@@ -1447,7 +1450,7 @@ export default function TripsScreen() {
                           <Text style={[styles.routeText, styles.routeFrom]} numberOfLines={1}>
                             {lp}
                           </Text>
-                        ) : (
+                        ) : isSupplier ? null : (
                           <View style={styles.lpChip} testID={`trip-lp-missing-${item.id}`}>
                             <Text style={styles.lpChipText} numberOfLines={1}>No loading point</Text>
                           </View>

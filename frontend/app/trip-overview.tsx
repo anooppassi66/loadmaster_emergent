@@ -451,7 +451,9 @@ export default function TripOverviewScreen() {
               {active === "new"
                 ? "Tap New Trip below to add one."
                 : active === "pending"
-                  ? "Trips whose date is in the past and haven't been loaded yet show up here."
+                  ? isSupplier
+                    ? "Trips whose date is in the past and haven't been delivered yet show up here."
+                    : "Trips whose date is in the past and haven't been loaded yet show up here."
                   : "Trips you cancel appear here — Reload re-opens them for Loading, Delete removes them forever."}
             </Text>
           </View>
@@ -661,7 +663,7 @@ function TripCard({
       ) : null}
       <TripStatusTimeline
         status={trip.status}
-        variant="driver"
+        variant={isSupplier ? "supplier" : "driver"}
         assigned={!!trip.driverId}
         testID={`trip-timeline-${trip.id}`}
       />
@@ -688,6 +690,17 @@ function TripCard({
         const from = trip.loadingPointName || "";
         const km = tripRouteKm(trip, loadingPoints);
         if (!from && !site) return null;
+        // Material Supply has no loading point → show the site only.
+        if (isSupplier) {
+          return (
+            <View style={styles.rowLine} testID={`trip-distance-${trip.id}`}>
+              <Ionicons name="location-outline" size={14} color={colors.muted} />
+              <Text style={styles.rowText} numberOfLines={2}>
+                {site ? site : <Text style={styles.rowMuted}>Site pending</Text>}
+              </Text>
+            </View>
+          );
+        }
         return (
           <View style={styles.rowLine} testID={`trip-distance-${trip.id}`}>
             <Ionicons name="location-outline" size={14} color={colors.muted} />
@@ -789,8 +802,8 @@ function TripCard({
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
-              <Text style={styles.smallPrimaryText}>{isSupplier ? "Fill Details" : "Start Loading"}</Text>
+              <Ionicons name={isSupplier ? "checkmark-done" : "arrow-forward"} size={14} color="#FFFFFF" />
+              <Text style={styles.smallPrimaryText}>{isSupplier ? "Mark Delivered" : "Start Loading"}</Text>
             </Pressable>
           ) : null}
           {trip.status === "loading" ? (
@@ -824,7 +837,7 @@ function TripCard({
                 ]}
               >
                 <Ionicons name="stop-circle-outline" size={14} color="#FFFFFF" />
-                <Text style={styles.smallPrimaryText}>{isSupplier ? "Complete" : "End Trip"}</Text>
+                <Text style={styles.smallPrimaryText}>{isSupplier ? "Mark Delivered" : "End Trip"}</Text>
               </Pressable>
             </>
           ) : null}

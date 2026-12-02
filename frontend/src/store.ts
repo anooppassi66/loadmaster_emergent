@@ -1821,9 +1821,16 @@ export async function updateTrip(
           customers.find((c) => c.id === merged.customerId)?.name || undefined,
         materialName:
           materials.find((m) => m.id === merged.materialId)?.name || undefined,
-        vehicleNumber: merged.vehicleId
-          ? vehicles.find((v) => v.id === merged.vehicleId)?.number
-          : undefined,
+        // Material Supply trips carry a typed lorry number (no vehicle
+        // record) — keep it when the patch sends one.
+        // An explicit empty value clears it (sent as null so the server
+        // drops the old number too).
+        vehicleNumber:
+          "vehicleNumber" in patch
+            ? patch.vehicleNumber || (null as any)
+            : merged.vehicleId
+              ? vehicles.find((v) => v.id === merged.vehicleId)?.number
+              : undefined,
         driverName: merged.driverId
           ? drivers.find((d) => d.id === merged.driverId)?.name
           : undefined,

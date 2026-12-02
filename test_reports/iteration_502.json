@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend test of Material Supply trip-flow update (mobile 390x844, Expo web). Supplier (Rohiy): Trip Overview cards show Ordered(done) -> Delivered(active) -> Approved timeline with testIDs trip-timeline-<id>-ordered/-delivered/-approved, the route row shows only the site (no 'Loading point' placeholder), and the button reads 'Mark Delivered' (trip-loading-<id>) and opens /add-trip?editId. Add Trip has the optional Vehicle No. field (add-trip-vehicle-no) with no vehicle picker or loading point, and the save button reads 'Save as Delivered'. Saving moved the TEST trip new->draft, and vehicleNumber TS09AB1234 is stored uppercase both locally and in Mongo. All Trips > Drafts card + details sheet show TS09AB1234. Edit Draft prefills it and changing it to AP28CD5678 persists. BUG: clearing the Vehicle No. does NOT persist (the old value comes back). Material Owner (Task): Assigned->Loading->Delivered->Approved timeline, 'Start Loading' opens the Loading sheet with a Vehicle Number picker and Loading Point, route reads 'Loading point -> Appa junction', and Add Trip has no Vehicle No. text field. This flow is unchanged. TEST trip cleaned up (soft-deleted). Cancelled trip mx0qw5rz-7uvh8kw untouched. No deprecated Expo packages detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add Trip (supplier) Vehicle No. clear", "issue": "Clearing the Vehicle No. on Edit Draft and saving does not remove it. Both local and server still show AP28CD5678 after save and reload. RCA: add-trip sends vehicleNumber:'' -> store.updateTrip denorm (src/store.ts ~1826) computes `patch.vehicleNumber || (merged.vehicleId ? ... : undefined)` = undefined. JSON.stringify drops undefined in pushUpdate, so the server keeps the old value and the next sync restores it locally. Fix: if 'vehicleNumber' in patch, use `patch.vehicleNumber || null` (send explicit null), and send null from add-trip.tsx:1023 when empty.", "testID": "add-trip-vehicle-no", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Trip (supplier, Mark Delivered)", "issues": ["Header title still reads 'Loading' (add-trip.tsx ~1320, isLoadingStep) even though the button says 'Mark Delivered'. It should say something like 'Mark Delivered' / 'Delivery Details' for suppliers.", "On web the Vehicle No. shows lowercase while typing ('ts09ab1234'). autoCapitalize does not apply on web, but the value is saved uppercase. Consider onChangeText={(v)=>setSupVehicleNo(v.toUpperCase())}."]},
+      {"screen": "All Trips card (supplier)", "issues": ["The draft card still shows the orange 'No loading point' chip -> site ((tabs)/trips.tsx:1450). This is inconsistent with the site-only route on the Trip Overview and should be hidden for isSupplier."]},
+      {"screen": "Trip Overview (supplier) Pending tab", "issues": ["Empty-state copy says 'haven't been loaded yet' (trip-overview.tsx:454). For suppliers it should say 'delivered'."]},
+      {"screen": "Trip Overview (owner)", "issues": ["The 4-step timeline label 'Approved' truncates to 'Approv…' at 390px width (likely existing before this change)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/sup_overview.png", ".screenshots/drafts.png", ".screenshots/owner_pending.png"],
+  "action_items": [
+    "Fix clearing Vehicle No. on supplier trips: in updateTrip send explicit null when patch has vehicleNumber '' (and no vehicleId), so the server unsets it.",
+    "Hide 'No loading point' chip on All Trips cards for material_supplier businesses.",
+    "Use supplier wording for the Add Trip header ('Loading' -> delivery wording) and the Pending empty-state text.",
+    "Optionally uppercase Vehicle No. live in onChangeText."
+  ],
+  "critical_code_review_comments": [
+    "store.updateTrip vehicleNumber denorm uses `||` fallback, so an empty string can never clear the field, and undefined is not sent over the wire.",
+    "add-trip.tsx (2659 lines), trip-overview.tsx (1103) and store.ts (4880) are far over 700 lines and should be split."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (9/10 checks passed; clearing the vehicle number failed)"},
+  "seed_data_creation": "Created TEST trip mx5sitn7-12n60ru (Rohiy, customer Roy, site 'TEST_Site Kondapur', Robo Sand) via New Trip, then deleted it via the UI (server tombstone deleted:true). Side effect: it used DC serial 016 for Rohiy's tenant.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login (landing page needs a Login tap). Supplier Mark Delivered -> /add-trip?editId=<id>. Draft edit: All Trips > trips-tab-draft > trip-row-<id> > trip-edit (mode=edit, 'Save Draft'). Opening /add-trip?editId=<draft> WITHOUT mode=edit opens Approve mode. Owner 'Start Loading' opens an in-page Loading sheet, not /add-trip. Existing Rohiy trips mx5rsour-zvqrfv4 / mx5rsoui-dm89gcb (Pandu, DC 013/014) are real data; do not touch.",
+  "rca_of_issue": "Vehicle No. clear: repro = Edit Draft with vehicle AP28CD5678 -> clear field -> Save Draft -> reopen -> still AP28CD5678 (Mongo trips.vehicleNumber unchanged). Cause in store.updateTrip denorm + JSON dropping undefined. Mitigation: explicit null."
+}

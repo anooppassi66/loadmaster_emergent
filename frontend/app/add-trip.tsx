@@ -167,6 +167,8 @@ export default function AddTripScreen() {
   // Site location text — auto-filled from the GPS Site Location pin's
   // address (first segment) or restored when editing a trip.
   const [siteLandmark, setSiteLandmark] = useState("");
+  // Material Supply: optional typed lorry number (no Vehicles module).
+  const [supVehicleNo, setSupVehicleNo] = useState("");
   // "Tap to pick a recent location" — the same picker the Create New
   // Trip page uses, brought here per client request (Oct 2026): recent
   // site texts newest-first, ✕ removes stale ones, "Type new location…"
@@ -361,7 +363,7 @@ export default function AddTripScreen() {
   };
   const scrollY = useRef(0);
   const scrollToField = (k: string) => {
-    const key = k === "dcNo" ? "date" : k === "rate" ? "quantity" : k;
+    const key = k === "dcNo" ? "date" : k === "rate" ? "quantity" : k === "purchaseRate" ? "purchaseQuantity" : k;
     const el = anchors.current[key];
     const sv: any = scrollRef.current;
     if (!el || !sv?.measureInWindow) return sv?.scrollTo?.({ y: 0, animated: true });
@@ -557,6 +559,7 @@ export default function AddTripScreen() {
       setCustomerId(t.customerId);
       setMaterialId(t.materialId);
       setVehicleId(t.vehicleId ?? null);
+      setSupVehicleNo(t.vehicleNumber || "");
       setDriverId(t.driverId ?? null);
       setDcNo(t.dcNo || "");
       setExistingGstTrip(!!t.gstTrip);
@@ -949,7 +952,14 @@ export default function AddTripScreen() {
       if (isNaN(r) || r <= 0) e.rate = "Enter a valid rate";
     }
     // Purchase qty + rate are OPTIONAL (client request, Nov 2026) — a
-    // trip can be saved with the purchase side blank.
+    // trip can be saved with the purchase side blank. Material Supply
+    // businesses (Dec 2026): both are REQUIRED — no empty purchase.
+    if (isSupplier) {
+      const pq = parseFloat(purchaseQty);
+      const pr = parseFloat(purchaseRate);
+      if (isNaN(pq) || pq <= 0) e.purchaseQuantity = "Enter purchase quantity";
+      if (isNaN(pr) || pr <= 0) e.purchaseRate = "Enter purchase rate";
+    }
     const iso = parseDate(dateText);
     if (!iso) e.date = "Enter a valid date";
     // Manual DC number (client request, Oct 2026): optional — blank means
@@ -978,6 +988,8 @@ export default function AddTripScreen() {
         "vehicle",
         "driver",
         "site",
+        "purchaseQuantity",
+        "purchaseRate",
         "quantity",
         "rate",
       ];
@@ -1017,6 +1029,7 @@ export default function AddTripScreen() {
       materialId: materialId!,
       vehicleId: vehicleId || null,
       driverId: driverId || null,
+      ...(isSupplier ? { vehicleNumber: supVehicleNo.trim().toUpperCase() || null } : {}),
       // Central DC sequence: the server issues every DC; edits never send it.
       ...(editing ? {} : { dcNo: "" }),
       ...(editing ? {} : { gstTrip }),
@@ -1314,7 +1327,11 @@ export default function AddTripScreen() {
           isApproveMode
             ? "Approve Trip"
             : isLoadingStep
-              ? "Loading"
+              ? isSupplier
+                ? "Mark Delivered"
+                : "Loading"
+              : isSupplier && editing && (existingStatus === "new" || existingStatus === "loading")
+                ? "Mark Delivered"
               : editing
                 ? existingStatus === "draft"
                   ? "Edit Draft"
@@ -1328,7 +1345,7 @@ export default function AddTripScreen() {
             ? "Enter Sale Qty & Rate to publish"
             : isLoadingStep
               ? isSupplier
-                ? "Enter trip details — sale added later"
+                ? "Enter delivery details — sale added at approval"
                 : "Capture load details — sale added later"
               : isSupervisor
                 ? "Sale details will be added by Admin"
@@ -1427,6 +1444,17 @@ export default function AddTripScreen() {
             error={errors.material}
             locked={isLoadingStep}
           />
+          {isSupplier ? (
+            <Field
+              testID="add-trip-vehicle-no"
+              icon="bus-outline"
+              label="Vehicle No. (optional)"
+              placeholder="e.g. TS31TA0524"
+              value={supVehicleNo}
+              onChangeText={setSupVehicleNo}
+              autoCapitalize="characters"
+            />
+          ) : null}
           </View>
           {canVehicles || showDriverSection ? (
           <View style={[styles.groupCard, styles.fieldCard]}>
@@ -1739,8 +1767,10 @@ export default function AddTripScreen() {
               renders the identical inputs (ⓘ info icon, M.Ton/KG unit
               toggle, Weigh Slip + Royalty / E-Way Bill photos, quantity
               & rate fields, Total Cost pill). No copies, one source. */}
+          <View ref={anchorRef("purchaseQuantity")} collapsable={false} />
           <PurchaseQuantityCard
             withIcons
+            required={isSupplier}
             showPayNow={false}
             purchaseQty={purchaseQty}
             purchaseRate={purchaseRate}
@@ -1988,7 +2018,9 @@ export default function AddTripScreen() {
                 ? "Approve & Publish"
                 : editing
                   ? existingStatus === "new" || (isSupplier && existingStatus === "loading")
-                    ? "Save & Move to Draft"
+                    ? isSupplier
+                      ? "Save as Delivered"
+                      : "Save & Move to Draft"
                     : existingStatus === "draft"
                       ? "Save Draft"
                       : "Update Trip"

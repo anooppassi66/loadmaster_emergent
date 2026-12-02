@@ -47,6 +47,13 @@ const DRIVER_STEPS = [
   { key: "approved", label: "Approved" },
 ] as const;
 
+/** Material Supply journey — no drivers / loading step. */
+const SUPPLIER_STEPS = [
+  { key: "ordered", label: "Ordered" },
+  { key: "delivered", label: "Delivered" },
+  { key: "approved", label: "Approved" },
+] as const;
+
 export function TripStatusTimeline({
   status,
   testID,
@@ -60,10 +67,46 @@ export function TripStatusTimeline({
   /** "driver" renders Assigned → Loading → Delivered → Approved and keeps
    *  the full green bar on approved (published) trips. Default is the
    *  admin/supervisor 3-step Loading → Completed → Draft view. */
-  variant?: "default" | "driver";
+  variant?: "default" | "driver" | "supplier";
 }) {
   const st = status || "new";
 
+  if (variant === "supplier") {
+    if (st === "cancelled") return null;
+    // Material Supply: Ordered → Delivered → Approved. new/loading =
+    // ordered; completed/draft = delivered (approval pending);
+    // published = approved.
+    const doneCount = st === "published" ? 3 : st === "completed" || st === "draft" ? 2 : 1;
+    return (
+      <View style={styles.wrap} testID={testID}>
+        {SUPPLIER_STEPS.map((s, i) => {
+          const done = i < doneCount;
+          const active = i === doneCount;
+          const pending = active && s.key === "approved";
+          return (
+            <Fragment key={s.key}>
+              {i > 0 ? <View style={[styles.connector, i < doneCount && styles.connectorDone]} /> : null}
+              <View style={styles.step} testID={testID ? `${testID}-${s.key}` : undefined}>
+                <View style={[styles.dot, done && styles.dotDone, active && styles.dotActive, pending && styles.dotPending]}>
+                  {done ? (
+                    <Ionicons name="checkmark" size={9} color="#FFFFFF" />
+                  ) : active ? (
+                    <View style={[styles.dotActiveInner, pending && styles.dotPendingInner]} />
+                  ) : null}
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.stepLabel, done && styles.stepLabelDone, active && styles.stepLabelActive, pending && styles.stepLabelPending]}
+                >
+                  {s.label}
+                </Text>
+              </View>
+            </Fragment>
+          );
+        })}
+      </View>
+    );
+  }
   if (variant === "driver") {
     if (st === "cancelled") return null;
     // new=assigned done; loading=loading done; completed/draft=delivered
