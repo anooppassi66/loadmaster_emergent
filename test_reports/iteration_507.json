@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the App Lock fix that keeps sheets, modals, popups and toasts from showing above the PIN screen. Logged in as Rohiy (7373737373/2288) at 390x844. To simulate leaving the app, the test faked document.visibilityState hidden → visible and moved Date.now forward. RESULTS: (1) Trip row sheet (trip-row-sheet) for a published trip: with the sheet open, coming back after 31s showed the PIN screen (applock-screen). The sheet, its backdrop and its text ('Draft Trip'/'Add Sale') were not in the DOM at all. After PIN 2288 the same sheet came back. (2) Draft Trip sheet (Drafts → row, with Add Sale/Edit/Delete): hidden while locked and back after unlock. (3) Quick Sale sheet: hidden while locked and back after unlock. A rate typed before the lock (777) was kept, and so was the amount. (4) Language sheet in Profile: hidden while locked and back after unlock. (5) The 'Turn off App Lock?' confirm popup (appAlert/confirmDestructive): its text was not in the DOM while locked. It came back after unlock and Cancel worked. (6) Toasts: the 'App Lock turned on' toast did not show over the PIN screen that appears right after enabling, and showed after unlock. (7) Existing rules still work: returning after 10s did NOT lock, returning after 31s locked, a reload (cold start) showed the PIN, and a wrong PIN (1111) showed applock-error and kept the sheet hidden. (8) With the app unlocked, the Parties filter sheet, Quick Sale sheet, language sheet and row sheet all open and close normally (backdrop tap). No page errors and no crashes. App Lock was turned OFF again at the end of every run (localStorage gsm:app_lock_enabled_users = []). No data was changed (Quick Sale closed without saving). Minor issues: GlobalLoadingOverlay still uses RN Modal directly, so it is not lock-aware. The screen under the lock can still take keyboard focus (on web, Tab focused trips-month-prev while locked). No deprecated Expo packages were found in the files reviewed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "GlobalLoadingOverlay", "issue": "Uses react-native Modal directly instead of AppModal / useAppLocked, so the loading popup (spinner + message) can still be drawn above the PIN screen if a global loading process is active while locked. It shows little data, but it breaks the 'only PIN visible' rule. Reference: /app/frontend/src/GlobalLoadingOverlay.tsx:2,47"},
+      {"component": "AppLockGate a11y/focus", "issue": "The screen under the lock overlay stays in the focus and accessibility tree. On web, pressing Tab while locked focused trips-month-prev, a control under the PIN screen. On native, screen readers could reach it too because there is no importantForAccessibility='no-hide-descendants' / accessibilityElementsHidden on the children while locked. This is older behaviour, not a regression. Reference: /app/frontend/src/AppLock.tsx:460-466"}
+    ]
+  },
+  "test_report_links": [".screenshots/03_locked_with_sheet.jpg", ".screenshots/04_unlocked_sheet_back.jpg", ".screenshots/06_locked_popup.jpg", ".screenshots/07_draft_sheet_back.jpg"],
+  "action_items": [
+    "Optional: make GlobalLoadingOverlay lock-aware: return null, or hide its Modal, while useAppLocked() is true.",
+    "Optional: while locked, wrap AppLockGate children with importantForAccessibility='no-hide-descendants' + accessibilityElementsHidden (and on web aria-hidden/inert) so focus and screen readers can't reach the screen under the lock."
+  ],
+  "critical_code_review_comments": [
+    "appLockState + AppModal (visible && !locked) + LockAwareOutlet are clean, and the parent's visible prop is untouched, so sheets come back after unlock. Form state lives outside the Modal content (e.g. QuickSaleSheet), so it survives the hide.",
+    "The global-loading-blocker View (pre-delay) also renders above the lock, but it is invisible and only blocks taps for a short time."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all requested flows pass; 2 minor non-blocking findings)"},
+  "seed_data_creation": "None. No data was changed; App Lock was set back to OFF for Rohiy.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Simulate leaving the app on web by overriding document.visibilityState to hidden, dispatching visibilitychange, then patching Date.now (+31000) and dispatching visible. page.goto() is a full reload, so with App Lock ON it shows the PIN (cold start). The App Lock setting lives only in localStorage (gsm:app_lock_enabled_users), so each fresh browser context starts with it OFF. Turning it ON shows the PIN at once. Turning it OFF needs the 'Turn Off' confirm. The Drafts chip is reached via get_by_text('Drafts')."
+}

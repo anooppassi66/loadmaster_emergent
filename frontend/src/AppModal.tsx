@@ -7,6 +7,7 @@ import {
   useOverlayLayer,
 } from "./OverlayPortal";
 import { useIsEdgeToEdge } from "./useBottomGuard";
+import { useAppLocked } from "./appLockState";
 
 /**
  * Drop-in replacement for react-native's <Modal>. Adds an overlay outlet
@@ -22,6 +23,9 @@ export function Modal({
   avoidKeyboard?: boolean;
 }) {
   const layer = useOverlayLayer();
+  // PIN lock up → every modal/sheet hides (comes back after unlock, the
+  // parent's `visible` prop is untouched).
+  const appLocked = useAppLocked();
   // Letterboxed shell (some Expo Go devices: system bars sit OUTSIDE the
   // app view, insets report 0). A translucent modal would still draw
   // under the camera cut-out / nav bar there with nothing padding it, so
@@ -32,7 +36,7 @@ export function Modal({
       ? { ...props, statusBarTranslucent: false, navigationBarTranslucent: false }
       : props;
   return (
-    <RNModal {...fixed}>
+    <RNModal {...fixed} visible={fixed.visible !== false && !appLocked}>
       <OverlayLayerProvider
         value={{ depth: layer.depth + 1, inside: layer.inside }}
       >
@@ -46,7 +50,7 @@ export function Modal({
         ) : (
           children
         )}
-        {props.visible !== false ? <OverlayOutlet /> : null}
+        {props.visible !== false && !appLocked ? <OverlayOutlet /> : null}
       </OverlayLayerProvider>
     </RNModal>
   );

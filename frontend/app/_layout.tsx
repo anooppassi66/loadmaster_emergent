@@ -24,6 +24,7 @@ import { GlobalLoadingOverlay } from "../src/GlobalLoadingOverlay";
 import { OfflineBanner } from "../src/OfflineBanner";
 import { ActionPopupHost } from "../src/ActionPopup";
 import { OverlayOutlet } from "../src/OverlayPortal";
+import { useAppLocked } from "../src/appLockState";
 import { AuthProvider, hasAccess, useAuth } from "../src/auth";
 import { FirstLanguagePrompt } from "../src/LanguageSheet";
 import { BootLoader } from "../src/BootLoader";
@@ -517,11 +518,18 @@ export default function RootLayout() {
           <ActionPopupHost />
           {/* Base overlay layer — toasts / alerts land here when no
               Modal is open; otherwise in the top-most Modal's outlet. */}
-          <OverlayOutlet />
+          <LockAwareOutlet />
           <GlobalLoadingOverlay />
         </ToastProvider>
         </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** Root toast/alert outlet — hidden while the PIN lock is showing so no
+ *  popup or data is drawn above the lock screen. */
+function LockAwareOutlet() {
+  const locked = useAppLocked();
+  return locked ? null : <OverlayOutlet />;
 }

@@ -18,6 +18,7 @@ import { verifyPinLocal } from "./pinHash";
 import { authenticateBiometric, biometricLabel, isBiometricEnabled } from "./biometric";
 import { useRouter } from "expo-router";
 import { isAppLockEnabled, subscribeAppLockChange } from "./appLockSetting";
+import { setAppLocked } from "./appLockState";
 
 /**
  * ---- Trusted-native-transition suppression ---------------------------
@@ -322,6 +323,11 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     !sessionUnlocked &&
     trustedChecked;
 
+  // Broadcast so every Modal / popup outlet hides while locked.
+  useEffect(() => {
+    setAppLocked(!!locked);
+  }, [locked]);
+
   // Smooth exit: the lock sheet fades out (150ms) instead of vanishing.
   const [lockFading, setLockFading] = useState(false);
   const lockOpacity = useRef(new Animated.Value(1)).current;
@@ -452,7 +458,17 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   // shift the underlying layout.
   return (
     <View style={{ flex: 1 }}>
-      {children}
+      {/* Content under the lock: always the same flex:1 wrapper (layout-
+          invariant), but hidden from screen readers / focus while locked. */}
+      <View
+        style={{ flex: 1 }}
+        importantForAccessibility={locked ? "no-hide-descendants" : "auto"}
+        accessibilityElementsHidden={!!locked}
+        // Web: make everything underneath non-focusable while locked.
+        {...(Platform.OS === "web" ? ({ inert: locked ? true : undefined } as any) : null)}
+      >
+        {children}
+      </View>
       {ready && user && (locked || lockFading) ? (
         <Animated.View
           testID="applock-screen"

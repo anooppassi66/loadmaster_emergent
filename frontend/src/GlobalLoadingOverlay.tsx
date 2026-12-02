@@ -3,6 +3,7 @@ import { ActivityIndicator, Animated, Modal, StyleSheet, View } from "react-nati
 import { AppText as Text } from "./AppText";
 import { colors, radius, spacing } from "./theme";
 import { useActiveLoading } from "./globalLoading";
+import { useAppLocked } from "./appLockState";
 
 /** Delay before the card appears, so instant actions never flash it. */
 const SHOW_DELAY_MS = 300;
@@ -14,6 +15,7 @@ const SHOW_DELAY_MS = 300;
  */
 export function GlobalLoadingOverlay() {
   const active = useActiveLoading();
+  const appLocked = useAppLocked();
   const [visible, setVisible] = useState(false);
   const [message, setMessage] = useState("Please wait...");
   const fade = useRef(new Animated.Value(0)).current;
@@ -38,6 +40,8 @@ export function GlobalLoadingOverlay() {
   }, [!!active]);
 
   if (!active) return null;
+  // PIN lock showing → nothing (not even the spinner) above it.
+  if (appLocked) return null;
   // Before the delay: an invisible layer just blocks taps. After: a
   // transparent Modal so the popup also shows above open sheets.
   if (!visible) {

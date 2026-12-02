@@ -1,5 +1,6 @@
 import React from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { PickerModal } from "./Picker";
 import { useToast } from "./Toast";
