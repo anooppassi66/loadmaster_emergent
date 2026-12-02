@@ -4970,3 +4970,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Unified Parties page (Dec 2026, iteration 493)
 - Customers & Suppliers share structure: tabs with counts, PartySummaryStrip (You'll Get / You'll Pay · N due, tap = due filter), chips, search + sort, shared 2-line CustomerCard (variant supplier → "To Pay" amber; customer → "To Collect"). FAB "Add Customer"/"Add Supplier". Supplier ledger uses TxnFilter dropdown (All/Purchases/Payments).
+
+## Unified ledger cards (Dec 2026, iterations 494–495)
+- Customer & Supplier ledgers: centered date dividers, 3-line cards (title 15/700, sub 13/500 lh19, meta 12.5), right column min 104 with amount 15.5/800. DC chip moved to line 2. Supplier rows show entry time; summary values sized by length (+ narrow-screen reduction).

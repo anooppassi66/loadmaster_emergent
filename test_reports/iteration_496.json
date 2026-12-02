@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only second retest of the 3 iteration-495 ledger-card fixes, at 320x700 and 390x844. ALL PASS. (1) Supplier summary (TEST_ supplier): at 320, Purchases '₹2,05,979.50' renders at 9px and fits exactly (62/62px in a 78px cell); Opening '₹0' and Paid '₹50,000' fit at 12px; the labels Opening/Purchases/Paid (11.5px) fit with no cut. At 390, Purchases shows at 11px and the others at 14px, all fully visible. (2) Customer Bal at 320: Murli 'Bal ₹16,05,661.20' and 'Bal ₹15,85,661.20' shrink to 11.5px and fit (100/100); Avanthika 'Bal ₹1,32,700.80' fits (105/105); all Twins Bal values fit. Amounts and Overdue pills are fully visible. Material names wrap (e.g. '20MM / Aggregate'), and the DC chip and 'qty × rate' show in full. (3) Site gap: at 390, the site Text width equals its text width (Miyapur 48/48, Kondapur 58/58, Appa junction 82/82) with a 3px gap before ' · time', on the same line, with no cut. At 320, the time wraps to the next line in full. TEST_ data was deleted by id (each delete returned 200). No real data was touched.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Supplier Details 320px", "issues": ["The Purchases value is 9px when it is 12+ characters long. It fits, but it is small for readability (cosmetic, optional)."]},
+      {"screen": "Customer Details 320px (cosmetic, carried over / out of scope)", "issues": ["When the time wraps it starts with a leading '· ' ('· 2:40 AM') on its own line.", "Out of scope and still cut: summary 'Opening …', '₹15,25,…', '₹85,511…', '₹1,32,70…'; payment title 'Received ·…'; and the sub line 'PhonePe • Account …'.", "Supplier at 320: the 'GST Invoic…' button label is still cut by 2px."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter494_ledger_cards.py"],
+  "action_items": [
+    "None required for the 3 fixes under test.",
+    "Optional: drop the leading ' · ' when the time wraps to its own line at 320, and fix the carried-over cuts at 320 (summary cells, payment title/sub, GST Invoices label)."
+  ],
+  "critical_code_review_comments": ["customer/[id].tsx is still about 4.2k lines. Extract the ledger card and summary cell into shared components."],
+  "updated_files": [],
+  "success_rate": {"frontend": "100% of in-scope checks (supplier summary at 320/390, customer Bal/amount/pill/material/qty at 320, no site gap at 390)"},
+  "seed_data_creation": "Created through the helper seed: supplier TEST_sup_afda70c1, purchases TEST_sp_8433e5c8 and TEST_sp_9f82c1bd, payment TEST_pay_2e74d344. All were deleted by id (200). The follow-up GET /customers/{id} returns 405 because there is no single-GET route.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Export EXPO_PUBLIC_BACKEND_URL before running the helper. Murli mwyf1tlp-q9lch97 (Task), Twins mvlxy911-bn785vg and Avanthika mvmao24v-fo9x7gt (Ravi). Detect cuts with scrollWidth > clientWidth on div[dir=auto]. In trip-site-<id>, the first div[dir=auto] is the location icon glyph, so use the last two for site and time.",
+  "rca_of_issue": ""
+}

@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only retest of the 2 ledger-card fixes from iteration 494, at 390x844 and 320x700. FIX 1, supplier summary. PASS at 390: Purchases '₹2,05,979.50' is fully visible at 11px (82/82px). FAIL at 320: the cell is only 58px wide, so the value is still cut (scrollWidth 73 > clientWidth 58) and shows '₹2,05,9…'. The 'Purchases' label is cut by 2px as well. Supplier rows PASS at both widths: title, sub and note wrap to 2 lines, 'Qty: 115.131 × ₹1,750' is fully visible, and the amount '+ ₹2,01,479.50' and Bal are fully visible. FIX 2, customer trip cards at 320. Mostly PASS for Twins, Avanthika and Murli: the full material name shows, the DC chip and qty × rate show in full (e.g. '24.88 × ₹890' 83/83), the site name shows in full, and the time wraps to the next line in full. The amount and the status pill are visible. NEW REGRESSION at 320: right column maxWidth '42%' (about 110px) is 1px too narrow for 'Bal ₹16,05,661.20' and 'Bal ₹15,85,661.20' on Murli, so they ellipsize to 'Bal ₹16,05,661.…'. Regression check at 390 PASS: all three customers show the clean 3-line layout with no cut text. There is one cosmetic regression at 390: the site Text minWidth 60 leaves a visible gap after short site names ('Miyapur    · 2:40 AM'). Still cut at 320 (known from iteration 494, not part of this fix): customer payment titles ('Received ·…'), the payment sub line ('PhonePe • Account …'), and the customer summary values ('₹15,25,…', '₹85,511…', '₹1,32,70…', 'Opening …'). TEST_ supplier, 2 purchases and 1 payment were deleted by id. No real data was touched, including trip mx0qw5rz-7uvh8kw.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Supplier summary Purchases cell at 320px", "issue": "The cell is 58px wide. Even at 11px, '₹2,05,979.50' needs 73px, so it shows '₹2,05,9…'. The 'Purchases' label is also cut (58/60). It is fine at 390. Fix ideas: allow fontSize down to about 9 for length ≥ 12 at narrow widths, scale by window width, or stack the 3 cells / give the value cell more width. Reference: /app/frontend/app/supplier/[id].tsx:313", "testID": "supplier-summary", "priority": "MEDIUM"},
+      {"component": "Customer card Bal at 320px (regression)", "issue": "cardBodyRight maxWidth '42%' caps the column at 110px, but 'Bal ₹16,05,661.20' needs 111px, so it ellipsizes ('Bal ₹16,05,661.…'). Seen on Murli rows (payment and Robo Sand trip). Raise the cap (e.g. 45%), drop maxWidth when the left column has wrapped, or reduce the Bal fontSize for long values. Reference: /app/frontend/app/customer/[id].tsx:3585, 1821", "testID": "ledger-row-<id>", "priority": "MEDIUM"},
+      {"component": "Customer trip site minWidth 60", "issue": "On 390 too, short site names ('Miyapur') are padded to 60px, which leaves a visible gap before '· 2:40 AM'. Use minWidth only when the text can shrink (e.g. flexBasis auto with minWidth: Math.min(60, measured)) or drop minWidth and rely on flexWrap. Reference: /app/frontend/app/customer/[id].tsx:1799", "testID": "trip-site-<id>", "priority": "LOW"},
+      {"component": "Customer payment card at 320px (carried over)", "issue": "'Received · #052' is cut to 'Received ·…' and 'PhonePe • Account transfer' to 'PhonePe • Account …'. Reference: /app/frontend/app/customer/[id].tsx payment title/sub", "testID": "ledger-row-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details 320px summary (carried over)", "issues": ["Opening/Sales values are still cut: '₹15,25,…', '₹85,511…' (Murli) and '₹1,32,70…' (Avanthika). The 'Opening Dr' label is cut to 'Opening …'."]},
+      {"screen": "Supplier Details 320px", "issues": ["The 'GST Invoices' button label is cut to 'GST Invoic…'.", "The header name 'TEST_Ledger Card Supplier' is ellipsized. This is expected."]}
+    ],
+    "react_native_issues": [
+      {"component": "adjustsFontSizeToFit on web", "issue": "This prop has no effect on react-native-web, so the length-based fontSize fallback is the only sizing on web. Reference: /app/frontend/app/supplier/[id].tsx:313"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter494_ledger_cards.py"],
+  "action_items": [
+    "Supplier summary at 320: '₹2,05,979.50' is still cut in the 58px cell. Scale fontSize by the available width (e.g. use useWindowDimensions to go to 9–10px when width < 360), or change the cell layout.",
+    "Customer cardBodyRight maxWidth '42%' cuts 'Bal ₹16,05,661.20' by 1px at 320. Loosen the cap or shrink the Bal font for long values.",
+    "Remove the fixed minWidth 60 gap after short site names (visible at 390).",
+    "Optional (carried over): payment title receipt number and customer summary values at 320."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx is 4236 lines and supplier/[id].tsx is 746 lines. Extract a shared LedgerCard and a SummaryCell with one fitting rule."
+  ],
+  "updated_files": [],
+  "success_rate": {"frontend": "80% (supplier 390 summary and rows at both widths pass; customer 320 material/qty/site/time pass; customer 390 regression pass; supplier summary 320 still cut; new Bal cut at 320 on large balances)"},
+  "seed_data_creation": "Created through helper_iter494_ledger_cards.py seed and deleted by id with 'delete': supplier TEST_sup_bf1a6dbd, purchases TEST_sp_251d8562 and TEST_sp_d920b087, payment TEST_pay_ad30bdf9. Each delete returned 200.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the helper with EXPO_PUBLIC_BACKEND_URL exported (the frontend .env key). Ravi: Twins mvlxy911-bn785vg, Avanthika mvmao24v-fo9x7gt. Task: Murli mwyf1tlp-q9lch97. Murli has the largest balances (Bal ₹16,05,661.20), so use it to check the right-column width at 320. Detect cuts with scrollWidth > clientWidth on div[dir=auto].",
+  "rca_of_issue": "Supplier 320: 3 summary cells share about 190px, giving 58px each, and an 11px mono '₹2,05,979.50' is about 73px wide. Customer Bal: maxWidth 42% of about 262px card body is 110px, against a 111px Bal text, so numberOfLines=1 ellipsizes."
+}

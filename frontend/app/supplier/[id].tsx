@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { PayAmountCard, PayMethodChips, standardPayOptions } from "../../src/PaymentUI";
 import React, { useCallback, useMemo, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../../src/AppText";
 import { ScreenHeader } from "../../src/ScreenHeader";
@@ -26,6 +26,7 @@ import {
 } from "../../src/store";
 import { ActionSheet } from "../../src/ActionSheet";
 import type { SupplierLedgerRow } from "../../src/store";
+import { fmtTime } from "../../src/dateFormat";
 import type { Customer } from "../../src/types";
 import { PAYMENT_METHODS } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
@@ -71,6 +72,7 @@ export default function SupplierDetailScreen() {
   const [led, setLed] = useState<Awaited<ReturnType<typeof getSupplierLedger>> | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [filterOpen, setFilterOpen] = useState(false);
+  const winW = useWindowDimensions().width;
   const [menuOpen, setMenuOpen] = useState(false);
   const [delOpen, setDelOpen] = useState(false);
   // Pay sheet (new or editing an existing payment).
@@ -307,8 +309,9 @@ export default function SupplierDetailScreen() {
               ] as const
             ).map(([l, v]) => (
               <View key={l} style={styles.sumCell}>
-                <Text style={styles.cellLbl}>{l}</Text>
-                <Text style={styles.cellVal}>{rs(v)}</Text>
+                <Text style={styles.cellLbl} numberOfLines={1}>{l}</Text>
+                {/* Always one line — font shrinks instead of wrapping. */}
+                <Text style={[styles.cellVal, { fontSize: Math.max(9, (rs(v).length > 11 ? 11 : rs(v).length > 10 ? 12 : rs(v).length > 8 ? 13 : 14) - (winW < 360 ? 2 : 0)) }]} numberOfLines={1} ellipsizeMode="clip" adjustsFontSizeToFit minimumFontScale={0.6}>{rs(v)}</Text>
               </View>
             ))}
           </View>
@@ -368,10 +371,17 @@ export default function SupplierDetailScreen() {
         ) : (
           groups.map((g) => (
             <View key={g.day}>
-              <Text style={styles.groupHdr}>{fmtGroup(g.day)}</Text>
+              {/* Centered date with side lines — same as Customer ledger. */}
+              <View style={styles.dayDivider}>
+                <View style={styles.dayDividerLine} />
+                <Text style={styles.groupHdr}>{fmtGroup(g.day)}</Text>
+                <View style={styles.dayDividerLine} />
+              </View>
               <View style={styles.list}>
                 {g.rows.map((r, i) => {
                   const out = r.amount < 0;
+                  const ct = r.createdAt ? new Date(r.createdAt) : null;
+                  const time = ct && !isNaN(ct.getTime()) ? fmtTime(ct) : "";
                   return (
                     <Pressable
                       key={r.id}
@@ -387,9 +397,10 @@ export default function SupplierDetailScreen() {
                         />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={styles.rowTitle} numberOfLines={1}>{r.title}</Text>
-                        {r.sub ? <Text style={styles.rowSub} numberOfLines={1}>{r.sub}</Text> : null}
-                        {r.extra ? <Text style={styles.rowSub} numberOfLines={1}>{r.extra}</Text> : null}
+                        <Text style={styles.rowTitle} numberOfLines={2}>{r.title}</Text>
+                        {r.sub ? <Text style={styles.rowSub} numberOfLines={2}>{r.sub}</Text> : null}
+                        {r.extra ? <Text style={styles.rowSub} numberOfLines={2}>{r.extra}</Text> : null}
+                        {time ? <Text style={styles.rowTime} numberOfLines={1}>{time}</Text> : null}
                       </View>
                       {r.photo ? (
                         <Pressable
@@ -402,11 +413,11 @@ export default function SupplierDetailScreen() {
                           <Ionicons name="attach" size={18} color={colors.brandPrimary} />
                         </Pressable>
                       ) : null}
-                      <View style={{ alignItems: "flex-end" }}>
-                        <Text style={[styles.rowAmt, { color: out ? colors.success : colors.onSurface }]}>
+                      <View style={styles.rowRight}>
+                        <Text style={[styles.rowAmt, { color: out ? colors.success : colors.onSurface }]} numberOfLines={1}>
                           {out ? "− " : "+ "}{rs(r.amount)}
                         </Text>
-                        <Text style={styles.rowBal}>Bal {rs(r.balance)}{r.balance < 0 ? " Adv" : ""}</Text>
+                        <Text style={styles.rowBal} numberOfLines={1}>Bal {rs(r.balance)}{r.balance < 0 ? " Adv" : ""}</Text>
                       </View>
                     </Pressable>
                   );
@@ -685,21 +696,25 @@ const styles = StyleSheet.create({
   sumLbl: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
   sumAmt: { fontFamily: monoFont, fontSize: 26, fontWeight: "800", color: colors.warningStrong, marginTop: 4 },
   sumRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
-  sumCell: { flex: 1, padding: 10, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
-  cellLbl: { fontSize: 12, color: colors.muted },
+  sumCell: { flex: 1, paddingVertical: 10, paddingHorizontal: 8, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
+  cellLbl: { fontSize: 11.5, color: colors.muted },
   cellVal: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
   lastPaid: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.md },
   lastPaidText: { fontSize: 12, color: colors.muted },
   tabsWrap: { marginTop: spacing.lg, marginBottom: spacing.xs },
-  groupHdr: { fontSize: 12, fontWeight: "700", color: colors.muted, marginTop: spacing.md, marginBottom: 6, textTransform: "uppercase" },
+  dayDivider: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 20, marginBottom: 10 },
+  dayDividerLine: { flex: 1, height: 1, backgroundColor: colors.divider },
+  groupHdr: { fontSize: 12, fontWeight: "700", letterSpacing: 1, color: colors.muted, textTransform: "uppercase" },
   list: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: spacing.md, paddingVertical: 12, minHeight: 56 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: spacing.md, paddingVertical: 13, minHeight: 68 },
+  rowRight: { alignItems: "flex-end", flexShrink: 0, minWidth: 104 },
+  rowTime: { fontSize: 12.5, lineHeight: 18, color: colors.muted, marginTop: 3 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
-  dot: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
-  rowTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
-  rowSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  rowAmt: { fontFamily: monoFont, fontSize: 14, fontWeight: "800" },
-  rowBal: { fontFamily: monoFont, fontSize: 12, color: colors.muted, marginTop: 2 },
+  dot: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  rowTitle: { fontSize: 15, lineHeight: 20, fontWeight: "700", color: colors.onSurface },
+  rowSub: { fontSize: 13, lineHeight: 19, fontWeight: "500", color: colors.onSurfaceSecondary, marginTop: 3 },
+  rowAmt: { fontFamily: monoFont, fontSize: 15.5, lineHeight: 21, fontWeight: "800" },
+  rowBal: { fontFamily: monoFont, fontSize: 12.5, color: colors.muted, marginTop: 3 },
   footer: {
     position: "absolute",
     left: 0,
