@@ -363,10 +363,14 @@ export default function CustomersScreen() {
         onScroll={fab.onScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
+        // Footer grows to the bottom so the skyline road meets the tab bar.
+        ListFooterComponentStyle={{ flexGrow: 1, justifyContent: "flex-end" }}
         contentContainerStyle={{
+          flexGrow: 1,
           paddingHorizontal: spacing.lg,
           // Room so the last card can scroll clear of the floating button.
-          paddingBottom: isSupervisor ? spacing.xl : 96,
+          // With the skyline footer the road sits flush on the tab bar.
+          paddingBottom: filtered.length ? 0 : isSupervisor ? spacing.xl : 96,
         }}
         ListEmptyComponent={
           // Skeleton until the first fetch answers — the empty copy

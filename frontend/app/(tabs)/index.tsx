@@ -649,7 +649,10 @@ export default function HomeScreen() {
       <ScrollView
         onScroll={onScrollAnimated}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingBottom: spacing.xl + 80 /* room for Notes FAB */ }}
+        // No bottom padding: the skyline is the last element and its road
+        // sits flush on the tab bar. flexGrow + marginTop:auto keep it
+        // pinned to the bottom when the content is short.
+        contentContainerStyle={{ flexGrow: 1 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
       >
         {/* Scrollable hero body — stats only (admin / super admin). The
@@ -1272,7 +1275,8 @@ export default function HomeScreen() {
         </>
         ) : null}
         {/* Decorative site skyline — calm end of the page. */}
-        <SiteSkyline style={{ marginTop: spacing.xl }} />
+        <View style={{ flexGrow: 1, minHeight: spacing.sm }} />
+        <SiteSkyline height={170} />
       </ScrollView>
       {isSuperAdmin ? (
         <TenantSwitchSheet

@@ -84,7 +84,8 @@ export function SupplierList() {
     <FlatList
       data={shown}
       keyExtractor={(r) => r.s.id}
-      contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: insets.bottom + 40 }}
+      ListFooterComponentStyle={{ flexGrow: 1, justifyContent: "flex-end" }}
+      contentContainerStyle={{ flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: shown.length ? 0 : insets.bottom + 40 }}
       ListFooterComponent={shown.length ? <SiteSkyline animated={false} height={110} style={{ marginHorizontal: -spacing.lg, marginTop: spacing.lg }} /> : null}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />
