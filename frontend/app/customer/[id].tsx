@@ -222,6 +222,8 @@ export default function CustomerLedgerScreen() {
   const [convertInvDate, setConvertInvDate] = useState("");
 
   const [rowSheet, setRowSheet] = useState<{ open: boolean; row?: Row }>({ open: false });
+  // Draft invoice tap → compact sheet: Mark & Send / Edit Draft.
+  const [draftSheet, setDraftSheet] = useState<QuoteRecord | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelCustomer, setConfirmDelCustomer] = useState(false);
   const [confirmDelRow, setConfirmDelRow] = useState<{ open: boolean; row?: Row }>({ open: false });
@@ -366,6 +368,46 @@ export default function CustomerLedgerScreen() {
     if (flashTimer.current) clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setFlashId((c) => (c === rid ? null : c)), NEW_TRIP_FLASH_MS + 500);
   }, []);
+
+  // Draft → Sent straight from the ledger (same rules as the Invoices
+  // page): incomplete drafts are sent to Edit first; otherwise confirm.
+  const onMarkDraftSent = (rec: QuoteRecord) => {
+    const issues: string[] = [];
+    if (!rec.customerId && !(rec.billToName || "").trim()) issues.push("Customer");
+    if (!(rec.number || "").trim()) issues.push("Invoice number");
+    if (!rec.date) issues.push("Invoice date");
+    const items = rec.items || [];
+    const good = items.filter((it) => (Number(it.qty) || 0) > 0 && (Number(it.rate) || 0) > 0);
+    if (!good.length || good.length !== items.length) issues.push("Items (quantity & rate above 0)");
+    if (!rec.billOfSupply && biz && !(biz.gstin || "").trim()) issues.push("Your business GSTIN");
+    if (issues.length) {
+      appAlert("Fill these details first", `Before sending ${formatInvNo(rec.number)}:\n• ${issues.join("\n• ")}`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Edit Draft", onPress: () => router.push(`/quote?editId=${rec.id}&customerId=${id}` as any) },
+      ]);
+      return;
+    }
+    appAlert(
+      "Mark & Send?",
+      `${formatInvNo(rec.number)} will be added to ${rec.billToName || customer?.name || "the customer"}'s balance and the GST report.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Mark & Send",
+          onPress: async () => {
+            try {
+              await saveQuote({ ...rec, status: "sent" });
+              toast.success(`${formatInvNo(rec.number)} marked as Sent — added to balance`);
+              flashRow(rec.id);
+            } catch (e: any) {
+              toast.show(e?.message || "Couldn't mark as Sent", "error");
+            }
+            load();
+          },
+        },
+      ],
+    );
+  };
   const scrollRef = useRef<ScrollView>(null);
   const contentRef = useRef<View>(null);
   const highlightUsedRef = useRef(false);
@@ -1687,7 +1729,7 @@ export default function CustomerLedgerScreen() {
                       testID={isDraft ? `ledger-draft-${row.id}` : `ledger-row-${row.id}`}
                       onPress={() =>
                         isDraft
-                          ? router.push(`/quote?editId=${row.id}&customerId=${id}` as any)
+                          ? setDraftSheet(row as QuoteRecord)
                           : row.kind === "payment" && (row as any).isCreditNote
                           ? setCnInvoice(invoices.find((q) => q.id === (row as Payment).invoiceId) || null)
                           : setRowSheet({ open: true, row })
@@ -2633,6 +2675,32 @@ export default function CustomerLedgerScreen() {
         }}
       />
 
+      {/* Draft invoice sheet — same compact popup as live invoices. */}
+      <ActionSheet
+        testID="draft-invoice-sheet"
+        visible={!!draftSheet}
+        onClose={() => setDraftSheet(null)}
+        title={draftSheet ? `Draft ${formatInvNo(draftSheet.number)}  ${formatCurrency(draftSheet.total)}` : "Draft"}
+        subtitle={draftSheet ? formatDate(draftSheet.date) : undefined}
+        actions={[
+          {
+            key: "send",
+            label: "Mark & Send",
+            ionicon: "send-outline",
+            tone: "brand" as const,
+            testID: "draft-mark-send",
+            onPress: () => draftSheet && onMarkDraftSent(draftSheet),
+          },
+          {
+            key: "edit",
+            label: "Edit Draft",
+            ionicon: "create-outline",
+            tone: "brand" as const,
+            testID: "draft-edit",
+            onPress: () => draftSheet && router.push(`/quote?editId=${draftSheet.id}&customerId=${id}` as any),
+          },
+        ]}
+      />
       {/* Row edit/delete sheet */}
       <ActionSheet
         testID="ledger-row-sheet"
