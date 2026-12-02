@@ -120,6 +120,9 @@ export default function AddTripScreen() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   // Track existing status for edit mode (used for approve flow)
   const [existingStatus, setExistingStatus] = useState<"new" | "loading" | "draft" | "published" | undefined>(undefined);
+  // Material Supply: purchase is mandatory only on the Assign Trip flow
+  // (Mark Delivered from a New/Loading trip). Manual entry = optional.
+  const purchaseRequired = isSupplier && (existingStatus === "new" || existingStatus === "loading");
   // "approve mode" = admin opens a draft to approve it. "Edit Draft"
   // passes mode=edit → plain edit; the trip stays a draft.
   const isApproveMode = editing && existingStatus === "draft" && !isSupervisor && params.mode !== "edit";
@@ -953,8 +956,9 @@ export default function AddTripScreen() {
     }
     // Purchase qty + rate are OPTIONAL (client request, Nov 2026) — a
     // trip can be saved with the purchase side blank. Material Supply
-    // businesses (Dec 2026): both are REQUIRED — no empty purchase.
-    if (isSupplier) {
+    // (Dec 2026): REQUIRED only when completing an Assigned trip (Mark
+    // Delivered from a New/Loading trip). Manual entry stays optional.
+    if (purchaseRequired) {
       const pq = parseFloat(purchaseQty);
       const pr = parseFloat(purchaseRate);
       if (isNaN(pq) || pq <= 0) e.purchaseQuantity = "Enter purchase quantity";
@@ -1770,7 +1774,7 @@ export default function AddTripScreen() {
           <View ref={anchorRef("purchaseQuantity")} collapsable={false} />
           <PurchaseQuantityCard
             withIcons
-            required={isSupplier}
+            required={purchaseRequired}
             showPayNow={false}
             purchaseQty={purchaseQty}
             purchaseRate={purchaseRate}

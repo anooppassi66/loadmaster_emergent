@@ -1587,9 +1587,7 @@ export default function TripsScreen() {
                   ? "date"
                   : !((t as any).siteLandmark || (t as any).siteLocation || (t as any).deliveryAddress)
                     ? "site location"
-                    : isSupplier && !(Number(t.purchaseQuantity) > 0 && Number(t.purchaseRate) > 0)
-                      ? "purchase quantity & rate"
-                      : null;
+                    : null;
           if (missing) {
             toast.error(`Add ${missing} first`);
             setSaleTrip(null);
