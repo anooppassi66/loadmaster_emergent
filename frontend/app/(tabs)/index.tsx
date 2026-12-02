@@ -452,7 +452,7 @@ export default function HomeScreen() {
         // Solid brand top that flows straight into the hero's vertical
         // gradient below — one continuous navy surface, no two-tone
         // seam between header and hero on any screen size.
-        colors={[colors.brand, colors.brand]}
+        colors={[colors.brandHero, colors.brandHero]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
         style={[
@@ -590,7 +590,7 @@ export default function HomeScreen() {
             strip appears under the pinned header. */}
         {/* Connected hero — the navy header flows into this block (same
             colour, rounded bottom) so header + money summary read as ONE
-            surface. GST / BOS sit on a white strip overlapping its edge. */}
+            surface. GST / BOS sit in a quiet 2-column row inside it. */}
         {me?.role !== "supervisor" ? (
         <View>
         <View style={[styles.heroBlock, saDashboard && { paddingBottom: spacing.lg }]}>
@@ -650,8 +650,8 @@ export default function HomeScreen() {
                 >
                   <View style={[styles.splitDot, { backgroundColor: "#93C5FD" }]} />
                   <Text style={styles.splitLbl}>GST</Text>
-                  <Text style={styles.splitAmt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="home-gst-outstanding">{homeAmt(summary.gstOut)}</Text>
-                  <Ionicons name="chevron-forward" size={12} color="rgba(255,255,255,0.5)" />
+                  <Text style={[styles.splitAmt, winWidth <= 340 && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="home-gst-outstanding">{homeAmt(summary.gstOut)}</Text>
+                  {winWidth > 340 ? <Ionicons name="chevron-forward" size={12} color="rgba(255,255,255,0.35)" /> : null}
                 </Pressable>
                 <View style={styles.splitDivider} />
                 <Pressable
@@ -662,8 +662,8 @@ export default function HomeScreen() {
                 >
                   <View style={[styles.splitDot, { backgroundColor: "#FDBA74" }]} />
                   <Text style={styles.splitLbl}>BOS</Text>
-                  <Text style={styles.splitAmt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="home-bos-outstanding">{homeAmt(summary.bosOut)}</Text>
-                  <Ionicons name="chevron-forward" size={12} color="rgba(255,255,255,0.5)" />
+                  <Text style={[styles.splitAmt, winWidth <= 340 && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="home-bos-outstanding">{homeAmt(summary.bosOut)}</Text>
+                  {winWidth > 340 ? <Ionicons name="chevron-forward" size={12} color="rgba(255,255,255,0.35)" /> : null}
                 </Pressable>
               </View>
             </View>
@@ -1588,14 +1588,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   heroBlock: {
-    backgroundColor: colors.brand,
+    backgroundColor: colors.brandHero,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
+    paddingTop: 6,
+    paddingBottom: 18,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
   },
-  heroBounce: { position: "absolute", left: 0, right: 0, top: -1000, height: 1000, backgroundColor: colors.brand },
+  heroBounce: { position: "absolute", left: 0, right: 0, top: -1000, height: 1000, backgroundColor: colors.brandHero },
   heroLbl: { color: "rgba(255,255,255,0.72)", fontSize: 13, fontWeight: "600" },
   heroAmt: {
     color: colors.onBrand,
@@ -1608,30 +1608,30 @@ const styles = StyleSheet.create({
   splitLine: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: spacing.md,
-    paddingTop: spacing.sm,
+    marginTop: spacing.sm,
+    paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.14)",
+    borderTopColor: "rgba(255,255,255,0.08)",
   },
-  splitItem: { flex: 1, flexDirection: "row", alignItems: "center", gap: 5, minHeight: 36 },
-  splitDivider: { width: 1, height: 22, marginHorizontal: spacing.md, backgroundColor: "rgba(255,255,255,0.16)" },
-  splitDot: { width: 7, height: 7, borderRadius: 4 },
-  splitLbl: { color: "rgba(255,255,255,0.7)", fontSize: 12.5, fontWeight: "600" },
-  splitAmt: { flex: 1, color: "rgba(255,255,255,0.92)", fontSize: 13.5, fontWeight: "700", fontFamily: monoFont },
+  splitItem: { flex: 1, flexDirection: "row", alignItems: "center", gap: 5, minHeight: 30 },
+  splitDivider: { width: 1, height: 18, marginHorizontal: spacing.md, backgroundColor: "rgba(255,255,255,0.08)" },
+  splitDot: { width: 6, height: 6, borderRadius: 3 },
+  splitLbl: { color: "rgba(255,255,255,0.68)", fontSize: 12, fontWeight: "600" },
+  splitAmt: { flex: 1, color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: "700", fontFamily: monoFont },
   cashRow: {
     flexDirection: "row",
-    marginTop: spacing.md,
+    marginTop: 12,
     marginBottom: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.divider,
   },
-  cashCell: { flex: 1, minHeight: 60, paddingHorizontal: spacing.md, paddingVertical: 10, justifyContent: "center" },
+  cashCell: { flex: 1, minHeight: 52, paddingHorizontal: spacing.md, paddingVertical: 8, justifyContent: "center" },
   cashDivider: { width: 1, marginVertical: 12, backgroundColor: colors.divider },
   cashLblRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  cashLbl: { flex: 1, fontSize: 12.5, fontWeight: "500", color: colors.onSurfaceSecondary },
-  cashAmt: { marginTop: 3, fontSize: 15.5, fontWeight: "700", fontFamily: monoFont },
+  cashLbl: { flex: 1, fontSize: 12, fontWeight: "500", color: colors.muted },
+  cashAmt: { marginTop: 2, fontSize: 14.5, fontWeight: "600", fontFamily: monoFont },
   statLine: { marginTop: spacing.sm, alignItems: "center" },
   statLineText: { fontSize: 12, color: colors.muted, fontWeight: "500" },
   moreRow: {

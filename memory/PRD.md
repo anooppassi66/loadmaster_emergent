@@ -4978,3 +4978,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Trips summary count fix (Dec 2026, iteration 498)
 - Trips tab summary (count + amount) now = only the trip rows in the selected tab's list. Direct GST invoice loads (not linked to trips) shown only in the note "N loads on K GST invoices · ₹amt" (hidden when search/filters applied).
+
+## Home hero refine (Dec 2026, iterations 499+)
+- Navy header+hero use new theme key colors.brandHero (#1F3D66, softer). Greeting removed; date "Wed, 02 Dec 2026" under business name. Hero: To Collect + 30px amount; GST | BOS 2-column row with subtle 8% dividers (chevrons hidden + 12px amounts ≤340px). Below: white Received | You'll Pay row (52px). Old white strip + payables strip removed.

@@ -17,6 +17,8 @@ export const colors = {
   /** Light navy wash behind navy icons (Quick Create) + its pressed shade. */
   brandNavyTint: "#EAF0F7",
   brandNavyTintPressed: "#D3DEEB",
+  /** Softer brand navy for the Home header + hero block. */
+  brandHero: "#1F3D66",
   onBrandTertiary: "#1D4ED8",
   success: "#16A34A",
   successBg: "#DCFCE7",
