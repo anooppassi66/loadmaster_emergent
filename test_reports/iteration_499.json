@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only visual and navigation test of the Home hero refine in (tabs)/index.tsx, logged in through the UI as Task, Ravi, Super Admin and an existing supervisor (Rajendar), at 390x844 and 320x700. PASS: the navy header and hero form one surface. There is no greeting. home-date shows 'Wed, 02 Dec 2026', which is the correct weekday for today (the request's 'Tue' was only an example). The old white GST/BOS strip, the old payables strip and the 'GST/BOS Outstanding' labels are gone. home-net-balance equals home-gst-outstanding + home-bos-outstanding in every case: Task ₹20,68,534 = ₹4,77,693 + ₹15,90,841; Ravi ₹3,54,068 = ₹0 + ₹3,54,068; SA All Tenants ₹26,59,769 = ₹5,52,049 + ₹21,07,720; SA viewing Task's tenant gives the same figures as Task. Taps: home-receivables opens /customers?tab=all, home-total-debit opens ?tab=gst and home-bos-sales opens ?tab=non_gst, each with the matching customers-tab highlighted. home-total-credit opens Received Payments (Total ₹98,219.75, shown as ₹98,220 on Home). home-payables opens /customers?party=suppliers with the khata-suppliers tab selected. The supplier strip and the Ravi supplier row both show ₹2,01,480 (strip shows the short form ₹2L), which matches home-payables-total. Ravi has no suppliers, so home-payables is hidden and Received fills the full row. Super Admin: the dashboard mode shows the 'Managing: Super Admin Dashboard' pill with no hero amounts and no cash row. All Tenants and a single tenant show the full hero plus the cash row. The SA was switched back to Dashboard afterwards. Supervisor: the header shows '👷 Rajendar · 02 Dec 2026' with no hero or cash row. Telugu (set through localStorage only; the server language was not touched): the weekday shows as 'బుధ', and To Collect, Received and You'll Pay translate. The layout holds at both widths. FAIL: at 320px the BOS amount is cut off ('₹15,90,...') for Task in both English and Telugu.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home hero GST|BOS split", "issue": "At 320px width, home-bos-outstanding '₹15,90,841' is cut off to '₹15,90,...'. Each column is about 132px wide, and the dot, label, gaps and chevron leave the splitAmt Text only about 72px. adjustsFontSizeToFit does nothing on web; on native, minimumFontScale 0.8 may only just fit. The GST column would cut off the same way once it reaches ₹10 lakh or more. Ravi's ₹3,54,068 fits. Reference: frontend/app/(tabs)/index.tsx:653,665 and styles splitItem/splitAmt at about lines 1616-1620", "testID": "home-bos-outstanding", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (320px)", "issues": ["The GSTR-1 banner title ('File GSTR-1 for Nov 20...') and the overdue card ('2 invoices ov...') are cut off at 320px. This is outside the hero area and was probably already there before this change.", "The Super Admin tenant pill reads 'Super Admin Dashb...' at 320px (minor)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/ui_home_hero_refine.py"],
+  "action_items": [
+    "Fix the GST/BOS split amounts being cut off at narrow widths (≤340px). Options: use a smaller splitAmt fontSize when winWidth ≤ 340 (the same way heroAmt already shrinks at ≤380), reduce the gap or hide the chevron on narrow screens, or let the label and amount wrap onto two lines. Re-check at 320px with Task (BOS ₹15,90,841).",
+    "Optional: update the outdated comment at index.tsx:591-593, which still says 'GST / BOS sit on a white strip overlapping its edge'."
+  ],
+  "critical_code_review_comments": [
+    "The weekday is a hard-coded English array inside JSX (index.tsx:527) and is translated through the global Text i18n via the new TE keys Sun–Sat. This works, but the separate text children ('బుధ', ', ', date) depend on the Text patch handling array children.",
+    "The stale comment at lines 591-593 describes the old white overlapping GST/BOS strip.",
+    "index.tsx is 2,466 lines, far over the 700-line guideline; consider pulling HomeHero / CashRow into their own components."
+  ],
+  "updated_files": ["/app/backend/tests/ui_home_hero_refine.py"],
+  "success_rate": {"backend": "N/A", "frontend": "95% (1 width-specific truncation bug)"},
+  "seed_data_creation": "None. No data was modified. Telugu was set through localStorage lm.lang.<userId> only; DB language for Task and Ravi is still 'en', and the supervisor and SA still have no language field. The SA tenant view was restored to Dashboard. Trip mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use browser.new_context per account. Login: open the root page, set localStorage gsm:device_id=e2e-test-device-1, tap 'Login', then fill login-phone, login-pin and login-submit. Strip attachments from /api/sync. To test Telugu without writing to the server, set localStorage 'lm.lang.mvrlsc83-iyunfoj'='te' (Task) before login. Supervisor Rajendar 9088888888 / PIN 2288 (tenant Prasara, id mwylx1v2-taz2nwt) works for read-only header checks; also set lm.lang.<id>=en to skip the language prompt. Task and Ravi both display the business name 'Prasara Aggregates' (both named Ravindar). Web cut-off text shows as an ellipsis that scrollWidth checks miss, so verify with screenshots.",
+  "rca_of_issue": "320px BOS cut-off: splitItem is flex:1 with gap 5 and contains dot(6) + 'BOS'(~28) + amount (flex:1) + chevron(12), so the amount gets about 72px. 13.5px mono '₹15,90,841' needs about 85px. numberOfLines={1} cuts it off, and adjustsFontSizeToFit is not supported by react-native-web."
+}

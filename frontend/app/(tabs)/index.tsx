@@ -102,8 +102,6 @@ export default function HomeScreen() {
       setStatusBarStyle("light");
     }, []),
   );
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
   const [refreshing, setRefreshing] = useState(false);
   // Never a factory default like "LoadMaster" (client request, Oct
   // 2026): starts empty, a skeleton shows until the tenant's real
@@ -488,11 +486,6 @@ export default function HomeScreen() {
             )}
           </Pressable>
           <View style={{ flex: 1 }}>
-            {me?.role !== "supervisor" ? (
-              <Text style={styles.heroGreet} numberOfLines={1} testID="home-greeting">
-                {greeting}
-              </Text>
-            ) : null}
             {!bizLoaded && !businessName ? (
               /* Skeleton bar while the tenant's brand loads — never a
                  default "LoadMaster" label (client request, Oct 2026). */
@@ -529,7 +522,11 @@ export default function HomeScreen() {
               <Text style={styles.heroSub} numberOfLines={1}>
                 {`👷 ${me?.name || "Supervisor"} · ${fmtDate(new Date())}`}
               </Text>
-            ) : null}
+            ) : (
+              <Text style={styles.heroSub} numberOfLines={1} testID="home-date">
+                {[["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()], ", ", fmtDate(new Date())]}
+              </Text>
+            )}
           </View>
           <Pressable
             testID="home-followups-bell"
@@ -622,9 +619,9 @@ export default function HomeScreen() {
             /* Skeleton while the first sync+load is in flight — never
                flash ₹0 before the backend has answered. */
             <View>
-              <Bone style={{ width: 120, height: 10, backgroundColor: "rgba(255,255,255,0.18)" }} />
-              <Bone style={{ width: 180, height: 30, marginTop: 10, backgroundColor: "rgba(255,255,255,0.18)" }} />
-              <Bone style={{ width: 140, height: 12, marginTop: 12, backgroundColor: "rgba(255,255,255,0.18)" }} />
+              <Bone style={{ width: 90, height: 10, backgroundColor: "rgba(255,255,255,0.18)" }} />
+              <Bone style={{ width: 180, height: 28, marginTop: 10, backgroundColor: "rgba(255,255,255,0.18)" }} />
+              <Bone style={{ width: 200, height: 12, marginTop: 12, backgroundColor: "rgba(255,255,255,0.18)" }} />
             </View>
           ) : (
             <View>
@@ -633,12 +630,9 @@ export default function HomeScreen() {
                 onPress={() => router.push(`/(tabs)/customers?tab=all&t=${Date.now()}`)}
                 style={({ pressed }) => [pressed && { opacity: 0.8 }]}
               >
-                <View style={styles.heroLblRow}>
-                  <Text style={styles.heroLbl}>TO COLLECT</Text>
-                  <Text style={styles.heroDate}>{fmtDate(new Date())}</Text>
-                </View>
+                <Text style={styles.heroLbl}>To Collect</Text>
                 <Text
-                  style={[styles.heroAmt, winWidth <= 380 && { fontSize: 28 }, summary.toCollect <= 0 && { color: "rgba(255,255,255,0.75)" }]}
+                  style={[styles.heroAmt, winWidth <= 380 && { fontSize: 27 }, summary.toCollect <= 0 && { color: "rgba(255,255,255,0.75)" }]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   testID="home-net-balance"
@@ -646,89 +640,80 @@ export default function HomeScreen() {
                   {homeAmt(summary.toCollect)}
                 </Text>
               </Pressable>
-              <Pressable
-                testID="home-total-credit"
-                onPress={() => router.push("/received-payments")}
-                hitSlop={8}
-                style={({ pressed }) => [styles.heroRecv, pressed && { opacity: 0.8 }]}
-              >
-                <Ionicons name="checkmark-circle" size={15} color="#86EFAC" />
-                <Text style={styles.heroRecvText}>Received</Text>
-                {/* Same rows as the Received Payments list it opens. */}
-                <Text style={styles.heroRecvAmt} numberOfLines={1}>{homeAmt(summary.received)}</Text>
-                <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.6)" />
-              </Pressable>
-            </View>
-          )}
-        </View>
-        {saDashboard ? null : (
-          <View style={styles.splitStrip}>
-            {firstLoadDone ? (
-              <>
+              {/* GST / BOS split — secondary, one quiet line inside the hero. */}
+              <View style={styles.splitLine}>
                 <Pressable
                   testID="home-total-debit"
                   onPress={() => router.push(`/(tabs)/customers?tab=gst&t=${Date.now()}`)}
-                  style={({ pressed }) => [styles.splitCell, pressed && { opacity: 0.7 }]}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.splitItem, pressed && { opacity: 0.7 }]}
                 >
-                  <View style={styles.splitLblRow}>
-                    <View style={[styles.splitDot, { backgroundColor: colors.brandPrimary }]} />
-                    <Text style={styles.splitLbl} numberOfLines={1}>{winWidth <= 340 ? "GST" : "GST Outstanding"}</Text>
-                    <Ionicons name="chevron-forward" size={14} color={colors.muted} />
-                  </View>
-                  <Text style={[styles.splitAmt, summary.gstOut <= 0 && styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-gst-outstanding">
-                    {homeAmt(summary.gstOut)}
-                  </Text>
+                  <View style={[styles.splitDot, { backgroundColor: "#93C5FD" }]} />
+                  <Text style={styles.splitLbl}>GST</Text>
+                  <Text style={styles.splitAmt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="home-gst-outstanding">{homeAmt(summary.gstOut)}</Text>
+                  <Ionicons name="chevron-forward" size={12} color="rgba(255,255,255,0.5)" />
                 </Pressable>
                 <View style={styles.splitDivider} />
                 <Pressable
                   testID="home-bos-sales"
                   onPress={() => router.push(`/(tabs)/customers?tab=non_gst&t=${Date.now()}`)}
-                  style={({ pressed }) => [styles.splitCell, pressed && { opacity: 0.7 }]}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.splitItem, pressed && { opacity: 0.7 }]}
                 >
-                  <View style={styles.splitLblRow}>
-                    <View style={[styles.splitDot, { backgroundColor: colors.warningStrong }]} />
-                    <Text style={styles.splitLbl} numberOfLines={1}>{winWidth <= 340 ? "BOS" : "BOS Outstanding"}</Text>
-                    <Ionicons name="chevron-forward" size={14} color={colors.muted} />
-                  </View>
-                  <Text style={[styles.splitAmt, summary.bosOut <= 0 && styles.sumZero]} numberOfLines={1} adjustsFontSizeToFit testID="home-bos-outstanding">
-                    {homeAmt(summary.bosOut)}
-                  </Text>
+                  <View style={[styles.splitDot, { backgroundColor: "#FDBA74" }]} />
+                  <Text style={styles.splitLbl}>BOS</Text>
+                  <Text style={styles.splitAmt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} testID="home-bos-outstanding">{homeAmt(summary.bosOut)}</Text>
+                  <Ionicons name="chevron-forward" size={12} color="rgba(255,255,255,0.5)" />
                 </Pressable>
-              </>
-            ) : (
-              <View style={[styles.splitCell, { gap: 8 }]}>
-                <Bone style={{ width: 90, height: 10 }} />
-                <Bone style={{ width: 120, height: 16 }} />
               </View>
-            )}
-          </View>
-        )}
+            </View>
+          )}
+        </View>
         <View style={styles.hero}>
-          {!saDashboard && firstLoadDone && payables.suppliers > 0 ? (
-            <Pressable
-              testID="home-payables"
-              onPress={() => router.push(`/(tabs)/customers?party=suppliers&t=${Date.now()}`)}
-              style={({ pressed }) => [styles.payStrip, pressed && { opacity: 0.8 }]}
-              accessibilityLabel="You'll Pay to suppliers"
-            >
-              <View style={styles.payStripIcon}>
-                <Ionicons name="arrow-up-outline" size={16} color={colors.warningStrong} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.sumLbl}>{"You'll Pay (Suppliers)"}</Text>
-                <Text style={styles.payStripSub} numberOfLines={1}>
-                  {payables.due > 0 ? `${payables.due} ${payables.due === 1 ? "supplier" : "suppliers"} to pay` : "All settled"}
-                </Text>
-              </View>
-              <Text
-                testID="home-payables-total"
-                style={[styles.payStripAmt, payables.total <= 0 && { color: colors.success }]}
-                numberOfLines={1}
+          {/* Cash flow row: Received | You'll Pay (suppliers, only if any). */}
+          {!saDashboard && firstLoadDone ? (
+            <View style={styles.cashRow}>
+              <Pressable
+                testID="home-total-credit"
+                onPress={() => router.push("/received-payments")}
+                style={({ pressed }) => [styles.cashCell, pressed && { opacity: 0.7 }]}
               >
-                {homeAmt(payables.total)}
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceSecondary} />
-            </Pressable>
+                <View style={styles.cashLblRow}>
+                  <Ionicons name="checkmark-circle" size={14} color={colors.success} />
+                  <Text style={styles.cashLbl}>Received</Text>
+                  <Ionicons name="chevron-forward" size={13} color={colors.muted} />
+                </View>
+                {/* Same rows as the Received Payments list it opens. */}
+                <Text style={[styles.cashAmt, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {homeAmt(summary.received)}
+                </Text>
+              </Pressable>
+              {payables.suppliers > 0 ? (
+                <>
+                  <View style={styles.cashDivider} />
+                  <Pressable
+                    testID="home-payables"
+                    onPress={() => router.push(`/(tabs)/customers?party=suppliers&t=${Date.now()}`)}
+                    style={({ pressed }) => [styles.cashCell, pressed && { opacity: 0.7 }]}
+                    accessibilityLabel="You'll Pay to suppliers"
+                  >
+                    <View style={styles.cashLblRow}>
+                      <Ionicons name="arrow-up-circle" size={14} color={colors.warningStrong} />
+                      <Text style={styles.cashLbl}>{"You'll Pay"}</Text>
+                      <Ionicons name="chevron-forward" size={13} color={colors.muted} />
+                    </View>
+                    <Text
+                      testID="home-payables-total"
+                      style={[styles.cashAmt, { color: payables.total > 0 ? colors.warningStrong : colors.muted }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
+                      {homeAmt(payables.total)}
+                    </Text>
+                  </Pressable>
+                </>
+              ) : null}
+            </View>
           ) : null}
           {me?.role === "admin" ? (
             <GettingStartedCard
@@ -1605,68 +1590,48 @@ const styles = StyleSheet.create({
   heroBlock: {
     backgroundColor: colors.brand,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: 52,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
   },
   heroBounce: { position: "absolute", left: 0, right: 0, top: -1000, height: 1000, backgroundColor: colors.brand },
-  heroGreet: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: "500", marginBottom: 1 },
-  heroLblRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  heroLbl: { color: "rgba(255,255,255,0.7)", fontSize: 11.5, fontWeight: "700", letterSpacing: 1 },
-  heroDate: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: "500" },
+  heroLbl: { color: "rgba(255,255,255,0.72)", fontSize: 13, fontWeight: "600" },
   heroAmt: {
     color: colors.onBrand,
     fontFamily: monoFont,
-    fontSize: 33,
+    fontSize: 30,
     fontWeight: "800",
-    marginTop: 4,
+    marginTop: 2,
     fontVariant: ["tabular-nums"],
   },
-  heroRecv: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginTop: 6, minHeight: 28 },
-  heroRecvText: { color: "rgba(255,255,255,0.8)", fontSize: 13, fontWeight: "500" },
-  heroRecvAmt: { color: "#86EFAC", fontSize: 13.5, fontWeight: "700", fontFamily: monoFont },
-  splitStrip: {
-    flexDirection: "row",
-    marginTop: -36,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  splitCell: { flex: 1, minHeight: 72, paddingHorizontal: spacing.md, paddingVertical: spacing.md, justifyContent: "center" },
-  splitDivider: { width: 1, marginVertical: spacing.md, backgroundColor: colors.divider },
-  splitLblRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  splitDot: { width: 7, height: 7, borderRadius: 4 },
-  splitLbl: { flex: 1, fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary },
-  splitAmt: { marginTop: 4, fontSize: 17, fontWeight: "700", color: colors.onSurface, fontFamily: monoFont },
-  sumZero: { color: colors.muted },
-  sumLbl: { fontSize: 13, fontWeight: "500", color: colors.onSurfaceSecondary },
-  payStrip: {
+  splitLine: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    minHeight: 56,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 16,
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.14)",
+  },
+  splitItem: { flex: 1, flexDirection: "row", alignItems: "center", gap: 5, minHeight: 36 },
+  splitDivider: { width: 1, height: 22, marginHorizontal: spacing.md, backgroundColor: "rgba(255,255,255,0.16)" },
+  splitDot: { width: 7, height: 7, borderRadius: 4 },
+  splitLbl: { color: "rgba(255,255,255,0.7)", fontSize: 12.5, fontWeight: "600" },
+  splitAmt: { flex: 1, color: "rgba(255,255,255,0.92)", fontSize: 13.5, fontWeight: "700", fontFamily: monoFont },
+  cashRow: {
+    flexDirection: "row",
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
     backgroundColor: colors.surface,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.warningStrong,
   },
-  payStripIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.warningBg, alignItems: "center", justifyContent: "center" },
-  payStripSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  payStripAmt: { fontFamily: monoFont, fontSize: 17, fontWeight: "700", color: colors.error },
+  cashCell: { flex: 1, minHeight: 60, paddingHorizontal: spacing.md, paddingVertical: 10, justifyContent: "center" },
+  cashDivider: { width: 1, marginVertical: 12, backgroundColor: colors.divider },
+  cashLblRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  cashLbl: { flex: 1, fontSize: 12.5, fontWeight: "500", color: colors.onSurfaceSecondary },
+  cashAmt: { marginTop: 3, fontSize: 15.5, fontWeight: "700", fontFamily: monoFont },
   statLine: { marginTop: spacing.sm, alignItems: "center" },
   statLineText: { fontSize: 12, color: colors.muted, fontWeight: "500" },
   moreRow: {
