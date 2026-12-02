@@ -1,0 +1,42 @@
+{
+  "summary": "Frontend-only layout check of the Customer Details trip and payment cards (customer/[id].tsx). Tested Murli (Task account) at 412x860, 390x844 and 320x700, and Twins/Avanthika (Ravi account) at 390. Measured with DOM rects and scrollWidth/scrollHeight. At 412 and 390 all in-scope checks PASS: the DC shows as muted inline text ('· DC 089', rgb(100,116,139), 12.5px, transparent background, no blue badge); 'Qty: ' is always present; qty × rate fits on one line; location · time is on one line and the time is never cut; amount, Bal and status pill are right-aligned (right edge 383 at 412, 361 at 390) and fully visible; no overlap (left column ends 12px before the right column); no line starts with a lone '·'. At 390, '20MM Aggregate · DC 088/086/077' wraps: the '·' stays at the end of line 1 and 'DC 0xx' moves down whole. This wrap is genuinely needed (about 186px of text in a 173px column), and those cards grow to about 119px vs 97px. At 320 there are 2 real defects: (1) the 'DC 0xx' line of the 20MM Aggregate title is HIDDEN by numberOfLines=2 (title scrollHeight 62 vs clientHeight 41; the title shows '20MM / Aggregate…' and the DC is gone on 3 of 5 Murli cards); (2) the location is crushed to 1–2 letters ('Mi…', 'M…', 'K…'; site clientWidth 15–25px vs 48–133px needed). Payment rows: 'Received · #052' renders with details and time at 412 and 390. But the detail line is ellipsized at 390 for 'PhonePe • Account transfer' (Murli) and 'Bank Transfer • Account Transf…' (Twins, 207/184px). At 320 the title wraps to 'Received ·' / '#052' and all details are cut. Ravi regression at 390: all 20 rows pass, with no cuts except that one payment detail. No data was modified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trip card title at 320px (customer/[id].tsx:1713)", "issue": "numberOfLines={2} clips the DC. '20MM Aggregate · DC 088' needs 3 lines in the 103px left column ('20MM' / 'Aggregate ·' / 'DC 088'), so the DC line is hidden (scrollHeight 62 > clientHeight 41). Affects tmx5iohnljwcmrc, mx5eyz92-sewtlx2 and mwyf2zf2-ax1o1im. The last card shows '20MM / Aggregate…' with no DC.", "testID": "dc-chip-tmx5iohnljwcmrc", "priority": "HIGH"},
+      {"component": "Trip location at 320px (customer/[id].tsx:1798)", "issue": "The site Text has flexShrink 1 and the time has flexShrink 0 on one row, so at 320 the location shrinks to an unreadable 15–25px ('Mi…' for 'Mithapur ytuthhhvvfvd' 25/133, 'M…' Miyapur 24/48, 'K…' Kondapur 15/58, 'Appa junction' 25/82). In iteration 496 the time wrapped to its own line and the site was readable. Suggest flexWrap on metaLine, or a minWidth on site (~60px), so the time drops to the next line when space is short.", "testID": "trip-site-mwyf2zf2-ax1o1im", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details 390px", "issues": [
+        "'20MM Aggregate · DC 0xx' wraps the DC to line 2 (with a trailing '·' on line 1), and those cards are 119px vs 97px. This is a legitimate wrap, short by ~13px (186px of text in a 173px column). Optional: tighten the DC lead (2 NBSPs → 1) and/or the 12px gap so it fits on one line at 390.",
+        "Location 'Mithapur ytuthhhvvfvd' is ellipsized at 390 (94/133px) and 412 (116/133px). This is by design and the time is fully visible.",
+        "The payment detail line is ellipsized (numberOfLines=1, line 1746): 'PhonePe • Account transf…' (Murli #052) and 'Bank Transfer • Account Transf…' (Twins #018, 207/184px). Consider numberOfLines={2}."
+      ]},
+      {"screen": "Customer Details 320px", "issues": [
+        "The payment title wraps to 'Received ·' / '#052'. The details are cut: 'PhonePe • Ac…' (104/174), 'Google Pay • Ravi h…' (114/142), 'Cheque • Ravi h…' (114/122).",
+        "Qty wraps to 'Qty:' / '24.88 × ₹890' as designed. Robo Sand cards wrap to 'Robo Sand ·' / 'DC 089' without clipping.",
+        "Carried over: summary cells 'Opening …', '₹15,25,…', '₹85,511…' are still cut."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "HIGH: The DC is hidden on 320px trip cards. Raise the title to numberOfLines={3}, or render the DC as its own Text/line when the name wraps, so 'DC 0xx' is never clipped (customer/[id].tsx:1713).",
+    "MEDIUM: The location is crushed at 320px. Allow the metaLine to wrap (flexWrap:'wrap') or give the site Text a minWidth (~60), so the time moves to the next line instead of shrinking the site to 1–2 letters (customer/[id].tsx:1795-1805).",
+    "LOW: Show the payment detail on up to 2 lines (line 1746) so 'PhonePe • Account transfer' / 'Bank Transfer • Account Transfer' are not cut at 390.",
+    "Optional: fit '20MM Aggregate · DC 088' on one line at 390 (needs ~13px)."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx is about 4.2k lines. Extract the ledger card (trip/payment/invoice row) into its own component.",
+    "Nesting the DC inside a numberOfLines-clamped title means any overflow hides the DC first, which is the most important identifier. Clamp only the material name, or don't clamp."
+  ],
+  "updated_files": [],
+  "success_rate": {"frontend": "412/390: 100% of in-scope trip checks; 320: 2 defects (DC clipped on 3/5 cards, location unreadable on 5/5)"},
+  "seed_data_creation": "None. Read-only testing; trip mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in through the UI with localStorage gsm:device_id=e2e-test-device-1 set first. Customer IDs: Murli mwyf1tlp-q9lch97 (Task), Twins mvlxy911-bn785vg and Avanthika mvmao24v-fo9x7gt (Ravi). Clipping detection: in trip titles, compare scrollHeight against clientHeight on the dc-chip parent (multi-line clamp); for single lines, compare scrollWidth against clientWidth. Payment Text elements stretch to the full column width, so scrollWidth==clientWidth can hide ellipsis; compare against range width or use the screenshot.",
+  "rca_of_issue": "The 320 DC clipping comes from the title Text (numberOfLines=2) containing both the name and the nested DC. '20MM Aggregate' already takes 2 lines in the 103px column, so the NBSP-joined 'DC 088' falls onto line 3 and is clamped away. The site crush comes from metaLine being a non-wrapping row where the time has flexShrink 0, so all the shortage is taken from the site Text."
+}

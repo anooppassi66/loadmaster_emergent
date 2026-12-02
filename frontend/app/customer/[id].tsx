@@ -135,9 +135,7 @@ const GST_RATE_KEY = "gsm:convert_gst_pct";
 
 export default function CustomerLedgerScreen() {
   const insets = useSafeAreaInsets();
-  const { height: winH, width: winWLedger } = useWindowDimensions();
-  // Small phones (<360px): DC is left to trip details so material + Qty keep room.
-  const narrowLedger = winWLedger < 360;
+  const { height: winH } = useWindowDimensions();
   const router = useRouter();
   const { user: me } = useAuth();
   const toast = useToast();
@@ -1709,23 +1707,21 @@ export default function CustomerLedgerScreen() {
                         <View style={styles.cardBodyLeft}>
                           {row.kind === "trip" ? (
                             <>
-                              {/* Line 1: material name · DC (small, like "Received · #052"). */}
                               <View style={styles.titleRow}>
-                                <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                                <Text style={[styles.cardTitle, { flexShrink: 1 }]} numberOfLines={1}>
                                   {materialName(row.materialId, row.materialName)}
                                 </Text>
-                                {row.dcNo && !narrowLedger ? (
-                                  <Text style={styles.dcInline} numberOfLines={1} maxFontSizeMultiplier={1.15} testID={`dc-chip-${row.id}`}>
-                                    {`·  DC ${formatDcNo(row.dcNo)}`}
-                                  </Text>
+                                {row.dcNo ? (
+                                  <Text style={styles.dcSubtle} numberOfLines={1} testID={`dc-chip-${row.id}`}>{`· DC ${formatDcNo(row.dcNo)}`}</Text>
                                 ) : null}
                               </View>
                               {(() => {
-                                // Line 2: Qty × Rate — one line, never cut.
+                                // Vehicle lives in trip details only; site moves to the 3rd line.
                                 const q = Number(row.quantity) || 0;
+                                // Qty × Rate alone on line 2 — always shown in full.
                                 return q ? (
-                                  <Text style={styles.cardSub} numberOfLines={1} maxFontSizeMultiplier={1.15} testID={`trip-qty-${row.id}`}>
-                                    {`${narrowLedger ? "" : "Qty: "}${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}`}
+                                  <Text style={styles.cardSub} testID={`trip-qty-${row.id}`}>
+                                    {`Qty: ${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}`}
                                   </Text>
                                 ) : null;
                               })()}
@@ -1743,7 +1739,7 @@ export default function CustomerLedgerScreen() {
                                 return (
                                   <>
                                     {det ? (
-                                      <Text style={styles.cardSub} numberOfLines={1} maxFontSizeMultiplier={1.15} testID={`payment-detail-${row.id}`}>{det}</Text>
+                                      <Text style={styles.cardSub} numberOfLines={2} testID={`payment-detail-${row.id}`}>{det}</Text>
                                     ) : null}
                                     {time ? (
                                       <Text style={[styles.cardMetaText, { marginTop: 2 }]} numberOfLines={1} testID={`payment-time-${row.id}`}>{time}</Text>
@@ -1790,24 +1786,16 @@ export default function CustomerLedgerScreen() {
                                 : "";
                             // Trips: line 3 = site (wraps, never cut) · time.
                             if (row.kind !== "trip" || (!site && !time)) return null;
-                            // Line 3: site shrinks (ellipsis), time never cut.
                             return (
-                              <View style={styles.metaLine} testID={`trip-site-${row.id}`}>
-                                {site ? <Ionicons name="location-outline" size={12} color={colors.muted} /> : null}
-                                {site ? (
-                                  <Text style={[styles.cardMetaText, { flexShrink: 1 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{site}</Text>
-                                ) : null}
-                                {time ? (
-                                  <Text style={[styles.cardMetaText, { flexShrink: 0 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-                                    {site ? ` · ${time}` : time}
-                                  </Text>
-                                ) : null}
-                              </View>
+                              <Text style={[styles.cardMetaText, { marginTop: 2 }]} numberOfLines={2} testID={`trip-site-${row.id}`}>
+                                {site ? <Ionicons name="location-outline" size={11} color={colors.muted} /> : null}
+                                {[site ? ` ${site}` : "", time.replace(" ", "\u00A0")].filter(Boolean).join(" · ")}
+                              </Text>
                             );
                           })()}
                         </View>
                         <View style={styles.cardBodyRight}>
-                          <Text style={[styles.cardAmount, { color: amtColor }, narrowLedger && { fontSize: 14 }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                          <Text style={[styles.cardAmount, { color: amtColor }]} numberOfLines={1}>
                             {amount}
                           </Text>
                           {isDraft ? (
@@ -1817,7 +1805,7 @@ export default function CustomerLedgerScreen() {
                               </Text>
                             </View>
                           ) : (
-                          <Text style={[styles.balPillText, (fmtBalPill(bal).length > 12 || narrowLedger) && { fontSize: 11 }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                          <Text style={styles.balPillText} numberOfLines={1}>
                             Bal {fmtBalPill(bal)}
                           </Text>
                           )}
@@ -3308,6 +3296,8 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   dcChip: { flexShrink: 0, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.brandTertiary },
   dcChipText: { fontSize: 12, fontWeight: "700", color: colors.brandPrimary },
+  // Ledger card DC — secondary info, same subtle style as "Received · #052".
+  dcSubtle: { flexShrink: 0, fontSize: 12, fontWeight: "500", color: colors.muted },
   gstSplitRow: {
     marginTop: spacing.md,
     flexDirection: "row",
@@ -3482,8 +3472,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    marginTop: 20,
-    marginBottom: 10,
+    marginTop: spacing.md,
+    marginBottom: 6,
   },
   dayDividerLine: {
     flex: 1,
@@ -3493,7 +3483,7 @@ const styles = StyleSheet.create({
   dayDividerLabel: {
     fontSize: 12,
     fontWeight: "700",
-    letterSpacing: 1,
+    letterSpacing: 0.5,
     color: colors.muted,
     textTransform: "uppercase",
   },
@@ -3532,15 +3522,14 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    minHeight: 64,
+    paddingVertical: 10,
+    minHeight: 52,
   },
-  metaLine: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 2 },
   rowFirst: { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
-  rowDot: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  dcInline: { fontSize: 12.5, fontWeight: "600", color: colors.muted, flexShrink: 0 },
+  rowDot: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  dcInline: { fontSize: 12, fontWeight: "600", color: colors.muted },
   statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, alignSelf: "flex-end" },
   cardHeader: {
     flexDirection: "row",
@@ -3579,20 +3568,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
-  cardBodyLeft: { flex: 1, minWidth: 0, overflow: "hidden" },
-  cardBodyRight: { alignItems: "flex-end", flexShrink: 0, minWidth: 88 },
+  cardBodyLeft: { flex: 1, minWidth: 0 },
+  cardBodyRight: { alignItems: "flex-end", flexShrink: 0 },
   cardTitle: {
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 14,
     fontWeight: "700",
     color: colors.onSurface,
   },
   cardSub: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.onSurfaceSecondary,
+    fontSize: 12,
+    color: colors.muted,
     fontWeight: "500",
-    marginTop: 3,
+    marginTop: 2,
   },
   itemsRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" },
   itemsToggle: { flexDirection: "row", alignItems: "center", gap: 2, marginTop: 2, paddingVertical: 4 },
@@ -3632,12 +3619,11 @@ const styles = StyleSheet.create({
     rowGap: 2,
     marginTop: 2,
   },
-  cardMetaText: { fontSize: 12.5, lineHeight: 18, color: colors.muted },
+  cardMetaText: { fontSize: 12, color: colors.muted },
   cardMetaSite: { flexDirection: "row", alignItems: "center", gap: 3, maxWidth: "100%" },
   cardAmount: {
     fontFamily: monoFont,
-    fontSize: 15.5,
-    lineHeight: 21,
+    fontSize: 14,
     fontWeight: "800",
   },
   balPill: {
@@ -3649,9 +3635,9 @@ const styles = StyleSheet.create({
   },
   balPillText: {
     fontFamily: monoFont,
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: "500",
-    marginTop: 3,
+    marginTop: 2,
     color: colors.muted,
     letterSpacing: 0.3,
   },
