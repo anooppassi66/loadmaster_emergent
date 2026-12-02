@@ -49,6 +49,7 @@ export function ActionSheet({
   children,
   closeIcon,
   horizontal,
+  avoidKeyboard,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -62,11 +63,14 @@ export function ActionSheet({
   closeIcon?: boolean;
   /** Lay the actions out side by side (equal width, compact). */
   horizontal?: boolean;
+  /** Lift the sheet above the keyboard (sheets with inputs). */
+  avoidKeyboard?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   return (
     <Modal
+        avoidKeyboard={avoidKeyboard}
         statusBarTranslucent
         navigationBarTranslucent
       visible={visible}
@@ -113,7 +117,7 @@ export function ActionSheet({
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         {children}
         <View style={{ marginTop: spacing.md }}>
-          {horizontal ? null : (
+          {horizontal || !actions.length ? null : (
             <View style={styles.listCard}>
               {actions.map((a, i) => {
                 const row = getRowTone(a.tone || "default");

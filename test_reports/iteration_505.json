@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend test of the Trips tab Quick Sale sheet (Draft → Add Sale). Logged in as Task (6363636363, vehicle_owner) and Rohiy (7373737373, material_supplier). Seeded TEST_ draft trips through the API (status draft, qty/rate 0, purchase 10×500). Verified: the row sheet shows 'Add Sale' (trip-approve) and opens quick-sale-sheet, the old row sheet closes, and the read-only summary is right (Murli · Robo Sand · 02 Dec 2026 / Purchase 10 × ₹500 = ₹5,000.00). Sale Qty is prefilled with 10. Leaving fields empty shows inline 'Enter sale rate' / 'Enter sale quantity' errors, which clear as you type. Amount and Margin update live: rate 450 shows Loss −₹500 in red rgb(220,38,38); rate 650 shows Margin +₹1,500 in green rgb(22,163,74). Save Sale shows the toast 'Sale saved — trip stays in Drafts'. The trip stays a draft and the backend has qty 10, rate 650, amount 6500, billType non_gst. The card now says 'Ready to approve' and the row action is 'Approve'. Save & Approve (12.5×640) shows the toast 'Trip approved & published ✅' and goes to /customer/<id>. The ledger shows +₹8,000 with a New badge. Balance went ₹15,85,661.20 → ₹15,93,661.20 and Sales ₹85,511.20 → ₹93,511.20. Backend has status published, amount 8000, approvedByUserId set. 'Edit full trip details ›' opens /add-trip?editId=<id> (Approve Trip page). Material Supply guard: Save & Approve with no purchase shows the toast 'Add purchase quantity & rate first' and opens the full form. Layout at 390x844 and 320x700 is fine: buttons are 48px tall, the link is 44px, nothing is clipped. Keyboard check (approximated by shrinking the viewport to 320x420): the sheet rises and Save/Approve stay visible. All 4 TEST_ trips were deleted and the Murli balance is back to ₹85,511.20. Trip mx0qw5rz-7uvh8kw was not touched. No deprecated Expo packages were found in the files reviewed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "QuickSaleSheet Sale Rate autoFocus", "issue": "On the web preview the Sale Rate field does not get focus when the sheet opens; document.activeElement is sheet-backdrop. autoFocus is being overridden by the Modal/backdrop focus. Native behaviour not verified. Reference: /app/frontend/src/QuickSaleSheet.tsx:111", "testID": "quick-sale-rate", "priority": "low"},
+      {"component": "QuickSaleSheet title DC format", "issue": "The sheet title shows 'Add Sale · DC 91' but the trip card shows 'DC 091'. Use formatDcNo(trip.dcNo) to match. Reference: /app/frontend/src/QuickSaleSheet.tsx:69", "testID": "quick-sale-sheet", "priority": "low"},
+      {"component": "ActionSheet with actions=[]", "issue": "The empty action list still renders its bordered card, which shows as a stray thin line under 'Edit full trip details ›'. Skip the card when actions.length === 0. Reference: /app/frontend/src/ActionSheet.tsx:123-125", "testID": "quick-sale-sheet", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter505_quick_sale_helper.py"],
+  "action_items": [
+    "MEDIUM: Quick 'Save & Approve' publishes the trip with only the qty/rate check (plus the purchase check for Material Supply). It skips the full form's validate(): customer, site location (required), material, valid date, and driver (required when the Drivers module is on). A draft with no site or driver can be published from the sheet. Option 1: run the same required-field checks in the trips.tsx onSave approve path, and send the user to /add-trip?editId= with a toast when a field is missing, as the purchase guard already does. Option 2: only offer Save & Approve when those fields are present.",
+    "LOW: Make the Sale Rate field take focus on web when the sheet opens, e.g. focus a ref after the 250ms slide-in instead of relying on the autoFocus prop.",
+    "LOW: Format the DC number in the sheet title with formatDcNo so it matches the card ('DC 091').",
+    "LOW: In ActionSheet, don't render the empty listCard when actions is empty (stray border line in the Quick Sale sheet).",
+    "LOW (optional): Fall back to trip.customerName in the QuickSaleSheet summary and the row-sheet subtitle, like the trip card does, so they don't show the generic 'Customer'."
+  ],
+  "critical_code_review_comments": [
+    "trips.tsx onSave (lines 1574-1607): the approve path bypasses add-trip validate() (site, driver, material, customer, date). See action item.",
+    "QuickSaleSheet useEffect depends on [trip]. If the parent passes a new trip object while the sheet is open, the user's typed qty/rate are reset. Today saleTrip is only set on open, so it is safe, but depending on trip?.id would be more robust.",
+    "trips.tsx is 2877 lines; it should be split (row actions, sheets, and the list into separate modules)."
+  ],
+  "updated_files": ["/app/backend/tests/iter505_quick_sale_helper.py (new helper only, no app code changed)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows pass (3 low-severity UI nits, 1 medium validation gap from code review)"},
+  "seed_data_creation": "Created TEST_ drafts for Task (df908231…, a2f8558c…, 7d1ed40e…; customer Murli, sites TEST_QS_a/b/c) and Rohiy (a2048f62…, site TEST_QS_nopurch1). All deleted by id (HTTP 200). Side effect: the DC serials 091-093 (Task) and 020 (Rohiy) were used up by these test trips.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Helper: EXPO_BACKEND_URL=<url> [LM_PHONE=.. LM_PIN=..] python /app/backend/tests/iter505_quick_sale_helper.py info|create <custId> a b c|show <ids>|bal <custId>|delete <ids>. A key name starting with 'nopurch' creates a trip with no purchase. UI login: set localStorage gsm:device_id=e2e-test-device-1, goto /login, fill login-phone/login-pin, click login-submit. ActionSheets slide in for 250ms, so wait about 1.5s before clicking trip-approve or you get 'outside of viewport'. Rohiy customer 'Ra' (mx5oofxe-1ntbu4p) has partyType=supplier, so pick 'Rav' or 'Th' for customer-side tests."
+}

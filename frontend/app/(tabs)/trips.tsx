@@ -26,6 +26,7 @@ import {
   formatDate,
   getMyAdminScope,
   listCustomers,
+  updateTrip,
   listDrivers,
   listLoadingPoints,
   listMaterials,
@@ -46,6 +47,8 @@ import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/B
 import { tripRouteKm } from "../../src/TripDistanceRow";
 import { useAuth } from "../../src/auth";
 import { useIsSupplier } from "../../src/useIsSupplier";
+import { QuickSaleSheet } from "../../src/QuickSaleSheet";
+import { markNewTrip } from "../../src/newTripFlash";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { fullResync, pendingEntityIds, usePoll, useSyncedLoader } from "../../src/sync";
@@ -182,6 +185,8 @@ export default function TripsScreen() {
     }
   }, [tabParam]);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
+  // Draft "Add Sale" → quick sale sheet (full form one tap away).
+  const [saleTrip, setSaleTrip] = useState<Trip | null>(null);
   const photoClosedAt = useRef(0);
   // Linked expenses of the trip open in the details sheet (Net Profit).
   const [sheetExp, setSheetExp] = useState<{ count: number; total: number } | null>(null);
@@ -912,9 +917,10 @@ export default function TripsScreen() {
         tone: "primary",
         testID: "trip-approve",
         onPress: () => {
-          // Always open the Approve & Publish page so the draft is
-          // reviewed (sale qty/rate checked) before it hits the ledger.
-          router.push(`/add-trip?editId=${trip.id}`);
+          // No sale yet → quick Add Sale sheet. Sale present → the full
+          // Approve & Publish page so the draft is reviewed first.
+          if (hasSale) router.push(`/add-trip?editId=${trip.id}`);
+          else setSaleTrip(trip);
         },
       });
     }
@@ -1555,6 +1561,65 @@ export default function TripsScreen() {
         }}
       />
 
+      <QuickSaleSheet
+        trip={saleTrip}
+        customerName={saleTrip ? customers.find((c) => c.id === saleTrip.customerId)?.name : undefined}
+        materialName={saleTrip ? materials.find((m) => m.id === saleTrip.materialId)?.name : undefined}
+        onClose={() => setSaleTrip(null)}
+        onEditFull={() => {
+          const t = saleTrip;
+          setSaleTrip(null);
+          if (t) router.push(`/add-trip?editId=${t.id}`);
+        }}
+        onSave={async (qty, rate, approve) => {
+          const t = saleTrip;
+          if (!t) return;
+          // Approve needs the same required fields as the full form;
+          // anything missing → finish it on the full form instead.
+          const missing = !approve
+            ? null
+            : !t.customerId
+              ? "customer"
+              : !t.materialId
+                ? "material"
+                : !t.date
+                  ? "date"
+                  : !((t as any).siteLandmark || (t as any).siteLocation || (t as any).deliveryAddress)
+                    ? "site location"
+                    : isSupplier && !(Number(t.purchaseQuantity) > 0 && Number(t.purchaseRate) > 0)
+                      ? "purchase quantity & rate"
+                      : null;
+          if (missing) {
+            toast.error(`Add ${missing} first`);
+            setSaleTrip(null);
+            router.push(`/add-trip?editId=${t.id}`);
+            return;
+          }
+          const billType = customers.find((c) => c.id === t.customerId)?.customerType === "gst" ? "gst" : "non_gst";
+          try {
+            await updateTrip(t.id, {
+              quantity: qty,
+              rate,
+              amount: +(qty * rate).toFixed(2),
+              billType,
+              ...(approve
+                ? { status: "published", approvedByUserId: me?.id || null, approvedAt: new Date().toISOString() }
+                : {}),
+            } as any);
+            setSaleTrip(null);
+            if (approve) {
+              toast.success("Trip approved & published ✅");
+              markNewTrip(t.id);
+              router.push(`/customer/${t.customerId}` as any);
+            } else {
+              toast.success("Sale saved — trip stays in Drafts");
+              load(true);
+            }
+          } catch (e: any) {
+            toast.error(e?.message || "Couldn't save sale");
+          }
+        }}
+      />
       <ActionSheet
         testID="trip-row-sheet"
         visible={rowSheet.open}
