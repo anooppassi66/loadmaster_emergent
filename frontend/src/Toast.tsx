@@ -57,10 +57,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const show = useCallback(
     (message: string, kind: ToastKind = "info", opts?: ShowOpts) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      // Actionable toasts (Undo) get a longer default so users have time
-      // to notice and tap; regular toasts stay snappy at 2.6s.
+      // One app-wide rule: every normal toast (add / update / delete /
+      // error) shows for 3s. Only toasts with an Undo button stay 5s so
+      // the undo window matches the delayed delete (UNDO_MS).
       const durationMs =
-        opts?.durationMs ?? (opts?.action ? 5000 : 2600);
+        opts?.durationMs ?? (opts?.action ? 5000 : 3000);
       // Timer lives here (not in the card) so the toast keeps its
       // lifetime even when it moves to another overlay layer as
       // sheets/popups open or close.
