@@ -497,22 +497,26 @@ export default function TripsScreen() {
         );
     const invLoads = directInv.reduce((s, q) => s + (q.items?.length || 0), 0);
     const invAmt = directInv.reduce((s, q) => s + (Number(q.total) || 0), 0);
-    const mk = (pred: (t: Trip) => boolean, withInv: boolean) => {
+    // Summary = exactly the rows in the list below for the selected tab.
+    // Loads billed straight on GST invoices aren't trip rows, so they are
+    // reported separately on the "billed on GST invoices" note.
+    const mk = (pred: (t: Trip) => boolean) => {
       const l = shown.filter(pred);
-      const addCount = withInv && !narrowed ? invLoads : 0;
       return {
-        count: l.length + addCount,
-        total: periodTrips.filter(pred).length + (withInv ? invLoads : 0),
-        amount: amt(l) + (withInv && !narrowed ? invAmt : 0),
+        count: l.length,
+        total: periodTrips.filter(pred).length,
+        amount: amt(l),
       };
     };
     return {
-      all: mk(() => true, true),
-      non_gst: mk(isNonGstT, false),
-      gst: mk(isGstT, true),
+      all: mk(() => true),
+      non_gst: mk(isNonGstT),
+      gst: mk(isGstT),
       invLoads,
+      invAmt,
+      invCount: directInv.length,
     };
-  }, [scopedAll, inPeriod, matchesFilters, isSupervisor, invoices, narrowed]);
+  }, [scopedAll, inPeriod, matchesFilters, isSupervisor, invoices]);
 
   // Drafts are an approval queue — listed across ALL months; the badge
   // follows search / filters so it matches the Drafts list.
@@ -1210,15 +1214,15 @@ export default function TripsScreen() {
           </Text>
         </View>
       )}
-      {tiles.invLoads > 0 && tripTab !== "draft" && tripTab !== "non_gst" ? (
+      {tiles.invLoads > 0 && !narrowed && tripTab !== "draft" && tripTab !== "non_gst" ? (
         <Pressable
           testID="trips-invoice-loads-note"
           onPress={() => router.push("/invoices")}
           style={styles.invNote}
         >
           <Ionicons name="document-text-outline" size={16} color={colors.brandPrimary} />
-          <Text style={styles.invNoteText} numberOfLines={1}>
-            {tiles.invLoads} billed on GST invoices
+          <Text style={styles.invNoteText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {`${tiles.invLoads} ${tiles.invLoads === 1 ? "load" : "loads"} on ${tiles.invCount} GST ${tiles.invCount === 1 ? "invoice" : "invoices"} · ${money(tiles.invAmt)}`}
           </Text>
           <Text style={styles.invNoteLink}>View</Text>
         </Pressable>
@@ -1247,7 +1251,9 @@ export default function TripsScreen() {
                     : `No GST loads in ${periodLabel}`
                   : tripTab === "non_gst"
                     ? `No Non-GST loads in ${periodLabel}`
-                    : `No loads in ${periodLabel}`}
+                    : tiles.invLoads > 0
+                      ? `No trips in ${periodLabel}`
+                      : `No loads in ${periodLabel}`}
             </Text>
             <Text style={styles.emptyText}>
               {tripTab === "draft"
@@ -1256,7 +1262,9 @@ export default function TripsScreen() {
                   : "Trips saved as drafts will show up here for approval."
                 : query.trim()
                   ? "No trips match your search."
-                  : "Try another month, or tap New Trip below."}
+                  : narrowed
+                    ? "No trips match your filters."
+                    : "Try another month, or tap New Trip below."}
             </Text>
           </View>
           )

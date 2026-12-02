@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the All Trips summary count fix in (tabs)/trips.tsx, logged in through the UI (Task 6363636363 and Ravi 9666505054). Expected values were worked out separately from the gsm:trips and gsm:quotes data in localStorage and cross-checked read-only against MongoDB. Rendered rows were counted by scrolling the whole SectionList, and section-header loads and totals were added up. Task, Dec 2026: All shows 4 loads | ₹53,646.20 (4 rows, sections add to 53,646.2), GST 0 | ₹0 with an empty list, Non-GST 4 rows. Task, Nov 2026: All shows 2 loads | ₹37,045 (2 rows), GST shows '0 loads | ₹0' with the empty state 'No GST trips in November 2026' (the reported bug, where it showed 21 loads ₹5,50,412.52, is fixed), Non-GST 2. Oct 2026 is empty on all 3 tabs and shows 0. Ravi: Oct 2026 shows 19 loads | ₹3,09,067.80 (19 rows match), and Dec, Nov and GST are 0. Ravi has 0 live invoices in the DB, so no invoice note is shown. The invoice note on Task Nov (All and GST) reads '21 loads on 3 GST invoices · ₹5,50,412.52'. This matches the 3 live, unlinked invoices INV-10 (17 lines, 462,249.27), INV-114 (3 lines, 67,719.75) and INV-115 (1 line, 20,443.50). The note is hidden on Non-GST and Drafts. Tapping it goes to /invoices, which lists the same 3 invoices. Search: 'Murli' gives '3 of 4 loads | ₹48,466.20' with 3 rows; 'zzzqqq' gives '0 of 4 loads | ₹0' with 0 rows and the 'No trips match your search' text; clearing restores 4. Customer filter Rkkr: All and Non-GST show '1 of 4 loads | ₹5,180' with 1 row, GST shows '0 of 0'. Counts update as soon as a tab, search or filter changes. Drafts tab shows '1 draft · all months' with 1 row and badge 1, which matches the data. Every summary count and amount equals the visible rows. 2 minor problems remain: the invoice note ignores filters and search, and the note amount is cut off at 320px width.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoice-loads note", "issue": "The note does not follow the customer, material, vehicle or driver filters or the search. Nov 2026 with Customer=Rkkr (or search 'Murli') on All or GST shows '0 of 2 loads' / '0 of 0 loads' next to '21 loads on 3 GST invoices · ₹5,50,412.52', but all 3 invoices belong to GRR CONSTRUCTION PVT LTD. This is misleading when the list is filtered. Suggestion: filter directInv by customerId and the search query, or hide the note while filters are applied. Reference: app/(tabs)/trips.tsx:488-499, 1217", "testID": "trips-invoice-loads-note", "priority": "MEDIUM"},
+      {"component": "Invoice-loads note at 320px width", "issue": "Text is cut off: '21 loads on 3 GST invoices · ₹5,5…' (scrollWidth 238 > clientWidth 203, numberOfLines=1), so the amount is hidden. It fits at 360 and 390px.", "testID": "trips-invoice-loads-note", "priority": "LOW"},
+      {"component": "Empty state with filters", "issue": "When a customer or other filter (not search) empties the list, the body still says 'Try another month, or tap New Trip below.' and does not say that the filters exclude rows. Only a search query switches to 'No trips match your search.' Reference: app/(tabs)/trips.tsx:1263-1265", "testID": "trips-tab-summary", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Trips (320px)", "issues": ["Month label is cut off to 'November 2…' (already existed before this fix)"]}],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/ui_trips_summary_count.py"],
+  "action_items": [
+    "Optional: scope the trips-invoice-loads-note to the active customer filter and search (or hide it while narrowed), so it never shows invoices of other customers next to '0 of N loads'.",
+    "Optional: let the note wrap or shrink at 320px so the ₹ amount stays visible.",
+    "Optional: use filter-aware empty-state text when filters (not just search) empty the list."
+  ],
+  "critical_code_review_comments": [
+    "tiles memo (trips.tsx:475-519): count and amount now come only from trip rows (shown.filter(pred)), using the same predicates and amount rule as `filtered` and `sections`. Summary and list cannot drift apart.",
+    "directInv relies on listQuotes() dropping VOID and DRAFT invoices by default (store.ts:940). This is correct, but keep it that way if the listQuotes call changes.",
+    "The `linked` set is built from scopedAll, so deleted, cancelled, new or loading trips do not link. An invoice whose only trip was cancelled is reported as a direct invoice. This matches directInvoices() in store.ts.",
+    "money() strips '.00', so the empty summary shows '₹0' rather than '₹0.00'. This is consistent with the rest of the app."
+  ],
+  "updated_files": ["/app/backend/tests/ui_trips_summary_count.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of in-scope checks (count == rows, amount == rows, note == unlinked invoice data, search/filter X of Y, empty state 0, drafts); 2 minor UX issues"},
+  "seed_data_creation": "None. No data was modified, and trip mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: open the root page, tap 'Login', set localStorage gsm:device_id=e2e-test-device-1, then fill login-phone, login-pin and login-submit, then goto /trips. Strip `attachments` from /api/sync via page.route (Ravi's data overflows localStorage). Task's Nov 2026 has 2 Non-GST trips plus 3 direct GST invoices (21 lines, ₹5,50,412.52), which is the case for the invoice note. Ravi has 0 live invoices and 19 trips, all in Oct 2026. Use the EXPECTED_JS helper in /app/backend/tests/ui_trips_summary_count.py (exec into a dict namespace) to compute the expected count, amount and direct invoices from localStorage."
+}
