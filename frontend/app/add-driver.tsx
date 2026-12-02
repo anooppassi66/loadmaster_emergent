@@ -27,6 +27,7 @@ import type { Driver } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { Button, Field } from "../src/ui";
+import { generatePin, showDriverLoginReady } from "../src/driverLogin";
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
 import {
@@ -71,6 +72,7 @@ export default function AddDriverScreen() {
   // can sign in with phone + PIN and see their own dashboard.
   const [loginEnabled, setLoginEnabled] = useState(false);
   const [loginPin, setLoginPin] = useState("");
+  const [showLoginPin, setShowLoginPin] = useState(false);
   // Preserve the in-progress driver across App Lock / process death
   // (client request, Oct 2026). Create mode only; PIN is NEVER drafted.
   const driverDraft = useFormDraft(
@@ -334,9 +336,12 @@ export default function AddDriverScreen() {
       loginEnabled: effectiveLoginEnabled,
     });
 
+    // Share the sign-in details whenever a PIN was set / changed.
+    const sharePin = effectiveLoginEnabled && /^\d{4}$/.test(loginPin);
     if (editing && params.editId) {
       toast.success("Driver updated");
       router.back();
+      if (sharePin) showDriverLoginReady(name.trim(), phone, loginPin);
       return;
     }
     toast.success(
@@ -347,6 +352,7 @@ export default function AddDriverScreen() {
     driverDraft.clear();
     if (pickerReturn) setLastAdded("driver", savedDriverId);
     router.back();
+    if (sharePin) showDriverLoginReady(name.trim(), phone, loginPin);
   };
 
   return (
@@ -647,10 +653,33 @@ export default function AddDriverScreen() {
                   }}
                   keyboardType="number-pad"
                   maxLength={4}
-                  secureTextEntry
+                  secureTextEntry={!showLoginPin}
                   mono
                   error={errors.pin}
+                  right={
+                    <Pressable
+                      testID="add-driver-pin-eye"
+                      onPress={() => setShowLoginPin((v) => !v)}
+                      hitSlop={10}
+                      accessibilityLabel={showLoginPin ? "Hide PIN" : "Show PIN"}
+                      style={styles.pinEye}
+                    >
+                      <Ionicons name={showLoginPin ? "eye-off-outline" : "eye-outline"} size={20} color={colors.muted} />
+                    </Pressable>
+                  }
                 />
+                <Pressable
+                  testID="add-driver-pin-generate"
+                  onPress={() => {
+                    setLoginPin(generatePin());
+                    setShowLoginPin(true);
+                    if (errors.pin) setErrors((p) => ({ ...p, pin: undefined }));
+                  }}
+                  style={({ pressed }) => [styles.pinGenBtn, pressed && { opacity: 0.8 }]}
+                >
+                  <Ionicons name="refresh-outline" size={15} color={colors.brand} />
+                  <Text style={styles.pinGenText}>Generate PIN</Text>
+                </Pressable>
                 {errors.login ? (
                   <Text style={styles.inlineErrText}>{errors.login}</Text>
                 ) : null}
@@ -753,6 +782,19 @@ export default function AddDriverScreen() {
 }
 
 const styles = StyleSheet.create({
+  pinEye: { paddingHorizontal: 10, minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" },
+  pinGenBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    marginTop: 4,
+    borderRadius: 999,
+    backgroundColor: colors.brandTertiary,
+  },
+  pinGenText: { color: colors.brand, fontWeight: "700", fontSize: 13 },
   footer: { ...footerBar, },
   contactBtn: {
     // Icon-only circular button that sits inside the phone Field's

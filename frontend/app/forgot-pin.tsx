@@ -197,11 +197,9 @@ export default function ForgotPinScreen() {
               <View style={styles.helpBox}>
                 <Text style={styles.helpTitle}>How to fix this</Text>
                 <Text style={styles.helpBody}>
-                  Your account has no Gmail ID linked, so we can&apos;t email
-                  you a verification code. Ask your admin (or the Super
-                  Admin if you are an admin) to open Manage → Users, edit
-                  your account, and set a new PIN — and add a Gmail ID so
-                  future resets work on your own.
+                  {/Ask your owner/i.test(error)
+                    ? "Drivers don't need a Gmail ID. Your owner can set a new PIN for you from the Drivers page and share it with you on WhatsApp."
+                    : "Your account has no Gmail ID linked, so we can't email you a verification code. Ask your admin (or the Super Admin if you are an admin) to open Manage → Users, edit your account, and set a new PIN — and add a Gmail ID so future resets work on your own."}
                 </Text>
               </View>
             ) : null}

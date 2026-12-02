@@ -57,6 +57,7 @@ import { DriverAdvancesPanel } from "../../src/DriverAdvancesPanel";
 import { AttendanceCard } from "../../src/AttendanceCard";
 import { DateField } from "../../src/DateField";
 import { Button, Card, Field } from "../../src/ui";
+import { generatePin, showDriverLoginReady } from "../../src/driverLogin";
 import { useAuth } from "../../src/auth";
 import { useToast } from "../../src/Toast";
 import { usePoll, useSyncedLoader } from "../../src/sync";
@@ -592,6 +593,7 @@ export default function DriverDetailsScreen() {
       toast.success(`Login PIN updated for ${driver.name}.`);
       setPinModalOpen(false);
       setNewPin("");
+      showDriverLoginReady(driver.name, driver.phone || "", pin);
     } catch (e: any) {
       setPinErr(e?.message || "Could not update PIN. Try a different one.");
     } finally {
@@ -1610,9 +1612,21 @@ export default function DriverDetailsScreen() {
               }}
               keyboardType="number-pad"
               maxLength={4}
-              secureTextEntry
               mono
               error={pinErr || undefined}
+              right={
+                <Pressable
+                  testID="driver-pin-generate"
+                  onPress={() => {
+                    setNewPin(generatePin());
+                    if (pinErr) setPinErr("");
+                  }}
+                  hitSlop={8}
+                  style={{ paddingHorizontal: 10, minHeight: 44, justifyContent: "center" }}
+                >
+                  <Text style={{ color: colors.brand, fontWeight: "700", fontSize: 13 }}>Generate</Text>
+                </Pressable>
+              }
             />
             <Button
               testID="driver-pin-save"
@@ -1621,6 +1635,13 @@ export default function DriverDetailsScreen() {
               disabled={pinBusy}
               fullWidth
             />
+            <Pressable
+              testID="driver-pin-cancel"
+              onPress={() => !pinBusy && setPinModalOpen(false)}
+              style={{ minHeight: 44, alignItems: "center", justifyContent: "center", marginTop: 4 }}
+            >
+              <Text style={{ color: colors.onSurfaceSecondary, fontWeight: "600", fontSize: 15 }}>Cancel</Text>
+            </Pressable>
           </Pressable>
         </Pressable>
       </Modal>

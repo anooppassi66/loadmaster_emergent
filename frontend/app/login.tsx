@@ -628,7 +628,7 @@ export default function LoginScreen() {
             </Pressable>
           )}
           <Text style={styles.staffHint} testID="login-staff-hint">
-            Drivers & staff: ask your owner for login
+            Driver or staff? Login with the phone + PIN your owner gave you
           </Text>
 
           {/* Flex spacer pushes the register block toward the bottom
@@ -953,7 +953,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   inputFocused: { borderColor: colors.brand, borderWidth: 1.5 },
-  staffHint: { marginTop: 10, textAlign: "center", color: colors.muted, fontSize: 12, fontWeight: "500" },
+  staffHint: { marginTop: 12, textAlign: "center", color: colors.onSurfaceSecondary, fontSize: 13, fontWeight: "600" },
   loginBtn: {
     borderRadius: 14,
     backgroundColor: LOGIN_AMBER,

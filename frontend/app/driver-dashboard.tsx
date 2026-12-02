@@ -64,6 +64,7 @@ import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import { TripPaidBadge } from "../src/TripPaidBadge";
 import { tripRouteKm } from "../src/TripDistanceRow";
 import { Field } from "../src/ui";
+import { appAlert } from "../src/ActionPopup";
 import { ActionSheet } from "../src/ActionSheet";
 import { BhattaDueSummary } from "../src/BhattaDueSummary";
 import { DateField } from "../src/DateField";
@@ -425,14 +426,23 @@ export default function DriverDashboardScreen() {
     setRefreshing(false);
   }, [load]);
 
-  const onLogout = async () => {
-    try {
-      await signOut();
-    } catch {
-      /* noop */
-    }
-    await refresh();
-    router.replace("/login");
+  const onLogout = () => {
+    appAlert("Logout?", "You'll need your phone and PIN to sign in again.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Logout",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await signOut();
+          } catch {
+            /* noop */
+          }
+          await refresh();
+          router.replace("/login");
+        },
+      },
+    ]);
   };
 
   // ---------- Aggregations (today + this month) ----------

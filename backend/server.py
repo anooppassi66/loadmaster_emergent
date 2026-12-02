@@ -2155,6 +2155,8 @@ async def forgot_lookup(body: ForgotLookupIn):
             who = "Ask your admin to reset your PIN from Manage → Users."
         elif role == "admin":
             who = "Ask your Super Admin to reset your PIN from Manage → Users."
+        elif role == "driver":
+            who = "Ask your owner to set a new PIN for you from the Drivers page."
         else:
             who = "Contact support to reset your PIN."
         raise HTTPException(404, f"No Gmail ID linked to this account. {who}")
