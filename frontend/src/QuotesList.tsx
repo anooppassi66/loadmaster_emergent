@@ -130,6 +130,8 @@ export function QuotesList({
   const [sortKey, setSortKey] = useState<SortKey>("created_desc");
   const [bizGst, setBizGst] = useState(true);
   const [menuRec, setMenuRec] = useState<QuoteRecord | null>(null);
+  // Draft invoice tap → compact sheet: Mark & Send / Edit / Preview / Delete.
+  const [draftRec, setDraftRec] = useState<QuoteRecord | null>(null);
   const [voidRec, setVoidRec] = useState<QuoteRecord | null>(null);
   const [allTrips, setAllTrips] = useState<Trip[]>([]);
   const [attRec, setAttRec] = useState<QuoteRecord | null>(null);
@@ -364,11 +366,6 @@ export function QuotesList({
         formatInvNo(c.invoiceNumber || "").toLowerCase().includes(q),
     );
   }, [allCns, query]);
-
-  const draftCount = useMemo(
-    () => (fixedType === "invoice" ? items.filter((x) => !x.voided && isDraftInvoice(x)).length : 0),
-    [items, fixedType],
-  );
 
   /** Details required before a draft can be sent to the customer. */
   const draftIssues = (rec: QuoteRecord): string[] => {
@@ -901,21 +898,6 @@ export function QuotesList({
             </Pressable>
           </View>
         ) : null}
-        {fixedType === "invoice" && payFilter !== "cn" && (draftCount > 0 || payFilter === "draft") ? (
-          <Pressable
-            testID="qh-drafts-banner"
-            onPress={() => setPayFilter(payFilter === "draft" ? "all" : "draft")}
-            style={styles.draftBanner}
-          >
-            <Ionicons name="document-text-outline" size={18} color={colors.onSurfaceSecondary} />
-            <Text style={styles.draftBannerText} numberOfLines={1}>
-              {payFilter === "draft"
-                ? `Showing ${draftCount} draft${draftCount === 1 ? "" : "s"} only`
-                : `${draftCount} draft${draftCount === 1 ? "" : "s"} not sent yet`}
-            </Text>
-            <Text style={styles.draftBannerCta}>{payFilter === "draft" ? "Show all" : "View"}</Text>
-          </Pressable>
-        ) : null}
         {fixedType === "invoice" && payFilter === "cn" ? (
           cnFiltered.length === 0 ? (
             <View style={styles.emptyCard} testID="qh-cn-empty">
@@ -986,8 +968,9 @@ export function QuotesList({
                       rec={rec}
                       ps={!rec.voided ? payStatus.get(rec.id) : undefined}
                       // No ⋮ — every action lives on Invoice Details; a
-                      // draft opens straight in the editor.
-                      onPress={() => router.push((isDraftInvoice(rec) && !rec.voided ? `/quote?editId=${rec.id}` : `/invoice/${rec.id}`) as any)}
+                      // draft opens the compact Draft sheet (same as the
+                      // Customer page).
+                      onPress={() => (isDraftInvoice(rec) && !rec.voided ? setDraftRec(rec) : router.push(`/invoice/${rec.id}` as any))}
                     />
                   </NewTripHighlight>
                 );
@@ -1540,6 +1523,42 @@ export function QuotesList({
       />
 
       <ActionSheet
+        testID="draft-invoice-sheet"
+        visible={!!draftRec}
+        onClose={() => setDraftRec(null)}
+        title={draftRec ? `Draft ${formatInvNo(draftRec.number)}  ${formatCurrency(draftRec.total)}` : "Draft"}
+        subtitle={draftRec ? formatDate(draftRec.date + "T00:00:00") : undefined}
+        actions={
+          draftRec
+            ? [
+                {
+                  key: "send", label: "Mark & Send", ionicon: "send-outline", tone: "brand" as const, testID: "draft-mark-send",
+                  onPress: () => {
+                    const r = draftRec;
+                    ensureReady(r, () =>
+                      appAlert(
+                        "Mark & Send?",
+                        `${formatInvNo(r.number)} will be added to ${r.billToName}'s balance and the GST report.`,
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          { text: "Mark & Send", onPress: () => markSent(r) },
+                        ],
+                      ),
+                    );
+                  },
+                },
+                { key: "edit", label: "Edit Draft", ionicon: "create-outline", tone: "brand" as const, testID: "draft-edit",
+                  onPress: () => router.push(`/quote?editId=${draftRec.id}` as any) },
+                { key: "preview", label: "Preview", ionicon: "eye-outline", tone: "brand" as const, testID: "draft-preview",
+                  onPress: () => openPreview(draftRec) },
+                { key: "delete", label: "Delete Draft", ionicon: "trash-outline", tone: "danger" as const, testID: "draft-delete",
+                  onPress: () => confirmDelete(draftRec) },
+              ]
+            : []
+        }
+      />
+
+      <ActionSheet
         testID="qh-menu-sheet"
         visible={!!menuRec}
         onClose={() => setMenuRec(null)}
@@ -1838,21 +1857,6 @@ const styles = StyleSheet.create({
   },
   draftPill: { borderWidth: 1, borderStyle: "dashed", borderColor: colors.borderStrong },
   notAddedText: { flexShrink: 1, fontSize: 12, fontWeight: "700", color: colors.muted, fontStyle: "italic" },
-  draftBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    marginTop: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surfaceTertiary,
-  },
-  draftBannerText: { flex: 1, fontSize: 12.5, fontWeight: "800", color: colors.onSurfaceSecondary },
-  draftBannerCta: { fontSize: 12.5, fontWeight: "900", color: colors.brandPrimary },
   statusText: {
     fontSize: 11,
     fontWeight: "800",

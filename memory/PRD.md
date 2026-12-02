@@ -4988,3 +4988,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Driver PIN flow (Dec 2026): Add Driver PIN has 👁 show/hide + "Generate PIN"; after save (when PIN typed) and after Driver page "Change PIN" a "Driver login ready" popup shows Phone + PIN with Share on WhatsApp / Copy (`src/driverLogin.ts`). Forgot PIN for driver phones (no Gmail) says "Ask your owner…". Login hint "Driver or staff? Login with the phone + PIN your owner gave you". Driver dashboard Logout asks confirm.
 - Toast duration (Dec 2026): all normal toasts 3s (src/Toast.tsx default); Undo toasts 5s (UNDO_MS).
 - Customer Details draft invoice tap → compact ActionSheet (draft-invoice-sheet): Mark & Send (readiness check + confirm → status sent) / Edit Draft.
+- Invoices page (QuotesList): 'N drafts not sent yet' strip removed; draft card tap → same compact draft-invoice-sheet: Mark & Send / Edit Draft / Preview / Delete Draft (confirm).
