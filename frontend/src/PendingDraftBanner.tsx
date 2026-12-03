@@ -18,31 +18,39 @@ const STATUS_LABEL: Record<string, string> = {
  *  Draft / Drop entries. Non-blocking — the user just keeps filling the form. */
 export function PendingDraftBanner({ customerName: rawName, trips }: { customerName: string; trips: Trip[] }) {
   const [open, setOpen] = useState(false);
-  if (!trips.length) return null;
+  // ✕ hides the hint for this exact set of pending trips only.
+  const key = trips.map((t) => t.id).join(",");
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  if (!trips.length || dismissedKey === key) return null;
   const customerName = rawName.trim();
-  const drafts = trips.filter((t) => t.status === "draft").length;
   const latest = trips[0];
   const n = trips.length;
   return (
     <>
       <View style={s.banner} testID="pending-draft-banner">
-        <Ionicons name="alert-circle" size={18} color={colors.warningStrong} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.title} numberOfLines={2}>
-            {customerName} has {n} pending {drafts === n ? (n === 1 ? "draft" : "drafts") : n === 1 ? "entry" : "entries"}
-          </Text>
-          <Text style={s.sub} numberOfLines={2}>
-            Latest: {latest.dcNo ? `DC ${formatDcNo(latest.dcNo)} · ` : ""}
-            {formatDate(latest.date)}
-          </Text>
-        </View>
+        <Ionicons name="alert-circle" size={16} color={colors.warningStrong} />
+        <Text style={s.title} numberOfLines={1}>
+          {n} pending {n === 1 ? "trip" : "trips"}
+          {n === 1 && latest.dcNo ? ` (DC ${formatDcNo(latest.dcNo)})` : ""}
+        </Text>
         <Pressable
           testID="pending-draft-view"
           onPress={() => setOpen(true)}
-          hitSlop={6}
-          style={({ pressed }) => [s.btn, pressed && { opacity: 0.8 }]}
+          hitSlop={8}
+          style={({ pressed }) => [s.btn, pressed && { opacity: 0.6 }]}
+          accessibilityRole="button"
         >
-          <Text style={s.btnText}>View Drafts</Text>
+          <Text style={s.btnText}>View</Text>
+        </Pressable>
+        <Pressable
+          testID="pending-draft-dismiss"
+          onPress={() => setDismissedKey(key)}
+          hitSlop={10}
+          style={s.dismiss}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+        >
+          <Ionicons name="close" size={16} color={colors.warningStrong} />
         </Pressable>
       </View>
 
@@ -102,24 +110,22 @@ const s = StyleSheet.create({
     borderColor: colors.warning,
     borderWidth: 1,
     borderRadius: radius.md,
-    paddingVertical: 8,
-    paddingHorizontal: spacing.md,
+    minHeight: 40,
+    paddingVertical: 4,
+    paddingLeft: spacing.md,
+    paddingRight: 4,
     marginTop: -spacing.xs,
     marginBottom: spacing.md,
   },
-  title: { fontSize: 13, fontWeight: "800", color: colors.warningStrong },
-  sub: { fontSize: 12.5, color: colors.warningStrong, marginTop: 1 },
+  title: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: "700", color: colors.warningStrong },
   btn: {
-    minHeight: 36,
-    paddingHorizontal: 12,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.warning,
+    minHeight: 32,
+    paddingHorizontal: 8,
     alignItems: "center",
     justifyContent: "center",
   },
-  btnText: { fontSize: 12.5, fontWeight: "800", color: colors.warningStrong },
+  dismiss: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  btnText: { fontSize: 13, fontWeight: "800", color: colors.warningStrong, textDecorationLine: "underline" },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)" },
   sheet: {
     backgroundColor: colors.surface,

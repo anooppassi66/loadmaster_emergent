@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend test of the Add Trip draft-clear fix and the compact PendingDraftBanner at 390x844, logged in as admin Ravi 9666505054. Everything requested passed. (1) Home > More > Manual Trip Entry, pick Twins + M.Sand: the draft key gsm:formDraft:add-trip-new exists. After header Back it is removed. Then Trips tab > Home > Manual Entry again: Customer shows 'Select customer' and Material shows 'Select material'. The same holds when opening from the customer page (ledger-add-trip): the customer comes from the param, material is empty, draft cleared. (2) Expenses + Add goes to /add-expense?tripId=...; the draft stays; back to /add-trip keeps Twins / M.Sand. (3) A TEST draft trip for Avanthika gives the one-line banner '1 pending trip (DC 1090)  View  ✕' (332x42, amber bg rgb(254,243,199), text rgb(180,83,9)). pending-draft-view opens pending-draft-sheet ('Pending for Avanthika', DC 1090 · 01 Dec 2026, TEST01 · TEST_mat · Draft · awaiting approval). pending-draft-close and pending-draft-continue close it. pending-draft-dismiss hides the banner, and it stays hidden after switching customer and back. A sheet item opens /add-trip?editId=...; going back returns to the create form with values and draft intact. Twins (no live pending trips) shows no banner. (4) Save Trip (Twins, TEST_site, vehicle, driver, qty 10, rate 100) shows the 'Trip Added Successfully!' popup, the draft is removed, and the form reopens empty. No page errors. All test data was deleted and the DC counter restored.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/trips", "issue": "When an admin's session creates a trip without adminId in the body, the trip is stored with adminId=null (not tenant-scoped, invisible to the tenant). Happened with my fixture call. The frontend always sends adminId, so this is only a robustness gap: the server should default adminId from the session."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Trip - PendingDraftBanner", "issues": ["The View hit box is 49x32 and the ✕ is 32x32. hitSlop gives at least 44px on native, but react-native-web ignores hitSlop, so on web the tap area really is 32px. Minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/pending_draft_fixture.py", "/app/backend/tests/find_pending_trips.py"],
+  "action_items": [
+    "Optional: make POST /api/trips default adminId from the session for admin callers, so a trip without adminId is never orphaned.",
+    "Optional: think about an expense saved via Expenses + Add on an unsaved trip whose form is then abandoned with Back. It stays linked to the pre-generated newTripId, which now can never be restored (the draft is cleared on unmount). Consider warning on Back, or cleaning up or unlinking such expenses."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx:361-363: clearing the draft on unmount through a ref is correct. AppLockGate renders the lock as an overlay and keeps children mounted, so App Lock and backgrounding restore still work. On unmount the debounced persist timer is cleared, so the draft cannot be written back afterwards.",
+    "Edit-mode screens (editId) use enabled=false, so their unmount clear() does nothing and never wipes the create form's draft below them in the stack. Verified.",
+    "add-trip.tsx is ~2700 lines. It should be split (it is over the 700-line guideline; this was already the case)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created TEST draft trips for Avanthika via POST /api/trips: TEST_pdb_c00dfd1f and TEST_pdb_672070ba (both orphaned, adminId=null) and TEST_pdb_26ea26c4 (DC 1090). The UI Save Trip created trip tmx7cvv138177v4 (Twins, DC 1091, site 'TEST_site draft fix'). All 4 were soft-deleted via the API and then hard-deleted by id. No other collection referenced them. Ravi's DC counter dc:3ae13683-... went 1089 to 1091 and was reset to 1089 (no other trips used 1090 or 1091). Cancelled trip mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: on the welcome screen tap welcome-login, then login-phone / login-pin / login-submit (set localStorage gsm:device_id=e2e-test-device-1 first). Manual Entry: home-action-more, then home-action-add-trip. Ravi's live customers: Twins mvlxy911-bn785vg, Avanthika mvmao24v-fo9x7gt, Raky (GST), TEST_GST Cust 429. None has live draft/new/loading trips (/api/sync also returns deleted trips; use /api/trips). For the banner, create a draft trip via POST /api/signin, then POST /api/trips with adminId 3ae13683-0cc5-44f7-bd6e-45fb36e642ac + materialId + status 'draft' (see pending_draft_fixture.py). This advances the DC counter, so reset db.counters dc:<adminId> afterwards. Bottom tabs: tab-index, tab-customers, tab-trips, tab-pnl."
+}

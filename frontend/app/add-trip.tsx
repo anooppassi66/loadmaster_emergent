@@ -355,6 +355,12 @@ export default function AddTripScreen() {
     },
     { enabled: !editing },
   );
+  // Leaving the form (Back / navigating away) = the entry was abandoned →
+  // drop the draft so the next Manual Entry opens fresh. App Lock and
+  // backgrounding don't unmount the screen, so that restore still works.
+  const tripDraftRef = useRef(tripDraft);
+  tripDraftRef.current = tripDraft;
+  useEffect(() => () => tripDraftRef.current.clear(), []);
   // The trip's original creator when editing — preserved on save so the
   // "Created by" line never disappears (null when the trip never had one,
   // e.g. quick-created via Create New Trip before attribution existed).
