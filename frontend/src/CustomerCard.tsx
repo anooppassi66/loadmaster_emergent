@@ -1,5 +1,8 @@
-import React from "react";
+import React, { useRef } from "react";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import ReanimatedSwipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import {
+  Linking,
   Pressable,
   StyleSheet,
   useWindowDimensions,
@@ -73,7 +76,10 @@ export function CustomerCard({
   lastSeen,
   photo,
   variant = "customer",
+  swipeActions,
 }: {
+  /** Swipe left → Call + WhatsApp reminder (only when a phone exists). */
+  swipeActions?: boolean;
   /** Supplier cards say "To Pay" (amber) instead of "To Collect" (red). */
   variant?: "customer" | "supplier";
   name: string;
@@ -106,11 +112,21 @@ export function CustomerCard({
   const amtText = `₹${Math.round(Math.abs(net)).toLocaleString("en-IN")}`;
   const narrow = useWindowDimensions().width < 340;
   const showPending = !!gstin && pendingGstCount > 0;
+  const swipeRef = useRef<SwipeableMethods>(null);
+  const digits = (phone || "").replace(/\D/g, "");
+  const canSwipe = !!swipeActions && digits.length >= 10;
+  const isOpen = useRef(false);
+  // A customer who owes us gets the payment-reminder message.
+  const remind = !zero && positive && !sup;
 
-  return (
+  const card = (
     <Pressable
       testID={testID}
-      onPress={onPress}
+      onPress={() => {
+        // Tapping an open (swiped) card just closes it.
+        if (isOpen.current) swipeRef.current?.close();
+        else onPress();
+      }}
       onLongPress={onMore}
       delayLongPress={350}
       style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.surfaceSecondary }]}
@@ -172,15 +188,76 @@ export function CustomerCard({
 
     </Pressable>
   );
+
+  if (!canSwipe) return <View style={styles.gap}>{card}</View>;
+
+  const act = (fn: () => void) => () => {
+    swipeRef.current?.close();
+    fn();
+  };
+  const call = () => Linking.openURL(`tel:${digits}`).catch(() => {});
+  const whatsapp = () => {
+    const local = digits.replace(/^0+/, "");
+    const to = local.length === 10 ? `91${local}` : local;
+    const msg = remind
+        ? `Hi ${name}, this is a gentle reminder that ${amtText} is pending. Kindly clear the payment at your earliest convenience. Thank you.`
+        : `Hi ${name},`;
+    Linking.openURL(`https://wa.me/${to}?text=${encodeURIComponent(msg)}`).catch(() => {});
+  };
+
+  return (
+    <View style={styles.gap}>
+      <ReanimatedSwipeable
+        ref={swipeRef}
+        friction={2}
+        rightThreshold={40}
+        overshootRight={false}
+        // Keep the soft card shadow visible (default container clips it).
+        containerStyle={{ overflow: "visible" }}
+        onSwipeableWillOpen={() => (isOpen.current = true)}
+        onSwipeableWillClose={() => (isOpen.current = false)}
+        renderRightActions={() => (
+          <View style={styles.actions}>
+            <Pressable
+              testID={testID ? `${testID}-swipe-call` : undefined}
+              onPress={act(call)}
+              accessibilityRole="button"
+              accessibilityLabel={`Call ${name}`}
+              style={({ pressed }) => [styles.actBtn, { backgroundColor: colors.brand }, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="call" size={20} color="#FFFFFF" />
+              <Text style={styles.actText}>Call</Text>
+            </Pressable>
+            <Pressable
+              testID={testID ? `${testID}-swipe-whatsapp` : undefined}
+              onPress={act(whatsapp)}
+              accessibilityRole="button"
+              accessibilityLabel={`WhatsApp reminder to ${name}`}
+              style={({ pressed }) => [styles.actBtn, { backgroundColor: "#128C7E" }, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
+              <Text style={styles.actText}>{remind ? "Remind" : "WhatsApp"}</Text>
+            </Pressable>
+          </View>
+        )}
+      >
+        {card}
+      </ReanimatedSwipeable>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  gap: { marginBottom: 10 },
+  // Brand colours (navy / WhatsApp green) — fixed in both themes.
+  actions: { flexDirection: "row", gap: 8, paddingLeft: 8 },
+  actBtn: { width: 72, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 4 },
+  actText: { fontSize: 12, fontWeight: "800", color: "#FFFFFF" },
   // Home soft-card style: white, 16 radius, no border, very soft shadow.
   card: {
     backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 14,
-    marginBottom: 10,
     ...softCard,
     flexDirection: "row",
     alignItems: "center",

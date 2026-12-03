@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test of swipe-left Call / WhatsApp actions on Parties cards at 390x844. Swipe works on web when touch is emulated (Playwright context with has_touch=True and CDP Input.dispatchTouchEvent). A mouse drag does NOT swipe: it is treated as a tap and opens the ledger (web only, expected for RNGH Pan on mouse). Customers (Ravi 9666505054): Avanthika swipes open, card moves -160px and Call (navy rgb(26,54,93)) and Remind (green rgb(37,211,102)) show at 72x68 each. Remind opened https://wa.me/919465484848?text=Hi Avanthika, this is a gentle reminder that ₹1,32,701 is pending. Kindly clear the payment... Call opened tel:9465484848. After each action tap the card closes. A 30px swipe (under the threshold) snaps back. Raky has no phone, so no swipe testIDs render and swiping does nothing. Long-press opens customer-row-sheet. Tap opens /customer/<id>. Task 6363636363: RMC Plant (Settled, has phone) shows the label 'WhatsApp' and opens wa.me/919464649846?text=Hi RMC Plant,. Suppliers tab: Jbbh (has phone) swipes open with label 'WhatsApp' and opens wa.me/916686655555?text=Hi Jbbh,. Suppliers without a phone do not swipe. Supplier tap opens /supplier/<id>. Card visuals are unchanged (white, 16px radius, 0 border, shadow rgba(15,23,42,0.05) 0 3 14, padding 14, 78px row pitch = 68 card + 10 gap). Minor issues: the swipe container's overflow:hidden clips the soft shadow on swipeable cards only; tapping the visible part of an open card goes to the ledger instead of closing the swipe. No deprecated Expo packages in the files checked. No data was created or changed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CustomerCard swipe (open state)", "issue": "Tapping the still-visible part of a swiped-open card fires onPress and goes to /customer/<id> instead of just closing the swipe. Common pattern: first tap closes the swipe. Reproduced: open Murli → tap at x≈60 → navigated.", "testID": "customer-row-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Parties list (customers + suppliers)", "issues": [
+        "ReanimatedSwipeable's container has overflow:hidden, which clips the soft card shadow (0 3 14) on cards that have swipe actions (cards with a phone). Cards without a phone keep the full shadow, so the list looks slightly inconsistent: e.g. RMC Plant looks flatter than Rkkr. Fix: give the swipe container a few px of vertical padding with matching negative margin, or move the shadow outside the clipped container.",
+        "The WhatsApp/Remind button has white 12px text on #25D366 (contrast about 2:1), below WCAG AA. Consider a darker green such as #128C7E or #075E54 for the label/background.",
+        "When open, the card's left edge is cut off flat at the 16px list padding with no rounded corner. This is standard swipe behaviour and only cosmetic."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Low) Close the swipe instead of navigating when the user taps an open card. Track open state with onSwipeableWillOpen/onSwipeableClose; if open, call swipeRef.current.close() and skip onPress.",
+    "(Low) Stop clipping the card shadow inside ReanimatedSwipeable, for example with containerStyle padding plus negative margin, so swipe cards look the same as non-swipe cards.",
+    "(Low) Improve contrast on the WhatsApp/Remind button: use a darker green or a bolder or larger label."
+  ],
+  "critical_code_review_comments": [
+    "CustomerCard.tsx:195 and :228 duplicate the condition `!zero && positive && !sup`. Pull it into one const (e.g. isRemind) so the label and the message cannot drift apart.",
+    "Numbers with 11+ digits (e.g. already prefixed 91XXXXXXXXXX or 0-prefixed 0XXXXXXXXXX) are passed to wa.me unchanged. A leading 0 would give an invalid wa.me number. Consider stripping a leading 0 or 91 and normalising to 91 + last 10 digits.",
+    "On web, Linking.openURL('tel:') sets window.location. This is fine; it was verified via the request log (tel:9465484848)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested flows pass (3 minor UX/design notes)"},
+  "seed_data_creation": "None. Read-only use of existing Ravi (9666505054) and Task (6363636363) data.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "To emulate swipe on web: browser.new_context(has_touch=True, is_mobile=True), then a CDP session sending Input.dispatchTouchEvent touchStart / 25x touchMove (8px steps, 16ms apart) / touchEnd. Mouse drag, and Emulation.setTouchEmulationEnabled on the default page, do not work. Override window.open in an init script to capture wa.me URLs. tel: shows up as a page 'request' event. Ravi has no live suppliers (all deleted); Task 6363636363 has supplier Jbbh (6686655555) for supplier swipe tests. Screenshots from the extra context are not attached automatically: save them to /tmp and open them with view_file.",
+  "rca_of_issue": ""
+}

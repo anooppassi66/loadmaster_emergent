@@ -423,6 +423,7 @@ export default function CustomersScreen() {
             lastSeen={item.lastActivity && item.lastActivity !== item.customer.createdAt ? item.lastActivity : undefined}
             onPress={() => router.push(`/customer/${item.customer.id}`)}
             onMore={() => setSheet({ open: true, row: item })}
+            swipeActions
           />
         )}
       />

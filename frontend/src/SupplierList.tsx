@@ -133,6 +133,7 @@ export function SupplierList() {
           net={item.toPay}
           lastSeen={item.lastSeen}
           onPress={() => router.push(`/supplier/${item.s.id}`)}
+          swipeActions
         />
       )}
     />
