@@ -20,7 +20,6 @@ import {
   getPayment,
   getSupplierLedger,
   getSupplierPurchase,
-  listPurchaseBills,
   updatePayment,
   updateSupplierPurchase,
 } from "../../src/store";
@@ -80,7 +79,6 @@ export default function SupplierDetailScreen() {
   const [editPayId, setEditPayId] = useState<string | null>(null);
   // Same sheet records a manual credit purchase (balance ↑) or a payment (balance ↓).
   const [sheetKind, setSheetKind] = useState<"pay" | "purchase">("pay");
-  const [gstPending, setGstPending] = useState(0);
   const [qty, setQty] = useState("");
   const [rate, setRate] = useState("");
   const [origDate, setOrigDate] = useState<string | null>(null);
@@ -104,7 +102,6 @@ export default function SupplierDetailScreen() {
     if (!id) return;
     setSup(await getCustomer(id));
     setLed(await getSupplierLedger(id));
-    setGstPending((await listPurchaseBills()).filter((b) => b.supplierId === id && b.returnStatus !== "filed").length);
   }, [id]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useSyncedLoader(load);
@@ -323,30 +320,19 @@ export default function SupplierDetailScreen() {
           </View>
         </View>
 
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
-          <Pressable
-            testID="supplier-gst-invoices"
-            onPress={() => router.push(`/purchase-bills?supplierId=${id}`)}
-            style={({ pressed }) => [styles.gstLink, { flex: 1 }, pressed && { opacity: 0.85 }]}
-          >
-            <Ionicons name="receipt-outline" size={18} color={colors.brandPrimary} />
-            <Text style={styles.gstLinkText} numberOfLines={1}>GST Invoices</Text>
-            {gstPending > 0 ? <Text style={styles.gstLinkBadge}>{gstPending}</Text> : null}
-          </Pressable>
-          <Pressable
-            testID="supplier-statement-btn"
-            onPress={openStatement}
-            style={({ pressed }) => [styles.gstLink, { flex: 1 }, pressed && { opacity: 0.85 }]}
-          >
-            <Ionicons name="document-text-outline" size={18} color={colors.brandPrimary} />
-            <Text style={styles.gstLinkText} numberOfLines={1}>Statement</Text>
-          </Pressable>
-        </View>
-
-        {/* Same filter dropdown as the Customer ledger. */}
+        {/* Same row as the Customer ledger: transaction select 50/50
+            beside View Statements (Dec 2026 consistency). */}
         <View style={styles.tabsWrap}>
-          <View style={{ flexDirection: "row" }}>
+          <View style={styles.ctaRow}>
             <TxnFilterButton value={filter} open={filterOpen} onToggle={() => setFilterOpen((v) => !v)} />
+            <Pressable
+              testID="supplier-statement-btn"
+              onPress={openStatement}
+              style={({ pressed }) => [styles.stmtCta, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="document-text" size={16} color={colors.brand} />
+              <Text style={styles.stmtCtaText} numberOfLines={1}>View Statements</Text>
+            </Pressable>
           </View>
           {filterOpen ? (
             <TxnFilterMenu<Filter>
@@ -429,12 +415,23 @@ export default function SupplierDetailScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-        <View style={{ flex: 1 }}>
-          <Button testID="supplier-add-bill-btn" variant="secondary" label="Add Purchase" onPress={() => openPurchase()} fullWidth />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button testID="supplier-pay-btn" label="Pay Supplier" onPress={() => openPay()} fullWidth />
-        </View>
+        {/* Same footer buttons as the Customer ledger. */}
+        <Pressable
+          testID="supplier-add-bill-btn"
+          onPress={() => openPurchase()}
+          style={({ pressed }) => [styles.footerBtn, { backgroundColor: colors.surface }, pressed && { opacity: 0.88 }]}
+        >
+          <Ionicons name="add-circle-outline" size={18} color={colors.brand} />
+          <Text style={[styles.footerBtnText, { color: colors.brand }]} numberOfLines={1}>Add Purchase</Text>
+        </Pressable>
+        <Pressable
+          testID="supplier-pay-btn"
+          onPress={() => openPay()}
+          style={({ pressed }) => [styles.footerBtn, { backgroundColor: colors.brand }, pressed && { opacity: 0.88 }]}
+        >
+          <Ionicons name="cash-outline" size={18} color="#fff" />
+          <Text style={styles.footerBtnText} numberOfLines={1}>Pay Supplier</Text>
+        </Pressable>
       </View>
 
       <ActionSheet
@@ -670,20 +667,25 @@ const styles = StyleSheet.create({
   autoAmt: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: spacing.md, marginBottom: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary },
   autoAmtLbl: { fontSize: 13, fontWeight: "600", color: colors.muted },
   autoAmtVal: { fontSize: 20, fontWeight: "800", color: colors.onSurface },
-  gstLink: {
+  // Same as Customer ledger shareCtaRow / View Statements half button.
+  ctaRow: { flexDirection: "row", alignItems: "stretch", gap: spacing.sm },
+  stmtCta: {
+    flex: 1,
+    flexBasis: 0,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-    marginTop: spacing.md,
+    justifyContent: "center",
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 12,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
   },
-  gstLinkText: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
-  gstLinkBadge: { fontSize: 11, fontWeight: "700", color: colors.warningStrong, backgroundColor: colors.warningBg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
+  stmtCtaText: { color: colors.brand, fontWeight: "800", fontSize: 12.5 },
+  footerBtn: { flex: 1, height: 44, paddingHorizontal: spacing.sm, borderRadius: 12, borderWidth: 1, borderColor: colors.brand, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: spacing.sm },
+  footerBtnText: { color: "#fff", fontWeight: "500", fontSize: 14, letterSpacing: 0.2 },
   summary: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -701,7 +703,7 @@ const styles = StyleSheet.create({
   cellVal: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
   lastPaid: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.md },
   lastPaidText: { fontSize: 12, color: colors.muted },
-  tabsWrap: { marginTop: spacing.lg, marginBottom: spacing.xs },
+  tabsWrap: { marginTop: spacing.md, marginBottom: spacing.xs },
   dayDivider: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 20, marginBottom: 10 },
   dayDividerLine: { flex: 1, height: 1, backgroundColor: colors.divider },
   groupHdr: { fontSize: 12, fontWeight: "700", letterSpacing: 1, color: colors.muted, textTransform: "uppercase" },
