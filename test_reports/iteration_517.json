@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend-only test of the Home smart-banner E-Way Bill CTA fix (src/HomeSmartBanner.tsx) at 390x844. Ravi (9666505054) has no pending EWB invoices; his banner only shows Setup 1/7. Task (6363636363) shows '2 invoices need E-Way Bill'. PASS: (1) Tapping Create goes to /eway-bills, not /invoices. The Not Generated tab is selected (aria-selected=true), the subtitle reads '2 not generated · 0 generated', and the 2 rows are INV-114 (GRR CONSTRUCTION PVT LTD, ₹67,719.75) and INV-010 (₹4,62,249.27). The banner count matches the list count. (2) Tapping INV-114 opens /eway-bill?invoiceId=mwzv70kw-8jl7g1i. The form shows EWB Pending, INV-114, 28 Nov 2026, the customer, GSTIN 36AADCG5526B2ZY, value ₹67,719.75, HSN 25051011, POS Telangana (36) and Delivery Address 'Ameenpur'. (3) Going back returns to /eway-bills with Not Generated still selected. INV-010 opens its own form with the correct data. (4) No page errors. The 1-invoice branch (route /eway-bill?invoiceId=<id>) was checked by code review only, because no account has exactly 1 pending invoice and no data was changed. The URL it builds is the same one the list rows use, which works. No data was created or modified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional/minor: HomeSmartBanner computes ewbStatus() without calling setEwbRules(business settings). On a cold start the banner uses the default ₹50,000 limits, so if a tenant has custom EWB limits the banner count can differ from the /eway-bills list, which does load the settings. Consider loading the settings (already fetched for setup via apiGetBusinessSettings) and calling setEwbRules before counting."
+  ],
+  "critical_code_review_comments": [
+    "HomeSmartBanner.tsx:128-140 routing logic is correct: ewbPending===1 → /eway-bill?invoiceId=<ewbList[0].id>, else /eway-bills. The eway-bills.tsx default tab is 'not_generated' and rows push /eway-bill?invoiceId=<id>.",
+    "HomeSmartBanner.tsx does not call setEwbRules (see action item). The limits are module-level state that only eway-bill(s)/invoice/QuotesList screens set."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Task admin 6363636363/2288 has 2 pending EWB invoices: INV-114 id mwzv70kw-8jl7g1i and INV-010 id mwytbfm7-6do2i92. Ravi has none. Login: set localStorage gsm:device_id=e2e-test-device-1, reload, fill login-phone/login-pin, then click login-submit. global-loading-blocker may intercept the click, but login still goes through. The banner is a horizontal pager. Use scrollIntoView on [data-testid=smart-banner-ewb] before clicking smart-banner-ewb-cta. Quotes are read from the local cache (store.listQuotes), so don't edit localStorage to simulate counts."
+}

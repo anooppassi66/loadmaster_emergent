@@ -6,9 +6,9 @@ import { router, useFocusEffect } from "expo-router";
 import { AppText as Text } from "./AppText";
 import { isGstCustomer } from "./CustomerDetailsCard";
 import { computeDebitStatus } from "./ledgerStatus";
-import { creditNotesAsPayments, formatCurrency, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes } from "./store";
+import { creditNotesAsPayments, formatCurrency, getMyAdminScope, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes } from "./store";
 import { apiGetBusinessSettings } from "./api";
-import { ewbStatus } from "./ewayBill";
+import { ewbStatus, setEwbRules } from "./ewayBill";
 import { summarizeSubscription } from "./SubscriptionManager";
 import { colors, radius, softCard, spacing } from "./theme";
 import type { Trip, User } from "./types";
@@ -78,12 +78,16 @@ export function HomeSmartBanner({ trips, me, hideSetup }: { trips: Trip[]; me: U
         let ewb: Banner | null = null;
         let toInv: Banner | null = null;
         try {
+          const ewbSettings = apiGetBusinessSettings(await getMyAdminScope()).catch(() => null);
           const [custs, quotes, pays, cns] = await Promise.all([
             listCustomers(),
             listQuotes({ includeDraft: true }),
             listPayments(),
             listCreditNotes(),
           ]);
+          // Same E-Way Bill limits as the E-Way Bills list → counts match.
+          const ewbS = await ewbSettings;
+          if (ewbS) setEwbRules(ewbS as any);
           const gst = new Set(custs.filter((c) => isGstCustomer(c)).map((c) => c.id));
           const reserved = new Set(quotes.filter((q) => q.status === "draft").flatMap((q) => q.pendingTripIds || []));
           const toInvoice = trips.filter(
@@ -125,7 +129,8 @@ export function HomeSmartBanner({ trips, me, hideSetup }: { trips: Trip[]; me: U
               cta: "View",
               route: "/invoices",
             };
-          const ewbPending = issued.filter((q) => ewbStatus(q)?.key === "pending").length;
+          const ewbList = issued.filter((q) => ewbStatus(q)?.key === "pending");
+          const ewbPending = ewbList.length;
           if (ewbPending)
             ewb = {
               key: "ewb",
@@ -134,7 +139,9 @@ export function HomeSmartBanner({ trips, me, hideSetup }: { trips: Trip[]; me: U
               title: `${ewbPending} invoice${ewbPending > 1 ? "s" : ""} need E-Way Bill`,
               sub: "Value is above the E-Way Bill limit",
               cta: "Create",
-              route: "/invoices",
+              // One invoice → straight to its E-Way Bill form; several →
+              // E-Way Bills list (opens on "Not Generated").
+              route: ewbPending === 1 ? `/eway-bill?invoiceId=${ewbList[0].id}` : "/eway-bills",
             };
           if (toInvoice)
             toInv = {
