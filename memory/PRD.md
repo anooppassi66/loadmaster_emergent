@@ -5007,3 +5007,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Card system (Dec 2026): theme listCard = soft (white, r16, no border, shadow .05); formCard = r16 1px border; page bg surfaceHome. Iteration 509 visual pass.
 - Select popup standard (Picker.tsx): 56px rows, subtitle, GST-only tag, Add New first row, selected tint+check. Iteration 512 pass.
 - Customer/Supplier ledger rows: DC/receipt light-grey pills, soft day cards.
+- Customer ledger: View Receipt (payment) & View Delivery Challan (trip, Rates toggle) previews via src/docReceipts.ts. Iteration 516.

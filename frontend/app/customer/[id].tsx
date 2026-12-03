@@ -4,6 +4,7 @@ import { footerBar, footerPadBottom } from "../../src/footerBar";
 import { useLoadingPopup } from "../../src/globalLoading";
 import { toDate, fmtTime } from "../../src/dateFormat";
 import { paymentMethodNote } from "../../src/paymentMeta";
+import { buildChallanHTML, buildReceiptHTML } from "../../src/docReceipts";
 import { appAlert, ConfirmPopup } from "../../src/ActionPopup";
 import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
@@ -188,6 +189,15 @@ export default function CustomerLedgerScreen() {
     bankBranch?: string;
     signature?: string;
   } | null>(null);
+  // Payment Receipt / Delivery Challan preview (tap a ledger row, Dec 2026).
+  const [docPreview, setDocPreview] = useState<{
+    open: boolean;
+    html: string;
+    title: string;
+    kind?: "receipt" | "challan";
+    row?: any;
+    showRates?: boolean;
+  }>({ open: false, html: "", title: "" });
   // On-screen preview of a single invoice PDF (View Bill on an invoice row).
   const [invoicePreview, setInvoicePreview] = useState<{
     open: boolean;
@@ -1238,6 +1248,73 @@ export default function CustomerLedgerScreen() {
     })),
     notes: rec.notes,
   });
+
+  const docBiz = () => ({
+    name: biz?.name || brandName,
+    address: biz?.address,
+    phone: biz?.phone,
+    email: biz?.email,
+    gstin: biz?.gstin,
+    logo: biz?.logo,
+  });
+  const rowTime = (row: any) => {
+    const d = row?.createdAt ? new Date(row.createdAt) : null;
+    return d && !isNaN(d.getTime()) ? fmtTime(d) : "";
+  };
+  const openReceipt = (row: any) => {
+    const html = buildReceiptHTML({
+      business: docBiz(),
+      customerName: customer?.name || "",
+      customerPhone: customer?.phone,
+      receiptNo: row.receiptNo,
+      date: formatDate(row.date),
+      amount: Number(row.amount) || 0,
+      method: paymentMethodNote(row.method, row.note) || undefined,
+      balanceAfter: balanceByRow.get(`payment:${row.id}`) ?? null,
+    });
+    setDocPreview({ open: true, html, title: `Payment Receipt ${row.receiptNo || ""}`.trim(), kind: "receipt", row });
+  };
+  const openChallan = (row: any, showRates = true) => {
+    const veh = row.vehicleNumber || vehicles.find((v) => v.id === row.vehicleId)?.number;
+    const drv = row.driverName || drivers.find((d) => d.id === row.driverId)?.name;
+    const html = buildChallanHTML({
+      business: docBiz(),
+      customerName: customer?.name || "",
+      customerPhone: customer?.phone,
+      dcNo: row.dcNo ? formatDcNo(row.dcNo) : null,
+      date: formatDate(row.date),
+      time: rowTime(row),
+      site: [row.siteLandmark, row.siteLocation].filter(Boolean).join(" · ") || row.deliveryAddress || null,
+      vehicleNo: veh || null,
+      driverName: drv || null,
+      material: materialName(row.materialId, row.materialName),
+      qty: Number(row.quantity) || 0,
+      rate: Number(row.rate) || 0,
+      amount: Number(row.amount) || undefined,
+      showRates,
+    });
+    setDocPreview({
+      open: true,
+      html,
+      title: `Delivery Challan${row.dcNo ? ` DC ${formatDcNo(row.dcNo)}` : ""}`,
+      kind: "challan",
+      row,
+      showRates,
+    });
+  };
+  const onShareDoc = async () => {
+    if (!customer || !docPreview.row) return;
+    const r = docPreview.row;
+    const isRc = docPreview.kind === "receipt";
+    await shareToWhatsApp({
+      html: docPreview.html,
+      summary: isRc
+        ? `Payment Receipt${r.receiptNo ? ` ${r.receiptNo}` : ""}: ${formatCurrency(Number(r.amount) || 0)} received on ${formatDate(r.date)}. Thank you!`
+        : `Delivery Challan${r.dcNo ? ` DC ${formatDcNo(r.dcNo)}` : ""} · ${materialName(r.materialId, r.materialName)} · Qty ${Number(r.quantity) || 0} · ${formatDate(r.date)}`,
+      phone: customer.phone,
+      filename: docFileName(brandName, customer.name, isRc ? "Receipt" : "Delivery-Challan", isRc ? r.receiptNo : r.dcNo),
+    });
+  };
 
   const onViewInvoice = (rec: QuoteRecord) => {
     const html = buildQuoteHTML(buildInvoiceInput(rec));
@@ -2743,6 +2820,35 @@ export default function CustomerLedgerScreen() {
         }
         subtitle={rowSheet.row ? formatDate(rowSheet.row.date) : undefined}
         actions={bosActions(rowSheet.row, [
+          // Shareable documents first (Dec 2026).
+          ...(rowSheet.row && rowSheet.row.kind === "payment" && !(rowSheet.row as any).isCreditNote
+            ? [{
+                key: "viewReceipt",
+                label: "View Receipt",
+                ionicon: "receipt-outline",
+                tone: "brand" as const,
+                testID: "row-view-receipt",
+                onPress: () => {
+                  const r = rowSheet.row;
+                  setRowSheet({ open: false });
+                  if (r) openReceipt(r);
+                },
+              }]
+            : []),
+          ...(rowSheet.row && rowSheet.row.kind === "trip"
+            ? [{
+                key: "viewChallan",
+                label: "View Delivery Challan",
+                ionicon: "document-text-outline",
+                tone: "brand" as const,
+                testID: "row-view-challan",
+                onPress: () => {
+                  const r = rowSheet.row;
+                  setRowSheet({ open: false });
+                  if (r) openChallan(r);
+                },
+              }]
+            : []),
           ...(rowSheet.row && rowSheet.row.kind === "trip" && rowSheet.row.billPhoto
             ? [
                 {
@@ -2987,6 +3093,24 @@ export default function CustomerLedgerScreen() {
         title={`${customer?.name || "Customer"} · Statement`}
         onClose={() => setPdfPreview({ open: false, html: "" })}
         onShare={onShareFromPreview}
+      />
+
+      {/* Payment Receipt / Delivery Challan preview */}
+      <PdfPreviewModal
+        visible={docPreview.open}
+        html={docPreview.html}
+        title={docPreview.title}
+        onClose={() => setDocPreview({ open: false, html: "", title: "" })}
+        onShare={onShareDoc}
+        toggle={
+          docPreview.kind === "challan"
+            ? {
+                label: "Rates",
+                value: !!docPreview.showRates,
+                onChange: (v: boolean) => docPreview.row && openChallan(docPreview.row, v),
+              }
+            : undefined
+        }
       />
 
       {/* Full-screen Invoice PDF preview (View Bill on an invoice row) */}
@@ -3254,12 +3378,15 @@ function PdfPreviewModal({
   onClose,
   onShare,
   onRecordPayment,
+  toggle,
 }: {
   visible: boolean;
   html: string;
   title: string;
   onClose: () => void;
   onShare: () => void | Promise<void>;
+  /** Optional header switch (Delivery Challan: show/hide Rate & Amount). */
+  toggle?: { label: string; value: boolean; onChange: (v: boolean) => void };
   /** Optional Record Payment footer button (unpaid invoice). */
   onRecordPayment?: () => void;
 }) {
@@ -3293,7 +3420,25 @@ function PdfPreviewModal({
           <Text style={styles.pdfPreviewTitle} numberOfLines={1}>
             {title}
           </Text>
-          <View style={{ width: 36 }} />
+          {toggle ? (
+            <Pressable
+              style={styles.pdfToggle}
+              onPress={() => toggle.onChange(!toggle.value)}
+              hitSlop={8}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: toggle.value }}
+            >
+              <Text style={styles.pdfToggleText}>{toggle.label}</Text>
+              <Switch
+                testID="pdf-preview-toggle"
+                value={toggle.value}
+                onValueChange={toggle.onChange}
+                trackColor={{ true: colors.brand, false: colors.border }}
+              />
+            </Pressable>
+          ) : (
+            <View style={{ width: 36 }} />
+          )}
         </View>
         {Platform.OS === "web" ? (
           (<DocPreviewFrame html={html} title="Statement Preview" />) as any
@@ -3618,6 +3763,8 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   tintFlush: { bottom: 0, borderRadius: 0 },
+  pdfToggle: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
+  pdfToggleText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
   rowFirst: { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   rowLast: { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
   metaLine: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4, minWidth: 0 },

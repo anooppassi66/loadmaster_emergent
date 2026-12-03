@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test of the new Payment Receipt and Delivery Challan previews on the Customer ledger (app/customer/[id].tsx, src/docReceipts.ts), run at 390x844. Accounts: Task 6363636363 (customer Murli) and Ravi 9666505054 (customer Avanthika). PASS items: (1) Tapping a payment row opens a sheet with [View Receipt, Edit Payment, Delete Payment], and View Receipt is first. (2) The preview header reads 'Payment Receipt #052'. The PDF shows the business block, Received From Murli and phone, Receipt Date 01 Dec 2026, Payment Mode 'PhonePe • Account transfer', Amount ₹20,000.00 with 'Indian Rupee Twenty Thousand Only', Balance Due after this payment ₹15,85,661.20 (matches the row's Bal pill), and the Authorised Signatory. #046 (Cheque, ₹2,000, balance ₹15,41,575) is also correct. The receipt has no Rates toggle. (3) Tapping a trip row opens a sheet with [View Delivery Challan, Edit Trip, Delete Trip], and the challan action is first. For Robo Sand DC 089, the header reads 'Delivery Challan DC 089' and the PDF shows Murli, Site Miyapur, '01 Dec 2026 · 2:40 AM', Driver Ramesh, and Robo Sand 24.88 ₹890.00 ₹22,143.20. The 'Rates' switch hides the Rate and Amount columns (table becomes Material | Qty) and turning it on brings them back. Avanthika DC 950 shows Vehicle No TS31TA0524; DC 9765 has no vehicle, so that line is correctly hidden. (4) Share opens wa.me / api.whatsapp.com with phone 919680968896 and the correct text ('Delivery Challan DC 089 · Robo Sand · Qty 24.88 · 01 Dec 2026' and 'Payment Receipt #046: ₹2,000 received on 26 Nov 2026. Thank you!'). There were no page errors and the preview stays open. (5) Close returns to the ledger. Reopening the row sheet and tapping Edit Payment goes to /add-payment?editId=… (not saved). BUG: the receipt PDF shows '# #052' / '# #046' (double hash). No data was created or modified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Payment Receipt PDF header", "issue": "The receipt number shows a doubled hash, '# #052'. receiptNo is stored with the hash already ('#052') and docReceipts.ts:77 adds another '# '. Reference: /app/frontend/src/docReceipts.ts:77", "testID": "n/a (iframe content)", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Doc preview header", "issues": ["The 'Rates' Switch (testID pdf-preview-toggle) is 40x20px, below the 44x44 minimum touch target. Add hitSlop or make the label + switch row pressable."]},
+      {"screen": "Doc preview footer", "issues": ["The review request mentions 'Share on WhatsApp / Save as PDF', but PreviewFooterActions only renders 'Share to Customer' (plus Record Payment for invoices). There is no Save as PDF button for receipts or challans. Confirm this is intended."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter516_docs.py"],
+  "action_items": [
+    "docReceipts.ts:77: strip the leading '#' from receiptNo before rendering (e.g. String(i.receiptNo).replace(/^#\\s*/, '')) so the receipt shows '# 052' or '#052', not '# #052'.",
+    "docReceipts.ts:73: the amount in words uses Math.round(amount), so paise are rounded away (₹1,234.50 becomes 'One Thousand Two Hundred Thirty Five'). Pass the exact amount; numberToWordsIndian supports paise.",
+    "docReceipts.ts:106: the challan Amount is recomputed as qty*rate instead of the trip's saved amount (row.amount). It will differ from the ledger if the amount is overridden or rounded. Consider passing row.amount.",
+    "Increase the touch target of the Rates switch (hitSlop or a pressable wrapper)."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx is about 4458 lines, far over the 700-line limit. Extract PdfPreviewModal and the doc openers (openReceipt, openChallan, onShareDoc) into modules.",
+    "balanceAfter comes from balanceByRow, which follows the filtered ledger. That is fine today because date filters only apply inside View Statements and are reset on close. If filters ever apply to the main ledger, the receipt's 'Balance Due' would leave out the opening balance.",
+    "Web share sends only the WhatsApp text, with no PDF attachment. This is a pre-existing web limitation; native shares the PDF via expo-sharing."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter516_docs.py (new, read-only data inspector)"],
+  "success_rate": {"backend": "N/A", "frontend": "92% (all 5 requested flows work; 1 rendering bug: double '#' in the receipt number)"},
+  "seed_data_creation": "None. All checks are read-only. The Edit Payment screen was opened but not saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, reload /login, fill login-phone, login-pin and tap login-submit, then go to /customer/<id>. Murli (Task) = mwyf1tlp-q9lch97. Payment rows: ledger-row-mx5ir951-2f7g12u (#052 ₹20,000) and ledger-row-mwz2m4u2-8g4jm8m (#046). Robo Sand DC 089 trip = ledger-row-tmx5ip80npsn85o. Avanthika (Ravi) = mvmao24v-fo9x7gt; DC 950 trip = mvmaorly-a9dxaqa. Scroll rows with scrollIntoView({block:'center'}) before clicking (without force), otherwise the sticky Add Trip/Add Payment footer catches the click. The preview content is in an iframe (use frame_locator('iframe')). Header testIDs: ledger-pdf-preview-close and pdf-preview-toggle. Share button: ledger-pdf-share-btn. helper_iter516_docs.py <phone> <customerName> dumps trips and payments read-only (export EXPO_PUBLIC_BACKEND_URL)."
+}

@@ -1819,7 +1819,7 @@ export type QuoteInput = {
   notes?: string;
 };
 
-function numberToWordsIndian(num: number): string {
+export function numberToWordsIndian(num: number): string {
   const rupees = Math.floor(num);
   const paise = Math.round((num - rupees) * 100);
   const ones = [
