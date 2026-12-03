@@ -90,5 +90,6 @@ const s = StyleSheet.create({
   badgeText: { fontSize: 11, fontWeight: "800", color: colors.onSurfaceSecondary },
   badgeTextOn: { color: colors.onBrand },
   underline: { position: "absolute", left: 12, right: 12, bottom: 0, height: 2, borderRadius: 1 },
-  underlineOn: { backgroundColor: colors.brand },
+  // Brand accent: Tipper-Yellow active underline (label stays navy).
+  underlineOn: { backgroundColor: colors.accent, height: 3 },
 });

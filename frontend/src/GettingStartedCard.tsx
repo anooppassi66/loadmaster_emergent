@@ -89,7 +89,7 @@ const s = StyleSheet.create({
   title: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   next: { marginTop: 1, fontSize: 12, color: colors.muted, fontWeight: "500" },
   bar: { height: 4, borderRadius: 2, backgroundColor: colors.surfaceTertiary, marginTop: spacing.xs, marginBottom: spacing.xs, overflow: "hidden" },
-  fill: { height: 4, borderRadius: 2, backgroundColor: colors.brand },
+  fill: { height: 4, borderRadius: 2, backgroundColor: colors.accent },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 48 },
   label: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.onSurface },
   labelDone: { color: colors.muted, textDecorationLine: "line-through" },

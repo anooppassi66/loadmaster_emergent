@@ -631,6 +631,8 @@ export default function PnLScreen() {
           end={{ x: 1, y: 1 }}
           style={styles.hero}
         >
+          {/* Brand accent: short Tipper-Yellow bar on the one summary card. */}
+          <View style={styles.heroAccent} />
           <Text style={styles.heroLabel}>
             Net {isPositive ? "Profit" : "Loss"} · {labelFor(range)}
           </Text>
@@ -1140,6 +1142,7 @@ function rangeChipLabel(r: Range): string {
 }
 
 const styles = StyleSheet.create({
+  heroAccent: { width: 24, height: 3, borderRadius: 2, backgroundColor: colors.accent, marginBottom: 8 },
   customRow: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: spacing.lg, marginTop: spacing.sm },
   customApply: {
     marginHorizontal: spacing.lg,

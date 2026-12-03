@@ -1347,7 +1347,7 @@ export default function TripsScreen() {
               style={({ pressed }) => [
                 styles.card,
                 // Left status accent on every card (draft amber,
-                // approved green, in-flight blue, cancelled grey).
+                // approved green, in-flight yellow, cancelled grey).
                 {
                   borderLeftWidth: 4,
                   borderLeftColor: isDraft
@@ -1356,7 +1356,8 @@ export default function TripsScreen() {
                       ? colors.success
                       : item.status === "cancelled"
                         ? colors.muted
-                        : colors.brandPrimary,
+                        // In-flight (new / loading) = Tipper Yellow.
+                        : colors.accent,
                 },
                 Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null,
                 pressed && { opacity: 0.85 },

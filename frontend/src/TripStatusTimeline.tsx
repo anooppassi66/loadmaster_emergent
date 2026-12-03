@@ -323,15 +323,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.success,
     borderColor: colors.success,
   },
+  // Current step = Tipper-Yellow ring ("happening now").
   dotActive: {
     backgroundColor: colors.surface,
-    borderColor: colors.brandPrimary,
+    borderColor: colors.accent,
   },
   dotActiveInner: {
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: colors.accent,
   },
   stepLabel: {
     fontSize: 11,

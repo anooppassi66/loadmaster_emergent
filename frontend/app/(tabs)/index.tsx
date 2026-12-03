@@ -726,7 +726,11 @@ export default function HomeScreen() {
                 onPress={() => router.push(`/(tabs)/customers?tab=all&t=${Date.now()}`)}
                 style={({ pressed }) => [pressed && { opacity: 0.8 }]}
               >
-                <Text style={styles.heroLbl}>To Collect</Text>
+                <View style={styles.heroLblRow}>
+                  {/* Brand signature: short Tipper-Yellow bar. */}
+                  <View style={styles.heroAccentBar} />
+                  <Text style={styles.heroLbl}>To Collect</Text>
+                </View>
                 <Text
                   style={[styles.heroAmt, winWidth <= 380 && { fontSize: 27 }, summary.toCollect <= 0 && { color: "rgba(255,255,255,0.75)" }]}
                   numberOfLines={1}
@@ -1040,6 +1044,7 @@ export default function HomeScreen() {
                 label="New Trip"
                 onPress={() => router.push("/create-new-trip")}
                 iconColor={colors.brand}
+                highlight
               />
             ) : null}
             {hasAccess(me, "canAccessPayments") ? (
@@ -1564,7 +1569,10 @@ function ActionTile({
   badge,
   compact,
   threeCol,
+  highlight,
 }: {
+  /** Primary tile — light yellow accent circle. */
+  highlight?: boolean;
   /** 4-per-row tile (admin Quick Create, 2 rows). */
   compact?: boolean;
   /** 3-per-row tile (supervisor Quick Actions). */
@@ -1637,6 +1645,9 @@ function ActionTile({
           compact && styles.actionIconCompact,
           pressed && !disabled ? styles.actionIconPressed : null,
           disabled ? { backgroundColor: colors.surfaceTertiary } : null,
+          // Brand accent: the primary tile (New Trip) gets a light
+          // Tipper-Yellow circle; navy icon stays for contrast.
+          highlight && !disabled && !pressed ? { backgroundColor: colors.accentTint } : null,
           { transform: [{ scale }] },
         ]}
       >
@@ -1705,6 +1716,8 @@ const styles = StyleSheet.create({
   heroArt: { position: "absolute", right: 0, bottom: 80 },
   heroBounce: { position: "absolute", left: 0, right: 0, top: -1000, height: 1000, backgroundColor: colors.brandHero },
   heroLbl: { color: "rgba(255,255,255,0.72)", fontSize: 13, fontWeight: "600" },
+  heroLblRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  heroAccentBar: { width: 3, height: 12, borderRadius: 2, backgroundColor: colors.accent },
   heroAmt: {
     color: colors.onBrand,
     fontFamily: monoFont,
