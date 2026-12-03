@@ -957,9 +957,10 @@ export default function PnLScreen() {
       />
       <PickerModal
         visible={filterPicker === "customer"}
+        selectedId={filterCustomerId}
         onClose={() => setFilterPicker(null)}
         title="Filter by Customer"
-        options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c) }))}
+        options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c), subtitle: c.phone || undefined }))}
         onSelect={(id) => {
           setFilterCustomerId(id);
           setFilterPicker(null);
@@ -968,6 +969,7 @@ export default function PnLScreen() {
       />
       <PickerModal
         visible={filterPicker === "material"}
+        selectedId={filterMaterialId}
         onClose={() => setFilterPicker(null)}
         title="Filter by Material"
         options={materials.map((m) => ({ id: m.id, label: m.name }))}
@@ -979,6 +981,7 @@ export default function PnLScreen() {
       />
       <PickerModal
         visible={filterPicker === "vehicle"}
+        selectedId={filterVehicleId}
         onClose={() => setFilterPicker(null)}
         title="Filter by Vehicle"
         options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
@@ -990,9 +993,10 @@ export default function PnLScreen() {
       />
       <PickerModal
         visible={filterPicker === "driver"}
+        selectedId={filterDriverId}
         onClose={() => setFilterPicker(null)}
         title="Filter by Driver"
-        options={drivers.map((d) => ({ id: d.id, label: d.name }))}
+        options={drivers.map((d) => ({ id: d.id, label: d.name, subtitle: d.phone || undefined }))}
         onSelect={(id) => {
           setFilterDriverId(id);
           setFilterPicker(null);

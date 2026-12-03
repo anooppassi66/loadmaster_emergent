@@ -672,6 +672,7 @@ export default function AddExpenseScreen() {
 
       <PickerModal
         visible={showVehicle}
+        selectedId={vehicleId}
         onClose={() => setShowVehicle(false)}
         title="Select Vehicle"
         options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
@@ -681,11 +682,12 @@ export default function AddExpenseScreen() {
       />
       <PickerModal
         visible={showDriver}
+        selectedId={driverId}
         onClose={() => setShowDriver(false)}
         title="Select Driver"
         options={drivers
           .filter((d) => !d.disabled || d.id === driverId)
-          .map((d) => ({ id: d.id, label: d.name, hint: d.phone }))}
+          .map((d) => ({ id: d.id, label: d.name, subtitle: d.phone || undefined }))}
         onSelect={setDriverId}
         emptyText="No drivers yet"
         onAddNew={() =>

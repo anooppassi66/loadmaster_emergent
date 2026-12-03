@@ -17,6 +17,8 @@ export type PickerOption = {
   id: string;
   label: string;
   hint?: string;
+  /** Muted second line under the label (phone, vehicle type, A/c …). */
+  subtitle?: string;
   /** Small GST / NON-GST tag shown right after the label. */
   badge?: "GST" | "NON-GST";
 };
@@ -80,7 +82,9 @@ export function PickerModal({
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return options;
-    return options.filter((o) => o.label.toLowerCase().includes(s));
+    return options.filter(
+      (o) => o.label.toLowerCase().includes(s) || (o.subtitle || "").toLowerCase().includes(s),
+    );
   }, [q, options]);
   const createText = q.trim();
   // Quick-create row (client request, Oct 2026): when the typed search
@@ -120,12 +124,14 @@ export function PickerModal({
         <View style={styles.headerRow}>
           <Text style={styles.title}>{title}</Text>
           <Pressable onPress={onClose} testID="picker-close" hitSlop={8} style={styles.closeBtn} accessibilityLabel="Close">
-            <Text style={styles.close}>✕</Text>
+            <Ionicons name="close" size={20} color={colors.onSurfaceSecondary} />
           </Pressable>
         </View>
         {/* Search only for long lists — short lists (drivers, vehicles)
             stay compact like the Give Advance sheet. */}
-        {options.length > 7 || q ? (
+        {/* Search: entity lists (anything you can add to) always; other
+            lists once they grow past 7 options. */}
+        {options.length > 7 || q || onAddNew || onCreateFromQuery ? (
           <SearchBar
             value={q}
             onChangeText={setQ}
@@ -158,6 +164,22 @@ export function PickerModal({
                 <Text style={styles.headerActionHint}>{headerAction.hint}</Text>
               ) : null}
             </View>
+          </Pressable>
+        ) : null}
+        {onAddNew ? (
+          <Pressable
+            testID={addNewLabel ? addNewTestID || "picker-add-new" : "picker-add-new"}
+            onPress={() => {
+              onClose();
+              onAddNew();
+            }}
+            style={({ pressed }) => [styles.addRow, pressed && { opacity: 0.6 }]}
+            accessibilityRole="button"
+          >
+            <Ionicons name="add-circle-outline" size={20} color={colors.brand} />
+            <Text style={styles.addRowText}>
+              {addNewLabel || `Add New ${title.replace(/^(Select|Pick|Choose)\s+/i, "")}`}
+            </Text>
           </Pressable>
         ) : null}
         <FlatList
@@ -194,11 +216,12 @@ export function PickerModal({
               }}
               style={({ pressed }) => [
                 item.id === "__create__" ? styles.createItem : styles.item,
-                pressed && { opacity: 0.85 },
+                item.id !== "__create__" && selectedId != null && item.id === selectedId && styles.itemOn,
+                pressed && { backgroundColor: colors.surfaceSecondary },
               ]}
             >
-              {/* Label + hint on ONE line → every row is the same 52px. */}
-              <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: spacing.sm, pointerEvents: "none" }}>
+              <View style={{ flex: 1, minWidth: 0, pointerEvents: "none" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
                 <Text
                   testID={`picker-option-label-${item.id}`}
                   style={[
@@ -211,7 +234,8 @@ export function PickerModal({
                 >
                   {item.label}
                 </Text>
-                {item.badge ? (
+                {/* Exception-only tag: GST shows, Non-GST is the default. */}
+                {item.badge === "GST" ? (
                   <View
                     testID={`picker-badge-${item.id}`}
                     style={[styles.badge, item.badge === "GST" ? styles.badgeGst : styles.badgeNon]}
@@ -225,13 +249,18 @@ export function PickerModal({
                   <Text style={styles.itemHint} numberOfLines={1}>{item.hint}</Text>
                 ) : null}
               </View>
+              {item.subtitle ? (
+                <Text style={styles.itemSub} numberOfLines={1}>{item.subtitle}</Text>
+              ) : null}
+              </View>
               {selectedId != null && item.id === selectedId ? (
-                <Text
+                <Ionicons
                   testID={`picker-selected-${item.id}`}
+                  name="checkmark"
+                  size={20}
+                  color={colors.brand}
                   style={styles.itemTick}
-                >
-                  ✓
-                </Text>
+                />
               ) : null}
               {onRemoveOption && !item.id.startsWith("__") ? (
                 <Pressable
@@ -243,42 +272,12 @@ export function PickerModal({
                   hitSlop={10}
                   style={styles.itemRemove}
                 >
-                  <Text style={styles.itemRemoveText}>✕</Text>
+                  <Ionicons name="close" size={14} color={colors.error} />
                 </Pressable>
               ) : null}
             </Pressable>
           )}
         />
-        {onAddNew && addNewLabel ? (
-          /* Same bottom action as the Select Customer sheet. */
-          <View style={styles.footer}>
-            <Pressable
-              testID={addNewTestID || "picker-add-new"}
-              onPress={() => {
-                onClose();
-                onAddNew();
-              }}
-              style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.85 }]}
-              accessibilityRole="button"
-            >
-              <Ionicons name="add" size={18} color={colors.brand} />
-              <Text style={styles.addBtnText}>{addNewLabel}</Text>
-            </Pressable>
-          </View>
-        ) : onAddNew ? (
-          <Pressable
-            testID="picker-add-new"
-            onPress={() => {
-              onClose();
-              onAddNew();
-            }}
-            style={styles.addNew}
-          >
-            <Text style={styles.addNewText}>
-              {`+ Add New ${title.replace(/^(Select|Pick|Choose)\s+/i, "")}`}
-            </Text>
-          </Pressable>
-        ) : null}
       </View>
     </Modal>
   );
@@ -326,7 +325,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surfaceSecondary,
   },
-  close: { fontSize: 16, color: colors.muted },
   search: { marginBottom: spacing.md },
   headerAction: {
     flexDirection: "row",
@@ -359,30 +357,27 @@ const styles = StyleSheet.create({
     color: colors.onSurfaceSecondary,
     marginTop: 2,
   },
+  // Clean list rows (Dec 2026 select standard): 56px, hairline dividers.
   item: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 52,
+    minHeight: 56,
     paddingVertical: 8,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceSecondary,
-    marginBottom: spacing.xs + 2,
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingHorizontal: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.divider,
   },
+  itemOn: { backgroundColor: colors.brandTertiary, borderRadius: radius.md, borderBottomColor: "transparent" },
+  itemSub: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  addRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 48, paddingHorizontal: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
+  addRowText: { fontSize: 15, fontWeight: "700", color: colors.brand },
   itemLabel: { fontSize: 15, fontWeight: "600", color: colors.onSurface },
   badge: { borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, flexShrink: 0 },
   badgeGst: { backgroundColor: colors.brandTertiary },
   badgeNon: { backgroundColor: colors.surfaceTertiary },
   badgeText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.4 },
   itemHint: { marginLeft: "auto", flexShrink: 0, fontSize: 12.5, color: colors.muted },
-  itemTick: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: colors.brandPrimary,
-    marginLeft: spacing.sm,
-  },
+  itemTick: { marginLeft: spacing.sm },
   itemRemove: {
     width: 28,
     height: 28,
@@ -392,40 +387,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
     marginLeft: spacing.sm,
   },
-  itemRemoveText: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#B91C1C",
-  },
-  addNew: {
-    marginTop: spacing.sm,
-    height: 48,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: radius.md,
-    backgroundColor: colors.brandTertiary,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-  },
-  addNewText: { color: colors.onBrandTertiary, fontWeight: "800" },
-  footer: { paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
-  addBtn: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.brand, backgroundColor: colors.surface, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  addBtnText: { fontSize: 14, fontWeight: "700", color: colors.brand },
   // Quick-create row shown at the top of the list when the search text
   // matches nothing (see onCreateFromQuery) — same accent treatment as
   // the "+ Add New" footer button.
   createItem: {
-    paddingVertical: 14,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.brandTertiary,
-    marginBottom: spacing.xs + 2,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
+    minHeight: 48,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.divider,
   },
   createItemLabel: {
     fontSize: 15,
     fontWeight: "800",
-    color: colors.onBrandTertiary,
+    color: colors.brand,
   },
 });

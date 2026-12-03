@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend-only retest at 390x844 (Ravi 9666505054 and Task 6363636363, device e2e-test-device-1). (A) Select popup standard: all retested pickers show 56px rows with hairline dividers, phone subtitles, GST-only tag, 'Add New X' as the first row under search, and on reopen the picked row has picker-selected-<id> plus the rgb(238,242,248) tint while other rows stay transparent. Verified: Add Trip customer/material/vehicle/driver; Add Payment customer (auto-opens from Home > Record Payment, shows the due hint); Add Expense vehicle and driver (driver phone shows as subtitle, search '64646' returns only Ramesh 6464648848); Trips tab customer/material/vehicle/driver/month filters; P&L customer filter; Customer Report customer/month/year; Create New Trip customer and site. Quote /quote CustomerPickerSheet: the sheet is 400px tall for 4 customers (adapts, not 75%), there is no 'No phone' text, 56px rows, and cust-sheet-selected-<id> plus tint appear on reopen. (B) Customer ledger: Avanthika and Murli trip rows show full material names (none truncated), Qty line, 'DC xxxx' pill (11px), location, Bal and an 11px Overdue pill. Murli payment rows show 'Received', the #052 receipt pill and method plus time on one line. Tapping a trip or payment row opens ledger-row-sheet. Supplier Ravi (Task) shows a clean soft-card day list. Jbbh and Jgvb have no transactions, so only their empty state could be checked. Minor layout issues are listed below. No page errors. No data was created.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Customer ledger trip row line 2 (Qty × Rate · time)", "issue": "When qty has decimals or Bal is wide, the time wraps onto its own line and the '·' is left at the end of line 1 (e.g. Murli 'Qty: 24.88 × ₹890 ·' / '2:40 AM'; Avanthika 'Qty: 64.649 × ₹49 ·' / '11:31 AM'). These rows grow from 82 to 97/98px. Root cause: app/customer/[id].tsx:1764 only uses a non-breaking space between time and AM/PM. The separator '  ·  ' uses normal spaces, so the line can break right after the dot.", "testID": "trip-qty-<id>", "priority": "LOW"},
+      {"component": "Customer ledger payment row line 2", "issue": "Method/note is squeezed to about 50-90px and truncated, e.g. 'PhonePe…' (full: 'PhonePe • Account transfer') and 'Google Pay • …'. The receipt pill, time and the wide right column (amount + 'Bal ₹15,85,661.20') take the rest of the width, so the note is effectively unreadable. app/customer/[id].tsx:1781-1792", "testID": "payment-detail-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Select pickers not yet on selectedId standard", "issues": ["These PickerModals have no selectedId, so no checkmark or tint on reopen: create-bill vehicle and material (app/create-bill.tsx ~508/527), create-new-trip material (app/create-new-trip.tsx ~554), credit-note reference invoice (app/credit-note.tsx ~217), trip-overview picker (app/trip-overview.tsx ~556), Quote item picker (src/InvoiceItemSheet.tsx ~220), add-customer 'Assign to Admin' (app/add-customer.tsx ~733). They were outside the requested list but break consistency."]},
+      {"screen": "Site Location picker (create-new-trip)", "issues": ["The 'Type new location...' action shows as a plain option row in label style, not the brand-coloured '+ Add New' first-row style used by the other pickers."]},
+      {"screen": "Supplier details header", "issues": ["Jbbh's header shows the phone as subtitle, while Jgvb (no phone) shows 'Supplier ledger'. This is a small inconsistency and probably pre-existing."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/sel_add-trip-*.jpg", ".screenshots/quote_open.jpg", ".screenshots/murli_pay.jpg", ".screenshots/avan_ledger1.jpg", ".screenshots/sup_ravi.jpg"],
+  "action_items": [
+    "customer/[id].tsx:1764 — keep the time with its separator: use non-breaking spaces ('\\u00A0·\\u00A0' + time), or put qty and time in a row with time flexShrink:0, so the '·' is never left dangling at the end of a line.",
+    "customer/[id].tsx:1781-1792 — let the payment method/note use the full width (e.g. move time onto its own line or into the right column, or let det wrap to 2 lines) so 'PhonePe • Account transfer' is readable.",
+    "Optional: add selectedId to the remaining PickerModals (create-bill vehicle/material, create-new-trip material, credit-note invoice, trip-overview, InvoiceItemSheet, add-customer admin).",
+    "Optional: style the 'Type new location...' row in the Site Location picker like the Add New row."
+  ],
+  "critical_code_review_comments": [
+    "app/customer/[id].tsx is 4310 lines (far over 700). Split the ledger row renderer and the sheets into separate modules.",
+    "src/Picker.tsx:130-133 has two stacked, contradictory comments about when search shows. Remove the stale one.",
+    "src/Picker.tsx:171 ignores addNewTestID unless addNewLabel is also set.",
+    "src/CustomerPickerSheet.tsx:111 renders an empty meta Text when a customer has no phone. Harmless, but it can be skipped.",
+    "No deprecated Expo packages (expo-av, expo-barcode-scanner, expo-background-fetch) found."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "95% — all requested selected-state, subtitle/search, quote sheet and ledger checks pass; 2 low-priority layout nits"},
+  "seed_data_creation": "None. No trips, payments or customers were created or modified. Filters and drafts were only changed inside throwaway browser contexts.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: welcome-login, then login-phone / login-pin / login-submit (set localStorage gsm:device_id=e2e-test-device-1 first). Opening /add-payment directly by URL on a cold load shows 'No customers yet' because listCustomers runs before sync. Use Home > home-action-record-payment instead; the picker auto-opens. Add Expense: tap expense-cat-Driver Salary to reveal add-expense-driver. Trips filters: trips-filter-btn, then filter-open-customer/material/vehicle/driver/month; reset with filter-reset-all (does not reset month). P&L: pnl-filter-btn, then filter-open-customer. IDs: Ravi customers Twins mvlxy911-bn785vg, Avanthika mvmao24v-fo9x7gt. Task: Murli mwyf1tlp-q9lch97 (3 payments #052/#051/#046), suppliers Jbbh mwymqz2t-p21m74z (empty), Ravi mx5h7cib-gg9od0t (2 purchases). Picker option testIDs: picker-option-<id>; picker-option-label-<id> also matches the prefix, so filter it out.",
+  "rca_of_issue": "Qty/time wrap: the nested Text '  ·  ' + time (time.replace(' ', nbsp)) only binds '2:40' to 'AM'. The breakable spaces around '·' let the line break after the separator when line 2 exceeds the roughly 170px left column (the right column holds the 15px amount and the 12px 'Bal ₹15,85,661.20')."
+}

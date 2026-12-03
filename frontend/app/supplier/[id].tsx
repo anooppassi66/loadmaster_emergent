@@ -29,7 +29,7 @@ import type { SupplierLedgerRow } from "../../src/store";
 import { fmtTime } from "../../src/dateFormat";
 import type { Customer } from "../../src/types";
 import { PAYMENT_METHODS } from "../../src/types";
-import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { colors, monoFont, radius, softCard, spacing } from "../../src/theme";
 import { Button, Field } from "../../src/ui";
 import { Modal } from "../../src/AppModal";
 import { useToast } from "../../src/Toast";
@@ -705,16 +705,17 @@ const styles = StyleSheet.create({
   dayDivider: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 20, marginBottom: 10 },
   dayDividerLine: { flex: 1, height: 1, backgroundColor: colors.divider },
   groupHdr: { fontSize: 12, fontWeight: "700", letterSpacing: 1, color: colors.muted, textTransform: "uppercase" },
-  list: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: spacing.md, paddingVertical: 13, minHeight: 68 },
+  // Home soft-card language (same as Customer ledger day cards).
+  list: { backgroundColor: colors.surface, borderRadius: 16, ...softCard },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 64 },
   rowRight: { alignItems: "flex-end", flexShrink: 0, minWidth: 104 },
-  rowTime: { fontSize: 12.5, lineHeight: 18, color: colors.muted, marginTop: 3 },
+  rowTime: { fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 3 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
-  dot: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  dot: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   rowTitle: { fontSize: 15, lineHeight: 20, fontWeight: "700", color: colors.onSurface },
-  rowSub: { fontSize: 13, lineHeight: 19, fontWeight: "500", color: colors.onSurfaceSecondary, marginTop: 3 },
-  rowAmt: { fontFamily: monoFont, fontSize: 15.5, lineHeight: 21, fontWeight: "800" },
-  rowBal: { fontFamily: monoFont, fontSize: 12.5, color: colors.muted, marginTop: 3 },
+  rowSub: { fontSize: 13, lineHeight: 18, fontWeight: "500", color: colors.muted, marginTop: 2 },
+  rowAmt: { fontFamily: monoFont, fontSize: 15, lineHeight: 20, fontWeight: "800" },
+  rowBal: { fontFamily: monoFont, fontSize: 12, color: colors.muted, marginTop: 2 },
   footer: {
     position: "absolute",
     left: 0,

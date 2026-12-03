@@ -50,7 +50,7 @@ export function CustomerPickerSheet({
           entering={SlideInDown.duration(250)}
           exiting={SlideOutDown.duration(200)}
           testID="quote-cust-modal"
-          style={[s.sheet, { paddingBottom: insets.bottom + spacing.sm, height: winH * 0.78 }]}
+          style={[s.sheet, { paddingBottom: insets.bottom + spacing.sm, maxHeight: winH * 0.75 }]}
         >
           <View style={s.grabber} />
           <View style={s.head}>
@@ -71,14 +71,25 @@ export function CustomerPickerSheet({
               autoCorrect={false}
             />
           </View>
+          {onAddNew ? (
+            <Pressable
+              testID="quote-cust-add-new"
+              onPress={onAddNew}
+              style={({ pressed }) => [s.addRow, pressed && { opacity: 0.6 }]}
+              accessibilityRole="button"
+            >
+              <Ionicons name="add-circle-outline" size={20} color={colors.brand} />
+              <Text style={s.addText}>Add New Customer</Text>
+            </Pressable>
+          ) : null}
           <FlatList
-            style={{ flex: 1, marginTop: spacing.xs }}
+            style={{ flexGrow: 0, marginTop: spacing.xs }}
             data={rows}
             keyExtractor={(c) => c.id}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <Text style={s.empty} testID="cust-sheet-empty">
-                {customers.length === 0 ? (onAddNew ? "No customers yet. Tap Add New Customer below." : "No customers yet. Add one from the Customers tab.") : "No matching customers."}
+                {customers.length === 0 ? (onAddNew ? "No customers yet. Tap Add New Customer above." : "No customers yet. Add one from the Customers tab.") : "No matching customers."}
               </Text>
             }
             renderItem={({ item: c }) => {
@@ -89,7 +100,7 @@ export function CustomerPickerSheet({
                 <Pressable
                   testID={`cust-sheet-row-${c.id}`}
                   onPress={() => onSelect(c.id)}
-                  style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.surfaceSecondary }]}
+                  style={({ pressed }) => [s.row, sel && s.rowOn, pressed && { backgroundColor: colors.surfaceSecondary }]}
                 >
                   <View style={[s.avatar, { backgroundColor: av.bg }]}>
                     <Text style={[s.avatarText, { color: av.fg }]}>{(c.name || "?").charAt(0).toUpperCase()}</Text>
@@ -97,30 +108,20 @@ export function CustomerPickerSheet({
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={s.name} numberOfLines={1}>{c.name}</Text>
                     <View style={s.metaRow}>
-                      <Text style={s.meta} numberOfLines={1}>{c.phone || "No phone"}</Text>
-                      <View style={[s.tag, !gst && s.tagNon]}>
-                        <Text style={[s.tagText, !gst && s.tagTextNon]}>{gst ? "GST" : "Non-GST"}</Text>
-                      </View>
+                      <Text style={s.meta} numberOfLines={1}>{c.phone || ""}</Text>
+                      {/* Exception-only tag: GST shows, Non-GST is the default. */}
+                      {gst ? (
+                        <View style={s.tag}>
+                          <Text style={s.tagText}>GST</Text>
+                        </View>
+                      ) : null}
                     </View>
                   </View>
-                  {sel ? <Ionicons name="checkmark-circle" size={22} color={colors.brandPrimary} /> : null}
+                  {sel ? <Ionicons testID={`cust-sheet-selected-${c.id}`} name="checkmark" size={20} color={colors.brand} /> : null}
                 </Pressable>
               );
             }}
           />
-          {onAddNew ? (
-            <View style={s.footer}>
-              <Pressable
-                testID="quote-cust-add-new"
-                onPress={onAddNew}
-                style={({ pressed }) => [s.addBtn, pressed && { opacity: 0.85 }]}
-                accessibilityRole="button"
-              >
-                <Ionicons name="add" size={18} color={colors.brand} />
-                <Text style={s.addText}>Add New Customer</Text>
-              </Pressable>
-            </View>
-          ) : null}
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -137,18 +138,16 @@ const s = StyleSheet.create({
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.inputBorder, paddingHorizontal: spacing.md, marginTop: spacing.xs },
   searchInput: { flex: 1, fontSize: 15, color: colors.onSurface, height: 44 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 8, paddingHorizontal: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
+  rowOn: { backgroundColor: colors.brandTertiary, borderRadius: radius.md, borderBottomColor: "transparent" },
+  addRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 48, paddingHorizontal: spacing.sm, marginTop: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
+  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   avatarText: { fontSize: 17, fontWeight: "800" },
   name: { fontSize: 16, fontWeight: "700", color: colors.onSurface, letterSpacing: -0.2 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
   meta: { fontSize: 13, color: colors.muted, flexShrink: 1 },
   tag: { backgroundColor: colors.brandSecondary, borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 1 },
   tagText: { fontSize: 11, fontWeight: "800", color: colors.onBrandSecondary, letterSpacing: 0.4 },
-  tagNon: { backgroundColor: colors.surfaceTertiary },
-  tagTextNon: { color: colors.onSurfaceTertiary },
   empty: { textAlign: "center", color: colors.muted, fontSize: 13, paddingVertical: spacing.xl },
-  footer: { paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
-  addBtn: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.brand, backgroundColor: colors.surface, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  addText: { fontSize: 14, fontWeight: "700", color: colors.brand },
+  addText: { fontSize: 15, fontWeight: "700", color: colors.brand },
 });

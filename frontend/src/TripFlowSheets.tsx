@@ -820,6 +820,7 @@ export function StartTripSheet({
 
       <PickerModal
         visible={showVeh}
+        selectedId={vehicleId}
         onClose={() => setShowVeh(false)}
         title="Vehicle Number"
         options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
@@ -833,6 +834,7 @@ export function StartTripSheet({
       />
       <PickerModal
         visible={showDriverPicker}
+        selectedId={driverId}
         onClose={() => setShowDriverPicker(false)}
         title="Select Driver"
         options={drivers

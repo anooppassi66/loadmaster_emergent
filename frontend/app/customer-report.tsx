@@ -849,6 +849,7 @@ export default function CustomerReportScreen() {
       {/* Modals */}
       <PickerModal
         visible={showCustomerPicker}
+        selectedId={customerId}
         onClose={() => setShowCustomerPicker(false)}
         title="Pick Customer"
         emptyText="No customers yet"
@@ -856,6 +857,7 @@ export default function CustomerReportScreen() {
           id: c.id,
           label: c.name,
           badge: customerBadge(c) || undefined,
+          subtitle: c.phone || undefined,
         }))}
         onSelect={(id) => {
           setCustomerId(id);
@@ -869,6 +871,7 @@ export default function CustomerReportScreen() {
       />
       <PickerModal
         visible={showMonthPicker}
+        selectedId={String(month)}
         onClose={() => setShowMonthPicker(false)}
         title="Pick Month"
         options={MONTHS.map((m, i) => ({ id: String(i), label: m }))}
@@ -880,6 +883,7 @@ export default function CustomerReportScreen() {
       />
       <PickerModal
         visible={showYearPicker}
+        selectedId={String(year)}
         onClose={() => setShowYearPicker(false)}
         title="Pick Year"
         options={yearOptions.map((y) => ({ id: String(y), label: String(y) }))}

@@ -594,6 +594,7 @@ export default function AddPaymentScreen() {
 
       <PickerModal
         visible={showCust}
+        selectedId={customerId}
         onClose={() => setShowCust(false)}
         title="Select Customer"
         options={[...customers]
@@ -602,6 +603,7 @@ export default function AddPaymentScreen() {
             id: c.id,
             label: c.name,
             badge: customerBadge(c),
+            subtitle: c.phone || undefined,
             hint: (dues[c.id] || 0) > 0.004 ? `${rs(dues[c.id])} due` : undefined,
           }))}
         onSelect={(id) => {

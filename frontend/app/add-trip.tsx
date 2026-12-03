@@ -2132,9 +2132,10 @@ export default function AddTripScreen() {
 
       <PickerModal
         visible={showCust}
+        selectedId={customerId}
         onClose={() => setShowCust(false)}
         title="Select Customer"
-        options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c) }))}
+        options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c), subtitle: c.phone || undefined }))}
         onSelect={(id) => {
           // Drop a Site Location that came from the previous customer's
           // shipping-address chip.
@@ -2161,6 +2162,7 @@ export default function AddTripScreen() {
           Trip). */}
       <PickerModal
         visible={showSitePicker}
+        selectedId={siteLandmark}
         onClose={() => setShowSitePicker(false)}
         title="Site Location"
         options={[
@@ -2183,6 +2185,7 @@ export default function AddTripScreen() {
       />
       <PickerModal
         visible={showMat}
+        selectedId={materialId}
         onClose={() => setShowMat(false)}
         title="Select Material"
         options={materials.map((m) => ({ id: m.id, label: m.name }))}
@@ -2203,6 +2206,7 @@ export default function AddTripScreen() {
       />
       <PickerModal
         visible={showVeh}
+        selectedId={vehicleId}
         onClose={() => setShowVeh(false)}
         title="Select Vehicle"
         options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
@@ -2251,6 +2255,7 @@ export default function AddTripScreen() {
       />
       <PickerModal
         visible={showDriver}
+        selectedId={driverId}
         onClose={() => setShowDriver(false)}
         title="Select Driver"
         options={drivers
@@ -2258,7 +2263,7 @@ export default function AddTripScreen() {
           .map((d) => ({
             id: d.id,
             label: d.name,
-            hint: d.phone,
+            subtitle: d.phone || undefined,
           }))}
         onSelect={(id) => {
           setDriverId(id);
@@ -2277,6 +2282,7 @@ export default function AddTripScreen() {
       />
       <PickerModal
         visible={showLoadingPointPicker}
+        selectedId={loadingPointId}
         onClose={() => setShowLoadingPointPicker(false)}
         title="Select Loading Point"
         options={loadingPoints.map((lp) => ({

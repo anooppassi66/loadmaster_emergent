@@ -509,6 +509,7 @@ export default function CreateNewTripScreen() {
           row removes stale entries (persisted across sessions). */}
       <PickerModal
         visible={showSitePicker}
+        selectedId={siteLocation}
         onClose={() => setShowSitePicker(false)}
         title="Site Location"
         options={[
@@ -531,9 +532,10 @@ export default function CreateNewTripScreen() {
 
       <PickerModal
         visible={showCustomerPicker}
+        selectedId={customerId}
         onClose={() => setShowCustomerPicker(false)}
         title="Pick Customer"
-        options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c) }))}
+        options={customers.map((c) => ({ id: c.id, label: c.name, badge: customerBadge(c), subtitle: c.phone || undefined }))}
         onSelect={(id) => {
           setCustomerId(id);
           setShowCustomerPicker(false);
