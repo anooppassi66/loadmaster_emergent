@@ -368,7 +368,7 @@ export function buildLedgerHTML(input: {
   body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-variant-numeric: tabular-nums; font-size: 11px; line-height: 1.4; }
   .container { padding: 20px 24px 24px; }
-  .brand-strip { height: 6px; background: #1A365D; border-bottom: 2px solid #FDB913; border-radius: 2px; margin-bottom: 14px; }
+  .brand-strip { height: 3px; background: #1A365D; border-radius: 2px; margin-bottom: 14px; }
   .top { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 2px solid #0F172A; }
   .top .left { display: flex; align-items: center; gap: 10px; }
   .brand-logo { width: 40px; height: 40px; flex-shrink: 0; object-fit: contain; border-radius: 6px; }
@@ -1940,7 +1940,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
   @page { size: A4; margin: 15mm 14mm 15mm; }
   .container { padding: 15mm 14mm 15mm; max-width: 820px; margin: 0 auto; }
 
-  .brand-strip { height: 7px; background: #1A365D; border-bottom: 2px solid #FDB913; border-radius: 2px; margin-bottom: 18px; }
+  .brand-strip { height: 3px; background: #1A365D; border-radius: 2px; margin-bottom: 18px; }
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   /* Height-capped so square / padded logos don't push the address down. */
   .brand-logo { display: block; width: 32mm; height: auto; max-height: 24mm; object-fit: contain; object-position: left center; }

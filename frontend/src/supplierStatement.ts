@@ -45,7 +45,7 @@ export function buildSupplierStatement(input: {
 *{box-sizing:border-box}
 @media screen{body{padding:20px}}
 body{font-family:-apple-system,Roboto,"Segoe UI",Arial,sans-serif;color:#0f172a;margin:0;font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums}
-.brand-strip{height:6px;background:#1A365D;border-bottom:2px solid #FDB913;border-radius:2px;margin-bottom:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.brand-strip{height:3px;background:#1A365D;border-radius:2px;margin-bottom:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:10px;border-bottom:2px solid #0f172a}
 .brand{font-size:18px;font-weight:800;letter-spacing:.3px;margin:0}
 .kicker{font-size:9px;font-weight:700;letter-spacing:1.4px;color:#64748b;text-transform:uppercase;margin-top:2px}
