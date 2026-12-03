@@ -394,7 +394,7 @@ export default function LoginScreen() {
         >
           {/* Brand: logo + app name, centred over a calm pastel sky. */}
           <View style={styles.brandRow}>
-            <Image source={require("../assets/images/logo.png")} style={styles.brandLogo} resizeMode="contain" />
+            <Image testID="login-logo" source={require("../assets/images/splash-logo.png")} style={styles.brandLogo} resizeMode="contain" />
             <Text style={styles.brandName}>LoadMaster</Text>
           </View>
           <View style={{ flex: 1 }} />
@@ -956,7 +956,7 @@ const styles = StyleSheet.create({
   inputFocused: { borderColor: colors.brand, borderWidth: 1.5 },
   skyHero: { width: "100%", backgroundColor: "#F4F8FD", overflow: "hidden" },
   brandRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
-  brandLogo: { width: 44, height: 44, borderRadius: 12 },
+  brandLogo: { width: 52, height: 52 },
   brandName: { fontSize: 20, fontWeight: "800", color: colors.brand, letterSpacing: 0.2 },
   staffHint: { marginTop: 12, textAlign: "center", color: colors.onSurfaceSecondary, fontSize: 13, fontWeight: "600" },
   loginBtn: {
