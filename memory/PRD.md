@@ -5000,3 +5000,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Login (Dec 2026): tipper photo removed; light skyline hero (testID login-hero, #F4F8FD, logo.png + 'LoadMaster', SiteSkyline 128px ending above card overlap), height clamp 210–270; footer skyline inside card removed.
 - Brand color system (Dec 2026): theme brandPrimary/Tertiary/onBrandTertiary → navy (bright blue #2563EB removed); new tokens accent #F5B700 / accentTint / onAccent; warning → orange-amber #D97706/#FEF3C7. Login button navy; 'Master' wordmark + swooshes accent; status ambers → colors.warning; BottomTabBar active tab gets 18×3 yellow accent bar.
 - Yellow accents (Dec 2026): SegmentTabs active underline 3px accent; GettingStarted progress fill accent; TripStatusTimeline current-step ring accent; Trips in-flight card stripe accent; Home 'To Collect' 3×12 accent bar + New Trip tile accentTint circle (ActionTile highlight); P&L hero 24×3 accent bar. Pending/warnings stay orange-amber.
+
+## Dec 2026 — Add Trip compact layout
+- Order: Trip Details (+Site Location) → Vehicle|Driver (side-by-side) → Sale → Purchase (collapsed when optional & empty) → Expenses (compact + Add) → Route & Distance (collapsed). Iteration 508 passed.
+- Branding: LM logo on Login/Welcome/BootLoader/splash/app icon; PDFs thin 3px navy strip.

@@ -182,6 +182,9 @@ export default function AddTripScreen() {
   const [hiddenSites, setHiddenSites] = useState<Set<string>>(new Set());
   const [showSitePicker, setShowSitePicker] = useState(false);
   const [siteTyped, setSiteTyped] = useState(false);
+  // Optional sections start collapsed (Dec 2026 UX review).
+  const [routeOpen, setRouteOpen] = useState(false);
+  const [purchaseOpen, setPurchaseOpen] = useState(false);
   // The picked customer's own Shipping Addresses → one-tap chips.
   const custShips = useMemo(
     () => shippingList(customers.find((c) => c.id === customerId)),
@@ -698,6 +701,17 @@ export default function AddTripScreen() {
     (isSupervisor || isDriver) &&
     paymentTypeBalance !== null &&
     paymentTypeBalance > 0;
+  // Purchase is optional on manual entry → one-line row until opened. It
+  // stays open whenever it's required, already has data, or has an error.
+  const purchaseCollapsed =
+    !purchaseRequired &&
+    !showPaymentType &&
+    !purchaseOpen &&
+    !purchaseQty &&
+    !purchaseRate &&
+    purchasePhotos.length === 0 &&
+    !errors.purchaseQuantity &&
+    !errors.purchaseRate;
 
   const custName = customers.find((c) => c.id === customerId)?.name;
   // Pending Draft / Drop entries of the picked customer (newest first) —
@@ -989,13 +1003,13 @@ export default function AddTripScreen() {
         "date",
         "dcNo",
         "material",
+        "site",
         "vehicle",
         "driver",
-        "site",
-        "purchaseQuantity",
-        "purchaseRate",
         "quantity",
         "rate",
+        "purchaseQuantity",
+        "purchaseRate",
       ];
       const firstKey = order.find((k) => e[k]);
       const firstMsg = firstKey ? e[firstKey] : "Please fix highlighted fields";
@@ -1448,6 +1462,82 @@ export default function AddTripScreen() {
             error={errors.material}
             locked={isLoadingStep}
           />
+          {/* Site Location text — same "Tap to pick a recent location"
+              picker the Create New Trip page uses, placed right under the
+              GPS route card (client request, Oct 2026). Picking or typing
+              writes into siteLandmark; the GPS pin above still auto-fills
+              it when empty. */}
+          <View ref={anchorRef("site")} collapsable={false} />
+          {custShips.length && !isLoadingStep ? (
+            <View style={styles.siteChips} testID="add-trip-site-chips">
+              {custShips.map((st, i) => {
+                const label = fullAddress(st);
+                const on = siteLandmark.trim() === label;
+                return (
+                  <Pressable
+                    key={st.id}
+                    testID={`add-trip-site-chip-${st.id}`}
+                    onPress={() => {
+                      setSiteLandmark(label);
+                      if (errors.site) setErrors((e) => ({ ...e, site: undefined }));
+                    }}
+                    style={[styles.siteChip, on && styles.siteChipOn]}
+                  >
+                    <Ionicons name="cube-outline" size={14} color={on ? colors.onBrand : colors.brand} />
+                    <Text style={[styles.siteChipText, on && { color: colors.onBrand }]} numberOfLines={1}>
+                      {st.label?.trim() || st.city?.trim() || `Ship To ${i + 1}`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+          {siteTyped ? (
+            <View>
+              <Field
+                height={48}
+                testID="add-trip-site"
+                icon="business-outline"
+                label="Site Location *"
+                placeholder="Enter Site Location"
+                value={siteLandmark}
+                onChangeText={(v) => {
+                  setSiteLandmark(v);
+                  if (errors.site)
+                    setErrors((e) => ({ ...e, site: undefined }));
+                }}
+                error={errors.site}
+              />
+              {pastSites.length > 0 ? (
+                <Pressable
+                  testID="add-trip-site-back-to-list"
+                  onPress={() => setSiteTyped(false)}
+                  hitSlop={6}
+                  style={({ pressed }) => [
+                    styles.siteBackLink,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Ionicons name="list" size={12} color={colors.brand} />
+                  <Text style={styles.siteBackLinkText}>
+                    Pick from recent locations
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <SelectRow
+              height={48}
+              testID="add-trip-site"
+              icon="business-outline"
+              label="Site Location *"
+              value={siteLandmark}
+              placeholder="Tap to pick a recent location"
+              onPress={() => setShowSitePicker(true)}
+              error={errors.site}
+              locked={isLoadingStep}
+            />
+          )}
           {isSupplier ? (
             <Field
               testID="add-trip-vehicle-no"
@@ -1463,37 +1553,43 @@ export default function AddTripScreen() {
           {canVehicles || showDriverSection ? (
           <View style={[styles.groupCard, styles.fieldCard]}>
           <Text style={styles.cardTitle}>VEHICLE & DRIVER</Text>
+          <View style={canVehicles && showDriverSection ? styles.dcRow : undefined}>
           {/* Vehicle — OPTIONAL single picker field (client request,
               Oct 2026 — Add Trip page ONLY). No side ➕ button: a new
               number is created from inside the dropdown itself — typing
               an unknown number in the search box shows a "+ Add "…"" row
               that auto-saves it to the Vehicles list and selects it. */}
           {canVehicles ? (
+          <View style={canVehicles && showDriverSection ? styles.dcCol : undefined}>
           <SelectRow
             testID="add-trip-vehicle"
             icon="bus-outline"
             label="Vehicle"
             height={48}
             value={vehNum}
-            placeholder="Select vehicle"
+            placeholder={showDriverSection ? "Select" : "Select vehicle"}
             onPress={() => setShowVeh(true)}
             error={errors.vehicle}
           />
+          </View>
           ) : null}
-          <View ref={anchorRef("driver")} collapsable={false} />
           {showDriverSection ? (
+            <View style={canVehicles ? styles.dcCol : undefined}>
+            <View ref={anchorRef("driver")} collapsable={false} />
             <SelectRow
             height={48}
             testID="add-trip-driver"
             icon="id-card-outline"
             label="Driver *"
             value={driverName}
-            placeholder="Select driver"
+            placeholder={canVehicles ? "Select" : "Select driver"}
             onPress={() => setShowDriver(true)}
             error={errors.driver}
             locked={isDriver}
           />
+            </View>
           ) : null}
+          </View>
           {/* Driver bhatta — directly under Driver, rendered ONLY once a
               driver is selected. On Save the amount is written as that
               driver's bhatta record (save logic unchanged). */}
@@ -1523,15 +1619,281 @@ export default function AddTripScreen() {
           ) : null}
           </View>
           ) : null}
-          <View style={[styles.groupCard, styles.fieldCard]}>
-          <Text style={styles.cardTitle}>ROUTE</Text>
-          {/* --- Route & distance section — Loading Point, Site Location
-              and Distance inside one bordered container (like the Purchase
-              Quantity card). Delivery coords auto-fill from the customer's
-              saved site pin, so there's no separate Delivery Location
-              input. ------------------------------------------- */}
+
+
+          {/* Sale section — hidden for supervisors and on Edit Draft */}
+          {hideSale || isDraftEdit ? null : (
+          <SaleSection
+            anchor={<View ref={anchorRef("quantity")} collapsable={false} />}
+            qty={qty}
+            rate={rate}
+            onChangeQty={(v) => {
+              setQty(v);
+              // User is manually editing sale qty — break the auto-link
+              setSaleQtyManual(true);
+              if (errors.quantity) setErrors((e) => ({ ...e, quantity: undefined }));
+            }}
+            onChangeRate={(v) => {
+              setRate(v);
+              saleAutoRef.current = false;
+              setRateSrc(null);
+              if (errors.rate) setErrors((e) => ({ ...e, rate: undefined }));
+            }}
+            qtyError={errors.quantity}
+            rateError={errors.rate}
+            amount={saleAmount}
+            podItems={podItems}
+            onChangePod={setPodItems}
+          >
+            {rateSrc ? (
+              <Text style={styles.rateHint} testID="add-trip-rate-source">
+                {rateSrc === "customer" ? "Rate from this customer's saved rate" : "Rate from material's saved rate"}
+              </Text>
+            ) : canSaveRate ? (
+              <View style={styles.rateWarn}>
+                {savedSale != null ? (
+                  <View style={styles.rateWarnLeft} testID="add-trip-rate-warning">
+                    <Ionicons name="alert-circle-outline" size={14} color={colors.warningStrong} />
+                    <Text style={styles.rateWarnText}>Saved rate ₹{savedSale.toLocaleString("en-IN")}</Text>
+                  </View>
+                ) : (
+                  <View style={{ flex: 1 }} />
+                )}
+                <Pressable
+                  testID="add-trip-save-rate"
+                  onPress={onSaveRateForCustomer}
+                  disabled={savingRate}
+                  hitSlop={10}
+                  style={({ pressed }) => [styles.saveRateBtn, pressed && { opacity: 0.6 }]}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="bookmark-outline" size={14} color={colors.brand} />
+                  <Text style={styles.saveRateText} numberOfLines={1}>
+                    Save ₹{typedRate.toLocaleString("en-IN")} for {custForRate?.name}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {/* Net Profit = Sale Amount − Purchase Cost − Trip Expenses. Live:
+                recomputed from the same memos as the two pills above. */}
+            {(() => {
+              // No sale rate typed yet → no Profit/Loss row (avoids a
+              // misleading red "Loss" before the admin enters the rate).
+              if (!(parseFloat(rate) > 0)) return null;
+              const profit = +(saleAmount - purchaseAmount - totalExpenses).toFixed(2);
+              const loss = profit < 0;
+              const tone = loss ? colors.error : colors.success;
+              return (
+                <View
+                  testID="add-trip-net-profit"
+                  style={[
+                    styles.totalPill,
+                    styles.profitPill,
+                    loss
+                      ? { backgroundColor: "#FEF2F2", borderColor: "#FECACA" }
+                      : { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0" },
+                  ]}
+                >
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.totalPillLabel, { color: tone }]}>
+                      {loss ? "Loss" : "Net Profit"}
+                    </Text>
+                  </View>
+                  <Text testID="add-trip-net-profit-value" style={[styles.totalPillValue, { color: tone }]}>
+                    {loss ? "−" : ""}
+                    {formatCurrency(Math.abs(profit)).replace(/\.00$/, "")}
+                  </Text>
+                </View>
+              );
+            })()}
+          </SaleSection>
+          )}
+
+          {/* Purchase section (entered first) — the exact card lives in
+              src/PurchaseQuantityCard.tsx so the Loading bottom sheet
+              renders the identical inputs (ⓘ info icon, M.Ton/KG unit
+              toggle, Weigh Slip + Royalty / E-Way Bill photos, quantity
+              & rate fields, Total Cost pill). No copies, one source. */}
+          <View ref={anchorRef("purchaseQuantity")} collapsable={false} />
+          {purchaseCollapsed ? (
+            <Pressable
+              testID="add-trip-purchase-toggle"
+              onPress={() => setPurchaseOpen(true)}
+              style={({ pressed }) => [styles.groupCard, styles.collapseHead, pressed && { opacity: 0.7 }]}
+              accessibilityRole="button"
+            >
+              <Ionicons name="cart-outline" size={16} color={colors.brand} />
+              <Text style={styles.expTitle}>PURCHASE</Text>
+              <Text style={styles.optTag}>Optional</Text>
+              <View style={{ flex: 1 }} />
+              <Ionicons name="add" size={16} color={colors.brand} />
+              <Text style={styles.linkText}>Add</Text>
+            </Pressable>
+          ) : (
+          <PurchaseQuantityCard
+            withIcons
+            required={purchaseRequired}
+            showPayNow={false}
+            purchaseQty={purchaseQty}
+            purchaseRate={purchaseRate}
+            onChangePurchaseQty={(v) => {
+              setPurchaseQty(v);
+              // Auto-mirror to sale unless user has manually changed sale
+              if (!saleQtyManual) setQty(v);
+              if (errors.purchaseQuantity || (!saleQtyManual && errors.quantity))
+                setErrors((e) => ({
+                  ...e,
+                  purchaseQuantity: undefined,
+                  ...(!saleQtyManual ? { quantity: undefined } : {}),
+                }));
+            }}
+            onChangePurchaseRate={(v) => {
+              setPurchaseRate(v);
+              buyAutoRef.current = false;
+              if (errors.purchaseRate)
+                setErrors((e) => ({ ...e, purchaseRate: undefined }));
+            }}
+            purchasePhotos={purchasePhotos}
+            onChangePurchasePhotos={setPurchasePhotos}
+            qtyError={errors.purchaseQuantity}
+            rateError={errors.purchaseRate}
+            tripId={editing && params.editId ? String(params.editId) : undefined}
+            onPurchasePaid={setPurchasePaidInfo}
+          >
+            {showPaymentType ? (
+              <View style={styles.paymentSourceWrap} testID="payment-source">
+                <View style={styles.paymentHeaderRow}>
+                  <Text style={styles.paymentSourceLabel}>Payment Type</Text>
+                  <Text style={styles.advanceBalPill}>
+                    Balance: {formatCurrency(paymentTypeBalance ?? 0)}
+                  </Text>
+                </View>
+                <View style={styles.paymentSourceRow}>
+                  <Pressable
+                    testID="payment-source-advance"
+                    onPress={() => setPaymentSource("advance")}
+                    style={[
+                      styles.paymentSourceBtn,
+                      paymentSource === "advance" &&
+                        styles.paymentSourceBtnActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.paymentSourceText,
+                        paymentSource === "advance" &&
+                          styles.paymentSourceTextActive,
+                      ]}
+                    >
+                      Advance Payment
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    testID="payment-source-admin"
+                    onPress={() => setPaymentSource("admin_paid")}
+                    style={[
+                      styles.paymentSourceBtn,
+                      paymentSource === "admin_paid" &&
+                        styles.paymentSourceBtnActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.paymentSourceText,
+                        paymentSource === "admin_paid" &&
+                          styles.paymentSourceTextActive,
+                      ]}
+                    >
+                      Company Payment
+                    </Text>
+                  </Pressable>
+                </View>
+                {paymentSource === "advance" &&
+                paymentTypeBalance !== null &&
+                purchaseAmount > paymentTypeBalance ? (
+                  <Text style={styles.paymentSourceWarn}>
+                    ⚠️ Insufficient Advance Balance{"\n"}
+                    You only have {formatCurrency(paymentTypeBalance)}{" "}
+                    available.{"\n"}
+                    Ask your admin for a fresh advance of{" "}
+                    {formatCurrency(purchaseAmount - paymentTypeBalance)} or
+                    switch to Company Payment.
+                  </Text>
+                ) : (
+                  <Text style={styles.paymentSourceHint}>
+                    {paymentSource === "advance"
+                      ? `${formatCurrency(purchaseAmount)} will be deducted from your advance balance.`
+                      : "This trip won't touch your advance balance — company paid the seller directly."}
+                  </Text>
+                )}
+              </View>
+            ) : null}
+          </PurchaseQuantityCard>
+          )}
+
+          {/* Load expenses (Jun 2026) — "+ Add Expenses" opens the
+              existing Expenses page linked to this load; the total of the
+              linked entries is deducted once from Net Profit. */}
+          <View style={[styles.groupCard, styles.collapseCard]} testID="add-trip-expenses">
+            <View style={[styles.expHeader, { marginBottom: 0, gap: spacing.sm, minHeight: 44 }]}>
+              <Ionicons name="receipt-outline" size={16} color={colors.brand} />
+              <Text style={[styles.expTitle, { flex: 1 }]}>EXPENSES</Text>
+              <Text
+                style={[styles.expTotal, totalExpenses === 0 && { color: colors.muted }]}
+                testID="add-trip-expenses-total"
+              >
+                Total {formatCurrency(totalExpenses).replace(/\.00$/, "")}
+                {tripExpenses.count > 0 ? ` · ${tripExpenses.count}` : ""}
+              </Text>
+              <Pressable
+                testID="add-trip-add-expenses"
+                onPress={() =>
+                  router.push({
+                    pathname: "/add-expense",
+                    params: {
+                      tripId: expLinkId,
+                      tripLabel: [dcNo ? `DC ${formatDcNo(dcNo)}` : "", custName || ""]
+                        .filter(Boolean)
+                        .join("  "),
+                      // Expense dated on the trip's DC date (same P&L day).
+                      date: dateText,
+                    },
+                  })
+                }
+                hitSlop={8}
+                style={({ pressed }) => [styles.addExpBtn, pressed && { opacity: 0.6 }]}
+              >
+                <Ionicons name="add" size={16} color={colors.brand} />
+                <Text style={styles.linkText}>Add</Text>
+              </Pressable>
+            </View>
+          </View>
+          {/* Route & Distance (Dec 2026 UX review) — optional, so it is a
+              collapsed one-line row; tap to open the map pickers. The
+              collapsed row shows a summary once points are set. */}
           {!isSupplier ? (
-          <View style={{ marginBottom: spacing.md }}>
+          <View style={styles.groupCard} testID="add-trip-route">
+            <Pressable
+              testID="add-trip-route-toggle"
+              onPress={() => setRouteOpen((o) => !o)}
+              style={({ pressed }) => [styles.collapseHead, pressed && { opacity: 0.7 }]}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: routeOpen }}
+            >
+              <Ionicons name="map-outline" size={16} color={colors.brand} />
+              <Text style={styles.expTitle}>ROUTE & DISTANCE</Text>
+              <Text style={styles.optTag}>Optional</Text>
+              <View style={{ flex: 1 }} />
+              {!routeOpen && (selectedLp || deliveryLat != null) ? (
+                <Text style={styles.collapseSummary} numberOfLines={1} testID="add-trip-route-summary">
+                  {distanceKm != null ? `${distanceKm} KM` : selectedLp ? "1 of 2 set" : "Site set"}
+                </Text>
+              ) : null}
+              <Ionicons name={routeOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />
+            </Pressable>
+            {/* Delivery coords auto-fill from the customer's saved site pin. */}
+            {routeOpen ? (
+          <View style={{ marginTop: spacing.md }}>
             <View style={styles.gpsRow}>
               <View style={styles.gpsCol}>
                 <Text style={styles.gpsLabel}>
@@ -1652,309 +2014,9 @@ export default function AddTripScreen() {
             )}
             </View>
           </View>
-          ) : null}
-
-          {/* Site Location text — same "Tap to pick a recent location"
-              picker the Create New Trip page uses, placed right under the
-              GPS route card (client request, Oct 2026). Picking or typing
-              writes into siteLandmark; the GPS pin above still auto-fills
-              it when empty. */}
-          <View ref={anchorRef("site")} collapsable={false} />
-          {custShips.length && !isLoadingStep ? (
-            <View style={styles.siteChips} testID="add-trip-site-chips">
-              {custShips.map((st, i) => {
-                const label = fullAddress(st);
-                const on = siteLandmark.trim() === label;
-                return (
-                  <Pressable
-                    key={st.id}
-                    testID={`add-trip-site-chip-${st.id}`}
-                    onPress={() => {
-                      setSiteLandmark(label);
-                      if (errors.site) setErrors((e) => ({ ...e, site: undefined }));
-                    }}
-                    style={[styles.siteChip, on && styles.siteChipOn]}
-                  >
-                    <Ionicons name="cube-outline" size={14} color={on ? colors.onBrand : colors.brand} />
-                    <Text style={[styles.siteChipText, on && { color: colors.onBrand }]} numberOfLines={1}>
-                      {st.label?.trim() || st.city?.trim() || `Ship To ${i + 1}`}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
-          {siteTyped ? (
-            <View>
-              <Field
-                height={48}
-                testID="add-trip-site"
-                icon="business-outline"
-                label="Site Location *"
-                placeholder="Enter Site Location"
-                value={siteLandmark}
-                onChangeText={(v) => {
-                  setSiteLandmark(v);
-                  if (errors.site)
-                    setErrors((e) => ({ ...e, site: undefined }));
-                }}
-                error={errors.site}
-              />
-              {pastSites.length > 0 ? (
-                <Pressable
-                  testID="add-trip-site-back-to-list"
-                  onPress={() => setSiteTyped(false)}
-                  hitSlop={6}
-                  style={({ pressed }) => [
-                    styles.siteBackLink,
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <Ionicons name="list" size={12} color={colors.brand} />
-                  <Text style={styles.siteBackLinkText}>
-                    Pick from recent locations
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : (
-            <SelectRow
-              height={48}
-              testID="add-trip-site"
-              icon="business-outline"
-              label="Site Location *"
-              value={siteLandmark}
-              placeholder="Tap to pick a recent location"
-              onPress={() => setShowSitePicker(true)}
-              error={errors.site}
-              locked={isLoadingStep}
-            />
-          )}
-          </View>
-          {/* Load expenses (Jun 2026) — "+ Add Expenses" opens the
-              existing Expenses page linked to this load; the total of the
-              linked entries is deducted once from Net Profit. */}
-          <View style={styles.groupCard} testID="add-trip-expenses">
-            <View style={styles.expHeader}>
-              <Text style={styles.expTitle}>EXPENSES</Text>
-              <Text
-                style={[styles.expTotal, totalExpenses === 0 && { color: colors.muted }]}
-                testID="add-trip-expenses-total"
-              >
-                Total {formatCurrency(totalExpenses).replace(/\.00$/, "")}
-                {tripExpenses.count > 0 ? ` · ${tripExpenses.count}` : ""}
-              </Text>
-            </View>
-            <Pressable
-              testID="add-trip-add-expenses"
-              onPress={() =>
-                router.push({
-                  pathname: "/add-expense",
-                  params: {
-                    tripId: expLinkId,
-                    tripLabel: [dcNo ? `DC ${formatDcNo(dcNo)}` : "", custName || ""]
-                      .filter(Boolean)
-                      .join("  "),
-                    // Expense dated on the trip's DC date (same P&L day).
-                    date: dateText,
-                  },
-                })
-              }
-              style={({ pressed }) => [styles.addExpBtn, pressed && { opacity: 0.8 }]}
-            >
-              <Ionicons name="add-circle-outline" size={18} color={colors.brand} />
-              <Text style={styles.addExpText}>Add Expenses</Text>
-            </Pressable>
-          </View>
-          {/* Purchase section (entered first) — the exact card lives in
-              src/PurchaseQuantityCard.tsx so the Loading bottom sheet
-              renders the identical inputs (ⓘ info icon, M.Ton/KG unit
-              toggle, Weigh Slip + Royalty / E-Way Bill photos, quantity
-              & rate fields, Total Cost pill). No copies, one source. */}
-          <View ref={anchorRef("purchaseQuantity")} collapsable={false} />
-          <PurchaseQuantityCard
-            withIcons
-            required={purchaseRequired}
-            showPayNow={false}
-            purchaseQty={purchaseQty}
-            purchaseRate={purchaseRate}
-            onChangePurchaseQty={(v) => {
-              setPurchaseQty(v);
-              // Auto-mirror to sale unless user has manually changed sale
-              if (!saleQtyManual) setQty(v);
-              if (errors.purchaseQuantity)
-                setErrors((e) => ({ ...e, purchaseQuantity: undefined }));
-            }}
-            onChangePurchaseRate={(v) => {
-              setPurchaseRate(v);
-              buyAutoRef.current = false;
-              if (errors.purchaseRate)
-                setErrors((e) => ({ ...e, purchaseRate: undefined }));
-            }}
-            purchasePhotos={purchasePhotos}
-            onChangePurchasePhotos={setPurchasePhotos}
-            qtyError={errors.purchaseQuantity}
-            rateError={errors.purchaseRate}
-            tripId={editing && params.editId ? String(params.editId) : undefined}
-            onPurchasePaid={setPurchasePaidInfo}
-          >
-            {showPaymentType ? (
-              <View style={styles.paymentSourceWrap} testID="payment-source">
-                <View style={styles.paymentHeaderRow}>
-                  <Text style={styles.paymentSourceLabel}>Payment Type</Text>
-                  <Text style={styles.advanceBalPill}>
-                    Balance: {formatCurrency(paymentTypeBalance ?? 0)}
-                  </Text>
-                </View>
-                <View style={styles.paymentSourceRow}>
-                  <Pressable
-                    testID="payment-source-advance"
-                    onPress={() => setPaymentSource("advance")}
-                    style={[
-                      styles.paymentSourceBtn,
-                      paymentSource === "advance" &&
-                        styles.paymentSourceBtnActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.paymentSourceText,
-                        paymentSource === "advance" &&
-                          styles.paymentSourceTextActive,
-                      ]}
-                    >
-                      Advance Payment
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    testID="payment-source-admin"
-                    onPress={() => setPaymentSource("admin_paid")}
-                    style={[
-                      styles.paymentSourceBtn,
-                      paymentSource === "admin_paid" &&
-                        styles.paymentSourceBtnActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.paymentSourceText,
-                        paymentSource === "admin_paid" &&
-                          styles.paymentSourceTextActive,
-                      ]}
-                    >
-                      Company Payment
-                    </Text>
-                  </Pressable>
-                </View>
-                {paymentSource === "advance" &&
-                paymentTypeBalance !== null &&
-                purchaseAmount > paymentTypeBalance ? (
-                  <Text style={styles.paymentSourceWarn}>
-                    ⚠️ Insufficient Advance Balance{"\n"}
-                    You only have {formatCurrency(paymentTypeBalance)}{" "}
-                    available.{"\n"}
-                    Ask your admin for a fresh advance of{" "}
-                    {formatCurrency(purchaseAmount - paymentTypeBalance)} or
-                    switch to Company Payment.
-                  </Text>
-                ) : (
-                  <Text style={styles.paymentSourceHint}>
-                    {paymentSource === "advance"
-                      ? `${formatCurrency(purchaseAmount)} will be deducted from your advance balance.`
-                      : "This trip won't touch your advance balance — company paid the seller directly."}
-                  </Text>
-                )}
-              </View>
             ) : null}
-          </PurchaseQuantityCard>
-
-          {/* Sale section — hidden for supervisors and on Edit Draft */}
-          {hideSale || isDraftEdit ? null : (
-          <SaleSection
-            anchor={<View ref={anchorRef("quantity")} collapsable={false} />}
-            qty={qty}
-            rate={rate}
-            onChangeQty={(v) => {
-              setQty(v);
-              // User is manually editing sale qty — break the auto-link
-              setSaleQtyManual(true);
-              if (errors.quantity) setErrors((e) => ({ ...e, quantity: undefined }));
-            }}
-            onChangeRate={(v) => {
-              setRate(v);
-              saleAutoRef.current = false;
-              setRateSrc(null);
-              if (errors.rate) setErrors((e) => ({ ...e, rate: undefined }));
-            }}
-            qtyError={errors.quantity}
-            rateError={errors.rate}
-            amount={saleAmount}
-            podItems={podItems}
-            onChangePod={setPodItems}
-          >
-            {rateSrc ? (
-              <Text style={styles.rateHint} testID="add-trip-rate-source">
-                {rateSrc === "customer" ? "Rate from this customer's saved rate" : "Rate from material's saved rate"}
-              </Text>
-            ) : canSaveRate ? (
-              <View style={styles.rateWarn}>
-                {savedSale != null ? (
-                  <View style={styles.rateWarnLeft} testID="add-trip-rate-warning">
-                    <Ionicons name="alert-circle-outline" size={14} color={colors.warningStrong} />
-                    <Text style={styles.rateWarnText}>Saved rate ₹{savedSale.toLocaleString("en-IN")}</Text>
-                  </View>
-                ) : (
-                  <View style={{ flex: 1 }} />
-                )}
-                <Pressable
-                  testID="add-trip-save-rate"
-                  onPress={onSaveRateForCustomer}
-                  disabled={savingRate}
-                  hitSlop={10}
-                  style={({ pressed }) => [styles.saveRateBtn, pressed && { opacity: 0.6 }]}
-                  accessibilityRole="button"
-                >
-                  <Ionicons name="bookmark-outline" size={14} color={colors.brand} />
-                  <Text style={styles.saveRateText} numberOfLines={1}>
-                    Save ₹{typedRate.toLocaleString("en-IN")} for {custForRate?.name}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-            {/* Net Profit = Sale Amount − Purchase Cost − Trip Expenses. Live:
-                recomputed from the same memos as the two pills above. */}
-            {(() => {
-              // No sale rate typed yet → no Profit/Loss row (avoids a
-              // misleading red "Loss" before the admin enters the rate).
-              if (!(parseFloat(rate) > 0)) return null;
-              const profit = +(saleAmount - purchaseAmount - totalExpenses).toFixed(2);
-              const loss = profit < 0;
-              const tone = loss ? colors.error : colors.success;
-              return (
-                <View
-                  testID="add-trip-net-profit"
-                  style={[
-                    styles.totalPill,
-                    styles.profitPill,
-                    loss
-                      ? { backgroundColor: "#FEF2F2", borderColor: "#FECACA" }
-                      : { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0" },
-                  ]}
-                >
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={[styles.totalPillLabel, { color: tone }]}>
-                      {loss ? "Loss" : "Net Profit"}
-                    </Text>
-                  </View>
-                  <Text testID="add-trip-net-profit-value" style={[styles.totalPillValue, { color: tone }]}>
-                    {loss ? "−" : ""}
-                    {formatCurrency(Math.abs(profit)).replace(/\.00$/, "")}
-                  </Text>
-                </View>
-              );
-            })()}
-          </SaleSection>
-          )}
+          </View>
+          ) : null}
 
           {/* Driver + bhatta — hidden when the Drivers module is toggled
               off for this user. On edit, the trip's existing driverId is
@@ -2525,19 +2587,20 @@ const styles = StyleSheet.create({
   },
   expTitle: { fontSize: 12, fontWeight: "700", letterSpacing: 0.8, color: colors.onSurfaceSecondary },
   expTotal: { fontSize: 13, fontWeight: "800", color: colors.error },
+  // Compact header-level "+ Add" (replaces the old full-width dashed button).
   addExpBtn: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    minHeight: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: colors.brand,
-    backgroundColor: colors.surface,
+    gap: 2,
+    minHeight: 32,
+    marginLeft: spacing.md,
   },
-  addExpText: { fontSize: 14, fontWeight: "800", color: colors.brand },
+  linkText: { fontSize: 14, fontWeight: "800", color: colors.brand },
+  // One-line optional section row (Route, Purchase, Expenses).
+  collapseCard: { paddingVertical: spacing.xs },
+  collapseHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
+  optTag: { fontSize: 12, fontWeight: "600", color: colors.muted },
+  collapseSummary: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary, maxWidth: 140 },
   totalPillValue: {
     fontFamily: monoFont,
     fontWeight: "800",

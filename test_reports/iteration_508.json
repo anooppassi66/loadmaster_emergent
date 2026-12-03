@@ -1,0 +1,45 @@
+{
+  "summary": "Frontend-only test of the shorter Add Trip layout at 390x844. Admin Ravi (9666505054/2288): the section order is correct — TRIP DETAILS (Customer, DC Date|DC No, Material, Site Location) → VEHICLE & DRIVER (side by side, 162px each) → SALE → PURCHASE (collapsed, 'Optional + Add') → EXPENSES (compact row, 'Total ₹0 + Add') → ROUTE & DISTANCE (collapsed, 'Optional' + chevron) → Save. Site Location (add-trip-site) is inside Trip Details. Site chips show for a customer with a ship-to address, and tapping one fills the Site Location. The Vehicle and Driver pickers both open. Picking a driver shows the Bhatta field. The Route toggle opens Loading Point / Site on Map / Distance and collapses again on a second tap. On an edit of a trip that has route data, the collapsed row shows '2.3 KM', and opening it shows the loading point name and the Direction button. The Purchase toggle opens the card (Photos, Quantity, Rate, Total Cost). Purchase qty 12 copied to sale qty 12. Expenses '+ Add' opens /add-expense?tripId=…&tripLabel=DC 1089&date=…. The old dashed button is gone. Saving with nothing filled shows all required errors (customer, material, site, driver, sale qty, sale rate) and no purchase error, and Purchase stays collapsed. Save Trip with customer + site chip + material + driver + sale 10×500 and no purchase or route worked: POST /api/trips returned 200, the trip was published with amount 5000 and purchaseQuantity/Rate null, and the 'Trip Added Successfully' popup showed. Edit of a trip that already has purchase data opens with the Purchase card already expanded. Material supplier Rohiy (7373737373/2288): no Route card and no Vehicle&Driver card (Vehicle No. stays in Trip Details), and Purchase is a collapsed optional row on manual entry. Saving with nothing filled gives no purchase error. On the Mark Delivered page of a 'new' trip, the Purchase card is open and required (Quantity*, Rate*), with no collapsed toggle. No page errors. No overlap with the footer. Only minor cosmetic issues were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/trips/{id}/assign-dc", "issue": "During Save Trip the client fired assign-dc BEFORE POST /api/trips finished → first call 404 'trip not found', then a retry succeeded (200). Not user-visible (pre-existing outbox ordering), but it adds noise."},
+      {"endpoint": "POST /api/customers (generic make_crud)", "issue": "The server does not set adminId from the session. A POST without adminId stores adminId=null (the client has to send it). Pre-existing, outside this task's scope."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Sale qty error after purchase mirror", "issue": "After a failed save, typing a purchase qty copies it into sale qty (12), but the red 'Enter a valid quantity' error under Sale Quantity stays. onChangePurchaseQty does not clear errors.quantity when it copies the value. Reference: /app/frontend/app/add-trip.tsx:1739-1745", "testID": "add-trip-qty", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Trip", "issues": [
+        "EXPENSES row: the receipt icon touches the 'EXPENSES' text. styles.expHeader has no gap, while collapseHead uses gap: spacing.sm, so it does not line up with the PURCHASE/ROUTE rows (add-trip.tsx:2578, 1834).",
+        "EXPENSES row is 50px tall while the PURCHASE/ROUTE rows are 44px, a small inconsistency in the stacked compact rows.",
+        "Vehicle/Driver side by side: the placeholders are cut off as 'Select v…' and 'Select d…' at 390px. Use shorter placeholders (e.g. 'Select') or drop the icon in the half-width rows.",
+        "The '+ Add' expense button is 46x32 (hitSlop 8 makes up for it, OK). The opened PURCHASE card has no way to collapse again. Acceptable per spec, but the header loses the cart icon when expanded.",
+        "When ROUTE & DISTANCE is opened at the bottom, its content sits below the fold behind the footer. Consider auto-scrolling it into view after opening."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/ravi_top.png", ".screenshots/val.png", ".screenshots/purchase_open.png", ".screenshots/before_save.png", ".screenshots/after_save.png", ".screenshots/rohiy_top.png", ".screenshots/rohiy_loading.png", ".screenshots/edit_route.png"],
+  "action_items": [
+    "Add gap: spacing.sm to the EXPENSES header row (expHeader in that card) so the icon does not touch the title, and match the 44px row height of PURCHASE/ROUTE.",
+    "Clear errors.quantity when purchase qty is copied into sale qty (onChangePurchaseQty).",
+    "Shorten the Vehicle/Driver placeholders so they are not cut off in the 50/50 row.",
+    "Optional: in onSave, the validation-error order list still puts 'site' after 'vehicle'/'driver', but Site Location now sits above Vehicle & Driver. Move 'site' right after 'material' so the toast and scroll point to the top-most error (add-trip.tsx:1000-1013).",
+    "Optional: auto-scroll to the Route content after it is expanded."
+  ],
+  "critical_code_review_comments": [
+    "purchaseCollapsed also becomes false when the selected material has a saved purchaseRate (it is filled in automatically at add-trip.tsx:938-947), so for those materials Purchase opens on its own. This matches 'stays open when data exists', but means the collapse only applies to materials without a purchase rate.",
+    "add-trip.tsx is 2,692 lines (>700). It should be split (e.g. Route card, Expenses row and Vehicle/Driver card into components).",
+    "No deprecated Expo packages were found in the files reviewed."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows passed (minor cosmetic issues only)"},
+  "seed_data_creation": "Created TEST_ShipCust customer (id 6ff3b290-2de8-4234-8268-fcc3dc72bab5, ship-to TEST_SiteA) under Ravi to test the site chips. Its adminId was set to Ravi directly in the DB because the generic POST left it null. Created TEST trip tmx76yybj3dpr5s (DC 1089). Both were deleted afterwards: the trip hard-deleted, the customer soft-deleted. DC serial 1089 was used by that test trip. Existing trips mvmaorly-a9dxaqa and mx64addx-9yifkmr were only opened in edit mode and not saved. Cancelled trip mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Customer/material/driver pickers have no search box. Click [data-testid=picker-option-<id>] directly (skip the picker-option-label-* elements). Sale inputs are add-trip-qty / add-trip-rate / add-trip-amount (from SaleSection). Purchase inputs are add-trip-purchase-qty / -rate (only rendered after add-trip-purchase-toggle is tapped, unless data exists or purchase is required). Ravi has no customers with ship-to addresses, so create a TEST_ customer with shippingSameAsBilling:false + shippingAddresses and send adminId. Rohiy's 'new' trip mx64addx-9yifkmr opened via /add-trip?editId= shows Mark Delivered with Purchase required. Ravi trip mvmaorly-a9dxaqa has distance 2.3 KM for testing the route summary."
+}
