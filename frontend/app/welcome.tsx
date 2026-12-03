@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, Text as RNText, StyleSheet, View } from "react-native";
+import { Image, Pressable, Text as RNText, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -40,13 +40,16 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={s.center}>
-        <View style={s.logo}>
-          <Ionicons name="bus" size={50} color={colors.onBrand} />
-        </View>
-        {/* Brand name is never translated. */}
-        <RNText style={s.brand}>
-          Load<RNText style={{ color: colors.brand }}>Master</RNText>
-        </RNText>
+        <Image
+          testID="welcome-logo"
+          source={require("../assets/images/login-logo.png")}
+          style={s.logo}
+          resizeMode="contain"
+          fadeDuration={0}
+        />
+        {/* Brand name is never translated. Same style as the Login header. */}
+        <RNText style={s.brand}>LoadMaster</RNText>
+        <View style={s.brandUnderline} />
         <Text style={s.tagline}>Trips, invoices & payments for GSM suppliers</Text>
       </View>
 
@@ -81,8 +84,10 @@ const s = StyleSheet.create({
   langText: { fontSize: 14, fontWeight: "700", color: colors.onSurfaceSecondary },
   langTextOn: { color: colors.onBrand },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  logo: { width: 96, height: 96, borderRadius: 24, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },
-  brand: { fontSize: 30, fontWeight: "800", color: colors.onSurface, marginTop: spacing.md },
+  logo: { width: 120, height: 120 },
+  brand: { fontSize: 30, fontWeight: "900", fontStyle: "italic", letterSpacing: -0.4, color: colors.brand, marginTop: spacing.md },
+  // Brand golden yellow (logo road colour) — fixed in both themes.
+  brandUnderline: { width: 48, height: 3, borderRadius: 2, backgroundColor: "#FDB913", marginTop: 4 },
   tagline: { fontSize: 15, color: colors.muted, marginTop: spacing.sm, textAlign: "center" },
   actions: { gap: spacing.sm },
   primary: { height: 54, borderRadius: radius.md, backgroundColor: colors.brand, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
