@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only test at 390x844 as Ravi (9666505054, device e2e-test-device-1). All 3 requested fixes PASS. No real customer had a saved rate (Avanthika has no materialRates), so I created a TEST_ customer with M.Sand saved at 1250. (3) Rate hint: add-trip-rate-source 'Rate from this customer's saved rate' sits 8px below the Total Amount pill (pill bottom 400, hint top 408), about 12px above Net Profit, with no overlap. Text is 12.5px rgb(51,65,85) on white, which is readable. (2) Popup: 'Trip Added Successfully!' shows 'Save & Add New' (trip-save-add-new, 150x40) and 'View Ledger' (trip-save-ok). No 'Create BOS' text remains. Save & Add New opened from the customer page closes the popup and opens /add-trip?customerId=<id>. The customer is prefilled and material, qty, rate, driver, site and the rate hint are all reset; the DC number moves to the next value. Opened from Home > More > Manual Trip Entry, Save & Add New opens /add-trip with no customer (correct). Browser back then returns to Home. (1) Ledger tint: after the second trip, View Ledger goes back to the customer page and trip-new-tint is present immediately (0ms). Its box exactly matches the row box (16,341 to 374,442), so there is no bottom gap. Top radius is 16px (first row of the day), bottom radius is 0 (not the last row), and the 'New' badge shows. Screenshot taken at about 250ms. No page errors. All TEST data was deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter513_save_add_new.py", ".screenshots/i513_hint.png", ".screenshots/i513_popup.png", ".screenshots/i513_fresh.png", ".screenshots/i513_ledger_tint.png", ".screenshots/i513_fresh_home.png"],
+  "action_items": [
+    "Optional cleanup: add-trip.tsx ~line 2110 still has the comment 'Billable trip (sale entered, admin) → one tap to invoice it.' above the Save & Add New button. Update it.",
+    "Optional cleanup: the onSavePopupOk(convert) param and markConvertTrip path are no longer reachable from the success popup (dead code). The NewTripHighlight bottomInset prop is also unused."
+  ],
+  "critical_code_review_comments": [
+    "Save & Add New uses router.replace to the same /add-trip route. This was checked on web, where the form remounts empty. Native was not checked.",
+    "customer/[id].tsx (4317 lines) and add-trip.tsx (2709 lines) are well over 700 lines. They existed before this change."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter513_save_add_new.py (new helper only, no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created customer TEST_c513_d35431 'TEST_Rate Cust 513' with materialRates {M.Sand: 1250} and 3 trips via the UI (tmx7fpjq7ed6aef, tmx7fpqjzp2vlh2, tmx7fqq5goi9pjm; sites TEST_Site 513A/B/C). All were deleted by id (200), and the lists confirm none remain. Side effect: DC serials 1090–1092 were used up, and TEST_Site 513A/B/C may remain in the device's recent-sites list.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "No Ravi customer has saved materialRates. To test the rate hint, create a TEST_ customer via POST /api/customers with materialRates {mtwjs5lg-bfzvv52: <rate>} (see helper_iter513_save_add_new.py seed/list/delete/delcust). Site picker: tap add-trip-site, then picker-option-__type_new__, then fill add-trip-site (it becomes an INPUT). Driver Sand = picker-option-mv25g46y-dbcc6lx. Qty = add-trip-qty, rate = add-trip-rate, total = add-trip-amount. Home flow: home-action-more, then home-action-add-trip. GET /api/customers/{id} and /api/trips/{id} return 405, so verify via the list endpoints."
+}

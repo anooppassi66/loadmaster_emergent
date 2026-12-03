@@ -368,7 +368,6 @@ export function buildLedgerHTML(input: {
   body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-variant-numeric: tabular-nums; font-size: 11px; line-height: 1.4; }
   .container { padding: 20px 24px 24px; }
-  .brand-strip { height: 3px; background: #1A365D; border-radius: 2px; margin-bottom: 14px; }
   .top { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 2px solid #0F172A; }
   .top .left { display: flex; align-items: center; gap: 10px; }
   .brand-logo { width: 40px; height: 40px; flex-shrink: 0; object-fit: contain; border-radius: 6px; }
@@ -435,7 +434,6 @@ export function buildLedgerHTML(input: {
 <body>
   <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
   <div class="container">
-    <div class="brand-strip"></div>
     <div class="top">
       <div class="left">
         ${logo ? `<img class="brand-logo" src="${esc(logo)}" alt="logo"/>` : ""}
@@ -1940,7 +1938,6 @@ export function buildQuoteHTML(input: QuoteInput): string {
   @page { size: A4; margin: 15mm 14mm 15mm; }
   .container { padding: 15mm 14mm 15mm; max-width: 820px; margin: 0 auto; }
 
-  .brand-strip { height: 3px; background: #1A365D; border-radius: 2px; margin-bottom: 18px; }
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   /* Height-capped so square / padded logos don't push the address down. */
   .brand-logo { display: block; width: 32mm; height: auto; max-height: 24mm; object-fit: contain; object-position: left center; }
@@ -2037,7 +2034,6 @@ export function buildQuoteHTML(input: QuoteInput): string {
   <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
   ${input.voided || cn?.cancelled ? `<div style="position:fixed;top:40%;left:0;right:0;text-align:center;font-size:${cn?.cancelled ? 90 : 120}px;font-weight:900;color:rgba(220,38,38,0.18);transform:rotate(-30deg);pointer-events:none;z-index:999;letter-spacing:12px">${cn?.cancelled ? "CANCELLED" : "VOID"}</div>` : ""}
   <div class="container">
-    <div class="brand-strip"></div>
     ${(() => {
       // Logo centred / right-aligned → brand sits on its own row above the header.
       const bp = pdfBrandParts(!!business.logo);

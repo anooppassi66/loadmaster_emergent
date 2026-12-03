@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
-import { Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -43,7 +43,13 @@ export function NewTripHighlight({
   contentRef,
   showBadge = true,
   quiet = false,
+  tintShape,
+  badgeStyle,
 }: {
+  /** Re-positions the "✓ New" badge (e.g. inside full-width list rows). */
+  badgeStyle?: StyleProp<ViewStyle>;
+  /** Overrides the green wash's inset/radius so it fits the card exactly. */
+  tintShape?: StyleProp<ViewStyle>;
   active: boolean;
   removing?: boolean;
   children: ReactNode;
@@ -146,14 +152,14 @@ export function NewTripHighlight({
     >
       {children}
       {active ? (
-        <Animated.View pointerEvents="none" style={[styles.tint, tintStyle]} testID="trip-new-tint" />
+        <Animated.View pointerEvents="none" style={[styles.tint, tintShape, tintStyle]} testID="trip-new-tint" />
       ) : null}
       {badge ? (
         <Animated.View
           entering={FadeIn.duration(250)}
           exiting={FadeOut.duration(300)}
           pointerEvents="none"
-          style={styles.badge}
+          style={[styles.badge, badgeStyle]}
           testID="trip-new-badge"
         >
           <Text style={styles.badgeText}>✓ New</Text>

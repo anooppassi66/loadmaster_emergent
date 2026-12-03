@@ -963,7 +963,15 @@ export function QuotesList({
             <View style={styles.invList}>
               {filtered.map((rec) => {
                 return (
-                  <NewTripHighlight key={rec.id} active={rec.id === flashId} removing={rec.id === fadingId}>
+                  <NewTripHighlight
+                    key={rec.id}
+                    active={rec.id === flashId}
+                    removing={rec.id === fadingId}
+                    // Full-width rows: the default top:-8 badge got cut by the
+                    // row above / filter bar → sit it inside, bottom-right
+                    // (free space beside the status line).
+                    badgeStyle={styles.newBadgeInside}
+                  >
                     <InvoiceListRow
                       rec={rec}
                       ps={!rec.voided ? payStatus.get(rec.id) : undefined}
@@ -1707,6 +1715,7 @@ const styles = StyleSheet.create({
   },
   invIconBtn: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
   invDot: { position: "absolute", top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.brandPrimary },
+  newBadgeInside: { top: "auto", left: "auto", bottom: 14, right: spacing.lg },
   invList: { marginHorizontal: -spacing.lg, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   filters: {
     paddingHorizontal: spacing.lg,

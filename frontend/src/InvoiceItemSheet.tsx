@@ -39,7 +39,7 @@ function checkItem(d: ItemDraft, noGst: boolean): Record<string, string> {
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Add / Edit Item bottom sheet for Create Invoice / Quote. All item
- *  fields in one place, live amount, Add & New for fast entry. */
+ *  fields in one place, live amount, Save & New for fast entry. */
 export function InvoiceItemSheet({
   visible,
   initial,
@@ -206,7 +206,7 @@ export function InvoiceItemSheet({
               </Pressable>
             ) : (
               <Pressable testID="item-sheet-add-new" onPress={() => submit(true)} style={({ pressed }) => [s.btn, s.btnSecondary, pressed && { opacity: 0.85 }]}>
-                <Text style={[s.btnText, { color: colors.brandPrimary }]}>Add & New</Text>
+                <Text style={[s.btnText, { color: colors.brandPrimary }]}>Save & New</Text>
               </Pressable>
             )}
             <Pressable testID="item-sheet-save" onPress={() => submit(false)} style={({ pressed }) => [s.btn, s.btnPrimary, pressed && { opacity: 0.85 }]}>

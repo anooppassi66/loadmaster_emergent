@@ -1029,16 +1029,17 @@ export default function QuoteScreen() {
                   color={gstCust ? colors.warningStrong : colors.brandPrimary}
                   style={{ marginTop: 1 }}
                 />
-                <Text style={styles.unbilledText}>
+                <Text style={[styles.unbilledText, !gstCust && styles.unbilledTextInfo]} numberOfLines={gstCust ? undefined : 1}>
                   {gstCust
                     ? `${billToName} has ${tripWord} (${amt}). Bill ${one ? "it" : "them"} from trips to avoid double billing.`
-                    : `${billToName}'s ${tripWord} (${amt}) ${one ? "is" : "are"} already in the ledger. Add only extra items here, not the same ${one ? "load" : "loads"}.`}
+                    : `${tripWord} (${amt.replace(/\.00$/, "")}) in ledger · extras only`}
                 </Text>
                 <Pressable
                   testID="quote-unbilled-open"
                   onPress={() => router.push(`/customer/${customerId}${gstCust ? "?convert=1" : ""}` as any)}
                   hitSlop={6}
                   style={[styles.unbilledBtn, !gstCust && styles.unbilledBtnInfo]}
+                  accessibilityRole="button"
                 >
                   <Text style={[styles.unbilledBtnText, !gstCust && { color: colors.brandPrimary }]} numberOfLines={1}>
                     {gstCust ? "Bill trips" : "View trips"}
@@ -1419,7 +1420,7 @@ export default function QuoteScreen() {
                 <Button
                   testID="quote-save-invoice-pdf"
                   singleLine
-                  label={"Save Invoice"}
+                  label={isBos ? "Save Bill" : "Save Invoice"}
                   onPress={() => onSaveInvoice("sent")}
                   fullWidth
                 />
@@ -1719,8 +1720,10 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   unbilledText: { flex: 1, minWidth: 220, fontSize: 12.5, color: colors.onSurface, fontWeight: "600", lineHeight: 17 },
-  unbilledNoteInfo: { backgroundColor: colors.brandTertiary, borderColor: colors.brandSecondary },
-  unbilledBtnInfo: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.brandSecondary },
+  unbilledTextInfo: { minWidth: 0, fontSize: 12, fontWeight: "500", color: colors.onSurfaceSecondary, lineHeight: 16 },
+  // Info (Non-GST) variant: one compact line + inline "View trips" link.
+  unbilledNoteInfo: { backgroundColor: colors.brandTertiary, borderColor: colors.brandSecondary, flexWrap: "nowrap", alignItems: "center", paddingVertical: 6 },
+  unbilledBtnInfo: { backgroundColor: "transparent", paddingHorizontal: 4, minHeight: 36 },
   unbilledBtn: {
     marginLeft: "auto",
     backgroundColor: colors.brand,

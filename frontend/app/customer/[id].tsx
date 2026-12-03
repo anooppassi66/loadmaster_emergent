@@ -1722,6 +1722,8 @@ export default function CustomerLedgerScreen() {
                       removing={row.id === fadingId}
                       showBadge={row.id !== highlight}
                       bottomInset={0}
+                      // Tint matches this row's exact shape (no gap / soft edge).
+                      tintShape={[styles.tintFlush, showDayHdr && styles.rowFirst, isLastOfDay && styles.rowLast]}
                       scrollRef={scrollRef}
                       contentRef={contentRef}
                     >
@@ -3615,6 +3617,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     minHeight: 52,
   },
+  tintFlush: { bottom: 0, borderRadius: 0 },
   rowFirst: { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   rowLast: { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
   metaLine: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4, minWidth: 0 },

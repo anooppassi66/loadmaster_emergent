@@ -66,7 +66,6 @@ import { consumeLastAdded } from "../src/pickerHints";
 import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel, haversineKm } from "../src/geo";
 import { LocationPickerModal, type LocationPickerResult } from "../src/LocationPickerModal";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { isGstCustomer } from "../src/CustomerDetailsCard";
 
 
 type Errors = Partial<Record<
@@ -110,11 +109,6 @@ export default function AddTripScreen() {
   const editing = !!params.editId;
 
   const [customers, setCustomers] = useState<Customer[]>([]);
-  // Non-GST business → every bill is a Bill of Supply (same cache the ledger uses).
-  const [bizNonGst, setBizNonGst] = useState(false);
-  useEffect(() => {
-    AsyncStorage.getItem("gsm:gstRegistered").then((v) => setBizNonGst(v === "0")).catch(() => {});
-  }, []);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -1322,6 +1316,16 @@ export default function AddTripScreen() {
   // `convert` also opens that ledger's Convert-to-Invoice sheet for this
   // trip; GST vs Bill of Supply follows the customer automatically.
   const savedTripIdRef = useRef<string | null>(null);
+  // Trip already saved → open a fresh Add Trip (same entry context).
+  // Remounting clears the form draft (see unmount effect above).
+  const onSaveAddNew = () => {
+    setSaveModal("hidden");
+    router.replace({
+      pathname: "/add-trip",
+      params: params.customerId ? { customerId: params.customerId } : {},
+    } as any);
+  };
+
   const onSavePopupOk = (convert = false) => {
     setSaveModal("hidden");
     const cid = customerId;
@@ -2103,9 +2107,9 @@ export default function AddTripScreen() {
                   onPress: () => onSavePopupOk(),
                   testID: "trip-save-ok",
                 },
-                // Billable trip (sale entered, admin) → one tap to invoice it.
+                // Saved trip → start the next entry straight away.
                 ...(customerId && !editing && !isSupervisor && !isLoadingStep
-                  ? [{ label: !bizNonGst && isGstCustomer(customers.find((c) => c.id === customerId)) ? "Create INV" : "Create BOS", tone: "cancel" as const, onPress: () => onSavePopupOk(true), testID: "trip-save-invoice" }]
+                  ? [{ label: "Save & Add New", tone: "cancel" as const, onPress: onSaveAddNew, testID: "trip-save-add-new" }]
                   : []),
               ]
             : saveModal === "error"
@@ -2549,7 +2553,8 @@ const styles = StyleSheet.create({
   saveRateBtn: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "62%", minHeight: 28 },
   saveRateText: { flexShrink: 1, fontSize: 12, fontWeight: "700", color: colors.brand },
   rateWarnText: { fontSize: 12, fontWeight: "600", color: colors.warningStrong },
-  rateHint: { fontSize: 12, color: colors.muted, marginTop: -4, marginBottom: spacing.md },
+  // Sits under Total Amount with its own breathing room (was overlapping).
+  rateHint: { fontSize: 12.5, color: colors.onSurfaceSecondary, marginTop: spacing.sm, marginBottom: spacing.xs, paddingHorizontal: 2 },
   footer: { ...footerBar, },
   loadingCta: {
     marginTop: spacing.md,

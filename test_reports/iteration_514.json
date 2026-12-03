@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test at 390x844 as Ravi (9666505054, device e2e-test-device-1), using a TEST_ Non-GST customer with 1 unbilled TEST trip (Rs 10,000). Fix 1 PASS: Create Bill of Supply shows 'Save Bill' (quote-save-invoice-pdf, 173x44), and GST Create Invoice (Raky) still shows 'Save Invoice'. Fix 2 MOSTLY PASS: quote-unbilled-info reads '1 trip (₹10,000.00) already in ledger. Add only extra items.' with an inline 'View trips' link (quote-unbilled-open, 67x36 plus hitSlop 6). The note is compact (50px tall), but at 390px width the text wraps to 2 lines (32px = 2 x 16px line height), so it is not one line. Fix 3 PASS: the Add Item sheet shows 'Save & New' and 'Add Item'. Save & New adds the item, shows the toast 'Item added · ...', keeps the sheet open and resets it (material and rate empty, qty 1). Add Item then closes the sheet; 2 lines, total ₹750. Fix 4 PASS: the saved BOS-007 PDF preview iframe has no .brand-strip element or CSS and no navy bar near the top. The document starts with .head. Fix 5 FAIL (critical visual bug): after Save Bill, the app returns to /invoices and trip-new-badge shows, but it renders as a huge solid green pill covering the whole new row (badge rect 12,251 to 374,335, which is 362x84 on a row of 0,259 to 390,349). Customer name, number, amount, Due and status are all hidden for about 3.5s. Root cause: newBadgeInside sets top: undefined and left: undefined to cancel the base top:-8 and left:12. react-native-web ignores undefined values in a style array, so top, left, bottom and right all apply and the badge stretches. No page errors. Cleanup: the TEST customer was cascade-deleted (1 trip and 1 quote BOS-007 removed).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoices list ✓ New badge (QuotesList.tsx:1718 newBadgeInside + NewTripHighlight.tsx badge style)", "issue": "Badge stretches into a 362x84 solid green block that covers the whole new InvoiceListRow for about 3.5s. Measured: top = row top - 8 (base top:-8 kept), left = 12 (base left kept), bottom 14, right 16. `top: undefined` and `left: undefined` do not override the earlier values on react-native-web. Fix: use `top: 'auto', left: 'auto'` in newBadgeInside, or add a placement prop to NewTripHighlight that builds the absolute position without the base top/left.", "testID": "trip-new-badge", "priority": "HIGH"},
+      {"component": "Non-GST info note (app/quote.tsx:1035)", "issue": "The user asked for one line, but at 390px the text '1 trip (₹10,000.00) already in ledger. Add only extra items.' wraps to 2 lines (text width 239px, 32px tall). With larger amounts or more trips it will always wrap. To make it one line, shorten the copy (e.g. '1 trip (₹10,000) in ledger · add extras only'), drop the paise, or use numberOfLines={1} with adjustsFontSizeToFit.", "testID": "quote-unbilled-info", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Bill of Supply save", "issues": ["The 'Business details missing' popup says 'Address, GSTIN will be blank on this invoice header' even for a Bill of Supply. The wording should say 'bill', and GSTIN may not apply (pre-existing, out of scope)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter514_bos.py"],
+  "action_items": [
+    "HIGH: fix the ✓ New badge on the Invoices list. In src/QuotesList.tsx:1718, change newBadgeInside to { top: 'auto', left: 'auto', bottom: 14, right: spacing.lg }, or give NewTripHighlight a badgePosition prop. Then re-verify: the badge should be about 50x19 at the bottom-right of the row and must not cover the amount or Due text.",
+    "LOW: make the Non-GST info note truly one line at 390px (shorter copy or numberOfLines=1).",
+    "Trivial: the InvoiceItemSheet.tsx:42 doc comment still says 'Add & New'."
+  ],
+  "critical_code_review_comments": [
+    "Overriding absolute-position keys with `undefined` is unreliable on react-native-web, because atomic CSS skips undefined values. Use 'auto' or build the style conditionally.",
+    "quote.tsx (1837 lines) and QuotesList.tsx (2145 lines) are far above the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter514_bos.py (new helper, test only)"],
+  "success_rate": {"backend": "N/A", "frontend": "80% (4/5 fixes pass; badge fix fails visually)"},
+  "seed_data_creation": "TEST_BOS Cust 514 (TEST_c514_93e706, non_gst) + trip TEST_t514_2daab1 (10 x 1000) were created via the API. Note: the trip consumed DC no 1093 from Ravi's DC series. BOS-007 (mx7g9jeu-cx007b3) was created via the UI. All of it was removed by DELETE /api/customers/TEST_c514_93e706 (cascade: 1 trip and 1 quote). The next BOS number may reuse BOS-007.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use helper_iter514_bos.py (seed, quotes, delcust) to create a TEST non-GST customer with an unbilled trip. Login: go to /login directly; the landing page has a Login button. Invoices flow: /invoices, tap qh-fab-invoice (.first), then qh-new-bos, then quote-cust-picker, then get_by_text(customer name) (no picker-search testID in this picker). Item sheet: wait about 1s after item-sheet appears (slide animation) before clicking item-sheet-add-new. Save Bill shows a 'Business details missing' popup; tap 'Save Anyway'. After save, the app lands on /invoices with trip-new-badge for 3.5s. Invoice PDF: /invoice/<id>, tap inv-act-pdf; the iframe contentDocument is accessible. The leftover TEST_GST Cust 429 in Ravi's customer list is from an earlier iteration and was not touched.",
+  "rca_of_issue": "✓ New badge: NewTripHighlight's base badge style is {position:absolute, top:-8, left:12}. QuotesList passes badgeStyle {top: undefined, left: undefined, bottom:14, right:16}. On web, RNW/reanimated drop the undefined keys instead of resetting them, so the final CSS has top:-8, left:12, bottom:14 and right:16 all set. The absolute box then stretches across the full row. Reproduce: save any BOS or invoice from /invoices and look at the list within 3.5s. Mitigation: replace undefined with 'auto'."
+}

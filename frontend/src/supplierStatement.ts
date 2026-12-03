@@ -45,7 +45,6 @@ export function buildSupplierStatement(input: {
 *{box-sizing:border-box}
 @media screen{body{padding:20px}}
 body{font-family:-apple-system,Roboto,"Segoe UI",Arial,sans-serif;color:#0f172a;margin:0;font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums}
-.brand-strip{height:3px;background:#1A365D;border-radius:2px;margin-bottom:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:10px;border-bottom:2px solid #0f172a}
 .brand{font-size:18px;font-weight:800;letter-spacing:.3px;margin:0}
 .kicker{font-size:9px;font-weight:700;letter-spacing:1.4px;color:#64748b;text-transform:uppercase;margin-top:2px}
@@ -68,7 +67,6 @@ tr{page-break-inside:avoid;break-inside:avoid}
 .tot td{border-top:1.5px solid #0f172a;border-bottom:1.5px solid #0f172a;font-weight:800;background:#f8fafc}
 .foot{margin-top:18px;padding-top:8px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;color:#94a3b8;font-size:9px}
 </style></head><body>
-<div class="brand-strip"></div>
 <div class="top"><div><h1 class="brand">${esc(business || "Supplier Statement")}</h1><div class="kicker">Supplier Statement</div></div>
 <div class="period">Statement Period<b>${dmy(from)} – ${dmy(to)}</b></div></div>
 <div class="party"><div><div class="kicker">Statement For</div><div class="name">${esc(supplier.name)}</div>${meta ? `<div class="muted">${meta}</div>` : ""}</div>

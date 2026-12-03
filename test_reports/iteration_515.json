@@ -1,0 +1,25 @@
+{
+  "summary": "Retested fixes 5 and 2 from iteration 514 as Ravi at 390x844. FIX 5 PASS: after saving a BOS, the '✓ New' badge (trip-new-badge) on /invoices is 53x18 at the bottom-right of the new row (x=321,y=317; row 0..390 x 259..349). Its computed style is top 58px, left 321px, bottom 14px, right 16px. No text in the row overlaps it, and customer name, date/BOS-008, DUE TODAY, ₹500 and Due: ₹500 all stay visible. The badge is gone after about 4s. FIX 2 FAIL: the Non-GST note (quote-unbilled-info) with the text '1 trip (₹10,000.00) in ledger · add extras only' still wraps to 2 lines. The Text node is 239px wide and 32px tall with a 16px line height, so 'only' drops to line 2.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "quote.tsx Non-GST unbilled info note", "issue": "The shortened copy still wraps to 2 lines at 390px. The text area is only 239px wide because the icon and the 'View trips' button take the rest. formatCurrency adds '.00' (₹10,000.00), which makes it longer, and a bigger amount or more trips (e.g. '12 trips (₹1,25,000.00)') will make it worse. Reference: /app/frontend/app/quote.tsx:1033-1035", "testID": "quote-unbilled-info", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter514_bos.py"],
+  "action_items": [
+    "LOW: make the quote-unbilled-info text one line. Add numberOfLines={1} (optionally with adjustsFontSizeToFit/minimumFontScale) to the Text at app/quote.tsx:1033. Also drop the paise in this note (whole-rupee format, e.g. ₹10,000) and/or shorten the copy, e.g. '1 trip (₹10,000) in ledger · extras only'. Then check it at 390px with a 5-figure amount."
+  ],
+  "critical_code_review_comments": [
+    "NewTripHighlight badgeStyle override with top/left 'auto' works on web: the badge is anchored with bottom 14 and right 16."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "50% (1 of 2 retested fixes pass)"},
+  "seed_data_creation": "Ran the helper seed to create TEST_c514_4c03d6 (TEST_BOS Cust 514) and trip TEST_t514_9fb54b, then created BOS-008 (mx7gg02v-7zm9jc1, ₹500) through the UI. Removed all of it with helper delcust (cascade deleted 1 trip and 1 quote) and checked through the API that no TEST_c514/TEST_t514 customers, trips or quotes are left. Did not touch cancelled trip mx0qw5rz-7uvh8kw.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "BOS flow: /login, set localStorage gsm:device_id first. Then /invoices → qh-fab-invoice → qh-new-bos → quote-cust-picker → get_by_text(customer). Next quote-add-first, wait for item-sheet, wait 1.2s. item-sheet-mat is an INPUT and is required (fill it with text). Fill item-sheet-qty and item-sheet-rate, tap item-sheet-save, then quote-save-invoice-pdf, then 'Save Anyway'. The page lands on /invoices with trip-new-badge for about 3.5s. Run the helper with EXPO_PUBLIC_BACKEND_URL exported (the frontend .env uses EXPO_PUBLIC_BACKEND_URL)."
+}
