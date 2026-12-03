@@ -393,10 +393,7 @@ export default function LoginScreen() {
           style={[styles.skyHero, { height: layout.heroH, paddingTop: insets.top + 14 }]}
         >
           {/* Brand: logo + app name, centred over a calm pastel sky. */}
-          <View style={styles.brandRow}>
-            <Image testID="login-logo" source={require("../assets/images/splash-logo.png")} style={styles.brandLogo} resizeMode="contain" />
-            <Text style={styles.brandName}>LoadMaster</Text>
-          </View>
+          <BrandMark />
           <View style={{ flex: 1 }} />
           {/* Same skyline as the app footer; the road ends where the card
               starts (marginBottom = card overlap) so it's never hidden. */}
@@ -760,6 +757,33 @@ export default function LoginScreen() {
 }
 
 // Brand system: primary actions are navy everywhere (yellow = accent).
+// Logo + name reveal together: the row stays invisible until the (small,
+// bundled) logo has decoded, so the name never shows alone beside a blank
+// logo slot. 800ms fallback so a decode hiccup can't hide the brand.
+function BrandMark() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setReady(true), 800);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <View style={[styles.brandRow, { opacity: ready ? 1 : 0 }]}>
+      <Image
+        testID="login-logo"
+        source={require("../assets/images/login-logo.png")}
+        style={styles.brandLogo}
+        resizeMode="contain"
+        fadeDuration={0}
+        onLoad={() => setReady(true)}
+      />
+      <View>
+        <Text style={styles.brandName}>LoadMaster</Text>
+        <View testID="login-brand-underline" style={styles.brandUnderline} />
+      </View>
+    </View>
+  );
+}
+
 const LOGIN_AMBER = colors.brand;
 const LOGIN_BTN_TEXT = colors.onBrand;
 
@@ -957,7 +981,10 @@ const styles = StyleSheet.create({
   skyHero: { width: "100%", backgroundColor: "#F4F8FD", overflow: "hidden" },
   brandRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
   brandLogo: { width: 60, height: 60 },
-  brandName: { fontSize: 20, fontWeight: "800", color: colors.brand, letterSpacing: 0.2 },
+  // Matches the logo's heavy, forward-leaning LM lettering.
+  brandName: { fontSize: 22, fontWeight: "900", fontStyle: "italic", color: colors.brand, letterSpacing: -0.3 },
+  // Brand golden yellow (same as the logo's road) — fixed in both themes.
+  brandUnderline: { width: 40, height: 3, borderRadius: 2, backgroundColor: "#FDB913", marginTop: 3, marginLeft: 2 },
   staffHint: { marginTop: 12, textAlign: "center", color: colors.onSurfaceSecondary, fontSize: 13, fontWeight: "600" },
   loginBtn: {
     borderRadius: 14,
