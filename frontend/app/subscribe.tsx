@@ -218,7 +218,7 @@ export default function SubscribeScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   hero: {
     alignItems: "center",
     backgroundColor: colors.surface,

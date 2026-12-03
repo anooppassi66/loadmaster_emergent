@@ -171,7 +171,7 @@ function formatAdvMon(iso: string): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   hero: {
     backgroundColor: colors.brandTertiary,
     borderRadius: radius.lg,

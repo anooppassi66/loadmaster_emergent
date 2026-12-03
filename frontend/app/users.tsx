@@ -623,7 +623,7 @@ export default function UsersScreen() {
 
   if (!isAdminOrSuper) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
         <ScreenHeader title="Users" subtitle="Access restricted" />
         <View style={styles.forbid}>
           <Ionicons name="lock-closed" size={40} color={colors.muted} />
@@ -636,7 +636,7 @@ export default function UsersScreen() {
   const roleLabel = ROLE_OPTIONS.find((r) => r.value === role)?.label || "Admin";
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={isAdmin ? "Supervisors" : "Manage Users"}
               />

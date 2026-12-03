@@ -5,7 +5,7 @@ import { MultiPhotoField } from "./MultiPhotoField";
 import { Field } from "./ui";
 import { formatCurrency } from "./store";
 import type { PodItem } from "./BillPhotoPreview";
-import { colors, monoFont, radius, spacing } from "./theme";
+import { colors, formCard, monoFont, spacing } from "./theme";
 
 /**
  * The trip SALE card — Quantity + Rate, Total Amount and POD Photos.
@@ -98,10 +98,7 @@ export function SaleSection({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
+    ...formCard,
     padding: spacing.md,
     marginBottom: spacing.lg,
   },

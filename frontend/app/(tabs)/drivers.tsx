@@ -15,7 +15,7 @@ import MaterialCommunityIcons from "@react-native-vector-icons/material-design-i
 import { getDriverSummaries, listAttendance, listDriverAdvanceCards } from "../../src/store";
 import type { DriverSummary } from "../../src/store";
 import type { Attendance } from "../../src/types";
-import { colors, listCard, monoFont, radius, spacing } from "../../src/theme";
+import { colors, listCard, monoFont, radius, softCard, spacing } from "../../src/theme";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { useAuth } from "../../src/auth";
 import { useSyncedLoader } from "../../src/sync";
@@ -205,7 +205,7 @@ export default function DriversScreen() {
   const [rangeError, setRangeError] = useState("");
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title="Drivers"
         fallbackHref="/"
@@ -645,10 +645,8 @@ const styles = StyleSheet.create({
   listCard: {
     marginHorizontal: spacing.lg,
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 14,
-    overflow: "hidden",
+    borderRadius: 16,
+    ...softCard,
   },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: spacing.md, paddingVertical: 12, minHeight: 64 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },

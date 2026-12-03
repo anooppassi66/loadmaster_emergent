@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only visual check of the common card system at 390x844 (Ravi 9666505054/2288; Task 6363636363/2288 for the invoice and P&L data). No red screens or broken layouts. No black borders, clipped stripes or transparent list cards on any page checked. Pages using listCard measure white bg, 16px radius, 0 border, shadow rgba(15,23,42,0.05) 0 3 14, padding 14: Trips rows, Quotes & Invoices cards, Parties customer cards, P&L day cards and empty card, Settings storage and about cards, Vehicle ROI rows, Drivers attendance and summary cards, E-way bill rows, Supervisor Advances cards. Trip card left stripe renders as 4px green. On /quotes-history, invoice cards show a 4px stripe (red for overdue, green for paid) and the quote card has no stripe. The /invoices page uses the flat Zoho-style InvoiceListRow, so it never had stripes. That is expected. Add Trip: the Trip Details, Vehicle & Driver, Purchase, Expenses and Route cards are 16px radius with a 1px #E2E8F0 border and no shadow. The SALE card is the exception at 12px radius. Some cards were not moved to the new style. Each still has visual separation; they are inconsistencies, not breakages.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Received Payments (/payments redirects admins here)", "issues": ["Not moved to listCard. The summary card and payment rows still have a 1px border, 12px radius and no shadow. Reference: /app/frontend/app/received-payments.tsx:161-184 (styles.summary, styles.row). The review request lists Payments as using listCard, but only payments.tsx (super-admin only) was changed."]},
+      {"screen": "Add Trip", "issues": ["The SALE section card has 12px radius while every other section has 16px. Reference: /app/frontend/src/SaleSection.tsx:100-107 (styles.card uses radius.md and does not use formCard)."]},
+      {"screen": "P&L", "issues": ["The 'Monthly P&L Report' card still has 12px radius and a 1px border plus shadow, so it differs from the soft day cards right below it. Reference: /app/frontend/app/(tabs)/pnl.tsx:1557-1569 (reportCard)."]},
+      {"screen": "Drivers", "issues": ["The ALL DRIVERS list card is a local styles.listCard (radius 14, 1px border, no shadow) that hides the imported theme listCard name. The attendance and summary cards above it are soft cards. Reference: /app/frontend/app/(tabs)/drivers.tsx:645-650"]},
+      {"screen": "Settings", "issues": ["The Storage and About cards are soft cards, but the Manage rows (settings-materials, settings-vehicles, settings-customers) on the same page are still 12px radius with a 1px border. The rows also use unicode glyph icons (▤ ◉) instead of Ionicons."]},
+      {"screen": "Invoices (/invoices) and Purchase Bills (Invoice Tracker)", "issues": ["The Outstanding/Overdue summary tiles and the empty-state cards are still bordered (radius 12/20). This may be intended."]},
+      {"screen": "Monthly Expenses Report / Create Bill / Supervisor balance & transaction history / RouteMapModal", "issues": ["Still use colors.background, which does not exist in theme.ts, so the background is undefined (transparent). These roots fall back to the stack background (#F8FAFC) instead of surfaceHome. References: app/monthly-expense-report.tsx:285, app/create-bill.tsx:1264 and 1543, app/supervisor-balance/[id].tsx:2033, app/supervisor-transaction-history/[id].tsx:822 and 1070, src/RouteMapModal.tsx:208"]},
+      {"screen": "Home (Task account)", "issues": ["The Notes FAB covers the right-hand amount of the Top Dues rows while scrolling (for example ₹4,77,…). This existed before this change."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/root/.emergent/automation_output (screenshots: trips, qhist, qhist_detailed, invoices, payments, parties, customer1/2, pnl_task, settings, manage, addtrip/2, drivers, vehicleroi, supadv, eway, mer)"],
+  "action_items": [
+    "received-payments.tsx: move styles.summary and styles.row to ...listCard (this is the Payments screen admins actually see)",
+    "SaleSection.tsx styles.card: use ...formCard (radius 16) to match the other Add Trip sections",
+    "pnl.tsx reportCard: use softCard/radius 16 and no border to match the day cards",
+    "drivers.tsx: rename the local styles.listCard and switch it to the theme listCard or a soft card",
+    "Optional: settings.tsx Manage rows to soft cards. Replace colors.background (undefined) with colors.surfaceHome or colors.surface in the files listed"
+  ],
+  "critical_code_review_comments": [
+    "colors.background is undefined in theme.ts but still used in 7 places (it silently becomes transparent)",
+    "drivers.tsx declares styles.listCard, which hides the theme listCard name and causes confusion"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (all requested pages render correctly; 4 cards were not moved to the new style)"},
+  "seed_data_creation": "None. No data was created or modified. Only the Quotes view toggle was tapped (Detailed, then back to Compact).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi has trips only in Oct 2026 (tap trips-month-prev twice) and no invoices. Ravi's Trip Overview New/Pending/Cancelled tabs are all empty, and the cancelled trip mx0qw5rz-7uvh8kw is not visible for Ravi. Use Task 6363636363 for /quotes-history invoice stripe cards, /eway-bills and P&L 'Last Month' (Nov 2026 day cards). /invoices uses the flat InvoiceListRow with no stripe by design. /payments redirects non-super-admins to /received-payments. Ravi has supervisor Gopi under Supervisor Advances."
+}

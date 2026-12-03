@@ -146,7 +146,7 @@ export default function EwayBillsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  screen: { flex: 1, backgroundColor: colors.surfaceHome },
   tabs: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: 8 },
   tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, minHeight: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   tabOn: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },

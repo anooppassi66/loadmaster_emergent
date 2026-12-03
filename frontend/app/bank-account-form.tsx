@@ -282,7 +282,7 @@ export default function BankAccountForm() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   body: { padding: spacing.lg, paddingBottom: spacing.xl },
   row2: { flexDirection: "row", gap: spacing.sm },
   scanHint: { fontSize: 12.5, color: colors.muted, marginBottom: spacing.sm },

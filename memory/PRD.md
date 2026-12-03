@@ -5004,3 +5004,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Dec 2026 — Add Trip compact layout
 - Order: Trip Details (+Site Location) → Vehicle|Driver (side-by-side) → Sale → Purchase (collapsed when optional & empty) → Expenses (compact + Add) → Route & Distance (collapsed). Iteration 508 passed.
 - Branding: LM logo on Login/Welcome/BootLoader/splash/app icon; PDFs thin 3px navy strip.
+- Card system (Dec 2026): theme listCard = soft (white, r16, no border, shadow .05); formCard = r16 1px border; page bg surfaceHome. Iteration 509 visual pass.

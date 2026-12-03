@@ -638,7 +638,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  screen: { flex: 1, backgroundColor: colors.surfaceHome },
   content: { padding: spacing.lg, paddingBottom: 160 },
   blocked: { padding: spacing.lg, color: colors.muted, fontWeight: "700", textAlign: "center" },
   strip: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, padding: spacing.md },

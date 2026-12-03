@@ -619,7 +619,7 @@ export default function DriverDetailsScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={driver?.name || "Driver"}
         subtitle={driver?.phone || "Driver details"}

@@ -359,7 +359,7 @@ export default function AddPurchaseBillScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={editing ? "Edit Invoice" : "Add GST Invoice"}
         fallbackHref="/purchase-bills"

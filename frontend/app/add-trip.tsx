@@ -46,7 +46,7 @@ import {
 import type { Customer, Driver, LoadingPoint, Material, Trip, Vehicle } from "../src/types";
 import { fullAddress, shippingList } from "../src/address";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing, input, fieldLabelStyle } from "../src/theme";
+import { colors, formCard, monoFont, radius, spacing, input, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { PendingDraftBanner } from "../src/PendingDraftBanner";
@@ -1339,7 +1339,7 @@ export default function AddTripScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={
           isApproveMode
@@ -2557,10 +2557,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   groupCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
+    ...formCard,
     padding: spacing.md,
     marginBottom: spacing.lg,
   },

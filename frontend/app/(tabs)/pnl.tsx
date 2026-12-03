@@ -48,7 +48,7 @@ import type {
 } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { DateField } from "../../src/DateField";
-import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { colors, monoFont, radius, softCard, spacing } from "../../src/theme";
 import {
   buildBusinessReportHTML,
   buildFilteredPnLHTML,
@@ -570,7 +570,7 @@ export default function PnLScreen() {
   }, []);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title="Profit & Loss"
         subtitle={range === "custom" ? "Custom range" : range === "all" ? "All time" : rangeChipLabel(range)}
@@ -1332,9 +1332,8 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginTop: spacing.sm,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: 16,
+    ...softCard,
     padding: spacing.md,
   },
   linkIcon: {
@@ -1384,9 +1383,8 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 16,
+    ...softCard,
     padding: spacing.lg,
     alignItems: "center",
   },
@@ -1406,9 +1404,8 @@ const styles = StyleSheet.create({
   emptyCtaText: { color: "#fff", fontWeight: "800" },
   dayCard: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 16,
+    ...softCard,
     padding: spacing.lg,
     marginBottom: spacing.sm,
   },
@@ -1454,9 +1451,8 @@ const styles = StyleSheet.create({
   },
   driverCard: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 16,
+    ...softCard,
     padding: spacing.lg,
     marginBottom: spacing.md,
   },
@@ -1567,14 +1563,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    borderRadius: 16,
+    ...softCard,
     gap: spacing.md,
   },
   reportTitle: {

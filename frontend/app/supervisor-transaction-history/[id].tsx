@@ -769,7 +769,7 @@ function formatDay(iso: string): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   filterCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

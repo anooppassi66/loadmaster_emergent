@@ -216,7 +216,7 @@ export default function AdminSubscriptionScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   body: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
   empty: { textAlign: "center", color: colors.muted, marginTop: spacing.xl },
   card: {

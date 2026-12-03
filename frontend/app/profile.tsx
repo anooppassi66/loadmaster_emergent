@@ -556,7 +556,7 @@ export default function ProfileScreen() {
 
   if (!me) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
         <ScreenHeader title="My Profile" subtitle="Sign in to continue" />
       </View>
     );
@@ -589,7 +589,7 @@ export default function ProfileScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader title="My Profile" />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}

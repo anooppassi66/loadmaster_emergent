@@ -388,7 +388,7 @@ export default function AddPaymentScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={editing ? "Edit Receipt" : "Receive Payment"}
       />

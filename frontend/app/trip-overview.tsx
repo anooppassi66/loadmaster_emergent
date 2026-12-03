@@ -926,7 +926,7 @@ function TripCard({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   tabsRow: {
     backgroundColor: colors.surface,
     borderBottomWidth: 1,

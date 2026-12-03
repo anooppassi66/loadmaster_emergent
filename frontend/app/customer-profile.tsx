@@ -315,7 +315,7 @@ function Row({
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   empty: { fontSize: 14, color: colors.muted, textAlign: "center", marginTop: spacing.xl },
   headBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },

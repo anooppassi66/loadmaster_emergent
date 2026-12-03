@@ -81,7 +81,7 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <View style={[styles.hero, { paddingTop: insets.top + spacing.xl }]}>
         <Text style={styles.eyebrow}>Welcome to LoadMaster</Text>
         <Text style={styles.title}>Create Super Admin</Text>

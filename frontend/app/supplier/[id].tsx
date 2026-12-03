@@ -281,7 +281,7 @@ export default function SupplierDetailScreen() {
   const toPay = led?.toPay ?? 0;
   const phoneDigits = (sup?.phone || "").replace(/\D/g, "");
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={sup?.name || "Supplier"}
         subtitle={sup?.phone || "Supplier ledger"}

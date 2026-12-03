@@ -1422,7 +1422,7 @@ export function SettleModal({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -1561,6 +1561,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
   },
   cardDanger: {
+    borderWidth: 1,
     borderColor: colors.danger,
     backgroundColor: "#FEE2E2",
   },

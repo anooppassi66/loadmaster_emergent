@@ -111,7 +111,7 @@ export default function AddLoadingPointScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title="Loading Points"
         fallbackHref="/manage"

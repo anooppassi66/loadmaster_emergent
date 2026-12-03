@@ -584,7 +584,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.brand,
   },
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,

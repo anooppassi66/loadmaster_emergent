@@ -759,7 +759,7 @@ export default function DriverDashboardScreen() {
     `Salary-Slip-${d.name.replace(/\s+/g, "_")}-${slipMonth}.pdf`;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       {/* ------------- Header (brand + greeting + logout) ------------
           Mirrors the supervisor Home header: diagonal navy gradient,
           white-tile logo on the left, company name in bold white, the

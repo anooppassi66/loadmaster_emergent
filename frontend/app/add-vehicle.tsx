@@ -98,7 +98,7 @@ export default function AddVehicleScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader title="Vehicles" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

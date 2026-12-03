@@ -2121,7 +2121,7 @@ function FilterChip({
 
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   header: {
     flexDirection: "row",
     alignItems: "center",

@@ -253,7 +253,7 @@ export default function BankAccountsScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   card: { padding: spacing.md, backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
   cardPrimary: { borderColor: colors.brand },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },

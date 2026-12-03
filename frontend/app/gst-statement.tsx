@@ -1102,7 +1102,7 @@ const styles = StyleSheet.create({
   cnTag: { marginLeft: 6, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.errorBg },
   cnTagText: { fontSize: 11, fontWeight: "900", color: colors.error },
 
-  screen: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  screen: { flex: 1, backgroundColor: colors.surfaceHome },
   headerIconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.12)" },
   periodPick: { flexDirection: "row", alignItems: "center", gap: 4, height: 44, paddingHorizontal: spacing.sm },
   invValue: { fontFamily: monoFont, fontSize: 14, fontWeight: "700", color: colors.onSurface },

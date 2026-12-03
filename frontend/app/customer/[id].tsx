@@ -1414,7 +1414,7 @@ export default function CustomerLedgerScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <InvoiceSummarySheet
         inv={summaryId ? [...invoices, ...draftInvoices, ...voidedInvoices].find((q) => q.id === summaryId && q.customerId === id) || null : null}
         status={summaryId ? tripStatus.get(summaryId) : undefined}

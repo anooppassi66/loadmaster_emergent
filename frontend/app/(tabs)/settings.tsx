@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { AppText as Text } from "../../src/AppText";
 import { useSafeAreaInsets } from "../../src/safeArea";
-import { colors, radius, spacing } from "../../src/theme";
+import { colors, radius, softCard, spacing } from "../../src/theme";
 import {
   clearAllBillPhotos,
   getStorageUsage,
@@ -213,7 +213,7 @@ function prettyKey(k: string): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   // Main page header standard: 56px, 22/800 title, 1px divider.
   header: {
     paddingHorizontal: spacing.lg,
@@ -258,18 +258,16 @@ const styles = StyleSheet.create({
   rowHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
   aboutCard: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 16,
+    ...softCard,
     padding: spacing.lg,
   },
   aboutTitle: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
   aboutSub: { fontSize: 13, color: colors.muted, marginTop: 4 },
   storageCard: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 16,
+    ...softCard,
     padding: spacing.lg,
   },
   storageHeader: {

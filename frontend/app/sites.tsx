@@ -117,7 +117,7 @@ export default function SitesScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   searchWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   card: {
     flexDirection: "row",

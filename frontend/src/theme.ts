@@ -143,13 +143,34 @@ export function useTheme() {
 /** One input standard for every screen (Add Trip style). */
 /** App standard LIST card (repeating rows: customers, trips, bills…):
  *  flat, white, 1px border, radius 14, padding 12, 8px gap between cards. */
+/* ---- App card system (Dec 2026) — Home soft-card is the base ----
+ * 1. listCard  — tappable list / summary cards: white, 16 radius, no
+ *                border, very soft shadow (same as Home).
+ * 2. formCard  — sections that hold inputs: white, 16 radius, 1px light
+ *                border, no shadow (shadows look heavy around fields).
+ * 3. Plain     — detail rows inside one card: use `colors.divider` lines,
+ *                never a card inside a card.
+ * Radius scale: 16 cards/sheets · 12 inputs/buttons · 999 pills.
+ * Heavy shadows only on floating buttons and bottom sheets.        */
 export const listCard = {
+  backgroundColor: colors.surface,
+  borderWidth: 0,
+  borderRadius: 16,
+  padding: 14,
+  marginBottom: 10,
+  shadowColor: "#0F172A",
+  shadowOpacity: 0.05,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 1,
+} as const;
+
+export const formCard = {
   backgroundColor: colors.surface,
   borderWidth: 1,
   borderColor: colors.border,
-  borderRadius: 14,
-  padding: 12,
-  marginBottom: 8,
+  borderRadius: 16,
+  padding: 16,
 } as const;
 
 export const input = {

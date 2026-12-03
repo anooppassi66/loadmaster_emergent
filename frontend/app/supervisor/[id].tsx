@@ -230,7 +230,7 @@ export default function SupervisorScreen() {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={sup?.name || "Supervisor"}
         subtitle={`Supervisor${sup?.phone ? ` · ${sup.phone}` : ""}${sup?.disabled ? " · Disabled" : ""}`}

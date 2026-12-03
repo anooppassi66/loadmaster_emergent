@@ -11,7 +11,7 @@ import { ListSkeleton } from "../src/ListSkeleton";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { formatCurrency, formatDate, formatInvNo, listCustomers, listPayments, listQuotes } from "../src/store";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, listCard, monoFont, spacing } from "../src/theme";
 import type { Payment } from "../src/types";
 import { paymentMethodNote, shortInvoiceRef } from "../src/paymentMeta";
 
@@ -157,12 +157,9 @@ export default function ReceivedPaymentsScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   summary: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...listCard,
     padding: spacing.lg,
     marginBottom: spacing.md,
   },
@@ -175,12 +172,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    ...listCard,
   },
   icon: {
     width: 36,

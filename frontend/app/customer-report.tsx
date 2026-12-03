@@ -515,7 +515,7 @@ export default function CustomerReportScreen() {
   }, []);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title="Customer Report"
         subtitle={selectedCustomer ? `${selectedCustomer.name} · ${window.label}` : "Pick a customer"}

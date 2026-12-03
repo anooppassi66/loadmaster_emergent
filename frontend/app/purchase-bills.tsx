@@ -124,7 +124,7 @@ export default function PurchaseBillsScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={supplierId && bills[0] ? `${bills[0].sellerName} · GST Invoices` : "Invoice Tracker"}
       />

@@ -126,7 +126,7 @@ export default function BackupScreen() {
     : 0;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title="Data Backup"
       />

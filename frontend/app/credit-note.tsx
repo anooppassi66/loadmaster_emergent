@@ -379,7 +379,7 @@ function TotalRow({ label, value }: { label: string; value: number }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  screen: { flex: 1, backgroundColor: colors.surfaceHome },
   content: { padding: spacing.lg, paddingBottom: 160 },
   blocked: { padding: spacing.lg, color: colors.muted, fontWeight: "700", textAlign: "center" },
   card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: 4 },

@@ -282,7 +282,7 @@ export default function MonthlyExpenseReportPage() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
+  page: { flex: 1, backgroundColor: colors.surfaceHome },
   monthRow: {
     flexDirection: "row",
     alignItems: "center",

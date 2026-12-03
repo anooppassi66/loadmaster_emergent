@@ -84,7 +84,7 @@ export default function SubscriptionPlansScreen() {
 
   if (user?.role !== "super_admin") {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
         <ScreenHeader title="Subscription Plans" />
         <View style={styles.empty}>
           <Ionicons name="lock-closed" size={36} color={colors.muted} />
@@ -95,7 +95,7 @@ export default function SubscriptionPlansScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader title="Subscription Plans" />
       <SegmentTabs
         testIDPrefix="plans-tab"

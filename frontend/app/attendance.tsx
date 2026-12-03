@@ -94,7 +94,7 @@ export default function AttendanceListScreen() {
     user?.permissions?.canMarkAttendance === false
   ) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
         <ScreenHeader
           title="Attendance"
           subtitle="Access restricted"
@@ -110,7 +110,7 @@ export default function AttendanceListScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title="Attendance"
       />

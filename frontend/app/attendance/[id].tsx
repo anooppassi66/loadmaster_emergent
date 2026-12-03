@@ -47,7 +47,7 @@ export default function DriverAttendanceScreen() {
     user?.permissions?.canMarkAttendance === false
   ) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
         <ScreenHeader title="Attendance" subtitle="Access restricted" />
         <View style={styles.forbid}>
           <Ionicons name="lock-closed" size={40} color={colors.muted} />
@@ -60,7 +60,7 @@ export default function DriverAttendanceScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={driver?.name || "Driver"}
         subtitle={driver?.phone ? `Attendance · ${driver.phone}` : "Attendance"}

@@ -704,7 +704,7 @@ export function QuotesList({
     fixedType === "invoice" ? "/quote?type=invoice" : "/quote";
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={title}
         subtitle={
@@ -1796,7 +1796,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   cardCompact: { marginTop: spacing.sm },
-  cardNoStripe: { borderLeftWidth: 1 },
+  cardNoStripe: { borderLeftWidth: 0 },
   compactRowQuote: { marginTop: 6, paddingTop: 6, minHeight: 36 },
   compactInline: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   viewToggleRow: { flexDirection: "row", alignSelf: "flex-end", gap: 4, marginTop: spacing.sm, padding: 3, borderRadius: radius.pill, backgroundColor: colors.surfaceTertiary },

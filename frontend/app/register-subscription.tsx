@@ -484,7 +484,7 @@ function Row({ label, value, mono, last, testID }: { label: string; value: strin
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   scroll: { paddingHorizontal: spacing.md, paddingTop: spacing.lg },
   wrap: { width: "100%", maxWidth: 760, alignSelf: "center" },
   wrapBar: { width: "100%", maxWidth: 760, alignSelf: "center" },

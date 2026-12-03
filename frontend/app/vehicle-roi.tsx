@@ -121,7 +121,7 @@ export default function VehicleRoiScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title="Vehicle ROI"
         onBack={() => router.back()}

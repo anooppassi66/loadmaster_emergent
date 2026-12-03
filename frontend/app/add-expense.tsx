@@ -318,7 +318,7 @@ export default function AddExpenseScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title={editing ? "Edit Expense" : "Add Expense"}
         subtitle={

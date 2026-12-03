@@ -72,7 +72,7 @@ export default function GstPendingScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader
         title="GST Pending Verification"
         subtitle={`For ${formatMonthYear(currentGstMonth() + "-01")}`}

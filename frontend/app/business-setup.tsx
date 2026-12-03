@@ -242,7 +242,7 @@ export default function BusinessSetupScreen() {
 
 const s = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -spacing.sm },
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   wrap: { width: "100%", maxWidth: 640, alignSelf: "center" },
   wordmark: { fontSize: 26, fontWeight: "900", textAlign: "center", marginTop: spacing.md },
   title: { fontSize: 22, fontWeight: "800", color: colors.onSurface, textAlign: "center", marginTop: spacing.md },

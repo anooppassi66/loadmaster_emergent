@@ -1847,7 +1847,7 @@ function dmyToIso(dmy: string): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   summaryCard: {
     backgroundColor: colors.brandTertiary,
     padding: spacing.lg,

@@ -499,7 +499,7 @@ function SheetAction({
 // ---------------- Styles ----------------
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   searchWrap: { marginBottom: spacing.md },
   searchInput: {
     flex: 1,

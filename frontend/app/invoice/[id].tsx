@@ -586,7 +586,7 @@ function Row({ l, v, mono, bold, tone }: { l: string; v: string; mono?: boolean;
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  screen: { flex: 1, backgroundColor: colors.surfaceHome },
   loading: { textAlign: "center", color: colors.muted, marginTop: spacing.xl },
   body: { padding: spacing.lg },
   card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.divider, padding: spacing.md },

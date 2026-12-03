@@ -243,7 +243,7 @@ export default function SiteForm() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   body: { padding: spacing.lg, paddingBottom: spacing.xl },
   remBox: { borderWidth: 1, borderColor: colors.brandSecondary, backgroundColor: colors.brandTertiary, borderRadius: 14, padding: spacing.md, paddingTop: 4, paddingBottom: 0 },
   remHead: { flexDirection: "row", alignItems: "center", gap: 8 },

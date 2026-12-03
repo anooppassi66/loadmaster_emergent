@@ -99,7 +99,7 @@ export default function ManageScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceHome }}>
       <ScreenHeader title="Manage" />
       <ScrollView
         contentContainerStyle={{
