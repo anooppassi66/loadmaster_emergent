@@ -1,30 +1,26 @@
-import React, { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { colors, spacing } from "./theme";
+import React from "react";
+import { Image, StyleSheet, View } from "react-native";
 
 /** Shown while the app restores the session — continues the native
- *  splash (same white + logo) so there is never a blank screen. A small
- *  spinner appears only if loading takes longer than 1.5 s. */
+ *  splash exactly (same white background, same LM logo, same size) so
+ *  the hand-off from launch screen to app is seamless. No spinner. */
 export function BootLoader() {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setSlow(true), 1500);
-    return () => clearTimeout(t);
-  }, []);
   return (
     <View style={s.root} testID="boot-loader">
-      <View style={s.logo}>
-        {/* Text mark, not an icon glyph: this shows before icon fonts load. */}
-        <Text style={s.mark}>LM</Text>
-      </View>
-      <View style={s.spinner}>{slow ? <ActivityIndicator color={colors.brand} /> : null}</View>
+      <Image
+        testID="boot-logo"
+        source={require("../assets/images/login-logo.png")}
+        style={s.logo}
+        resizeMode="contain"
+        fadeDuration={0}
+      />
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  // Fixed white in both themes: must match the native splash backgroundColor.
   root: { flex: 1, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
-  logo: { width: 96, height: 96, borderRadius: 24, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },
-  mark: { fontSize: 36, fontWeight: "900", color: colors.onBrand, letterSpacing: 1 },
-  spinner: { height: 24, marginTop: spacing.lg },
+  // Same as expo-splash-screen imageWidth (180) in app.json.
+  logo: { width: 180, height: 180 },
 });
