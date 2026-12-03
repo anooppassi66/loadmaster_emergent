@@ -42,7 +42,7 @@ import { computeDebitStatus } from "../src/ledgerStatus";
 import type { Payment, QuoteRecord, Trip } from "../src/types";
 import type { Customer, PaymentMethod } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, radius, spacing, fieldLabelStyle } from "../src/theme";
+import { colors, formCard, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { PickerModal } from "../src/Picker";
@@ -401,6 +401,8 @@ export default function AddPaymentScreen() {
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 160 }}
           keyboardShouldPersistTaps="handled"
         >
+          {/* Card 1 — who & how much (Dec 2026 form-card system). */}
+          <View style={styles.formCard} testID="add-payment-card-main">
           <SelectRow
             testID="add-payment-customer"
             label="Customer"
@@ -537,8 +539,11 @@ export default function AddPaymentScreen() {
               ) : null}
             </View>
           ) : null}
+          </View>
+          </View>
 
-          <View style={{ height: spacing.md }} />
+          {/* Card 2 — details. */}
+          <View style={[styles.formCard, !customerId && !editing ? styles.dimmed : null]} pointerEvents={!customerId && !editing ? "none" : "auto"} testID="add-payment-card-details">
           <PayMethodChips
             options={standardPayOptions("Account Transfer")}
             value={method}
@@ -660,14 +665,15 @@ const styles = StyleSheet.create({
   balAmt: { fontWeight: "700", color: colors.onSurface },
   startHint: { fontSize: 13, color: colors.muted, marginTop: -8, marginBottom: spacing.md },
   dimmed: { opacity: 0.45 },
+  // Section card (form tier: border, no shadow).
+  formCard: { ...formCard, marginBottom: spacing.md },
+  // Amount sits inside card 1 as a quiet tinted panel (no card-in-card).
   amountCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    marginBottom: spacing.lg,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.md,
   },
   amountLabel: { ...fieldLabelStyle },
   amountRow: { flexDirection: "row", alignItems: "center", marginTop: 4 },

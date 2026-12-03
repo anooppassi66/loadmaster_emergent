@@ -33,7 +33,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ListSkeleton } from "../src/ListSkeleton";
-import { colors, monoFont, radius, spacing, fieldLabelStyle } from "../src/theme";
+import { colors, formCard, listCard, monoFont, radius, spacing, fieldLabelStyle } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { ActionSheet } from "../src/ActionSheet";
@@ -336,6 +336,8 @@ export default function AddExpenseScreen() {
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 160 }}
           keyboardShouldPersistTaps="handled"
         >
+          {/* Card 1 — what: Amount + Category (Dec 2026 form-card system). */}
+          <View style={styles.formCard} testID="add-expense-card-main">
           {/* Amount first — the one thing every expense needs. */}
           <View style={styles.amountCard}>
             <Text style={styles.amountLabel}>Amount<RequiredStar /></Text>
@@ -385,7 +387,10 @@ export default function AddExpenseScreen() {
               );
             })}
           </View>
+          </View>
 
+          {/* Card 2 — details. */}
+          <View style={styles.formCard} testID="add-expense-card-details">
           {VEHICLE_CATS.includes(category) ? (
             <SelectRow
               testID="add-expense-vehicle"
@@ -404,18 +409,6 @@ export default function AddExpenseScreen() {
               onPress={() => setShowDriver(true)}
               error={error?.driver}
             />
-          ) : null}
-          {!isSupervisor && !editing && category !== "Driver Advance" && category !== "Salary Advance" ? (
-            <Pressable
-              testID="add-expense-give-advance-link"
-              onPress={() => router.push("/supervisor-advances?mode=driver")}
-              style={styles.advLink}
-              hitSlop={6}
-            >
-              <Ionicons name="wallet-outline" size={15} color={colors.brandPrimary} />
-              <Text style={styles.advLinkText}>Giving a driver advance? Use Give Advance</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} />
-            </Pressable>
           ) : null}
 
           <View style={styles.dateRow}>
@@ -526,6 +519,19 @@ export default function AddExpenseScreen() {
             onChange={(u) => setBillPhoto(u || "")}
             testID="add-expense-bill-photo"
           />
+          </View>
+          {!isSupervisor && !editing && category !== "Driver Advance" && category !== "Salary Advance" ? (
+            <Pressable
+              testID="add-expense-give-advance-link"
+              onPress={() => router.push("/supervisor-advances?mode=driver")}
+              style={styles.advLink}
+              hitSlop={6}
+            >
+              <Ionicons name="wallet-outline" size={15} color={colors.brandPrimary} />
+              <Text style={styles.advLinkText}>Giving a driver advance? Use Give Advance</Text>
+              <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} />
+            </Pressable>
+          ) : null}
 
           {!editing ? (
             <>
@@ -694,13 +700,14 @@ export default function AddExpenseScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Section card (form tier: border, no shadow).
+  formCard: { ...formCard, marginBottom: spacing.md },
+  // Amount sits inside card 1 as a quiet tinted panel (no card-in-card).
   amountCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     marginBottom: spacing.lg,
   },
   amountLabel: { ...fieldLabelStyle },
@@ -714,7 +721,7 @@ const styles = StyleSheet.create({
   catIconOn: { backgroundColor: colors.brandPrimary },
   catLabel: { fontSize: 12.5, fontWeight: "500", color: colors.onSurfaceSecondary },
   catLabelOn: { color: colors.brandPrimary, fontWeight: "700" },
-  advLink: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, marginTop: -4, marginBottom: spacing.md },
+  advLink: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, marginTop: -spacing.xs },
   advLinkText: { fontSize: 13, fontWeight: "500", color: colors.brandPrimary },
   dateRow: { flexDirection: "row", gap: spacing.md },
   recentHead: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: spacing.xl, marginBottom: spacing.sm },
@@ -738,12 +745,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    marginBottom: spacing.sm,
+    ...listCard,
   },
 
   rowCat: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
