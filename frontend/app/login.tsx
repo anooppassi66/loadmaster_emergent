@@ -956,7 +956,7 @@ const styles = StyleSheet.create({
   inputFocused: { borderColor: colors.brand, borderWidth: 1.5 },
   skyHero: { width: "100%", backgroundColor: "#F4F8FD", overflow: "hidden" },
   brandRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
-  brandLogo: { width: 52, height: 52 },
+  brandLogo: { width: 60, height: 60 },
   brandName: { fontSize: 20, fontWeight: "800", color: colors.brand, letterSpacing: 0.2 },
   staffHint: { marginTop: 12, textAlign: "center", color: colors.onSurfaceSecondary, fontSize: 13, fontWeight: "600" },
   loginBtn: {
