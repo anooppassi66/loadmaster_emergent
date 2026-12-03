@@ -5008,3 +5008,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Select popup standard (Picker.tsx): 56px rows, subtitle, GST-only tag, Add New first row, selected tint+check. Iteration 512 pass.
 - Customer/Supplier ledger rows: DC/receipt light-grey pills, soft day cards.
 - Customer ledger: View Receipt (payment) & View Delivery Challan (trip, Rates toggle) previews via src/docReceipts.ts. Iteration 516.
+- Add Trip: no success popup (direct to ledger/trips with New highlight); Vehicle required for businessType vehicle_owner. Iteration 518.

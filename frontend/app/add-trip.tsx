@@ -53,7 +53,7 @@ import { PendingDraftBanner } from "../src/PendingDraftBanner";
 import { DateField } from "../src/DateField";
 
 import { PurchaseQuantityCard } from "../src/PurchaseQuantityCard";
-import { useIsSupplier } from "../src/useIsSupplier";
+import { useBusinessType, useIsSupplier } from "../src/useIsSupplier";
 import { BillPhotoField } from "../src/BillPhotoField";
 import { apiAssignTripDc, apiPeekNextDc } from "../src/api";
 import { isEntityPending } from "../src/sync";
@@ -93,6 +93,7 @@ export default function AddTripScreen() {
   // Material Suppliers get the supplier-only form: no Driver, Trip
   // Bhatta, Vehicle or Loading Point / route fields.
   const isSupplier = useIsSupplier();
+  const vehicleRequired = useBusinessType() === "vehicle_owner";
   // When the Super Admin turns OFF the Drivers module for this user, the
   // Driver picker and the driver bhatta box are hidden entirely and the
   // driver is no longer required to save a trip.
@@ -269,12 +270,11 @@ export default function AddTripScreen() {
   // modal replaces the old inline "Saving..." button label.
   // hidden → saving → success | error (error → Retry re-runs the save).
   const [saveModal, setSaveModal] = useState<
-    "hidden" | "saving" | "success" | "error"
+    "hidden" | "saving" | "error"
   >("hidden");
   useLoadingPopup(saveModal === "saving", "Saving trip...");
   // null = not applicable, true = backend confirmed, false = still in the
   // offline outbox (honestly reported as "will sync when online").
-  const [saveSynced, setSaveSynced] = useState<boolean | null>(null);
   // Hard re-entrancy guard: rapid double-taps must never create
   // duplicate trips, even before the first render disables the button.
   const saveBusyRef = useRef(false);
@@ -983,8 +983,9 @@ export default function AddTripScreen() {
     // Manual DC number (client request, Oct 2026): optional — blank means
     // the backend auto-assigns the next serial at Trip End. When typed it
     // must be numeric and unique across this business's trips.
-    // Vehicle is OPTIONAL (client request, Oct 2026): a trip can be
-    // saved without one — hired/unknown vehicles simply stay unlinked.
+    // Vehicle: required for "Vehicle Owner" businesses (Dec 2026 — every
+    // trip runs on their own vehicle); optional for "both".
+    if (canVehicles && vehicleRequired && !vehicleId) e.vehicle = "Please select a vehicle";
     if (canDrivers && !driverId) e.driver = "Please select a driver";
     return e;
   };
@@ -1135,7 +1136,6 @@ export default function AddTripScreen() {
     saveBusyRef.current = true;
     setSaving(true);
     if (!editing) {
-      setSaveSynced(null);
       setSaveModal("saving");
     }
     // Optional driver bhatta → write as its own LOAD-wise record linked to
@@ -1246,8 +1246,11 @@ export default function AddTripScreen() {
         markNewTrip(created.id);
         savedTripIdRef.current = created.id;
         const pending = await isEntityPending("trips", created.id);
-        setSaveSynced(!pending);
-        setSaveModal("success");
+        // No success popup (Dec 2026): go straight to the list where the
+        // new card fades in with its green "New" highlight.
+        setSaveModal("hidden");
+        if (pending) toast.show("Saved on this device — will sync when online", "info");
+        onSavePopupOk();
       }
     };
     try {
@@ -1316,16 +1319,6 @@ export default function AddTripScreen() {
   // `convert` also opens that ledger's Convert-to-Invoice sheet for this
   // trip; GST vs Bill of Supply follows the customer automatically.
   const savedTripIdRef = useRef<string | null>(null);
-  // Trip already saved → open a fresh Add Trip (same entry context).
-  // Remounting clears the form draft (see unmount effect above).
-  const onSaveAddNew = () => {
-    setSaveModal("hidden");
-    router.replace({
-      pathname: "/add-trip",
-      params: params.customerId ? { customerId: params.customerId } : {},
-    } as any);
-  };
-
   const onSavePopupOk = (convert = false) => {
     setSaveModal("hidden");
     const cid = customerId;
@@ -1571,10 +1564,11 @@ export default function AddTripScreen() {
               that auto-saves it to the Vehicles list and selects it. */}
           {canVehicles ? (
           <View style={canVehicles && showDriverSection ? styles.dcCol : undefined}>
+          <View ref={anchorRef("vehicle")} collapsable={false} />
           <SelectRow
             testID="add-trip-vehicle"
             icon="bus-outline"
-            label="Vehicle"
+            label={vehicleRequired ? "Vehicle *" : "Vehicle"}
             height={48}
             value={vehNum}
             placeholder={showDriverSection ? "Select" : "Select vehicle"}
@@ -2071,67 +2065,17 @@ export default function AddTripScreen() {
           success → green check ONLY after the save completed, with an
           honest sync line; error → red card with a guarded Retry. */}
       <ActionPopup
-        visible={saveModal === "success" || saveModal === "error"}
+        visible={saveModal === "error"}
         testID="trip-save-popup"
-        variant={
-          saveModal === "saving"
-            ? "loading"
-            : saveModal === "success"
-              ? "success"
-              : "error"
-        }
-        title={
-          saveModal === "saving"
-            ? "Saving Trip…"
-            : saveModal === "success"
-              ? "Trip Added Successfully!"
-              : "Failed to save trip"
-        }
-        message={
-          saveModal === "saving"
-            ? "Please wait while we save your trip details."
-            : saveModal === "success"
-              ? "1 new trip has been saved."
-              : "Failed to save trip. Please try again."
-        }
-        onRequestClose={() => {
-          // Dismissible only from a terminal state — never mid-save.
-          if (saveModal === "success") onSavePopupOk();
-          else if (saveModal === "error") setSaveModal("hidden");
-        }}
-        buttons={
-          saveModal === "success"
-            ? [
-                {
-                  label: customerId && !editing && !isSupervisor ? "View Ledger" : "OK",
-                  onPress: () => onSavePopupOk(),
-                  testID: "trip-save-ok",
-                },
-                // Saved trip → start the next entry straight away.
-                ...(customerId && !editing && !isSupervisor && !isLoadingStep
-                  ? [{ label: "Save & Add New", tone: "cancel" as const, onPress: onSaveAddNew, testID: "trip-save-add-new" }]
-                  : []),
-              ]
-            : saveModal === "error"
-              ? [
-                  { label: "Cancel", tone: "cancel", onPress: () => setSaveModal("hidden"), testID: "trip-save-cancel" },
-                  { label: "Retry", onPress: () => onSave(), testID: "trip-save-retry" },
-                ]
-              : []
-        }
+        variant="error"
+        title="Failed to save trip"
+        message="Failed to save trip. Please try again."
+        onRequestClose={() => setSaveModal("hidden")}
+        buttons={[
+          { label: "Cancel", tone: "cancel", onPress: () => setSaveModal("hidden"), testID: "trip-save-cancel" },
+          { label: "Retry", onPress: () => onSave(), testID: "trip-save-retry" },
+        ]}
       >
-        {saveModal === "success" ? (
-          <Text
-            style={[
-              styles.saveSync,
-              saveSynced ? styles.saveSyncOk : styles.saveSyncPending,
-            ]}
-          >
-            {saveSynced
-              ? "Trip synced successfully"
-              : "Saved on this device — will sync to other devices when back online"}
-          </Text>
-        ) : null}
       </ActionPopup>
 
       <PickerModal
@@ -2698,12 +2642,4 @@ const styles = StyleSheet.create({
     color: colors.muted,
     backgroundColor: colors.border,
   },
-  saveSync: {
-    fontSize: 12,
-    fontWeight: "800",
-    marginTop: spacing.sm,
-    textAlign: "center",
-  },
-  saveSyncOk: { color: colors.success },
-  saveSyncPending: { color: "#B45309" },
 });

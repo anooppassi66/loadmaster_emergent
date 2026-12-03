@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of app/add-trip.tsx: success popup removed and Vehicle required for vehicle_owner. Tested at 390x844. PASS for Task (6363636363, businessType=vehicle_owner): the label reads 'Vehicle *'. With customer, material, site, driver and qty filled but no vehicle, Save shows an error toast and a red 'Please select a vehicle' under the Vehicle field, and nothing is sent to POST /api/trips. Picking a vehicle clears the error. Save then goes straight to /customer/mx7qd2s5-kulspee within about 1s. There is no success popup and no 'Save & Add New' button. The new card shows the green '✓ New' highlight (DC 108). PASS for Ravi (9666505054, businessType unset): the label reads 'Vehicle' with no asterisk. Saving without a vehicle works (vehicleId null) and lands on the customer ledger with the '✓ New' highlight and no popup. PASS for edit: an edit save (qty 5→6) shows the 'Trip updated successfully' toast, goes back to the ledger and shows the updated qty, with no popup. PASS for offline: with POST/PATCH /api/trips blocked, the info toast 'Saved on this device — will sync when online' appears, the app navigates to the ledger and highlights the card, and no red failed popup appears. The save takes about 2.75s because assign-dc is retried 3 times. One minor issue: the vehicle field has no scroll anchor, so the form scrolls to the top instead of to the Vehicle field. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add Trip vehicle validation scroll", "issue": "scrollToField('vehicle') finds no anchor, because only customer/date/material/site/driver/quantity/purchaseQuantity call anchorRef. It falls back to scrollTo({y:0}), so the form scrolls to the TOP instead of to the Vehicle field. At 390x844 the Vehicle row is still visible (y≈596). At 375x667 it would sit right above or under the sticky Save bar. Reference: app/add-trip.tsx:1565-1577 (add <View ref={anchorRef(\"vehicle\")} collapsable={false} /> before the vehicle SelectRow)", "testID": "add-trip-vehicle", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/t2_vehonly_err.png", ".screenshots/t2_ledger.png", ".screenshots/t3_ravi_ledger.png", ".screenshots/t4_after_edit.png", ".screenshots/t5_offline.png"],
+  "action_items": [
+    "Add anchorRef('vehicle') to the Vehicle field wrapper in add-trip.tsx so that validation scrolls to the Vehicle field, as the spec requires."
+  ],
+  "critical_code_review_comments": [
+    "The saveModal union still includes 'success', and onSavePopupOk(convert) / markConvertTrip are no longer reachable. This is dead code left over from the removed popup.",
+    "useBusinessType for supervisors starts as undefined until getUserById resolves. During that short window the vehicle is optional and the label shows 'Vehicle'. Low risk.",
+    "The red 'Failed to save trip' popup (trip-save-popup, Cancel/Retry) is still in the code (lines 2067-2076). It was not triggered in the UI, because addTrip goes through the offline outbox and a network failure leads to the pending/info toast path instead."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "95%"},
+  "seed_data_creation": "Created and then deleted TEST trips: tmx7smod1n1h0iu (Task, customer Twins mx7qd2s5-kulspee, site TEST_Site VehOwner, DC 108) and tmx7snyqm7gsysp (Ravi, customer Twins mvlxy911-bn785vg, site TEST_Site Ravi, DC 1095). Both were deleted through DELETE /api/trips/{id} and are now soft-deleted (deleted:true). The offline-test trip tmx7sq7lzans5ac stayed only in the discarded browser outbox and never reached the DB (verified). Cancelled trip mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login steps: set localStorage gsm:device_id=e2e-test-device-1, reload, click welcome-login, fill login-phone and login-pin, then click login-submit. Wait about 7s. Picker options use [data-testid^=picker-option-]:not([data-testid^=picker-option-label]):visible. Tapping add-trip-site opens a picker whose first option is 'Type new location…', which then shows an input[data-testid=add-trip-site]. Sale inputs are add-trip-qty and add-trip-rate. On the customer ledger, tapping a card opens a sheet with row-edit and row-delete. Task's DB businessType is vehicle_owner. Ravi has no businessType. API login is POST /api/signin with phone, pin and deviceId."
+}
