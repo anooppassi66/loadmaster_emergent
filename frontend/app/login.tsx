@@ -63,7 +63,9 @@ export default function LoginScreen() {
     // it. Height is bounded (~48% of usable height, or just over the
     // screen width) and rendered with `cover`, so the logo + truck stay
     // visible while the gravel road at the bottom is what gets cropped.
-    const heroH = Math.min(usableH * 0.48, winW * 1.05);
+    // Light skyline header (Dec 2026) replaces the tipper photo: ~26%
+    // of the usable height, clamped so the form gets more room.
+    const heroH = Math.max(210, Math.min(usableH * 0.3, 270));
     // The card's negative overlap onto the hero image — matches the
     // curl-under look in the reference.
     const cardOverlap = Math.round(28 * s);
@@ -387,20 +389,18 @@ export default function LoginScreen() {
             fills the full width; the portrait artwork crops from the
             bottom so the LoadMaster logo and truck stay in view. */}
         <View
-          style={{
-            width: winW,
-            height: layout.heroH,
-            backgroundColor: "#FFFFFF",
-          }}
+          testID="login-hero"
+          style={[styles.skyHero, { height: layout.heroH, paddingTop: insets.top + 14 }]}
         >
-          <Image
-            source={require("../assets/images/loadmaster-hero.jpg")}
-            resizeMode="cover"
-            style={{
-              width: winW,
-              height: layout.heroH,
-            }}
-          />
+          {/* Brand: logo + app name, centred over a calm pastel sky. */}
+          <View style={styles.brandRow}>
+            <Image source={require("../assets/images/logo.png")} style={styles.brandLogo} resizeMode="contain" />
+            <Text style={styles.brandName}>LoadMaster</Text>
+          </View>
+          <View style={{ flex: 1 }} />
+          {/* Same skyline as the app footer; the road ends where the card
+              starts (marginBottom = card overlap) so it's never hidden. */}
+          <SiteSkyline height={128} style={{ marginBottom: layout.cardOverlap }} />
         </View>
 
         {/* Welcome card — flex:1 so it consumes every remaining pixel
@@ -426,8 +426,6 @@ export default function LoginScreen() {
             },
           ]}
         >
-          {/* Decorative site skyline behind the bottom of the card. */}
-          <SiteSkyline height={120} style={styles.skyline} />
           <Text style={[styles.welcome, { fontSize: layout.titleSize }]}>
             Welcome back
           </Text>
@@ -956,7 +954,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   inputFocused: { borderColor: colors.brand, borderWidth: 1.5 },
-  skyline: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  skyHero: { width: "100%", backgroundColor: "#F4F8FD", overflow: "hidden" },
+  brandRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  brandLogo: { width: 44, height: 44, borderRadius: 12 },
+  brandName: { fontSize: 20, fontWeight: "800", color: "#1A365D", letterSpacing: 0.2 },
   staffHint: { marginTop: 12, textAlign: "center", color: colors.onSurfaceSecondary, fontSize: 13, fontWeight: "600" },
   loginBtn: {
     borderRadius: 14,
