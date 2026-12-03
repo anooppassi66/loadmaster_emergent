@@ -7,7 +7,7 @@ import {
   Image,
 } from "react-native";
 import { AppText as Text } from "./AppText";
-import { colors, listCard, monoFont, radius } from "./theme";
+import { colors, monoFont, radius, softCard } from "./theme";
 
 const AVATAR_PALETTE: { bg: string; fg: string }[] = [
   { bg: "#DBEAFE", fg: "#1E3A8A" }, // blue
@@ -175,12 +175,17 @@ export function CustomerCard({
 }
 
 const styles = StyleSheet.create({
+  // Home soft-card style: white, 16 radius, no border, very soft shadow.
   card: {
-    ...listCard,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+    ...softCard,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    minHeight: 64,
+    minHeight: 68,
   },
   avatar: {
     width: 40,
@@ -211,7 +216,7 @@ const styles = StyleSheet.create({
   },
   pendingText: { fontSize: 11, fontWeight: "700", color: colors.warningStrong },
   right: { alignItems: "flex-end", flexShrink: 0, maxWidth: "34%" },
-  amount: { fontSize: 15, fontWeight: "800", fontFamily: monoFont },
+  amount: { fontSize: 16, fontWeight: "800", fontFamily: monoFont },
   settledLabel: { fontSize: 13, marginTop: 0, opacity: 1 },
-  amountLabel: { fontSize: 12, fontWeight: "600", marginTop: 2, opacity: 0.85 },
+  amountLabel: { fontSize: 11.5, fontWeight: "600", marginTop: 2, opacity: 0.75 },
 });

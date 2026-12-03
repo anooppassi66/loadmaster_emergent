@@ -461,7 +461,7 @@ export default function CustomersScreen() {
 
 const styles = StyleSheet.create({
   partyTabsWrap: {},
-  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  root: { flex: 1, backgroundColor: colors.surfaceHome },
   header: {
     flexDirection: "row",
     alignItems: "center",
