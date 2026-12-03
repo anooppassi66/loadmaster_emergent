@@ -1761,7 +1761,6 @@ export default function CustomerLedgerScreen() {
                                 return q ? (
                                   <Text style={styles.cardSub} testID={`trip-qty-${row.id}`}>
                                     {`Qty: ${parseFloat(q.toFixed(3))} × ${formatCurrency(row.rate)}`}
-                                    {time ? <Text style={styles.cardMetaText}>{`\u00A0\u00A0·\u00A0\u00A0${time.replace(" ", "\u00A0")}`}</Text> : null}
                                   </Text>
                                 ) : null;
                               })()}
@@ -1835,25 +1834,27 @@ export default function CustomerLedgerScreen() {
                                 ? [row.siteLandmark, row.siteLocation].filter(Boolean).join(" · ") || row.deliveryAddress || ""
                                 : "";
                             // Trips: line 3 = site (wraps, never cut) · time.
-                            if (row.kind !== "trip" || (!site && !row.dcNo && (!time || Number(row.quantity)))) return null;
-                            // Line 3: [DC 089] pill · 📍 site (site gets the full
-                            // remaining width; time moved up to the Qty line).
+                            if (row.kind !== "trip" || (!site && !row.dcNo && !time)) return null;
+                            // Line 3: 📍 site (full width). Line 4: [DC 089] · time.
                             return (
-                              <View style={styles.metaLine} testID={`trip-site-${row.id}`}>
-                                {row.dcNo ? (
-                                  <View style={styles.refPill} testID={`dc-chip-${row.id}`}>
-                                    <Text style={styles.refPillText} numberOfLines={1} maxFontSizeMultiplier={1.1}>{`DC ${formatDcNo(row.dcNo)}`}</Text>
-                                  </View>
-                                ) : null}
+                              <View testID={`trip-site-${row.id}`}>
                                 {site ? (
-                                  <View style={styles.siteWrap}>
-                                    <Ionicons name="location-outline" size={11} color={colors.muted} />
+                                  <View style={[styles.siteWrap, { marginTop: 3 }]}>
+                                    <Ionicons name="location-outline" size={12} color={colors.muted} />
                                     <Text style={[styles.cardMetaText, { flexShrink: 1 }]} numberOfLines={2} maxFontSizeMultiplier={1.1}>{site}</Text>
                                   </View>
                                 ) : null}
-                                {/* Time sits on the Qty line; here only when there is no qty. */}
-                                {time && !Number(row.quantity) ? (
-                                  <Text style={[styles.cardMetaText, { flexShrink: 0 }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>{site ? `· ${time}` : time}</Text>
+                                {row.dcNo || time ? (
+                                  <View style={styles.metaLine}>
+                                    {row.dcNo ? (
+                                      <View style={styles.refPill} testID={`dc-chip-${row.id}`}>
+                                        <Text style={styles.refPillText} numberOfLines={1} maxFontSizeMultiplier={1.1}>{`DC ${formatDcNo(row.dcNo)}`}</Text>
+                                      </View>
+                                    ) : null}
+                                    {time ? (
+                                      <Text style={[styles.cardMetaText, { flexShrink: 0 }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>{row.dcNo ? `· ${time}` : time}</Text>
+                                    ) : null}
+                                  </View>
                                 ) : null}
                               </View>
                             );
@@ -3619,8 +3620,8 @@ const styles = StyleSheet.create({
   metaLine: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4, minWidth: 0 },
   siteWrap: { flexDirection: "row", alignItems: "center", gap: 2, flexShrink: 1, minWidth: 0 },
   // Small light-grey reference pill: "DC 089" / "#052".
-  refPill: { flexShrink: 0, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.surfaceTertiary },
-  refPillText: { fontSize: 11, fontWeight: "700", color: colors.onSurfaceSecondary, letterSpacing: 0.2 },
+  refPill: { flexShrink: 0, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.surfaceSecondary, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  refPillText: { fontSize: 11, fontWeight: "600", color: colors.muted, letterSpacing: 0.2 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
   rowDot: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   dcInline: { fontSize: 12, fontWeight: "600", color: colors.muted },
@@ -3666,7 +3667,7 @@ const styles = StyleSheet.create({
   cardBodyRight: { alignItems: "flex-end", flexShrink: 0 },
   cardTitle: {
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: "600",
     color: colors.onSurface,
   },
   cardSub: {
