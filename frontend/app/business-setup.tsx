@@ -17,7 +17,7 @@ import { withNativePickerSuspension } from "../src/AppLock";
 import { pickAndCompressLogo } from "../src/logoPicker";
 
 const LM_NAVY = "#1A365D";
-const LM_AMBER = "#F59E0B";
+const LM_AMBER = colors.accent;
 type BizType = "vehicle_owner" | "material_supplier" | "both";
 const BIZ_TYPES: { key: BizType; label: string; icon: string }[] = [
   { key: "vehicle_owner", label: "Vehicle Owner", icon: "🚛" },

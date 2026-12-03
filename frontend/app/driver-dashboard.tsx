@@ -1036,7 +1036,7 @@ export default function DriverDashboardScreen() {
                         styles.tripStatusPill,
                         {
                           backgroundColor: isPending
-                            ? "#F59E0B"
+                            ? colors.warning
                             : st === "draft"
                               ? "#EA580C"
                               : st === "completed" || st === "published"

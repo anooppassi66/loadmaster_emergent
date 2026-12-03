@@ -759,9 +759,9 @@ export default function LoginScreen() {
   );
 }
 
-// LoadMaster logo amber — same as the Registration button.
-const LOGIN_AMBER = "#FDB913";
-const LOGIN_BTN_TEXT = "#111827";
+// Brand system: primary actions are navy everywhere (yellow = accent).
+const LOGIN_AMBER = colors.brand;
+const LOGIN_BTN_TEXT = colors.onBrand;
 
 const styles = StyleSheet.create({
   topRow: {
@@ -877,7 +877,7 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: "#FCD34D",
+    backgroundColor: colors.accent,
     opacity: 0.9,
   },
   card: {
@@ -957,7 +957,7 @@ const styles = StyleSheet.create({
   skyHero: { width: "100%", backgroundColor: "#F4F8FD", overflow: "hidden" },
   brandRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
   brandLogo: { width: 44, height: 44, borderRadius: 12 },
-  brandName: { fontSize: 20, fontWeight: "800", color: "#1A365D", letterSpacing: 0.2 },
+  brandName: { fontSize: 20, fontWeight: "800", color: colors.brand, letterSpacing: 0.2 },
   staffHint: { marginTop: 12, textAlign: "center", color: colors.onSurfaceSecondary, fontSize: 13, fontWeight: "600" },
   loginBtn: {
     borderRadius: 14,
@@ -1026,7 +1026,7 @@ const styles = StyleSheet.create({
     height: 3,
     width: 180,
     borderRadius: 2,
-    backgroundColor: "#FBBF24",
+    backgroundColor: colors.accent,
   },
   // "New here?" horizontal divider inside the welcome card
   newHereWrap: {
@@ -1127,7 +1127,7 @@ const styles = StyleSheet.create({
     height: 3,
     width: 120,
     borderRadius: 2,
-    backgroundColor: "#FBBF24",
+    backgroundColor: colors.accent,
   },
   registerText: {
     color: colors.onSurface,

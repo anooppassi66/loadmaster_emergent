@@ -265,9 +265,8 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
         <Text style={[styles.label, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {label}
         </Text>
-        {/* Active state = rounded pill background only. The small blue
-            underline below the active item was removed per client
-            request (Oct 2026). */}
+        {/* Brand accent: short Tipper-Yellow bar under the active tab. */}
+        {focused && !disabled ? <View style={styles.activeBar} testID={`tab-${route.name}-active-bar`} /> : null}
       </Pressable>
     );
   };
@@ -367,6 +366,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
 }
 
 const styles = StyleSheet.create({
+  activeBar: { width: 18, height: 3, borderRadius: 2, backgroundColor: colors.accent, marginTop: 3 },
   bar: {
     backgroundColor: colors.surface,
     borderTopColor: colors.border,

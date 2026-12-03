@@ -9,11 +9,19 @@ export const colors = {
   onSurfaceInverse: "#FFFFFF",
   brand: "#1A365D",
   onBrand: "#FFFFFF",
-  brandPrimary: "#2563EB",
+  // Brand system (Dec 2026): Navy = primary (30%), Tipper Yellow =
+  // accent only (≤10%), no separate bright blue. brandPrimary/Tertiary
+  // are now navy + navy tints so every link/chip/button reads as brand.
+  brandPrimary: "#1A365D",
   onBrandPrimary: "#FFFFFF",
-  brandSecondary: "#DBEAFE",
-  onBrandSecondary: "#1E3A8A",
-  brandTertiary: "#EFF6FF",
+  brandSecondary: "#DCE5F0",
+  onBrandSecondary: "#1A365D",
+  brandTertiary: "#EEF2F8",
+  /** Tipper Yellow — accent only (logo, active-tab bar, FAB, art). Text
+   *  on it is always navy (`onAccent`), never white. */
+  accent: "#F5B700",
+  accentTint: "#FFF6D6",
+  onAccent: "#1A365D",
   /** Light navy wash behind navy icons (Quick Create) + its pressed shade. */
   brandNavyTint: "#EAF0F7",
   brandNavyTintPressed: "#D3DEEB",
@@ -21,14 +29,15 @@ export const colors = {
   brandHero: "#1F3D66",
   /** Cool, very light page background for Home (soft-card style). */
   surfaceHome: "#F3F5F9",
-  onBrandTertiary: "#1D4ED8",
+  onBrandTertiary: "#1A365D",
   success: "#16A34A",
   successBg: "#DCFCE7",
   onSuccess: "#FFFFFF",
   /** Readable text on successBg / warningBg chips. */
   successStrong: "#15803D",
-  warning: "#EAB308",
-  warningBg: "#FEF9C3",
+  // Warning is orange-amber so it never looks like brand yellow.
+  warning: "#D97706",
+  warningBg: "#FEF3C7",
   warningStrong: "#B45309",
   onWarning: "#FFFFFF",
   error: "#DC2626",

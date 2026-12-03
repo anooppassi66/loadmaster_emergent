@@ -274,7 +274,7 @@ export function AttendanceCard({
 
       <View style={styles.attLegend}>
         <Legend color={colors.success} label="Present" />
-        <Legend color="#F59E0B" label="Half Day (½ pay)" />
+        <Legend color={colors.warning} label="Half Day (½ pay)" />
         <Legend color={colors.error} label="Absent" />
       </View>
       {readOnly ? null : (

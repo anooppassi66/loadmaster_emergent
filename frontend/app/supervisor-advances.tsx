@@ -234,7 +234,7 @@ export default function SupervisorAdvancesScreen() {
             <SummaryCell
               label={mode === "driver" ? "Spent" : "Used"}
               value={formatCurrency(totals.expenses)}
-              tone="#F59E0B"
+              tone={colors.warning}
             />
             <View style={styles.summaryCellDivider} />
             <SummaryCell

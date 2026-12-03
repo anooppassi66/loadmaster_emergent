@@ -63,7 +63,7 @@ import { useToast } from "../src/Toast";
 type TabKey = "new" | "pending" | "cancelled";
 const TABS: { key: TabKey; label: string; color: string }[] = [
   { key: "new", label: "New", color: "#2563EB" },
-  { key: "pending", label: "Pending", color: "#F59E0B" },
+  { key: "pending", label: "Pending", color: colors.warning },
   { key: "cancelled", label: "Cancelled", color: "#B91C1C" },
 ];
 

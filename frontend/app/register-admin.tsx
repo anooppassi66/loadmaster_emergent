@@ -243,7 +243,7 @@ export default function RegisterAdminScreen() {
             style={{ width: winW, height: layout.heroH }}
           />
           <RNText testID="ra-wordmark" style={[styles.wordmark, { top: insets.top + 10 }]}>
-            Load<RNText style={{ color: "#F59E0B" }}>Master</RNText>
+            Load<RNText style={{ color: colors.accent }}>Master</RNText>
           </RNText>
         </View>
         {/* Back arrow floats on the hero image's top-left corner so it

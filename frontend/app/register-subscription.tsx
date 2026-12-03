@@ -23,7 +23,7 @@ import { getPendingRegistration, setPendingRegistration } from "../src/pendingRe
 
 // LoadMaster brand literals — identical in every theme.
 const LM_NAVY = "#1A365D";
-const LM_AMBER = "#F59E0B";
+const LM_AMBER = colors.accent;
 
 type BizType = "vehicle_owner" | "material_supplier" | "both";
 const BIZ_TYPES: { key: BizType; label: string; icon: string }[] = [

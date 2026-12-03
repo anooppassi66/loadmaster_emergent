@@ -972,7 +972,7 @@ export default function HomeScreen() {
                   iconName="cube-outline"
                   label="Add Material"
                   onPress={() => router.push("/add-material")}
-                  iconColor="#F59E0B"
+                  iconColor={colors.warning}
                   disabled={!hasAccess(me, "canAccessMaterials")}
                   disabledReason="Ask your admin to grant Materials access."
                 />
