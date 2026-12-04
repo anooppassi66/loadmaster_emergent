@@ -1618,6 +1618,9 @@ export async function deleteSupplierPurchase(id: string): Promise<void> {
   const list = await readList<SupplierPurchase>(K.supplierPurchases);
   await writeList(K.supplierPurchases, list.filter((r) => r.id !== id));
   await pushDelete("supplier_purchases", id);
+  // The "Paid now" payment saved with it goes too — no orphan credit.
+  const linked = (await readList<Payment>(K.payments)).filter((p) => p.supplierPurchaseId === id);
+  for (const p of linked) await deletePayment(p.id);
 }
 
 
@@ -4730,7 +4733,10 @@ export async function getSupplierLedger(supplierId: string): Promise<{
   const lpIds = new Set(lps.filter((l) => l.supplierId === supplierId).map((l) => l.id));
   const rows: SupplierLedgerRow[] = [];
   for (const t of trips) {
-    if (!t.loadingPointId || !lpIds.has(t.loadingPointId) || t.status === "cancelled") continue;
+    if (t.status === "cancelled") continue;
+    // Booked supplier: explicit pick on Add Trip, else the loading point's supplier.
+    const owner = t.purchaseSupplierId || (t.loadingPointId && lpIds.has(t.loadingPointId) ? supplierId : null);
+    if (owner !== supplierId) continue;
     const qty = Number(t.purchaseQuantity ?? t.quantity) || 0;
     const rate = Number(t.purchaseRate ?? t.costPerUnit) || 0;
     const amt = Math.round(qty * rate * 100) / 100;
@@ -4745,15 +4751,32 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       sub: `${t.loadingPointName || "Loading"} · ${qty} × ₹${rate}${t.vehicleNumber ? ` · ${t.vehicleNumber}` : ""}`,
       amount: amt,
     });
-    if (t.purchasePaidAmount) {
+    const paidNow = Math.min(amt, Number(t.purchasePaidAmount) || 0);
+    if (paidNow > 0) {
       rows.push({
         id: `tp-${t.id}`,
         refId: t.id,
         kind: "paid_at_loading",
         date: t.purchasePaidAt || t.date,
-        title: "Paid at loading (UPI)",
+        createdAt: t.createdAt,
+        title: `Paid at loading (${t.purchasePaidVia === "upi" ? "UPI" : t.purchasePaidMode || "UPI"})`,
         sub: t.purchasePaidToName || undefined,
-        amount: -Number(t.purchasePaidAmount),
+        amount: -paidNow,
+      });
+    }
+    // Driver / supervisor paid the seller from their advance cash on the
+    // Loading page — the supplier is settled for that part too.
+    const byAdvance = t.paymentSource === "advance" ? Math.round((amt - paidNow) * 100) / 100 : 0;
+    if (byAdvance > 0) {
+      rows.push({
+        id: `ta-${t.id}`,
+        refId: t.id,
+        kind: "paid_at_loading",
+        date: t.date,
+        createdAt: t.createdAt,
+        title: "Paid at loading (Advance)",
+        sub: (t as any).driverName || t.loadingByName || undefined,
+        amount: -byAdvance,
       });
     }
   }
@@ -4802,6 +4825,7 @@ export async function addSupplierPayment(input: {
   date: string;
   method?: string;
   note?: string;
+  supplierPurchaseId?: string | null;
 }): Promise<Payment> {
   const list = await listAllPaymentsRaw();
   const scope = await getMyAdminScope();
@@ -4814,6 +4838,7 @@ export async function addSupplierPayment(input: {
     amount: input.amount,
     method: (input.method as any) || "Cash",
     note: input.note || "",
+    ...(input.supplierPurchaseId ? { supplierPurchaseId: input.supplierPurchaseId } : {}),
     createdAt: new Date().toISOString(),
   };
   list.push(p);

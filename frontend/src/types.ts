@@ -278,7 +278,11 @@ export type Trip = {
   purchasePaidAt?: string;
   purchasePaidToName?: string;
   purchasePaidToVpa?: string;
-  purchasePaidAmount?: number;
+  purchasePaidAmount?: number | null;
+  /** Method of a paid-now supplier payment entered on Add Trip (admin). */
+  purchasePaidMode?: string | null;
+  /** Supplier this purchase is booked to. Absent → the loading point's supplier. */
+  purchaseSupplierId?: string | null;
 };
 
 export type UserRole = "super_admin" | "admin" | "supervisor" | "driver";
@@ -588,6 +592,8 @@ export type Payment = {
   /** Set when the payment was recorded against a specific GST invoice. */
   invoiceId?: string | null;
   receiptNo?: string | null; // receipt serial shown in the ledger (#001…)
+  /** Paid-now payment saved with this manual supplier purchase. */
+  supplierPurchaseId?: string | null;
   createdAt: string;
 };
 

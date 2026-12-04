@@ -27,7 +27,7 @@ import { ActionSheet } from "../../src/ActionSheet";
 import type { SupplierLedgerRow } from "../../src/store";
 import { fmtTime } from "../../src/dateFormat";
 import type { Customer } from "../../src/types";
-import { PAYMENT_METHODS } from "../../src/types";
+import { PaidNowField, paidNowAmount, paidNowError, type PaidMode } from "../../src/PaidNowField";
 import { colors, monoFont, radius, softCard, spacing } from "../../src/theme";
 import { Button, Field } from "../../src/ui";
 import { Modal } from "../../src/AppModal";
@@ -91,6 +91,12 @@ export default function SupplierDetailScreen() {
   const [err, setErr] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   const [delPayOpen, setDelPayOpen] = useState(false);
+  // New purchase: paid-now part saved as a linked supplier payment.
+  const [paidMode, setPaidMode] = useState<PaidMode>("none");
+  const [paidPart, setPaidPart] = useState("");
+  const [paidErr, setPaidErr] = useState<string | undefined>();
+  // Same supplier + same day + same amount already in the ledger → confirm first.
+  const [dupRow, setDupRow] = useState<Row | null>(null);
   // Statement sheet.
   const [stmtOpen, setStmtOpen] = useState(false);
   const [from, setFrom] = useState(todayDmy());
@@ -110,10 +116,15 @@ export default function SupplierDetailScreen() {
   const allRows = useMemo<Row[]>(() => {
     if (!led) return [];
     let bal = led.opening;
-    // Same day: by saved time, so the latest entry shows on top.
+    // Same day: by saved time (trip rows carry the DC date at midnight, so
+    // createdAt is the real moment), latest on top. A purchase always
+    // precedes the payment saved with it, keeping running balances right.
+    const at = (r: SupplierLedgerRow) => r.createdAt || r.date;
     const asc = [...led.rows]
       .map((r) => ({ ...r, day: ymd(r.date) }))
-      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+      .sort((a, b) =>
+        a.day !== b.day ? (a.day < b.day ? -1 : 1) : at(a) !== at(b) ? (at(a) < at(b) ? -1 : 1) : (b.amount > 0 ? 1 : 0) - (a.amount > 0 ? 1 : 0),
+      );
     return asc.map((r) => ({ ...r, balance: (bal += r.amount) })).reverse();
   }, [led]);
   const shown = allRows.filter((r) => (filter === "all" ? true : filter === "purchases" ? r.amount > 0 : r.amount < 0));
@@ -140,6 +151,9 @@ export default function SupplierDetailScreen() {
     setRate(p?.rate ? String(p.rate) : "");
     setOrigDate(p?.date || null);
     setPhoto(p?.photo || undefined);
+    setPaidMode("none");
+    setPaidPart("");
+    setMethod("Cash");
     setPayOpen(true);
   };
 
@@ -169,10 +183,15 @@ export default function SupplierDetailScreen() {
   const rt = parseFloat(rate);
   const autoAmt = sheetKind === "purchase" && q > 0 && rt > 0 ? Math.round(q * rt * 100) / 100 : null;
 
-  const onPay = async () => {
+  const onPay = async (skipDupCheck = false) => {
     const amt = autoAmt ?? parseFloat(amount);
     if (!(amt > 0)) {
       setErr("Enter an amount");
+      return;
+    }
+    const newPurchase = sheetKind === "purchase" && !editPayId;
+    if (newPurchase && paidNowError(paidMode, paidPart, amt)) {
+      setPaidErr(paidNowError(paidMode, paidPart, amt));
       return;
     }
     const [d, m, y] = payDate.split("-").map(Number);
@@ -182,6 +201,16 @@ export default function SupplierDetailScreen() {
       editPayId && origDate && ymd(origDate) === `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`
         ? origDate
         : new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds()).toISOString();
+    if (newPurchase && !skipDupCheck) {
+      const day = ymd(date);
+      const dup = allRows.find(
+        (r) => (r.kind === "purchase" || r.kind === "purchase_trip") && r.day === day && Math.abs(r.amount - amt) < 0.01,
+      );
+      if (dup) {
+        setDupRow(dup);
+        return;
+      }
+    }
     setSaving(true);
     try {
       if (sheetKind === "purchase") {
@@ -195,7 +224,12 @@ export default function SupplierDetailScreen() {
           photo: photo || null,
         };
         if (editPayId) await updateSupplierPurchase(editPayId, fields);
-        else await addSupplierPurchase({ supplierId: id!, ...fields });
+        else {
+          const row = await addSupplierPurchase({ supplierId: id!, ...fields });
+          const paid = paidNowAmount(paidMode, paidPart, amt);
+          if (paid > 0)
+            await addSupplierPayment({ supplierId: id!, amount: paid, date, method, note: "Paid with purchase", supplierPurchaseId: row.id });
+        }
         toast.success(editPayId ? "Purchase updated" : "Purchase added");
       } else if (editPayId) {
         await updatePayment(editPayId, { amount: amt, date, method: method as any, note: note.trim() });
@@ -559,6 +593,19 @@ export default function SupplierDetailScreen() {
           )}
           <DateField testID="supplier-pay-date" label={sheetKind === "purchase" ? "Purchase Date" : "Payment Date"} value={payDate} onChange={setPayDate} compact />
           <View style={{ height: spacing.md }} />
+          {sheetKind === "purchase" && !editPayId ? (
+            <PaidNowField
+              testID="supplier-purchase-paid"
+              total={autoAmt ?? (parseFloat(amount) || 0)}
+              mode={paidMode}
+              onMode={(m) => { setPaidMode(m); setPaidErr(undefined); }}
+              partial={paidPart}
+              onPartial={(v) => { setPaidPart(v); setPaidErr(undefined); }}
+              method={method}
+              onMethod={setMethod}
+              error={paidErr}
+            />
+          ) : null}
           {sheetKind === "pay" ? (
           <>
           <PayMethodChips
@@ -581,14 +628,34 @@ export default function SupplierDetailScreen() {
           ) : null}
           </ScrollView>
           <View style={{ height: spacing.md }} />
-          <Button testID="supplier-pay-save" label={saving ? "Saving…" : sheetKind === "purchase" ? (editPayId ? "Update Purchase" : "Save Purchase") : editPayId ? "Update Payment" : "Save Payment"} onPress={onPay} disabled={saving} fullWidth />
+          <Button testID="supplier-pay-save" label={saving ? "Saving…" : sheetKind === "purchase" ? (editPayId ? "Update Purchase" : "Save Purchase") : editPayId ? "Update Payment" : "Save Payment"} onPress={() => onPay()} disabled={saving} fullWidth />
         </View>
+        <ConfirmPopup
+          testID="supplier-purchase-dup-confirm"
+          visible={!!dupRow}
+          onClose={() => setDupRow(null)}
+          title="Possible duplicate"
+          subtitle={dupRow ? `${dupRow.kind === "purchase_trip" ? "A trip purchase" : "A purchase"} of ${rs(dupRow.amount)} is already recorded for this supplier on this date. Save again?` : ""}
+          actions={[
+            {
+              key: "save",
+              label: "Save anyway",
+              icon: "checkmark-outline",
+              instant: true,
+              testID: "supplier-purchase-dup-yes",
+              onPress: () => {
+                setDupRow(null);
+                onPay(true);
+              },
+            },
+          ]}
+        />
         <ConfirmPopup
           testID="supplier-pay-delete-confirm"
           visible={delPayOpen}
           onClose={() => setDelPayOpen(false)}
           title={sheetKind === "purchase" ? "Delete this purchase?" : "Delete this payment?"}
-          subtitle={sheetKind === "purchase" ? "The supplier balance will go down by this amount." : "The supplier balance will go up by this amount."}
+          subtitle={sheetKind === "purchase" ? "The supplier balance will go down by this amount. A payment saved with this purchase is removed too." : "The supplier balance will go up by this amount."}
           actions={[
             {
               key: "del",

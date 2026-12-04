@@ -5019,3 +5019,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Trips Page Compact Redesign (Dec 2026)
 - Removed subtitle, tighter month/Drafts pill/tabs/search/summary spacing; summary "N Loads · ₹X" + tappable "Missing LP" pill (lpOnly filter).
 - Load card 4 rows (Customer+Amt / Material · Qty×Rate / Route / DC·Vehicle·INV·Driver·Time·Docs), no chevron, left border only for drafts, amounts 2 decimals. Tested iter 521/522.
+
+## Supplier Purchase Flow (Dec 2026)
+- Add Trip purchase: Supplier select (admin; auto-fill from loading point) → trip.purchaseSupplierId; Paid to supplier Not Paid/Full/Partial + method → purchasePaidAmount/Mode/At.
+- Supplier Add Purchase: same PaidNowField; paid part saved as linked Payment.supplierPurchaseId (deleted with purchase). Duplicate same-day same-amount confirm.
+- Advance-paid trips (paymentSource advance) auto-add "Paid at loading (Advance)" row. Ledger same-day order by createdAt. Tested iter 523/524.

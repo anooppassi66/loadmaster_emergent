@@ -34,6 +34,7 @@ import {
   listBhattas,
   listExpenses,
   listLoadingPoints,
+  listSuppliers,
   listMaterials,
   listTrips,
   listVehicles,
@@ -58,6 +59,7 @@ import { BillPhotoField } from "../src/BillPhotoField";
 import { apiAssignTripDc, apiPeekNextDc } from "../src/api";
 import { isEntityPending } from "../src/sync";
 import type { SupplierPaymentInfo } from "../src/SupplierPayFlow";
+import { PaidNowField, paidNowAmount, paidNowError, type PaidMode } from "../src/PaidNowField";
 import { RouteMapModal } from "../src/RouteMapModal";
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
@@ -187,6 +189,19 @@ export default function AddTripScreen() {
   );
   // Loading Point + delivery coords (offline Haversine distance calc)
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
+  // Supplier the purchase is booked to (Supplier Ledger). Auto-filled from
+  // the loading point's supplier until the user picks one themselves.
+  const [suppliers, setSuppliers] = useState<Customer[]>([]);
+  const [purchaseSupplierId, setPurchaseSupplierId] = useState<string | null>(null);
+  const supplierPickedRef = useRef(false);
+  const [showSupplierPicker, setShowSupplierPicker] = useState(false);
+  // Paid-now to the supplier (admin): saved on the trip, so the purchase
+  // and its payment are one entry — never a second ledger row to forget.
+  const [paidMode, setPaidMode] = useState<PaidMode>("none");
+  const [paidPart, setPaidPart] = useState("");
+  const [paidMethod, setPaidMethod] = useState("Cash");
+  const [paidErr, setPaidErr] = useState<string | undefined>();
+  const [paidViaUpi, setPaidViaUpi] = useState<number>(0);
   const [loadingPointId, setLoadingPointId] = useState<string | null>(null);
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
@@ -403,14 +418,16 @@ export default function AddTripScreen() {
   );
 
   const load = useCallback(async () => {
-    const [c, m, v, dr, lps, allTrips] = await Promise.all([
+    const [c, m, v, dr, lps, allTrips, sups] = await Promise.all([
       listCustomers(),
       listMaterials(),
       listVehicles(),
       listDrivers(),
       listLoadingPoints(),
       listTrips(),
+      listSuppliers(),
     ]);
+    setSuppliers(sups);
     setCustomers(c);
     setMaterials(m);
     setVehicles(v);
@@ -593,6 +610,18 @@ export default function AddTripScreen() {
             : "";
       setPurchaseQty(pQty);
       setPurchaseRate(pRate);
+      setPurchaseSupplierId(t.purchaseSupplierId ?? null);
+      supplierPickedRef.current = !!t.purchaseSupplierId;
+      const paidAmt = Number(t.purchasePaidAmount) || 0;
+      const pTotal = (parseFloat(pQty) || 0) * (parseFloat(pRate) || 0);
+      if (t.purchasePaidVia === "upi") {
+        setPaidViaUpi(paidAmt);
+      } else if (paidAmt > 0) {
+        const full = paidAmt >= Math.round(pTotal * 100) / 100;
+        setPaidMode(full ? "full" : "partial");
+        setPaidPart(full ? "" : String(paidAmt));
+        setPaidMethod(t.purchasePaidMode || "Cash");
+      }
       // Preserve the original payment source on edit; default to "advance"
       // when the record predates this feature. The raw value is kept in
       // originalPaymentSource so admin edits re-save it verbatim.
@@ -749,6 +778,17 @@ export default function AddTripScreen() {
     () => loadingPoints.find((lp) => lp.id === loadingPointId) || null,
     [loadingPoints, loadingPointId],
   );
+  useEffect(() => {
+    if (!supplierPickedRef.current && selectedLp) setPurchaseSupplierId(selectedLp.supplierId ?? null);
+  }, [selectedLp]);
+  const purchaseSupplier = suppliers.find((s) => s.id === purchaseSupplierId) || null;
+  // Admin records the paid-now part here; worker (Advance Payment) trips
+  // already settle the supplier from the advance, and a UPI Pay Now
+  // payment is shown as-is.
+  const isAdminUser = !isSupervisor && !isDriver;
+  const upiPaid = paidViaUpi > 0 || !!purchasePaidInfo;
+  const tripAdvancePaid = editing && originalPaymentSource === "advance";
+  const showPaidNow = isAdminUser && !!purchaseSupplierId && purchaseAmount > 0 && !upiPaid && !tripAdvancePaid;
 
   // Auto-fill Delivery coords from the customer's saved default site
   // whenever the customer changes and delivery hasn't been captured yet.
@@ -991,6 +1031,14 @@ export default function AddTripScreen() {
   };
 
   const onSave = async () => {
+    if (showPaidNow) {
+      const pe = paidNowError(paidMode, paidPart, Math.round(purchaseAmount * 100) / 100);
+      setPaidErr(pe);
+      if (pe) {
+        toast.error(pe);
+        return;
+      }
+    }
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length > 0) {
@@ -1057,6 +1105,17 @@ export default function AddTripScreen() {
       siteLandmark,
       loadingPointId: loadingPointId || null,
       loadingPointName: selectedLp?.name || undefined,
+      purchaseSupplierId: purchaseSupplierId || null,
+      // Paid-now (admin): written only where the admin controls it, so a
+      // UPI Pay Now record or a worker's advance payment is never wiped.
+      ...(showPaidNow || (isAdminUser && !upiPaid && !purchaseSupplierId && editing)
+        ? (() => {
+            const paid = showPaidNow ? paidNowAmount(paidMode, paidPart, Math.round(purchaseAmount * 100) / 100) : 0;
+            return paid > 0
+              ? { purchasePaidAmount: paid, purchasePaidMode: paidMethod, purchasePaidAt: iso }
+              : { purchasePaidAmount: null, purchasePaidMode: null };
+          })()
+        : {}),
       loadingLat: selectedLp?.lat ?? null,
       loadingLng: selectedLp?.lng ?? null,
       deliveryLat: deliveryLat ?? null,
@@ -1832,6 +1891,45 @@ export default function AddTripScreen() {
                 )}
               </View>
             ) : null}
+            {isAdminUser ? (
+              <Pressable
+                testID="add-trip-purchase-supplier"
+                onPress={() => setShowSupplierPicker(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.supRow, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name="storefront-outline" size={16} color={colors.brand} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.supLabel}>Supplier</Text>
+                  <Text
+                    style={[styles.supValue, !purchaseSupplier && { color: colors.muted, fontWeight: "500" }]}
+                    numberOfLines={1}
+                  >
+                    {purchaseSupplier?.name || "Select supplier (updates Supplier Ledger)"}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-down" size={16} color={colors.muted} />
+              </Pressable>
+            ) : null}
+            {showPaidNow ? (
+              <PaidNowField
+                testID="add-trip-paid"
+                total={Math.round(purchaseAmount * 100) / 100}
+                mode={paidMode}
+                onMode={(m) => { setPaidMode(m); setPaidErr(undefined); }}
+                partial={paidPart}
+                onPartial={(v) => { setPaidPart(v); setPaidErr(undefined); }}
+                method={paidMethod}
+                onMethod={setPaidMethod}
+                error={paidErr}
+              />
+            ) : isAdminUser && purchaseSupplierId && (upiPaid || tripAdvancePaid) ? (
+              <Text style={styles.supHint} testID="add-trip-paid-info">
+                {upiPaid
+                  ? `Paid ${formatCurrency(paidViaUpi || purchasePaidInfo?.purchasePaidAmount || 0)} via UPI at loading`
+                  : "Paid at loading from advance — supplier ledger is settled automatically"}
+              </Text>
+            ) : null}
           </PurchaseQuantityCard>
           )}
 
@@ -2229,6 +2327,19 @@ export default function AddTripScreen() {
         }
       />
       <PickerModal
+        testID="add-trip-supplier-picker"
+        visible={showSupplierPicker}
+        selectedId={purchaseSupplierId}
+        onClose={() => setShowSupplierPicker(false)}
+        title="Select Supplier"
+        options={suppliers.map((s) => ({ id: s.id, label: s.name, hint: s.phone || undefined }))}
+        onSelect={(sid) => {
+          supplierPickedRef.current = true;
+          setPurchaseSupplierId(sid);
+        }}
+        emptyText="No suppliers yet — add one in Parties → Suppliers"
+      />
+      <PickerModal
         visible={showLoadingPointPicker}
         selectedId={loadingPointId}
         onClose={() => setShowLoadingPointPicker(false)}
@@ -2564,6 +2675,22 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontSize: 18,
   },
+  supRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 52,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  supLabel: { fontSize: 11.5, fontWeight: "600", color: colors.muted },
+  supValue: { fontSize: 14.5, fontWeight: "700", color: colors.onSurface, marginTop: 1 },
+  supHint: { fontSize: 12.5, fontWeight: "600", color: colors.success, marginBottom: spacing.sm },
   paymentSourceWrap: {
     marginTop: spacing.md,
     gap: 8,

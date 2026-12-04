@@ -722,6 +722,12 @@ class Trip(BaseModel):
     purchasePaidToName: Optional[str] = None
     purchasePaidToVpa: Optional[str] = None
     purchasePaidAmount: Optional[float] = None
+    # Paid-now mode picked on Add Trip (Cash / PhonePe / … ) when the
+    # admin records the supplier payment with the purchase itself.
+    purchasePaidMode: Optional[str] = None
+    # Supplier this trip's purchase is booked to (Supplier Ledger). Falls
+    # back to the loading point's supplier when absent (legacy trips).
+    purchaseSupplierId: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
     # When this trip has been billed on a GST invoice, its debit is not
@@ -744,6 +750,9 @@ class Payment(BaseModel):
     invoiceId: Optional[str] = None
     # Receipt serial shown in the ledger's DC/INV NO column (#001, #002…).
     receiptNo: Optional[str] = None
+    # Supplier payment saved together with a manual supplier purchase
+    # ("Paid now") — deleted along with that purchase.
+    supplierPurchaseId: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

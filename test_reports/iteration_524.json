@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend retest of the iteration 523 fixes, as admin Task (6363636363) at 390x844. 4 of 5 items passed and 1 is only partly fixed. (1) MEDIUM same-day order in the Supplier ledger: FIXED. A ₹500 Full Paid Cash purchase shows the purchase row (Bal ₹500) under its payment row (Bal ₹0); no false 'Adv'. A trip saved later via Add Trip (Twins / Robo Sand / Miyapur, purchase 10x200, TEST supplier, Partial 1000 PhonePe) appears above the manual rows: purchase_trip +2,000 (Bal 2,000), then 'Paid at loading (PhonePe)' -1,000 (Bal 1,000). Both rows show a time (5:01 AM). A second trip (auto-owned through the loading point) and a later manual purchase of 3x100 with Partial 100 also stacked in time order with correct balances, ending at You'll Pay ₹3,200 (0+500-500+2000-1000+2000+300-100). (2) LOW Partial ≥ total: only PARTLY fixed. After tapping Save, the error shows and the -due line is gone (supplier sheet and Add Trip). But while typing Partial 600 (total 500) or 2000 (total 2000), the green 'Fully paid · no balance due' still shows, because the error prop is only set on Save. Typing again clears the error, so the green text comes back. (3) LOW loading point switch: FIXED. Editing a trip whose loading point belongs to the TEST supplier auto-fills that supplier. Choosing a new map point (no supplier) cleared it and hid the paid control. After the supplier was picked manually, a second switch kept it. (4) The segment buttons (supplier-purchase-paid-* and add-trip-paid-*) are 44px tall. (5) All test data was deleted and checked via API: the supplier, 2 purchases, 2 linked payments, 2 trips, the TEST loading point and the 2 loading points created by the map picker. Deprecated packages / SafeAreaView issues: none found in these files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PaidNowField (src/PaidNowField.tsx:91)", "issue": "The due line is hidden only when the parent passes `error`. Both screens set paidErr only on Save (supplier/[id].tsx:193, add-trip.tsx:1035) and clear it on every keystroke. So while Partial ≥ total is being typed, the green 'Fully paid · no balance due' still shows next to an invalid value.", "testID": "supplier-purchase-paid-due / add-trip-paid-due", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter524.py"],
+  "action_items": [
+    "LOW: In PaidNowField, work out the live error inside the component, e.g. `const liveErr = error ?? paidNowError(mode, partial, total)`. Hide the due line (or show it in the error style) when liveErr is set, so an invalid Partial never shows the green 'Fully paid' text before Save."
+  ],
+  "critical_code_review_comments": [
+    "store.ts:4814: the getSupplierLedger comparator `(a.date < b.date ? 1 : -1)` still never returns 0. It does no harm, because supplier/[id].tsx re-sorts, but it is not a valid comparator.",
+    "add-trip.tsx:614: on edit, supplierPickedRef = !!t.purchaseSupplierId. A trip saved with a supplier that was auto-filled from its loading point is then treated as a manual pick, so a later loading point switch will not clear it. This is an edge case.",
+    "add-trip.tsx:782: the effect only runs when selectedLp is set. Clearing the loading point (selectedLp null) leaves the auto-filled supplier in place."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter524.py (new test helper: create/show/clean supplier, lp_create/lp_delete)"],
+  "success_rate": {"backend": "N/A", "frontend": "90% (4/5 items pass; 1 LOW partly fixed)"},
+  "seed_data_creation": "Created and then deleted: supplier TEST_sup_iter524_ui, loading point TEST_lp_iter524, trip TEST_trip_iter524_lp (via API, DC 116), UI trip tmx8innhr4fudsi (DC 115), purchases mx8iklnf-p1eoh5a / mx8ipc9r-r3dywt4, payments mx8iklng-eaatj42 / mx8ipc9s-2emk67g, and map-created loading points mx8isiv3-5qm9ygo 'Sultan Bazar' / mx8isuoo-pdxtgy6 'Moti Singh Ln'. The DC counter for Twins moved by 2 (accepted).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: localStorage gsm:device_id=e2e-test-device-1, reload, fill login-phone / login-pin, login-submit. Helper: EXPO_PUBLIC_BACKEND_URL=... python /app/backend/tests/helper_iter524.py create|show|clean <tripIds>|lp_create|lp_delete. Add Trip sale fields: add-trip-qty / add-trip-rate. The Loading Point picker is inside the collapsed 'add-trip-route-toggle'. add-trip-loading-point opens a Google Maps iframe: click the map with page.mouse, then page.frame_locator('iframe').first.locator('#saveBtn'). Each pick CREATES a new loading point, so delete it afterwards. To test loading point → supplier auto-fill, create a TEST loading point with a supplierId and a trip via API using that loadingPointId and purchaseSupplierId null, then open /add-trip?editId=<id>.",
+  "rca_of_issue": "Partial ≥ total green text: PaidNowField hides the due line only on `!error`, and error comes from parent state that is set on Save and cleared on every change. The validation is never computed live."
+}
