@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend test of the Trips tab (app/(tabs)/trips.tsx) vehicle-pill gating and the POD row in the Trip Details sheet. Logged in as admin Task (6363636363) at 390x844. Task's businessType is 'vehicle_owner' in the DB. ALL 6 requested items PASS. (1) vehicle_owner: cards for DC 121/122/110 show the truck pill 'TS31TA0524' next to DC, driver and time. (2) Temporarily set the DB businessType to 'both' (non-transport case), then reverted to vehicle_owner. After re-login there is no vehicle pill on any card, including the draft card. DC pill, driver, time, trip-created-*, trip-miss-slip-* and trip-pod-* icons are all still present. (3) Searching trips-search for 'TS31TA0524'/'TS31TA' still returns all 5 trips in both modes, and a nonsense query returns 0. (4) The Trip Details sheet shows the Vehicle row first (TS31TA0524) in both modes. (5) Approved DC 121, which has a POD, shows sheet-view-pod 'View'. Approved DC 122, with no POD, shows sheet-view-pod-missing 'No POD'. (6) Inserted a TEST draft that HAS a podPhoto. In the Drafts tab its sheet has no POD row at all (neither pod nor pod-missing testID), while the Slip row (sheet-view-slip-missing 'No Slip') is still shown. Task had no live drafts; the old TEST drafts are soft-deleted. ENV NOTE: the public preview URL kept resetting large browser downloads (entry.bundle was truncated to about 150KB of 14.5MB; /api/sync gave ERR_CONNECTION_RESET), so the UI was loaded from localhost:3000 with Playwright proxying /api/* to the backend. Same code and same DB. Deprecated packages / SafeAreaView issues: none found in trips.tsx.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips list (vehicle_owner)", "issues": ["On DC 121, which has 2 doc icons, the vehicle pill truncates to 'TS31T…'. This is existing behaviour (pills shrink first) and is acceptable."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/ui_iter526_note.md"],
+  "action_items": [
+    "LOW/decision: the pill only shows when businessType === 'vehicle_owner', so 'both' tenants (who also run vehicles) lose the pill too. This matches the spec; confirm that is intended.",
+    "LOW: add a testID to the card vehicle pill (e.g. trip-vehicle-${item.id}) so it can be tested reliably (trips.tsx ~1470).",
+    "INFO (env): the public preview ingress truncated/reset large responses (the 14.5MB dev bundle and /api/sync) during this run. Not an app bug, but if it continues, the preview will look blank to users."
+  ],
+  "critical_code_review_comments": [
+    "trips.tsx:849 has a cancelled guard on the POD row, but scopedAll (trips.tsx:400-406) already filters cancelled, new and loading trips out of the Trips tab. The guard is defensive only and harmless.",
+    "useBusinessType (src/useIsSupplier.ts) starts as undefined for supervisors/drivers until getUserById resolves, so the pill appears after a short delay for those roles. Acceptable.",
+    "trips.tsx is 2923 lines (>700). Consider extracting renderTripDetails and the row card into separate components."
+  ],
+  "updated_files": ["/app/backend/tests/ui_iter526_note.md (new note: localhost + API proxy workaround)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (6/6 requested items)"},
+  "seed_data_creation": "Inserted trip TEST_draft_iter526 directly in the DB (a copy of DC 121 with status=draft, dcNo=null, and the podPhoto kept), then deleted it by id. The deletion was verified (count 0). Task's businessType was temporarily set to 'both' and reverted to 'vehicle_owner' (verified). mx0qw5rz-7uvh8kw was not touched. No DC counter change.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: open the app, tap 'Login' text, set localStorage gsm:device_id=e2e-test-device-1, fill login-phone/login-pin (auto-submits on 4-digit PIN; login-submit gets blocked by global-loading-blocker). API signin is POST /api/signin. Task's live Dec-2026 trips: DC 121 mx8qtni6-3yyy6gr (has POD), DC 122 tmx8r2v07h1ykn0 (no POD), DC 110, 109, 107, all with vehicle TS31TA0524. Many other Task trips are soft-deleted (deleted:true). If the public URL gives a blank page/ERR_CONNECTION_RESET, use http://localhost:3000 with page.route proxying https://<host>/api/** to http://localhost:8001/api (see ui_iter526_note.md)."
+}

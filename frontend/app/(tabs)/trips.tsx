@@ -46,7 +46,7 @@ import { DateField } from "../../src/DateField";
 import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/BillPhotoPreview";
 import { tripRouteKm } from "../../src/TripDistanceRow";
 import { useAuth } from "../../src/auth";
-import { useIsSupplier } from "../../src/useIsSupplier";
+import { useBusinessType, useIsSupplier } from "../../src/useIsSupplier";
 import { QuickSaleSheet } from "../../src/QuickSaleSheet";
 import { podItemsPatch } from "../../src/BillPhotoPreview";
 import { markNewTrip } from "../../src/newTripFlash";
@@ -108,6 +108,9 @@ export default function TripsScreen() {
   const isSupervisor = me?.role === "supervisor";
   // Material Supply has no loading points → no "missing loading point" flags.
   const isSupplier = useIsSupplier();
+  // "both" also runs its own trucks, so it keeps the vehicle pill too.
+  const bizType = useBusinessType();
+  const isVehicleOwner = bizType === "vehicle_owner" || bizType === "both";
   const toast = useToast();
 
   // 5-second delta sync: draft trips must sync near-instantly between
@@ -844,7 +847,10 @@ export default function TripsScreen() {
           {t.siteLandmark ? detLine("site", "business-outline", "Site", t.siteLandmark) : null}
           {docLine("sheet-view-slip", "document-text-outline", "Slip", "View Photo", "billPhoto")}
           {t.royaltyPhoto ? docLine("sheet-view-royalty", "ribbon-outline", "Royalty", "View", "royaltyPhoto") : null}
-          {docLine("sheet-view-pod", "image-outline", "POD", "View", "podPhoto")}
+          {/* POD belongs to delivery — hidden until the load is approved. */}
+          {t.status !== "draft" && t.status !== "cancelled"
+            ? docLine("sheet-view-pod", "image-outline", "POD", "View", "podPhoto")
+            : null}
         </View>
         <View style={styles.detBox}>
           {t.purchaseQuantity != null || t.purchaseRate != null
@@ -1458,7 +1464,9 @@ export default function TripsScreen() {
                       {item.dcNo ? (
                         <Text style={styles.metaPill} numberOfLines={1}>DC {formatDcNo(item.dcNo)}</Text>
                       ) : null}
-                      {(() => {
+                      {/* Vehicle no. lives in Trip Details; only transport
+                          (Vehicle Owner) businesses keep it on the card. */}
+                      {isVehicleOwner && (() => {
                         const vNum = vehicles.find((v) => v.id === item.vehicleId)?.number || item.vehicleNumber;
                         return vNum ? (
                           <View style={styles.vehPill}>

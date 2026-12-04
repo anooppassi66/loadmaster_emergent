@@ -5027,3 +5027,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Supplier Ledger Purchase Card (Dec 2026)
 - Unified card for trip + direct purchases: Material heading / Qty: x × ₹rate / 📍 LP · vehicle (no "Loading" word) / DC or Direct pill + time. Add Purchase has optional Material select (materialId/materialName). Tested iter 525.
+
+## Trips Card Vehicle + Draft POD (Dec 2026)
+- Load card vehicle pill only for vehicle_owner / both businesses; Trip Details keeps Vehicle row.
+- Trip Details POD row hidden for draft/cancelled trips. Tested iter 526.
