@@ -1593,7 +1593,7 @@ export async function listSupplierPurchases(supplierId: string): Promise<Supplie
 export async function getSupplierPurchase(id: string): Promise<SupplierPurchase | undefined> {
   return (await readList<SupplierPurchase>(K.supplierPurchases)).find((r) => r.id === id);
 }
-type PurchaseFields = Pick<SupplierPurchase, "amount" | "date" | "note" | "qty" | "unit" | "rate" | "photo">;
+type PurchaseFields = Pick<SupplierPurchase, "amount" | "date" | "note" | "qty" | "unit" | "rate" | "photo" | "materialId" | "materialName">;
 export async function addSupplierPurchase(input: { supplierId: string } & PurchaseFields): Promise<SupplierPurchase> {
   const list = await readList<SupplierPurchase>(K.supplierPurchases);
   const row: SupplierPurchase = {
@@ -4704,14 +4704,17 @@ export type SupplierLedgerRow = {
   sub?: string;
   amount: number; // + = we owe more, − = we paid
   photo?: string;
-  /** Optional third line (e.g. "Qty: 23.890 × ₹500"). */
-  extra?: string;
   /** Quantity for statements (e.g. "23.600 × 550"). */
   qtyLabel?: string;
   /** Source record id (trip / purchase bill / payment). */
   refId: string;
   /** When the record was entered (for "Just now" activity time). */
   createdAt?: string;
+  /** Card lines: "Qty: 23.9 × ₹550", loading point, vehicle, DC. */
+  qtyText?: string;
+  place?: string;
+  vehicle?: string;
+  dcNo?: string | null;
 };
 
 /** Ledger for one supplier: opening + purchases (trips from the supplier's
@@ -4748,7 +4751,12 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       date: t.date,
       createdAt: t.createdAt,
       title: t.materialName || "Material purchase",
-      sub: `${t.loadingPointName || "Loading"} · ${qty} × ₹${rate}${t.vehicleNumber ? ` · ${t.vehicleNumber}` : ""}`,
+      sub: [t.loadingPointName, t.vehicleNumber].filter(Boolean).join(" · ") || undefined,
+      qtyLabel: `${qty} × ${rate.toLocaleString("en-IN")}`,
+      qtyText: `Qty: ${qty} × ₹${rate.toLocaleString("en-IN")}`,
+      place: t.loadingPointName || undefined,
+      vehicle: t.vehicleNumber || undefined,
+      dcNo: t.dcNo || null,
       amount: amt,
     });
     const paidNow = Math.min(amt, Number(t.purchasePaidAmount) || 0);
@@ -4761,6 +4769,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
         createdAt: t.createdAt,
         title: `Paid at loading (${t.purchasePaidVia === "upi" ? "UPI" : t.purchasePaidMode || "UPI"})`,
         sub: t.purchasePaidToName || undefined,
+        vehicle: t.vehicleNumber || undefined,
         amount: -paidNow,
       });
     }
@@ -4776,6 +4785,7 @@ export async function getSupplierLedger(supplierId: string): Promise<{
         createdAt: t.createdAt,
         title: "Paid at loading (Advance)",
         sub: (t as any).driverName || t.loadingByName || undefined,
+        vehicle: t.vehicleNumber || undefined,
         amount: -byAdvance,
       });
     }
@@ -4788,9 +4798,10 @@ export async function getSupplierLedger(supplierId: string): Promise<{
       kind: "purchase",
       date: b.date,
       createdAt: b.createdAt,
-      title: "Purchase",
-      sub: b.note || undefined,
-      extra: b.qty && b.rate ? `Qty: ${parseFloat(Number(b.qty).toFixed(3))} × ₹${b.rate.toLocaleString("en-IN")}` : undefined,
+      // Heading = material; else the description; else "Purchase".
+      title: b.materialName || b.note || "Purchase",
+      sub: b.materialName ? b.note || undefined : undefined,
+      qtyText: b.qty && b.rate ? `Qty: ${parseFloat(Number(b.qty).toFixed(3))} × ₹${b.rate.toLocaleString("en-IN")}` : undefined,
       qtyLabel: b.qty
         ? `${parseFloat(Number(b.qty).toFixed(3))}${b.rate ? ` × ${Number(b.rate).toLocaleString("en-IN")}` : b.unit ? ` ${b.unit}` : ""}`
         : undefined,

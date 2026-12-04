@@ -971,6 +971,9 @@ export type SupplierPurchase = {
   date: string; // ISO
   note?: string; // Description
   photo?: string | null;
+  /** Optional material bought — the ledger card heading. */
+  materialId?: string | null;
+  materialName?: string | null;
   createdAt: string;
   updatedAt?: string;
 };

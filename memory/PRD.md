@@ -5024,3 +5024,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Add Trip purchase: Supplier select (admin; auto-fill from loading point) → trip.purchaseSupplierId; Paid to supplier Not Paid/Full/Partial + method → purchasePaidAmount/Mode/At.
 - Supplier Add Purchase: same PaidNowField; paid part saved as linked Payment.supplierPurchaseId (deleted with purchase). Duplicate same-day same-amount confirm.
 - Advance-paid trips (paymentSource advance) auto-add "Paid at loading (Advance)" row. Ledger same-day order by createdAt. Tested iter 523/524.
+
+## Supplier Ledger Purchase Card (Dec 2026)
+- Unified card for trip + direct purchases: Material heading / Qty: x × ₹rate / 📍 LP · vehicle (no "Loading" word) / DC or Direct pill + time. Add Purchase has optional Material select (materialId/materialName). Tested iter 525.

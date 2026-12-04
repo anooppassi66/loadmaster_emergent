@@ -20,13 +20,15 @@ import {
   getPayment,
   getSupplierLedger,
   getSupplierPurchase,
+  formatDcNo,
+  listMaterials,
   updatePayment,
   updateSupplierPurchase,
 } from "../../src/store";
 import { ActionSheet } from "../../src/ActionSheet";
 import type { SupplierLedgerRow } from "../../src/store";
 import { fmtTime } from "../../src/dateFormat";
-import type { Customer } from "../../src/types";
+import type { Customer, Material } from "../../src/types";
 import { PaidNowField, paidNowAmount, paidNowError, type PaidMode } from "../../src/PaidNowField";
 import { colors, monoFont, radius, softCard, spacing } from "../../src/theme";
 import { Button, Field } from "../../src/ui";
@@ -38,6 +40,7 @@ import { TxnFilterButton, TxnFilterMenu } from "../../src/TxnFilterSelect";
 import { DateField } from "../../src/DateField";
 import { ConfirmPopup } from "../../src/ActionPopup";
 import { buildSupplierStatement } from "../../src/supplierStatement";
+import { PickerModal } from "../../src/Picker";
 import { docFileName, downloadPdf, shareToWhatsApp } from "../../src/pdf";
 import { ownerBrandName } from "../../src/bizDetails";
 import { StatementPreview } from "../../src/StatementPreview";
@@ -95,6 +98,13 @@ export default function SupplierDetailScreen() {
   const [paidMode, setPaidMode] = useState<PaidMode>("none");
   const [paidPart, setPaidPart] = useState("");
   const [paidErr, setPaidErr] = useState<string | undefined>();
+  // Material bought (optional) — becomes the ledger card heading.
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [matId, setMatId] = useState<string | null>(null);
+  // Saved name kept so a material later deleted in Settings isn't wiped on edit.
+  const [savedMatName, setSavedMatName] = useState<string | null>(null);
+  const [matPickerOpen, setMatPickerOpen] = useState(false);
+  const matName = matId ? materials.find((m) => m.id === matId)?.name || savedMatName : null;
   // Same supplier + same day + same amount already in the ledger → confirm first.
   const [dupRow, setDupRow] = useState<Row | null>(null);
   // Statement sheet.
@@ -108,6 +118,7 @@ export default function SupplierDetailScreen() {
     if (!id) return;
     setSup(await getCustomer(id));
     setLed(await getSupplierLedger(id));
+    setMaterials(await listMaterials());
   }, [id]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useSyncedLoader(load);
@@ -151,6 +162,8 @@ export default function SupplierDetailScreen() {
     setRate(p?.rate ? String(p.rate) : "");
     setOrigDate(p?.date || null);
     setPhoto(p?.photo || undefined);
+    setMatId(p?.materialId ?? null);
+    setSavedMatName(p?.materialName ?? null);
     setPaidMode("none");
     setPaidPart("");
     setMethod("Cash");
@@ -222,6 +235,8 @@ export default function SupplierDetailScreen() {
           rate: autoAmt ? rt : null,
           unit: null,
           photo: photo || null,
+          materialId: matId,
+          materialName: matName,
         };
         if (editPayId) await updateSupplierPurchase(editPayId, fields);
         else {
@@ -411,16 +426,42 @@ export default function SupplierDetailScreen() {
                     >
                       <View style={[styles.dot, { backgroundColor: out ? colors.successBg : colors.warningBg }]}>
                         <Ionicons
-                          name={out ? "arrow-up" : r.kind === "purchase" ? "cart-outline" : "cube-outline"}
+                          name={out ? "arrow-up" : "cube-outline"}
                           size={16}
                           color={out ? colors.success : colors.warningStrong}
                         />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={styles.rowTitle} numberOfLines={2}>{r.title}</Text>
-                        {r.sub ? <Text style={styles.rowSub} numberOfLines={2}>{r.sub}</Text> : null}
-                        {r.extra ? <Text style={styles.rowSub} numberOfLines={2}>{r.extra}</Text> : null}
-                        {time ? <Text style={styles.rowTime} numberOfLines={1}>{time}</Text> : null}
+                        {r.qtyText ? <Text style={styles.rowQty} numberOfLines={1}>{r.qtyText}</Text> : null}
+                        {r.kind === "purchase_trip" ? (
+                          r.place || r.vehicle ? (
+                            <View style={styles.metaRow}>
+                              {r.place ? <Ionicons name="location-outline" size={13} color={colors.muted} /> : null}
+                              <Text style={styles.metaText} numberOfLines={1}>
+                                {[r.place, r.vehicle].filter(Boolean).join(" · ")}
+                              </Text>
+                            </View>
+                          ) : null
+                        ) : r.sub || (r.kind === "paid_at_loading" && r.vehicle) ? (
+                          <Text style={styles.metaText} numberOfLines={2}>
+                            {[r.sub, r.kind === "paid_at_loading" ? r.vehicle : null].filter(Boolean).join(" · ")}
+                          </Text>
+                        ) : null}
+                        {r.kind === "purchase_trip" || r.kind === "purchase" || time ? (
+                          <View style={styles.footRow}>
+                            {r.kind === "purchase_trip" && r.dcNo ? (
+                              <View style={styles.tagPill}>
+                                <Text style={styles.tagText}>{`DC ${formatDcNo(r.dcNo)}`}</Text>
+                              </View>
+                            ) : r.kind === "purchase" ? (
+                              <View style={styles.tagPill}>
+                                <Text style={styles.tagText}>Direct</Text>
+                              </View>
+                            ) : null}
+                            {time ? <Text style={styles.footTime} numberOfLines={1}>{time}</Text> : null}
+                          </View>
+                        ) : null}
                       </View>
                       {r.photo ? (
                         <Pressable
@@ -566,6 +607,27 @@ export default function SupplierDetailScreen() {
           <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {sheetKind === "purchase" ? (
             <>
+              <Pressable
+                testID="supplier-purchase-material"
+                onPress={() => setMatPickerOpen(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.matRow, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name="cube-outline" size={16} color={colors.brand} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.matLabel}>Material (optional)</Text>
+                  <Text style={[styles.matValue, !matName && { color: colors.muted, fontWeight: "500" }]} numberOfLines={1}>
+                    {matName || "Select material"}
+                  </Text>
+                </View>
+                {matId ? (
+                  <Pressable testID="supplier-purchase-material-clear" onPress={() => setMatId(null)} hitSlop={14} accessibilityLabel="Clear material">
+                    <Ionicons name="close-circle" size={18} color={colors.muted} />
+                  </Pressable>
+                ) : (
+                  <Ionicons name="chevron-down" size={16} color={colors.muted} />
+                )}
+              </Pressable>
               <View style={styles.qtyRow}>
                 <View style={{ flex: 1 }}>
                   <Field testID="supplier-purchase-qty" label="Quantity" value={qty} onChangeText={(t) => setQty(t.replace(/[^\d.]/g, ""))} keyboardType="decimal-pad" placeholder="0" />
@@ -630,6 +692,16 @@ export default function SupplierDetailScreen() {
           <View style={{ height: spacing.md }} />
           <Button testID="supplier-pay-save" label={saving ? "Saving…" : sheetKind === "purchase" ? (editPayId ? "Update Purchase" : "Save Purchase") : editPayId ? "Update Payment" : "Save Payment"} onPress={() => onPay()} disabled={saving} fullWidth />
         </View>
+        <PickerModal
+          testID="supplier-material-picker"
+          visible={matPickerOpen}
+          selectedId={matId}
+          onClose={() => setMatPickerOpen(false)}
+          title="Select Material"
+          options={materials.map((m) => ({ id: m.id, label: m.name }))}
+          onSelect={(mid) => setMatId(mid)}
+          emptyText="No materials yet — add them in Settings → Materials"
+        />
         <ConfirmPopup
           testID="supplier-purchase-dup-confirm"
           visible={!!dupRow}
@@ -783,6 +855,17 @@ const styles = StyleSheet.create({
   dot: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   rowTitle: { fontSize: 15, lineHeight: 20, fontWeight: "700", color: colors.onSurface },
   rowSub: { fontSize: 13, lineHeight: 18, fontWeight: "500", color: colors.muted, marginTop: 2 },
+  // Purchase card lines — same hierarchy as the Customer transaction card.
+  rowQty: { fontSize: 13, lineHeight: 18, fontWeight: "500", color: colors.muted, marginTop: 2 },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 2 },
+  metaText: { flexShrink: 1, fontSize: 12.5, lineHeight: 17, color: colors.muted, marginTop: 2 },
+  footRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+  tagPill: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.surfaceSecondary, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  tagText: { fontSize: 11, fontWeight: "600", color: colors.muted, letterSpacing: 0.2 },
+  footTime: { fontSize: 12, lineHeight: 16, color: colors.muted },
+  matRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 52, paddingHorizontal: spacing.md, marginBottom: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  matLabel: { fontSize: 11.5, fontWeight: "600", color: colors.muted },
+  matValue: { fontSize: 14.5, fontWeight: "700", color: colors.onSurface, marginTop: 1 },
   rowAmt: { fontFamily: monoFont, fontSize: 15, lineHeight: 20, fontWeight: "800" },
   rowBal: { fontFamily: monoFont, fontSize: 12, color: colors.muted, marginTop: 2 },
   footer: {

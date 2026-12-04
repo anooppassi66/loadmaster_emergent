@@ -805,6 +805,9 @@ class SupplierPurchase(BaseModel):
     date: str
     note: Optional[str] = ""  # Description
     photo: Optional[str] = None
+    # Optional material bought (heading on the Supplier ledger card).
+    materialId: Optional[str] = None
+    materialName: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

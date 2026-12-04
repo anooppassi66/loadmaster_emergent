@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend test of the unified Supplier Ledger purchase card (supplier/[id].tsx) and the new optional Material select on Add Purchase. Logged in as admin Task (6363636363) at 390x844. All 7 requested items PASS. (1) Created supplier 'TEST Sup iter525' via the UI (Parties → Suppliers → Add Supplier). (2) Add Purchase with Material = Robo Sand (picker supplier-material-picker), 10 × 100, description 'yard stock'. The card shows heading 'Robo Sand', 'Qty: 10 × ₹100', a 'yard stock' line and a 'Direct' pill + time. materialId/materialName were saved in the DB. (3) Add Purchase with no material, amount 250, description 'misc'. The heading is 'misc', there is no second description line and the Direct pill shows. (4) Editing the first purchase preselected Robo Sand with qty/rate/note filled. Tapping supplier-purchase-material-clear cleared it and did NOT open the picker. After Update, the heading is 'yard stock' and the DB has materialId/materialName = null. Re-adding 20MM Aggregate later brought back the material heading and the description line. (5) Add Trip (Twins / Robo Sand / TS31TA0524 / Paramesh, sale 10×300, purchase 10×200, supplier = test supplier, no loading point) saved as DC 118. The ledger card shows 'Robo Sand', 'Qty: 10 × ₹200', the vehicle 'TS31TA0524' with no pin icon, a 'DC 118' pill and 5:44 AM. The word 'Loading' appears nowhere on the page, and the same cube icon is used for trip and direct rows. I then PATCHed the trip via API with a TEST loading point and purchasePaidAmount 500 (PhonePe, payee 'TEST payee'). The trip meta became '📍 TEST LP iter525 · TS31TA0524', and a 'Paid at loading (PhonePe)' row showed 'TEST payee · TS31TA0524', −₹500. (6) Running balances are correct (1,000 → 1,250 → 3,250 → 2,750). Summary: You'll Pay ₹2,750, Purchases ₹3,250, Paid ₹500, 'Last paid ₹500'. The View Statements preview lists every row with Qty ('20MM Aggregate yard stock Qty: 10 × 100', 'misc', 'Robo Sand TEST LP iter525 · TS31TA0524 Qty: 10 × 200', 'Paid at loading (PhonePe) TEST payee'), and its totals match. (7) All test data was deleted and the deletion was checked via API. Ravi's ledger was viewed read-only: old direct purchases with no material/note show the heading 'Purchase' as designed. Deprecated packages / SafeAreaView issues: none found in these files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Material select (supplier/[id].tsx:105)", "issue": "matName is looked up live from listMaterials(). If a purchase's material was later deleted from Settings, Edit shows 'Select material' while matId is still set (the clear x shows). Saving then writes materialName=null, so the card heading falls back to the description and the material name is lost. Use the stored p.materialName as a fallback (e.g. keep it in state on openPurchase).", "testID": "supplier-purchase-material", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add/Edit Purchase sheet", "issues": ["The supplier-purchase-material-clear icon is 18x20 with hitSlop 10 (about 38px), below the 44px touch target. It is also nested inside the row Pressable. On web the tap did not bubble to the row, but on native consider a 44x44 wrapper."]},
+      {"screen": "Supplier Statement PDF", "issues": ["The 'Paid at loading' row in the statement shows only the payee ('TEST payee') and drops the vehicle, while the card shows 'payee · vehicle'. Small inconsistency, optional."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_iter525.py"],
+  "action_items": [
+    "LOW: supplier/[id].tsx:105 — fall back to the stored materialName when the material id is no longer in the materials list. This avoids losing the heading on edit after a material is deleted.",
+    "LOW: increase the touch target of supplier-purchase-material-clear to 44x44."
+  ],
+  "critical_code_review_comments": [
+    "store.ts getSupplierLedger: the rows.sort comparator `(a.date < b.date ? 1 : -1)` still never returns 0 (harmless, since supplier/[id].tsx re-sorts).",
+    "supplier/[id].tsx is 897 lines (>700). Consider extracting the purchase/pay sheet and the ledger row card into separate components."
+  ],
+  "updated_files": ["/app/backend/tests/helper_iter525.py (new test helper: show/clean for supplier 'TEST Sup iter525')"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (7/7 requested items pass; 1 LOW edge case + 2 minor design notes)"},
+  "seed_data_creation": "Created and then deleted: supplier mx8k1s17-fmuqgle 'TEST Sup iter525' (UI), purchases mx8k2t1y-jyv2tej / mx8k2vl6-df052bt (UI), trip tmx8k6h76pnypvp DC 118 (UI, later PATCHed via API with loading point + paid-at-loading), loading point TEST_lp_iter525 (API). DC counter advanced by 1 (accepted). mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: localStorage gsm:device_id=e2e-test-device-1, reload, fill login-phone / login-pin, login-submit. The Add Supplier FAB (suppliers-add-btn) needs a normal (non-force) click via get_by_text('Add Supplier'). Add Trip: pickers use picker-option-<id> (Twins mx7qd2s5-kulspee, Robo Sand mwqslrwd-g7s93pi, vehicle mvrpitdw-pb8l2zj, driver Paramesh mvsxykav-ag8us34). The first add-trip-site picker option switches to a text input: fill 'input[data-testid=add-trip-site]'. Purchase: add-trip-purchase-toggle → add-trip-purchase-qty/-rate → add-trip-purchase-supplier. Sale: add-trip-qty / add-trip-rate. Trips can be PATCHed via /api/trips/{id}. Statement preview HTML is in iframe srcdoc."
+}
