@@ -95,8 +95,8 @@ const monthLabel = (ym: string) =>
 const isCoordsName = (s?: string | null) =>
   !!s && /^-?\d+(\.\d+)?(\s*,\s*-?\d+(\.\d+)?)?$/.test(s.trim());
 
-/** ₹ amount without a trailing ".00" (₹12,980 / ₹900.50). */
-const money = (n: number) => formatCurrency(n).replace(/\.00$/, "");
+/** ₹ amount, always 2 decimals so every amount on the page lines up. */
+const money = (n: number) => formatCurrency(n);
 
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
@@ -151,6 +151,8 @@ export default function TripsScreen() {
   const [filterVehicleId, setFilterVehicleId] = useState<string | null>(null);
   const [filterDriverId, setFilterDriverId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<"all" | "draft" | "published">("all");
+  // Summary "missing loading point" tap → show only those loads.
+  const [lpOnly, setLpOnly] = useState(false);
   // Month bar (YYYY-MM) — the list and the tiles show this month only
   // (unless a custom date range is set in the filter sheet).
   const [viewMonth, setViewMonth] = useState<string>(CUR_MONTH);
@@ -543,6 +545,14 @@ export default function TripsScreen() {
     const pred = tripTab === "gst" ? isGstT : tripTab === "non_gst" ? isNonGstT : (t: Trip) => !isDraftT(t);
     return scopedAll.filter((t) => pred(t) && inPeriod(t) && matchesFilters(t));
   }, [scopedAll, tripTab, inPeriod, matchesFilters, hasRange]);
+  const lacksLp = useCallback(
+    (t: Trip) => t.status !== "draft" && !t.loadingPointName && !loadingPoints.some((l) => l.id === t.loadingPointId),
+    [loadingPoints],
+  );
+  const listed = useMemo(
+    () => (lpOnly && tripTab !== "draft" ? filtered.filter(lacksLp) : filtered),
+    [filtered, lpOnly, tripTab, lacksLp],
+  );
 
   // Distinct months (YYYY-MM) present in the loaded trip set (plus the
   // current month) — used by the month picker.
@@ -600,9 +610,11 @@ export default function TripsScreen() {
   }, []);
 
   // Published loads in view with no loading point (one summary warning).
-  const missingLp = filtered.filter(
-    (t) => t.status !== "draft" && !t.loadingPointName && !loadingPoints.some((l) => l.id === t.loadingPointId),
-  ).length;
+  const missingLp = filtered.filter(lacksLp).length;
+  // Nothing left to show → drop the "missing only" view automatically.
+  useEffect(() => {
+    if (lpOnly && missingLp === 0) setLpOnly(false);
+  }, [lpOnly, missingLp]);
   const sections = useMemo(() => {
     // Group by trip DATE (local calendar day), newest day first. Within a
     // day, trips keep the incoming order (newest-created first from the
@@ -615,7 +627,7 @@ export default function TripsScreen() {
     // stored as the previous UTC day (…T18:30:00Z) — that put cards under
     // the wrong day header.
     const byDay = new Map<string, Trip[]>();
-    for (const t of filtered) {
+    for (const t of listed) {
       const key = tripDayKey(t.date);
       if (!byDay.has(key)) byDay.set(key, []);
       byDay.get(key)!.push(t);
@@ -648,7 +660,7 @@ export default function TripsScreen() {
           : "Unscheduled";
       return { key: k, title: label, total, data: items, draftCount };
     });
-  }, [filtered, isSupervisor]);
+  }, [listed, isSupervisor]);
 
   const listRef = useRef<SectionList<Trip, any>>(null);
   const fab = useFabCollapse();
@@ -993,9 +1005,6 @@ export default function TripsScreen() {
               <Text style={styles.title} numberOfLines={1}>
                 All Trips
               </Text>
-              <Text style={styles.subtitle} numberOfLines={1} testID="trips-header-sub">
-                Track every load
-              </Text>
             </>
           )}
         </View>
@@ -1044,6 +1053,7 @@ export default function TripsScreen() {
           <Pressable
             testID="trips-month-label"
             onPress={() => setFilterPicker("month")}
+            hitSlop={{ top: 12, bottom: 12 }}
             style={({ pressed }) => [styles.monthLabelBtn, pressed && { opacity: 0.7 }]}
           >
             <Text
@@ -1073,6 +1083,7 @@ export default function TripsScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Drafts${draftCount ? `, ${draftCount}` : ""}`}
           onPress={() => setTripTab(tripTab === "draft" ? "all" : "draft")}
+          hitSlop={4}
           style={({ pressed }) => [
             styles.draftBtn,
             tripTab === "draft" && styles.draftBtnActive,
@@ -1092,7 +1103,7 @@ export default function TripsScreen() {
         testIDPrefix="trips-tab"
         value={tripTab}
         onChange={setTripTab}
-        style={{ marginBottom: spacing.md }}
+        style={{ marginBottom: spacing.sm }}
         tabs={(
           [
             ["all", "All"],
@@ -1207,14 +1218,25 @@ export default function TripsScreen() {
       {tripTab !== "draft" ? (
         <View style={styles.sumStrip}>
           <Text style={styles.segSummary} testID="trips-tab-summary" numberOfLines={1}>
-            {tiles[tripTab].count}{narrowed ? ` of ${tiles[tripTab].total}` : ""} load{(narrowed ? tiles[tripTab].total : tiles[tripTab].count) === 1 ? "" : "s"}
-            <Text style={styles.sumSep}>{"  |  "}</Text>
+            <Text style={styles.sumAmt}>{tiles[tripTab].count}</Text>
+            {narrowed ? ` of ${tiles[tripTab].total}` : ""} Load{(narrowed ? tiles[tripTab].total : tiles[tripTab].count) === 1 ? "" : "s"}
+            <Text style={styles.sumSep}>{"  ·  "}</Text>
             <Text style={styles.sumAmt}>{money(tiles[tripTab].amount)}</Text>
           </Text>
           {missingLp > 0 && !isSupplier ? (
-            <Text style={styles.sumWarn} numberOfLines={1} testID="trips-missing-lp">
-              {missingLp} missing loading point
-            </Text>
+            <Pressable
+              testID="trips-missing-lp"
+              onPress={() => setLpOnly((v) => !v)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityState={{ selected: lpOnly }}
+              style={({ pressed }) => [styles.sumWarnBtn, lpOnly && styles.sumWarnBtnOn, pressed && { opacity: 0.7 }]}
+            >
+              <Ionicons name={lpOnly ? "close-circle" : "alert-circle"} size={13} color={colors.warningStrong} />
+              <Text style={styles.sumWarn} numberOfLines={1}>
+                {missingLp} Missing LP
+              </Text>
+            </Pressable>
           ) : null}
         </View>
       ) : (
@@ -1289,7 +1311,6 @@ export default function TripsScreen() {
             // Date heading fades + collapses together with its last card.
             <NewTripHighlight active={false} quiet removing={loads === 1 && s.data[0]?.id === fadingId}>
             <View style={styles.sectionHeader} testID={`trips-section-${s.key}`}>
-              <Ionicons name="calendar-outline" size={18} color={colors.brand} />
               <Text style={styles.sectionTitle} numberOfLines={1}>{s.title}</Text>
               <View style={styles.sectionPill}>
                 <Text style={styles.sectionSub} numberOfLines={1}>
@@ -1346,19 +1367,9 @@ export default function TripsScreen() {
               }}
               style={({ pressed }) => [
                 styles.card,
-                // Left status accent on every card (draft amber,
-                // approved green, in-flight yellow, cancelled grey).
-                {
-                  borderLeftWidth: 4,
-                  borderLeftColor: isDraft
-                    ? colors.warning
-                    : item.status === "published" || item.status === "completed" || !item.status
-                      ? colors.success
-                      : item.status === "cancelled"
-                        ? colors.muted
-                        // In-flight (new / loading) = Tipper Yellow.
-                        : colors.accent,
-                },
+                // Left accent only when the load needs attention (draft
+                // amber); approved loads stay plain so the accent means something.
+                isDraft ? { borderLeftWidth: 4, borderLeftColor: colors.warning } : null,
                 Platform.OS === "web" ? ({ outlineWidth: 0 } as any) : null,
                 pressed && { opacity: 0.85 },
               ]}
@@ -1386,52 +1397,19 @@ export default function TripsScreen() {
                       </Text>
                     )}
                   </View>
-                  <View style={styles.rowMid}>
-                    {item.dcNo ? (
-                      <Text style={styles.metaPill} numberOfLines={1}>DC {formatDcNo(item.dcNo)}</Text>
-                    ) : null}
-                    {(() => {
-                      const vNum = vehicles.find((v) => v.id === item.vehicleId)?.number || item.vehicleNumber;
-                      return vNum ? (
-                        <View style={styles.vehPill}>
-                          <MaterialCommunityIcons name="truck-outline" size={13} color={colors.brand} />
-                          <Text style={styles.vehPillText} numberOfLines={1}>{vNum}</Text>
-                        </View>
-                      ) : null;
-                    })()}
-                    {(() => {
-                      const raw =
-                        item.invoicedInInvoiceNumber ||
-                        (item.invoicedInInvoiceId ? invoiceNumberById[item.invoicedInInvoiceId] : "") ||
-                        "";
-                      if (!raw) return null;
-                      const digits = raw.replace(/\D/g, "");
-                      const short = digits ? String(parseInt(digits, 10)).padStart(3, "0") : raw;
-                      return (
-                        <Text style={styles.metaPill} numberOfLines={1} testID={`trip-invoice-no-${item.id}`}>
-                          INV {short}
-                        </Text>
-                      );
-                    })()}
-                  </View>
-                  <View style={styles.infoLine}>
-                    <Ionicons name="cube-outline" size={14} color={colors.muted} style={styles.lineIcon} />
+                  {/* Material · Qty 23.6 × ₹550 on one line. */}
+                  <View style={styles.infoLine} testID={`trip-qty-line-${item.id}`}>
                     <Text style={{ flex: 1, minWidth: 0 }} numberOfLines={1}>
                       <Text style={[styles.compactMat, styles.compactMatName]}>
                         {mat?.name || item.materialName || "⚠ Fix material"}
                       </Text>
-                    </Text>
-                  </View>
-                  {/* Qty 23.6 × ₹550 = ₹12,980 — same format as the driver card. */}
-                  <View style={styles.infoLine} testID={`trip-qty-line-${item.id}`}>
-                    <Ionicons name="scale-outline" size={14} color={colors.muted} style={styles.lineIcon} />
-                    <Text style={{ flex: 1, minWidth: 0 }} numberOfLines={1}>
+                      <Text style={styles.compactQty}>{"  ·  "}</Text>
                       <Text style={styles.compactQty}>
                         {(() => {
                           // Keep a 3rd decimal only when the stored qty has one.
                           const q = Number(displayQty || 0);
                           const dp = Math.abs(q * 100 - Math.round(q * 100)) < 1e-6 ? 2 : 3;
-                          return `Qty ${parseFloat(q.toFixed(dp))} × ${money(Number(displayRate) || 0)}`;
+                          return `Qty ${parseFloat(q.toFixed(dp))} × ${money(Number(displayRate) || 0).replace(/\.00$/, "")}`;
                         })()}
                       </Text>
                       {isDraft ? (
@@ -1459,9 +1437,9 @@ export default function TripsScreen() {
                             {lp}
                           </Text>
                         ) : isSupplier ? null : (
-                          <View style={styles.lpChip} testID={`trip-lp-missing-${item.id}`}>
-                            <Text style={styles.lpChipText} numberOfLines={1}>No loading point</Text>
-                          </View>
+                          <Text style={styles.lpChipText} numberOfLines={1} testID={`trip-lp-missing-${item.id}`}>
+                            Loading point?
+                          </Text>
                         )}
                         <Ionicons name="arrow-forward" size={12} color={colors.muted} style={styles.routeArrow} />
                         <Text
@@ -1475,7 +1453,35 @@ export default function TripsScreen() {
                       </View>
                     );
                   })()}
-                  <View style={styles.infoLine}>
+                  <View style={styles.footRow}>
+                    <View style={styles.footPills}>
+                      {item.dcNo ? (
+                        <Text style={styles.metaPill} numberOfLines={1}>DC {formatDcNo(item.dcNo)}</Text>
+                      ) : null}
+                      {(() => {
+                        const vNum = vehicles.find((v) => v.id === item.vehicleId)?.number || item.vehicleNumber;
+                        return vNum ? (
+                          <View style={styles.vehPill}>
+                            <MaterialCommunityIcons name="truck-outline" size={13} color={colors.brand} />
+                            <Text style={styles.vehPillText} numberOfLines={1}>{vNum}</Text>
+                          </View>
+                        ) : null;
+                      })()}
+                      {(() => {
+                        const raw =
+                          item.invoicedInInvoiceNumber ||
+                          (item.invoicedInInvoiceId ? invoiceNumberById[item.invoicedInInvoiceId] : "") ||
+                          "";
+                        if (!raw) return null;
+                        const digits = raw.replace(/\D/g, "");
+                        const short = digits ? String(parseInt(digits, 10)).padStart(3, "0") : raw;
+                        return (
+                          <Text style={styles.metaPill} numberOfLines={1} testID={`trip-invoice-no-${item.id}`}>
+                            INV {short}
+                          </Text>
+                        );
+                      })()}
+                    </View>
                     {(() => {
                       const c = createdInfo(item);
                       const who =
@@ -1489,7 +1495,6 @@ export default function TripsScreen() {
                           : "";
                       return (
                         <View style={styles.footLeft} testID={`trip-created-${item.id}`}>
-                          <Ionicons name="person-circle-outline" size={15} color={colors.muted} />
                           <Text style={styles.infoText} numberOfLines={1}>
                             {who || "—"}
                           </Text>
@@ -1543,7 +1548,6 @@ export default function TripsScreen() {
                     </View>
                   </View>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} style={{ alignSelf: "center" }} />
               </View>
             </Pressable>
             </NewTripHighlight>
@@ -2185,7 +2189,7 @@ const styles = StyleSheet.create({
   },
   invNoteText: { flex: 1, fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary },
   invNoteLink: { fontSize: 12, fontWeight: "800", color: colors.brandPrimary },
-  searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -2343,15 +2347,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
-    marginBottom: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
   },
   monthBar: {
     flex: 1,
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    height: 44,
+    height: 40,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -2378,13 +2382,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    height: 44,
+    height: 40,
     gap: 6,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 14,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
   },
   draftBtnActive: {
     backgroundColor: colors.brandPrimary,
@@ -2489,15 +2493,30 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.warningBg,
   },
-  lpChipText: { fontSize: 12, fontWeight: "700", color: colors.warningStrong },
+  lpChipText: { flexShrink: 1, fontSize: 12, fontWeight: "700", color: colors.warningStrong },
+  footRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 24, marginTop: 2 },
+  // Pills give way first (vehicle no. truncates) so driver + time stay readable.
+  footPills: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 },
   sumStrip: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm,
     marginHorizontal: spacing.lg + 2,
-    marginBottom: spacing.md,
+    marginBottom: spacing.xs,
+    minHeight: 28,
   },
+  sumWarnBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    flexShrink: 1,
+    paddingHorizontal: 8,
+    minHeight: 28,
+    borderRadius: radius.pill,
+    backgroundColor: colors.warningBg,
+  },
+  sumWarnBtnOn: { borderWidth: 1, borderColor: colors.warningStrong },
   sumSep: { color: colors.border },
   sumAmt: { fontWeight: "800", color: colors.onSurface },
   sumWarn: { flexShrink: 1, fontSize: 12, fontWeight: "700", color: colors.warningStrong },
@@ -2511,8 +2530,10 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.pill,
     flexShrink: 1,
+    // Never squeezed below a readable "TS31T…" + truck icon.
+    minWidth: 76,
   },
-  vehPillText: { fontSize: 12, fontWeight: "800", color: colors.brand, letterSpacing: 0.3 },
+  vehPillText: { flexShrink: 1, fontSize: 12, fontWeight: "800", color: colors.brand, letterSpacing: 0.3 },
   infoLine: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 },
   lineIcon: { alignSelf: "flex-start", marginTop: 2 },
   routeLine: { flexDirection: "row", alignItems: "center", gap: 3, minHeight: 18 },
@@ -2521,8 +2542,8 @@ const styles = StyleSheet.create({
   routeArrow: { flexShrink: 0 },
   routeFrom: { flexShrink: 1 },
   routeMissing: { color: colors.muted, fontStyle: "italic", fontWeight: "500", paddingRight: 2 },
-  infoText: { flexShrink: 1, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
-  footLeft: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },
+  infoText: { flexShrink: 1, minWidth: 40, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
+  footLeft: { flexGrow: 1, flexShrink: 0, maxWidth: "40%", flexDirection: "row", alignItems: "center", gap: 6 },
   footSep: { width: 1, height: 12, backgroundColor: colors.border },
   footTime: { flexShrink: 0, fontSize: 12, fontWeight: "600", color: colors.muted },
   draftChip: {
@@ -2760,9 +2781,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingHorizontal: spacing.xs,
-    paddingTop: 12,
+    paddingTop: 10,
     paddingBottom: 6,
-    marginTop: spacing.xs,
   },
   sectionTitle: {
     // Date never truncates — the count pill gives way instead.

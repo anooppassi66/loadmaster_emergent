@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the compact Trips tab redesign (app/(tabs)/trips.tsx) on the frontend with Playwright at 390x844 and 360x800. Accounts: Task 6363636363 (Dec 2026, 4 loads) and Ravindar 9666505054 (Oct 2026, 19 loads, a mix of loads with and without a loading point, and one load with slip, royalty and POD photos). PASS: (1) The header shows only 'All Trips'. There is no trips-header-sub and no 'Track every load'. (2) Month prev and next work (Dec→Nov→Oct and back). Next is disabled (aria-disabled) at the current month. The month label opens the 'Filter by Month' picker. The Drafts pill toggles the Drafts view and back, and shows a count badge when drafts exist. (3) The All, GST and Non-GST tabs filter correctly (Task: All 4, GST 0, Non-GST 4). (4) Search works for customer 'Avanthika' (8 of 19) and DC '9759' (1 of 19). A no-match search shows 'No trips match your search.' and clearing it restores 19. The filter sheet opens. Customer=Twins gives '11 of 19' with chip-customer, and chip-reset-all clears it. Status=Published gives chip-status, and reset works. (5) The summary reads '4 Loads · ₹60,515.50', which equals the section totals ₹15,176.50 + ₹45,339.00. For Ravi it reads '19 Loads · ₹3,09,067.80', which equals the sum of all 6 section totals. (6) trips-missing-lp ('16 Missing LP'): tapping it shows exactly the 16 rows with trip-lp-missing. The 3 loads that have a loading point are hidden, and section headers recount (24 Oct goes from 4 to 3 loads). Tapping again restores all 19 rows. The summary count and amount stay the same throughout. (7) Tapping trip-row opens trip-row-sheet with the details sheet and the View Ledger and Edit actions. trip-weigh-slip-tmvnzsyx7ggsveb opens the photo viewer (1/4 'Purchase Photo') and not the row sheet. (8) Section headers have no calendar icon. The card has 4 rows and no chevron. Approved cards have a 0px left border. A TEST_ draft card showed a 4px amber (rgb 217,119,6) left border and trip-draft-chip 'Ready to approve'. (9) No card spills past its edge at 390 or 360: doc icons always stay inside the card. No page errors. FAIL / ISSUE: the driver name in the footer row is practically unreadable on narrow phones. At 360 width, 16 of 19 Ravi cards and all 4 Task cards cut the driver to 18-32px ('R…', 'Pa…', 'S…'), even short names like 'Sand'. At 390, a card with all three doc icons (tmvnzsyx7ggsveb) squeezes the driver to 0px, so it is invisible, and the time is cut to '3:39 …' (at 360 only '3' shows). Cause: footPills has flexShrink:0, so the DC and vehicle pills plus 1-3 fixed 28px doc icons leave footLeft almost no width, and footTime can also shrink. The name does truncate, as required, but the result is barely usable.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trip card footer row (footRow/footLeft)", "issue": "At 360 width the driver name is cut to 1-2 letters on almost every card. At 390, a card with slip + royalty + POD icons squeezes the driver to 0px (invisible) and cuts the time ('3:39 …'). Cause: footPills has flexShrink:0, and footTime can shrink. Reference: app/(tabs)/trips.tsx:2495-2496, 2541, 1495-1505", "testID": "trip-created-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips list", "issues": [
+        "trips-missing-lp pill is only 23px tall (about 39px with hitSlop 8), under the 44pt minimum. The Drafts pill is 68x40.",
+        "trips-month-label Pressable is only 17px tall. The tap area outside the text falls on the monthBar container.",
+        "The rate in the qty line drops '.00' (e.g. 'Qty 23.9 × ₹635') because of .replace(/\\.00$/, ''). Every other amount has 2 decimals. Confirm this is intended, since the brief said 'all amounts with 2 decimals'.",
+        "When lpOnly is on, the only cue is the pill icon changing to close-circle and a slightly stronger background. The summary still says '19 Loads', so users may not notice the list is filtered. Consider a 'Showing 16 missing LP' hint."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_521.json"],
+  "action_items": [
+    "Fix footer row squeeze in the trip card: let the vehicle pill shrink (flexShrink:1, minWidth:0 with numberOfLines=1), or move driver and time onto the route row or a separate row when space is short. Give footTime flexShrink:0 and the driver a minWidth (~48px) so 'Ramesh' and 'Sand' stay readable at 360 width and with 3 doc icons at 390.",
+    "Optional: raise trips-missing-lp and the Drafts pill to an effective 44pt touch target (minHeight or hitSlop).",
+    "Optional: confirm the rate should drop '.00' when the brief says all amounts have 2 decimals."
+  ],
+  "critical_code_review_comments": [
+    "trips.tsx is 2,913 lines, far above the 700-line guideline. Extract the TripCard renderItem (lines 1331-1553), the list header and the styles into separate modules.",
+    "lacksLp excludes drafts, but the draft card still shows the amber 'Loading point?' text. This is consistent with the brief, but drafts are not counted in Missing LP."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "90% - 10/11 requested checks passed; the driver-name truncation check is only partly met (readable at 390 except on cards with 3 doc icons; barely readable at 360)"},
+  "seed_data_creation": "Created one TEST_ draft trip id 'test-iter521-draft' under Ravindar via POST /api/trips to verify the draft card (amber border and chip). Deleted it via DELETE /api/trips/test-iter521-draft, which only soft-deletes (deleted:true). I then hard-deleted that single doc by id. Note: creating it auto-assigned dcNo 1096, so Ravi's DC sequence may have moved forward by one. The cancelled trip mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: wait 4s for the splash, click the 'Login' text (.first), fill login-phone / login-pin, click login-submit, then goto /trips. Task has only 4 published Dec 2026 loads, all missing an LP and with no photos. Ravi has 19 Oct 2026 loads: 3 have an LP (mvmaorly-a9dxaqa, mvmb1upp-5moudff, mvnurros-a8o2y94) and tmvnzsyx7ggsveb has slip, royalty and POD (search '9759'). Press month-prev twice from Dec to reach Oct. SectionList virtualizes, so scroll with mouse.wheel to collect all trip-row ids. To check footer truncation, measure trip-created-<id>.children[0] width at 360 width.",
+  "rca_of_issue": "Driver name squeeze: in footRow, footPills (DC pill + vehicle pill + INV pill) has flexShrink:0 and docIcons has a fixed width (28px per icon + 6px gap). footLeft (flex:1, minWidth:0) gets whatever width is left. At 360, about 318px of card content minus the DC pill (~55), vehicle pill (~105), one doc icon (28) and gaps leaves about 80px for driver + separator + time. The time takes about 50px, so the driver gets about 20px. Mitigation: allow the vehicle pill to shrink, give the time flexShrink:0 and the driver a minWidth, or wrap the driver/time to its own row."
+}

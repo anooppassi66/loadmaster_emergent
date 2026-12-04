@@ -5015,3 +5015,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Home Count-Up (Dec 2026)
 - src/CountUpText.tsx: To Collect / Received / You'll Pay count 0→value (1.2s ease-out) once per app launch, starting on first non-zero value. GST/BOS split not animated. Tested iter 519/520.
+
+## Trips Page Compact Redesign (Dec 2026)
+- Removed subtitle, tighter month/Drafts pill/tabs/search/summary spacing; summary "N Loads · ₹X" + tappable "Missing LP" pill (lpOnly filter).
+- Load card 4 rows (Customer+Amt / Material · Qty×Rate / Route / DC·Vehicle·INV·Driver·Time·Docs), no chevron, left border only for drafts, amounts 2 decimals. Tested iter 521/522.
