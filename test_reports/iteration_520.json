@@ -1,0 +1,28 @@
+{
+  "summary": "RETEST of the iteration 519 count-up jump bug. Tested on mobile 390x844 Playwright, fresh browser context per run, with the DOM sampled every 30ms after login-submit. FIXED. Ravindar (9666505054), fresh login, 3 of 3 runs: home-net-balance stays at ₹0 until data arrives (about 900-1000ms), then starts counting from small values (first non-zero frames ₹15,695, ₹3,529, ₹2,649, which is under 5% of the final amount). The count rises monotonically over 35-40 steps and reaches ₹3,54,068 about 1.2s after the start. The old jump straight to about 80% is gone. Received (inside home-total-credit) behaves the same: ₹50 or ₹222, then smoothly up to ₹5,000. Task (6363636363): To Collect counts from ₹677 to ₹45,339 in 41 steps over about 1.16s. You'll Pay (home-payables-total) counts from ₹25 to ₹1,680 in 39 steps. Received stays at ₹0 the whole time (1 distinct value). Switching Home→Parties→Home showed only the final values, with no recount, for both users. Final To Collect equals GST + BOS in every run (Ravi ₹0 + ₹3,54,068; Task ₹0 + ₹45,339). Minor observations: (1) Before data arrives, the hero and GST/BOS split show a static ₹0 placeholder for about 650-730ms instead of the skeleton. (2) A few early frames jump 15-26% of the final value in one 40ms sample. This looks like dropped rAF frames while the data render runs at the same time as the animation start; the count is still monotonic.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home hero, pre-data placeholder (first login)", "issue": "On a fresh login as Ravindar, the hero is mounted at about 260ms (firstLoadDone=true) but the data only arrives at about 900-1000ms. For about 650-730ms, To Collect, GST, BOS and Received all show a static ₹0 instead of the skeleton. This is the '₹0 flash' the skeleton was meant to prevent. The count-up itself is now correct.", "testID": "home-net-balance, home-gst-outstanding, home-bos-outstanding, home-total-credit", "priority": "LOW"},
+      {"component": "CountUpText early frames", "issue": "In 2 of 3 Ravi runs, 1-2 early samples jumped 15-26% of the final value within about 40ms. The cause is likely dropped frames from the heavy re-render when data lands right as the count starts. Because the animation is time-based, missed frames appear as small skips. The count stays monotonic and is not the iteration 519 bug.", "testID": "home-net-balance", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional (LOW): keep the skeleton until the first sync that follows auth has populated the data. For example, gate firstLoadDone on load() having run with real customers/payments, or on the post-login sync completing. This avoids the static ₹0 shown for about 700ms before the count starts.",
+    "Optional (LOW): to smooth the first frames, consider delaying the count start by one frame or using InteractionManager.runAfterInteractions after the value becomes non-zero, so the heavy data render doesn't overlap the first ~100ms of the animation."
+  ],
+  "critical_code_review_comments": [
+    "CountUpText now waits for the first value > 0 before setting running, and renders 0 while waiting. Correct for the bug. Values that are truly 0 (Task's Received) render 0 statically and never mark the key as counted. That means if Received later becomes non-zero in the same session (for example, after the user records a payment and returns to Home), it will count up once at that point. This is acceptable and arguably desirable, but it is a behavior change worth knowing about.",
+    "There is still no handling for negative values (value > 0 check). A negative hero amount would never animate and shows directly. That is fine under the spec."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all 4 requested checks pass; 2 LOW polish notes)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To reproduce, use add_init_script with a setInterval(30ms) sampler of data-testid home-net-balance / home-total-credit / home-gst-outstanding / home-bos-outstanding / home-payables-total, and set window.__t0 just before clicking login-submit. Login flow: wait 4s for the splash, click the 'Login' text (.first), fill login-phone / login-pin, click login-submit. Each browser_automation call is a fresh context, so it counts as a fresh install."
+}

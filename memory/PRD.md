@@ -5012,3 +5012,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Animated Splash (Dec 2026)
 - src/AnimatedSplash.tsx: construction bg (assets/images/splash-bg.jpg) → LM logo drops with bounce → scale pulse → fade out (~1.75s), overlay in app/_layout.tsx. BootLoader uses same bg. Native splash bg #EAF2FC.
+
+## Home Count-Up (Dec 2026)
+- src/CountUpText.tsx: To Collect / Received / You'll Pay count 0→value (1.2s ease-out) once per app launch, starting on first non-zero value. GST/BOS split not animated. Tested iter 519/520.

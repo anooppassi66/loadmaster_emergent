@@ -71,6 +71,8 @@ import { fullResync, useSyncedLoader } from "../../src/sync";
 import { Bone, ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
 import { isGstCustomer } from "../../src/CustomerDetailsCard";
+import { CountUpText } from "../../src/CountUpText";
+
 
 /** Home amounts: drop a trailing ".00" (paise kept only when present). */
 // Home shows whole rupees (paise stay on invoices/PDFs).
@@ -731,14 +733,15 @@ export default function HomeScreen() {
                   <View style={styles.heroAccentBar} />
                   <Text style={styles.heroLbl}>To Collect</Text>
                 </View>
-                <Text
+                <CountUpText
                   style={[styles.heroAmt, winWidth <= 380 && { fontSize: 27 }, summary.toCollect <= 0 && { color: "rgba(255,255,255,0.75)" }]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   testID="home-net-balance"
-                >
-                  {homeAmt(summary.toCollect)}
-                </Text>
+                  countKey="home-to-collect"
+                  value={summary.toCollect}
+                  format={homeAmt}
+                />
               </Pressable>
               {/* GST / BOS split — secondary, one quiet line inside the hero. */}
               <View style={styles.splitLine}>
@@ -784,9 +787,14 @@ export default function HomeScreen() {
                   <Ionicons name="chevron-forward" size={13} color={colors.muted} />
                 </View>
                 {/* Same rows as the Received Payments list it opens. */}
-                <Text style={[styles.cashAmt, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {homeAmt(summary.received)}
-                </Text>
+                <CountUpText
+                  style={[styles.cashAmt, { color: colors.success }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  countKey="home-received"
+                  value={summary.received}
+                  format={homeAmt}
+                />
               </Pressable>
               {payables.suppliers > 0 ? (
                 <>
@@ -802,14 +810,15 @@ export default function HomeScreen() {
                       <Text style={styles.cashLbl}>{"You'll Pay"}</Text>
                       <Ionicons name="chevron-forward" size={13} color={colors.muted} />
                     </View>
-                    <Text
+                    <CountUpText
                       testID="home-payables-total"
                       style={[styles.cashAmt, { color: payables.total > 0 ? colors.warningStrong : colors.muted }]}
                       numberOfLines={1}
                       adjustsFontSizeToFit
-                    >
-                      {homeAmt(payables.total)}
-                    </Text>
+                      countKey="home-payables"
+                      value={payables.total}
+                      format={homeAmt}
+                    />
                   </Pressable>
                 </>
               ) : null}

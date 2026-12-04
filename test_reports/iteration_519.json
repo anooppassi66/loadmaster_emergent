@@ -1,0 +1,29 @@
+{
+  "summary": "Tested the Home count-up (CountUpText) on mobile 390x844 via Playwright. I sampled the DOM text every 30ms and logged rAF frames. Task (6363636363): To Collect counted smoothly from ₹0 to ₹45,339 over about 1.2s, about 40 increasing steps with ease-out. You'll Pay also counted up, to ₹1,680. Received stayed at ₹0, which is the correct real value. Ravindar (9666505054) on a fresh install: the hero showed ₹0 for about 550ms, jumped straight to about 80% (₹2,95,694 to ₹2,97,797), then eased to ₹3,54,068. Received did the same: ₹0, then ₹3,947, then ₹5,000. This reproduced in 3 of 3 runs. During the ₹0 hold, the GST/BOS split lines also showed ₹0, so the summary data was empty when the skeleton was hidden. Rendering was not blocked: no rAF gaps longer than 60ms. On a warm reload, Ravindar's count-up was smooth from ₹0 to ₹3,54,068. Final values were correct in every run (To Collect = GST + BOS). Switching to Parties or Trips and back to Home showed the final values right away with no recount. No page errors. The only console errors were 2 pre-login 401s.",
+  "backend_issues": {"critical": [], "minor": [{"endpoint": "GET /api/business-settings?adminId=...", "issue": "Called about 15 times in the first 1.5s after login (seen in network log). The brand/settings loader is re-firing many times."}]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home hero count-up (fresh install / first login)", "issue": "The skeleton is hidden before customer and payment data is in state. CountUpText mounts with value 0, runs about 550ms at ₹0, then the real value arrives mid-animation and the number jumps to about 80% of the final amount. The count-up does not look smooth from ₹0 on the first login for an account with real data (Ravindar). This also brings back the '₹0 flash' the skeleton was meant to prevent: the GST/BOS split also showed ₹0 for 550ms.", "testID": "home-net-balance, home-total-credit, home-bos-outstanding", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix: in app/(tabs)/index.tsx, setFirstLoadDone(true) (around line 418) is reached after a load() that returns empty customers/payments. This happens because fullResync runs before the post-login sync has delivered data: the first /api/sync finished at about 317ms, and data only showed up after the 3rd sync at about 804ms. Gate firstLoadDone (or the CountUpText mount) on real data being loaded: wait for the sync that follows auth, or only set it when load() actually ran with an authenticated `me`. Another option is to start the count-up when the value first becomes non-zero or changes, instead of reading target.current from a 0 start.",
+    "Optional: the gsm:home_loaded_once flag (line 201) is global, not per user. A cold start with a warm flag can show the hero before any data is loaded, which gives the same ₹0 hold followed by a jump or no animation.",
+    "Optional: the business-settings request is sent about 15 times on Home load. Dedupe it."
+  ],
+  "critical_code_review_comments": [
+    "CountUpText.tsx is clean. It uses a module-level `counted` Set, so the count-up plays once per JS runtime. After logout and login as a different user in the same session, there is no count-up. This is acceptable under the 'once per app launch' spec, but noting it.",
+    "CountUpText reads target.current every frame. That is good for small mid-count updates, but it hides the 0 to real-value jump described above, which shows up as a partial count instead of a full one."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "80% (5/6 checks pass: final values, You'll Pay, no recount on tab switch, warm reload smooth, no errors; first-login smooth start fails for Ravindar)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login goes through the welcome screen: tap the 'Login' text, then fill login-phone / login-pin and tap login-submit. Tabs are not role=tab; click the 'Parties' / 'Home' text with .last. Reproduce the bug in a fresh browser context (no gsm:home_loaded_once) as Ravindar: sample home-net-balance and home-bos-outstanding every 30ms after submit. The bad pattern is ₹0 held about 550ms, then a jump to about ₹2.95L.",
+  "rca_of_issue": "On first login, the hero renders at about 269ms. That is right after /api/me (263ms) and before the first /api/sync returns (317ms). summary.toCollect, gstOut and bosOut are all 0 at that point. Real customer balances only populate at about 834ms, after the later syncs and the load() re-run triggered by the `me` / useSyncedLoader changes. By then about 550ms of the 1200ms animation has passed (easeOut(0.46) ≈ 0.84), so the number jumps from ₹0 to about 84% of the final amount."
+}
