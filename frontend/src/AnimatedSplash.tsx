@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Dimensions, Image, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
@@ -22,24 +22,39 @@ export function AnimatedSplash({ onDone }: { onDone: () => void }) {
   const scale = useSharedValue(1);
   const logoOpacity = useSharedValue(0);
   const layer = useSharedValue(1);
+  const bgOpacity = useSharedValue(0);
+  // Background must be fully decoded before anything shows — it then
+  // appears in one smooth fade (never a top-to-bottom paint), and only
+  // after that does the logo start its drop.
+  const [bgReady, setBgReady] = useState(false);
+  const markReady = useCallback(() => setBgReady(true), []);
+  useEffect(() => {
+    const t = setTimeout(markReady, 1500); // safety: never hang on a missed onLoad
+    return () => clearTimeout(t);
+  }, [markReady]);
 
   useEffect(() => {
-    logoOpacity.value = withDelay(150, withTiming(1, { duration: 200 }));
-    y.value = withDelay(150, withTiming(0, { duration: 900, easing: Easing.bounce }));
+    if (!bgReady) return;
+    bgOpacity.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) });
+    // Logo waits until the background fade has fully finished.
+    logoOpacity.value = withDelay(320, withTiming(1, { duration: 150 }));
+    y.value = withDelay(320, withTiming(0, { duration: 900, easing: Easing.bounce }));
     scale.value = withDelay(
-      1050,
+      1220,
       withSequence(
         withTiming(1.08, { duration: 180, easing: Easing.out(Easing.quad) }),
         withTiming(1, { duration: 180, easing: Easing.inOut(Easing.quad) }),
       ),
     );
     layer.value = withDelay(
-      1450,
+      1620,
       withTiming(0, { duration: 300 }, (finished) => {
         if (finished) runOnJS(onDone)();
       }),
     );
-  }, [y, scale, logoOpacity, layer, onDone]);
+  }, [bgReady, bgOpacity, y, scale, logoOpacity, layer, onDone]);
+
+  const bgStyle = useAnimatedStyle(() => ({ opacity: bgOpacity.value }));
 
   const logoStyle = useAnimatedStyle(() => ({
     opacity: logoOpacity.value,
@@ -49,7 +64,9 @@ export function AnimatedSplash({ onDone }: { onDone: () => void }) {
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, s.root, layerStyle]} testID="animated-splash">
-      <Image source={BG} style={s.bg} resizeMode="cover" fadeDuration={0} />
+      <Animated.View style={[s.bg, bgStyle]}>
+        <Image source={BG} style={s.bg} resizeMode="cover" fadeDuration={0} onLoad={markReady} onError={markReady} />
+      </Animated.View>
       <View style={s.center} pointerEvents="none">
         <Animated.Image testID="splash-logo" source={LOGO} style={[s.logo, logoStyle]} resizeMode="contain" />
       </View>
