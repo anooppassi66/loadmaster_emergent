@@ -54,18 +54,18 @@
           "image": "./assets/images/splash-logo.png",
           "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#EAF2FC",
           "android": {
             "image": "./assets/images/splash-logo.png",
             "imageWidth": 180,
             "resizeMode": "contain",
-            "backgroundColor": "#FFFFFF"
+            "backgroundColor": "#EAF2FC"
           },
           "ios": {
             "image": "./assets/images/splash-logo.png",
             "imageWidth": 180,
             "resizeMode": "contain",
-            "backgroundColor": "#FFFFFF"
+            "backgroundColor": "#EAF2FC"
           }
         }
       ],

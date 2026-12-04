@@ -7,6 +7,7 @@ import { Image, StyleSheet, View } from "react-native";
 export function BootLoader() {
   return (
     <View style={s.root} testID="boot-loader">
+      <Image source={require("../assets/images/splash-bg.jpg")} style={s.bg} resizeMode="cover" fadeDuration={0} />
       <Image
         testID="boot-logo"
         source={require("../assets/images/login-logo.png")}
@@ -20,7 +21,9 @@ export function BootLoader() {
 
 const s = StyleSheet.create({
   // Fixed white in both themes: must match the native splash backgroundColor.
-  root: { flex: 1, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
-  // Same as expo-splash-screen imageWidth (180) in app.json.
-  logo: { width: 180, height: 180 },
+  // Same background art + resting logo position as AnimatedSplash, so a
+  // slow session restore after the intro looks continuous.
+  root: { flex: 1, backgroundColor: "#EAF2FC", alignItems: "center", justifyContent: "center", paddingBottom: "18%" },
+  logo: { width: 170, height: 170 },
+  bg: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
 });

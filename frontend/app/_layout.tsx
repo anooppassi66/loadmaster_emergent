@@ -5,7 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFonts } from "expo-font";
 import { colors } from "../src/theme";
 import { getCurrentUser, isFirstLaunch, seedIfEmpty, signOut } from "../src/store";
@@ -28,6 +28,7 @@ import { useAppLocked } from "../src/appLockState";
 import { AuthProvider, hasAccess, useAuth } from "../src/auth";
 import { FirstLanguagePrompt } from "../src/LanguageSheet";
 import { BootLoader } from "../src/BootLoader";
+import { AnimatedSplash } from "../src/AnimatedSplash";
 import { AppLockGate } from "../src/AppLock";
 
 LogBox.ignoreAllLogs(true);
@@ -420,6 +421,8 @@ export default function RootLayout() {
     return () => clearTimeout(t);
   }, []);
   const glyphsReady = _fontsLoaded || fontFallback;
+  const [showIntro, setShowIntro] = useState(true);
+  const hideIntro = useCallback(() => setShowIntro(false), []);
 
   // Fire `hideAsync()` the moment the root view lays out for the first
   // time. This is the canonical Expo pattern that guarantees the RN
@@ -520,6 +523,7 @@ export default function RootLayout() {
               Modal is open; otherwise in the top-most Modal's outlet. */}
           <LockAwareOutlet />
           <GlobalLoadingOverlay />
+          {showIntro && glyphsReady && <AnimatedSplash onDone={hideIntro} />}
         </ToastProvider>
         </KeyboardProvider>
       </SafeAreaProvider>

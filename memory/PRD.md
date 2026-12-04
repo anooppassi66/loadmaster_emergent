@@ -5009,3 +5009,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Customer/Supplier ledger rows: DC/receipt light-grey pills, soft day cards.
 - Customer ledger: View Receipt (payment) & View Delivery Challan (trip, Rates toggle) previews via src/docReceipts.ts. Iteration 516.
 - Add Trip: no success popup (direct to ledger/trips with New highlight); Vehicle required for businessType vehicle_owner. Iteration 518.
+
+## Animated Splash (Dec 2026)
+- src/AnimatedSplash.tsx: construction bg (assets/images/splash-bg.jpg) → LM logo drops with bounce → scale pulse → fade out (~1.75s), overlay in app/_layout.tsx. BootLoader uses same bg. Native splash bg #EAF2FC.
