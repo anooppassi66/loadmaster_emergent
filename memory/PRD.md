@@ -5031,3 +5031,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Trips Card Vehicle + Draft POD (Dec 2026)
 - Load card vehicle pill only for vehicle_owner / both businesses; Trip Details keeps Vehicle row.
 - Trip Details POD row hidden for draft/cancelled trips. Tested iter 526.
+
+## Trip Supplier Status Display (Dec 2026)
+- src/tripSupplier.ts → supplier name + Paid/Partial/Unpaid/Advance on Trip Overview card and All Trips detail sheet (admin only), tap → supplier ledger. Tested iter 527.

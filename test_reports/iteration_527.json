@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend test of the supplier name + paid status (src/tripSupplier.ts) on the All Trips → Trip Details sheet and the Trip Overview card, as admin Task, using localhost:3000 with an API proxy at 390/375 px widths. Everything requested passed. Add Trip (manual) UI with 10×200, supplier 'TEST Sup iter527', Partial 1000 PhonePe saved as DC 124. The sheet's sheet-supplier-row showed the name and the amber (rgb 180,83,9) text '₹1,000 paid (PhonePe) · ₹1,000 due'. Tapping it opened /supplier/TEST_sup527_a1 (ledger: Purchases ₹2,000, Paid ₹1,000). Editing in the UI to Full Paid + Cash gave green 'Paid ✓ (Cash)'. Editing to Not Paid gave grey 'Unpaid · ₹2,000 due'. Trip Overview: manual trips are 'published' and never appear there, because the overview only lists new/loading/completed. So I created 'new' TEST trips through the API with the same fields. trip-supplier-line-<id> showed the partial, Full Cash (green), Unpaid (grey) and 'Paid from advance' (green) states, and tapping it opened the supplier ledger. Trips without a supplier showed no row on the sheet (DC 121) and no line on the overview (TEST_trip527_nosup). Supplier rows are gated to admins in both screens (code review only; I did not run supervisor/driver logins).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Overview after another device edits a trip", "issue": "INFO, RCA not done: after a direct API PATCH (simulating another device), the open session's Trip Overview still showed the old status after page.reload plus 15s. A fresh login session showed the new value. This is sync/cache behaviour, not this feature. Edits made inside the app updated straight away.", "affected_testIDs": ["trip-supplier-line-<id>"]}
+    ],
+    "design_issues": [
+      {"screen": "Trip Overview card", "issues": [
+        "trip-supplier-line uses numberOfLines={1}, so on 390px the partial status is cut to 'TEST Sup iter527 · ₹1,000 paid (PhonePe) · ₹1,...' and the due amount is hidden. Longer supplier names hide even more. Put the status on its own line or allow 2 lines (trip-overview.tsx ~752).",
+        "The supplier line's tap target is about 16px tall (+6 hitSlop = about 28px), below the 44px minimum."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter527_supplier_helper.py", "/app/backend/tests/iter527_ui_common.py"],
+  "action_items": [
+    "LOW: Trip Overview supplier line cuts off the '₹X due' part on phone widths. Allow 2 lines or move the status under the name.",
+    "LOW: Increase the hit area of trip-supplier-line-<id> to 44px.",
+    "INFO: manual Add Trip saves trips as 'published', so they never show on Trip Overview. In practice, the overview supplier line only shows for in-flight trips that have purchaseSupplierId or a loading point linked to a supplier. Only Add Trip writes purchaseSupplierId; the overview's Loading sheet cannot set a supplier."
+  ],
+  "critical_code_review_comments": [
+    "tripSupplierInfo: when total > 0 and fully paid but purchasePaidMode is missing, it falls back to 'Paid ✓ (UPI)'. That could mislabel non-UPI legacy data. Consider 'Paid ✓' with no mode.",
+    "tripSupplierInfo returns 'Unpaid' (grey) when a supplier is set but the purchase total is 0. This is acceptable, but could be hidden instead.",
+    "Fallback to the loading point's supplierId could not be tested end to end: none of Task's loading points has supplierId set. Code path reviewed and looks correct.",
+    "trips.tsx (2961 lines) and trip-overview.tsx (1143 lines) are over 700 lines."
+  ],
+  "updated_files": ["/app/backend/tests/iter527_supplier_helper.py (new)", "/app/backend/tests/iter527_ui_common.py (new)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (7/7 requested items; overview step done on API-created 'new' trips)"},
+  "seed_data_creation": "Created supplier TEST_sup527_a1 (API); trip tmx8sc3lbvl0gd5 / DC 124 (Add Trip UI); trips TEST_trip527_sup (DC 125), TEST_trip527_nosup (DC 126), TEST_trip527_adv (DC 128) via API. All deleted by id; the backend soft-deletes them (deleted:true), verified. Note: TEST_trip527_sup/nosup were DELETEd mid-test by an outside client (10.6.x ingress IP), not by me. DC counter advanced by 4 (allowed). Not mine and left untouched: DC 127 'Twins' (mx8sjju5-i3mgu1a, created 09:38 by someone else), plus leftover loading points TEST_lp_iter524 and TEST_lp_iter525 from earlier iterations. mx0qw5rz-7uvh8kw was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use http://localhost:3000 with page.route proxying https://customer-trips.preview.emergentagent.com/api/** to http://localhost:8001/api. Login: set localStorage gsm:device_id=e2e-test-device-1, then fill login-phone/login-pin (auto-submits). Add Trip pickers: add-trip-customer/material/site/vehicle/driver then picker-option-<id> (customer Twins mx7qd2s5-kulspee, material mwqslrwd-g7s93pi, site picker-option-Miyapur, vehicle mvrpitdw-pb8l2zj, driver mvsxykav-ag8us34). Then add-trip-qty/rate, add-trip-purchase-qty/rate, add-trip-purchase-supplier, then add-trip-paid-{none|full|partial}, add-trip-paid-amount, add-trip-paid-method-<name>, then add-trip-save. Sheet Edit button is testID trip-edit. Trip Overview only lists new/loading/completed trips. External API PATCHes do not reach an open session reliably, so use a fresh browser session."
+}

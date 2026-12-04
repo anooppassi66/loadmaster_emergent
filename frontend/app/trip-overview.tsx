@@ -28,6 +28,7 @@ import {
   getCurrentUser,
   listDrivers,
   listLoadingPoints,
+  listSuppliers,
   listTrips,
   pushSystemNotification,
   restoreTrip,
@@ -39,7 +40,8 @@ import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
 import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import { TripPaidBadge } from "../src/TripPaidBadge";
 import { tripRouteKm } from "../src/TripDistanceRow";
-import type { Driver, LoadingPoint, Trip } from "../src/types";
+import type { Customer, Driver, LoadingPoint, Trip } from "../src/types";
+import { tripSupplierInfo } from "../src/tripSupplier";
 import { hasAccess, useAuth } from "../src/auth";
 import { useIsSupplier } from "../src/useIsSupplier";
 import { useToast } from "../src/Toast";
@@ -128,6 +130,9 @@ export default function TripOverviewScreen() {
   const fab = useFabCollapse();
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
+  const [suppliers, setSuppliers] = useState<Customer[]>([]);
+  // Supplier payment status is accounting info — admins only.
+  const showSupplier = me?.role !== "driver" && me?.role !== "supervisor";
   const [active, setActive] = useState<TabKey>("new");
   const [refreshing, setRefreshing] = useState(false);
   // Driver-assignment state — the trip whose "Assign Driver" button was
@@ -148,14 +153,16 @@ export default function TripOverviewScreen() {
   const [firstLoadDone, setFirstLoadDone] = useState(false);
 
   const load = useCallback(async () => {
-    const [list, dr, lp] = await Promise.all([
+    const [list, dr, lp, sups] = await Promise.all([
       listTrips(),
       listDrivers(),
       listLoadingPoints(),
+      listSuppliers(),
     ]);
     setTrips(list.filter((x) => !isPendingDelete(x.id)));
     setDrivers(dr);
     setLoadingPoints(lp);
+    setSuppliers(sups);
     setFirstLoadDone(true);
   }, []);
 
@@ -493,6 +500,7 @@ export default function TripOverviewScreen() {
                 <TripCard
                   trip={t}
                   loadingPoints={loadingPoints}
+                  suppliers={showSupplier ? suppliers : undefined}
                   statusColor={
                     t.status === "completed"
                       ? "#16A34A"
@@ -595,6 +603,7 @@ function TripCard({
   statusColor,
   statusLabel,
   loadingPoints,
+  suppliers,
   onOpen,
   onCancel,
   onDelete,
@@ -610,6 +619,8 @@ function TripCard({
   statusColor: string;
   statusLabel: string;
   loadingPoints?: LoadingPoint[];
+  /** Admin only — shows the purchase's supplier + paid status. */
+  suppliers?: Customer[];
   onOpen: () => void;
   onCancel?: () => void;
   onDelete?: () => void;
@@ -622,6 +633,8 @@ function TripCard({
   onMoveDraft?: () => void;
 }) {
   const isSupplier = useIsSupplier();
+  const router = useRouter();
+  const sup = suppliers ? tripSupplierInfo(trip, loadingPoints || [], suppliers) : null;
   return (
     <Pressable
       testID={`trip-card-${trip.id}`}
@@ -727,6 +740,31 @@ function TripCard({
             </Text>
           </Text>
         </View>
+      ) : null}
+      {sup ? (
+        <Pressable
+          testID={`trip-supplier-line-${trip.id}`}
+          onPress={() => router.push(`/supplier/${sup.supplierId}` as any)}
+          hitSlop={{ top: 8, bottom: 8 }}
+          accessibilityRole="link"
+          style={({ pressed }) => [styles.rowLine, { minHeight: 28 }, pressed && { opacity: 0.6 }]}
+        >
+          <Ionicons name="storefront-outline" size={14} color={colors.muted} />
+          <Text style={styles.rowText} numberOfLines={2}>
+            <Text style={{ fontWeight: "700" }}>{sup.name}</Text>
+            <Text style={styles.rowMuted}>{"  ·  "}</Text>
+            <Text
+              style={{
+                fontWeight: "700",
+                fontSize: 12.5,
+                color: sup.tone === "paid" ? colors.success : sup.tone === "partial" ? colors.warningStrong : colors.muted,
+              }}
+            >
+              {sup.status}
+            </Text>
+          </Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+        </Pressable>
       ) : null}
       {trip.cancelledAt ? (
         <View style={styles.rowLine}>

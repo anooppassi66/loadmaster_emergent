@@ -29,6 +29,7 @@ import {
   updateTrip,
   listDrivers,
   listLoadingPoints,
+  listSuppliers,
   listMaterials,
   listQuotes,
   listTrips,
@@ -37,6 +38,7 @@ import {
   getTripLinkedExpenses,
 } from "../../src/store";
 import type { Customer, Driver, LoadingPoint, Material, QuoteRecord, Trip, User, Vehicle } from "../../src/types";
+import { tripSupplierInfo } from "../../src/tripSupplier";
 import { colors, listCard, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { NewTripHighlight, NEW_TRIP_FLASH_MS, waitCardFadeOut } from "../../src/NewTripHighlight";
@@ -143,6 +145,7 @@ export default function TripsScreen() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
+  const [suppliers, setSuppliers] = useState<Customer[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
   const [query, setQuery] = useState("");
@@ -256,7 +259,7 @@ export default function TripsScreen() {
     } catch {
       serverTrips = null; // fall through to local cache
     }
-    const [c, m, v, dr, us, qs, lp] = await Promise.all([
+    const [c, m, v, dr, us, qs, lp, sups] = await Promise.all([
       listCustomers(),
       listMaterials(),
       listVehicles(),
@@ -264,7 +267,9 @@ export default function TripsScreen() {
       listUsers(),
       listQuotes(),
       listLoadingPoints(),
+      listSuppliers(),
     ]);
+    setSuppliers(sups);
     let t = serverTrips ?? (await listTrips());
     // Date-mismatch fix (Jun 2026): an edit not yet synced (e.g. a new DC
     // date saved offline / moments ago) exists only in the local cache —
@@ -856,6 +861,37 @@ export default function TripsScreen() {
           {t.purchaseQuantity != null || t.purchaseRate != null
             ? amtLine("pur", "Purchase", t.purchaseQuantity ?? 0, t.purchaseRate ?? 0, pAmt)
             : null}
+          {(() => {
+            // Supplier + paid status (admin) — taps through to the ledger.
+            const sup = isSupervisor || me?.role === "driver" ? null : tripSupplierInfo(t, loadingPoints, suppliers);
+            if (!sup) return null;
+            return (
+              <Pressable
+                key="sup"
+                testID="sheet-supplier-row"
+                onPress={() => fromSheet(() => router.push(`/supplier/${sup.supplierId}` as any))}
+                style={({ pressed }) => [styles.detRow, { alignItems: "flex-start" }, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name="storefront-outline" size={17} color={colors.muted} style={{ marginTop: 1 }} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Text style={[styles.detLabel, { flex: 1 }]}>Supplier</Text>
+                    <Text style={[styles.detValue, { flexShrink: 1 }]} numberOfLines={1}>{sup.name}</Text>
+                    <Ionicons name="chevron-forward" size={15} color={colors.muted} />
+                  </View>
+                  <Text
+                    testID="sheet-supplier-status"
+                    style={[
+                      styles.amtCalc,
+                      { marginLeft: 0, fontWeight: "700", color: sup.tone === "paid" ? colors.success : sup.tone === "partial" ? colors.warningStrong : colors.muted },
+                    ]}
+                  >
+                    {sup.status}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })()}
           {!isSupervisor &&
           (t.status !== "draft" || (Number(t.quantity) > 0 && Number(t.rate) > 0))
             ? amtLine("sale", "Sale", t.quantity, t.rate, t.amount, true)
