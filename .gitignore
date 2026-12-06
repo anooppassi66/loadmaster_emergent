@@ -89,3 +89,7 @@ credentials.json
 .credentials
 gsm-suppliers-trips-source.zip
 gsm-suppliers-trips-full-backup.zip
+.env
+.env.*
+*.env
+loadmaster-complete-source.zip
